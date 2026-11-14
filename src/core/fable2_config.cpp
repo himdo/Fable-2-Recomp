@@ -211,6 +211,15 @@ higher_hf_tick_rate = false
 # Default: false
 disable_motion_blur = false
 
+# Judge Meter At Press (hotfunc wrappers in src/core/hotfunc/gui/): the job
+# (blacksmithing, woodcutting) and held-expression meter judges a press where
+# the dot was at the moment of the press, instead of where the meter's last
+# update (about 15 a second) left it. Same speeds, green zones and rewards;
+# only the lag goes. `f2 meter fix on|off` switches it while the game runs.
+# false = original.
+# Default: true
+meter_judge_at_press = true
+
 # Realtime Texture Morphing (mid-asm hook fable2_hook_realtime_texture_morphing):
 # the hero's and dog's morphed skin textures are rendered straight into their
 # final texture on the GPU (the game's own RealTimeTextureMorphing mode)
@@ -504,6 +513,9 @@ bool Load(const std::filesystem::path& path) {
     values.disable_motion_blur =
         Read<bool>(patches_table, "patches", "disable_motion_blur", "boolean",
                    values.disable_motion_blur);
+    values.meter_judge_at_press =
+        Read<bool>(patches_table, "patches", "meter_judge_at_press", "boolean",
+                   values.meter_judge_at_press);
     values.realtime_texture_morphing =
         Read<bool>(patches_table, "patches", "realtime_texture_morphing", "boolean",
                    values.realtime_texture_morphing);

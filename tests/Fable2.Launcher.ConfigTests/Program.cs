@@ -379,6 +379,7 @@ try
         HighTickRate = true,
         HigherHfTickRate = false,
         DisableMotionBlur = true,
+        MeterJudgeAtPress = false,
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
@@ -401,6 +402,7 @@ try
     Require(!readBack.UnlockCe, "unlock_ce roundtrip failed");
     Require(readBack.SkipIntroVideos, "skip_intro_videos roundtrip failed");
     Require(readBack.DisableMotionBlur, "disable_motion_blur roundtrip failed");
+    Require(!readBack.MeterJudgeAtPress, "meter_judge_at_press roundtrip failed");
     Require(readBack.HighTickRate, "high_tick_rate roundtrip failed");
     Require(!readBack.HigherHfTickRate, "higher_hf_tick_rate roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");

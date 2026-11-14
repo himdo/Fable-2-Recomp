@@ -59,6 +59,7 @@
 #include "fable2_config.h"
 #include "fable2_frame_capture.h"
 #include "host_pad.h"
+#include "job_meter_host.h"
 #include "mouse_look.h"
 #include "photo_mode_state.h"
 #include "fable2_func_trace.h"
@@ -1254,6 +1255,10 @@ extern "C" void InputGetPadState_822B2D60(PPCContext& ctx, uint8_t* base) {
   const uint32_t user = ctx.r3.u32;
   const uint32_t state_ptr = ctx.r4.u32;
   __imp__InputGetPadState_822B2D60(ctx, base);
-  fable2::photomode::on_pad_read(base, user, state_ptr, ctx.r3.u32);
+  const uint32_t result = ctx.r3.u32;
+  fable2::photomode::on_pad_read(base, user, state_ptr, result);
+  // After photo mode, which blanks the pad while it is open: the job meter
+  // sees exactly the input the game gets (src/gui/job_meter_host.h).
+  fable2::jobmeter::OnPadRead(base, user, state_ptr, result);
 }
 #endif

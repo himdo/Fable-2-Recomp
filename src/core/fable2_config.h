@@ -178,6 +178,11 @@ struct Values {
   // camera passes to the renderer (hook fable2_hook_disable_motion_blur in
   // src/core/fable2_hooks.cpp). false = original.
   bool disable_motion_blur = false;
+  // [patches] meter_judge_at_press: the job / held-expression meter judges a
+  // press where the dot was at the moment of the press, not where the last
+  // meter update left it (hotfunc wrappers in src/core/hotfunc/gui/,
+  // src/gui/job_meter.h). Difficulty unchanged. false = original.
+  bool meter_judge_at_press = true;
   // [patches] realtime_texture_morphing: build the hero/dog morphed skin
   // textures on the GPU (the game's own RealTimeTextureMorphing mode) instead
   // of CPU-compressing a resolved scratch texture, so they are not black on a

@@ -752,6 +752,10 @@ extern "C" void InputGetPadState_822B2D60(PPCContext& ctx, uint8_t* base) {
   // Photo mode reads the pad here, then blanks it for the game while it is on
   // (src/core/fable2_photo_mode.h, which defines this override itself in
   // non-remote builds).
-  fable2::photomode::on_pad_read(base, user, state_ptr, ctx.r3.u32);
+  const uint32_t result = ctx.r3.u32;
+  fable2::photomode::on_pad_read(base, user, state_ptr, result);
+  // The job meter's press times (src/gui/job_meter_host.h), as in the
+  // non-remote override in fable2_photo_mode.h.
+  fable2::jobmeter::OnPadRead(base, user, state_ptr, result);
 }
 #endif  // FABLE2_REMOTE_CONTROL

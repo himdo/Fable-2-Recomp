@@ -51,6 +51,7 @@
 #include "remote_input_state.h"
 #include "photo_mode_state.h"
 #include "fable2_ui_events.h"
+#include "job_meter_host.h"  // f2 meter
 
 // The SDK's `~` console (ImGui overlay) logs through REXLOG_* and can register
 // commands with REXCVAR_DEFINE_COMMAND_ARGS (rex/cvar.h). Both are optional here
@@ -611,14 +612,14 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   }
   if (name == "help") {
     out("help", "host commands: wait waitfor exec echo peek poke expect find <number> freeze unfreeze trace status cvars dumpmem "
-                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad boot waitui photo traceworld. "
+                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad boot waitui photo traceworld meter. "
                 "Chain with ';'. Lua commands follow (their text appears in the log).");
     return false;  // Lua prints its own command list too
   }
   if (name == "hosthelp") {
     out("help",
         "host commands: wait waitfor exec echo peek poke expect find freeze unfreeze trace status cvars dumpmem "
-        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad boot waitui photo traceworld. "
+        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad boot waitui photo traceworld meter. "
         "Everything else (warp, god, gold, giveall, ...) runs in Lua: type help. "
         "Separate commands with ';'. Addresses are hex guest addresses.");
     return true;
@@ -680,6 +681,32 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     const bool on = pm::want_active().load();
     if (m == "toggle" || (m == "on" && !on) || (m == "off" && on)) pm::request_toggle();
     out("photo", std::string("photo mode ") + (pm::want_active().load() ? "requested on" : "requested off"));
+    return true;
+  }
+  // meter [status|fix on|off|config|diag on|off]: the job / expression meter's
+  // judge-at-press fix (src/gui/job_meter.h). `fix` overrides
+  // [patches] meter_judge_at_press until `fix config`; `diag` writes
+  // fable2_meter.log (steps, input changes, judgements, rates and threads).
+  if (name == "meter") {
+    namespace jm = fable2::jobmeter;
+    std::string sub = W.size() > 1 ? W[1] : "status";
+    std::string arg = W.size() > 2 ? W[2] : "";
+    for (auto& c : sub) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (auto& c : arg) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const bool on = arg == "on" || arg == "1" || arg == "true";
+    const bool off = arg == "off" || arg == "0" || arg == "false";
+    if (sub == "fix") {
+      if (arg == "config") jm::State().fix_override.store(-1);
+      else if (on || off) jm::State().fix_override.store(on ? 1 : 0);
+      else return out("meter", "usage: meter fix on|off|config", true), true;
+      jm::Diag().Note(std::string("fix ") + (jm::FixOn() ? "on" : "off"));
+    } else if (sub == "diag") {
+      if (!on && !off) return out("meter", "usage: meter diag on|off", true), true;
+      jm::Diag().SetOn(on);
+    } else if (sub != "status") {
+      return out("meter", "usage: meter [status|fix on|off|config|diag on|off]", true), true;
+    }
+    out("meter", jm::StatusLine());
     return true;
   }
   // traceworld [n]: trace the next n world updates (default 1) to
