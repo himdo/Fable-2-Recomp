@@ -38,7 +38,15 @@ extern "C" void sub_824F1F00(PPCContext& __restrict ctx, uint8_t* base) {
   jm::Shared& s = jm::State();
 
   const jm::Judgement j = jm::Decide(jm::FixOn(), s.steps, s.edges, em, stored, edge, now);
-  if (j.reason == jm::Reason::kUsed) REX_STORE_U32(em + 16, jm::FloatBits(j.pos));
+  if (j.reason == jm::Reason::kUsed) {
+    REX_STORE_U32(em + 16, jm::FloatBits(j.pos));
+    // One judgement per round. A job press is checked again by sub_824F19F0
+    // about 0.2 s later, on the release (seen in fable2_meter.log on
+    // 2026-11-15); without this, that check moved the stopped dot a second
+    // time and turned the game's hit into a miss. With the history cleared,
+    // later checks find no step and judge the position already stored.
+    s.steps.Clear();
+  }
 
   __imp__sub_824F1F00(ctx, base);
 

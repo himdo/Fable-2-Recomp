@@ -185,6 +185,20 @@ static void TestDecide() {
     CHECK(Near(j.pos, 23.5 + 0.0525 * 40.0, 1e-3));
   }
   {
+    // After a used judgement the hit test clears the history, so the second
+    // check of the same round (on the release) keeps the judged position.
+    jm::StepRing round;
+    round.Record(0x1000, 100000, 20.0f, 23.5f, 0.0525f);
+    jm::InputEdges e;
+    e.Observe(0, 0x1000, 140000);
+    const jm::Judgement first = jm::Decide(true, round, e, 0x1000, 23.5f, jm::Edge::kPress, 141000);
+    CHECK(first.reason == jm::Reason::kUsed);
+    round.Clear();
+    e.Observe(0, 0x0000, 280000);
+    const jm::Judgement second = jm::Decide(true, round, e, 0x1000, first.pos, jm::Edge::kRelease, 290000);
+    CHECK(second.reason == jm::Reason::kNoStep && second.pos == first.pos);
+  }
+  {
     // A held expression is judged on the release, not the press that started it.
     jm::InputEdges e;
     e.Observe(0, 0x1000, 150000);
