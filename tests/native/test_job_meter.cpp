@@ -208,6 +208,25 @@ static void TestDecide() {
   }
 }
 
+static void TestSmoothPosition() {
+  jm::StepRing ring;
+  jm::Step from;
+  float pos = 0.0f;
+  CHECK(!jm::SmoothPosition(ring, 1000, from, pos));  // no steps yet
+  ring.Record(0x1000, 100000, 40.0f, 43.0f, 0.09f);
+  CHECK(!jm::SmoothPosition(ring, 100500, from, pos));  // the step just drew it
+  CHECK(jm::SmoothPosition(ring, 116667, from, pos));   // half a 30 Hz step on
+  CHECK(from.t_us == 100000 && Near(pos, 43.0 + 0.09 * 16.667, 1e-3));
+  CHECK(!jm::SmoothPosition(ring, 250000, from, pos));  // stopped stepping
+  jm::StepRing stopped;
+  stopped.Record(0x1000, 100000, 40.0f, 40.5f, 0.0f);
+  CHECK(!jm::SmoothPosition(stopped, 120000, from, pos));  // speed 0
+  // Bounces like the game's dot near an end.
+  jm::StepRing top;
+  top.Record(0x1000, 100000, 96.0f, 99.0f, 0.12f);
+  CHECK(jm::SmoothPosition(top, 125000, from, pos) && Near(pos, 98.0, 1e-3));  // 99 + 3 = 102 -> 98
+}
+
 // The game's own step (sub_822AC9E0): pos += speed * dt, clamp to the ends and
 // reverse.
 static void GameStep(float& pos, float& speed, float dt_ms) {
@@ -254,6 +273,7 @@ int main() {
   TestStepRing();
   TestInputEdges();
   TestDecide();
+  TestSmoothPosition();
   TestFifteenHzSimulation();
   if (failures) {
     std::printf("%d failure(s)\n", failures);

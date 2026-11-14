@@ -33,6 +33,8 @@
 #include "fable2_config.h"
 #include "job_meter.h"
 
+extern "C" void __imp__sub_822AC9E0(PPCContext& ctx, uint8_t* base);  // the dot step (original)
+
 namespace fable2::jobmeter {
 
 // Return addresses of the hit test's two callers (sub_824F1F00 is called only
@@ -47,6 +49,8 @@ struct Shared {
   InputEdges edges;
   // -1 = follow the config; 0 / 1 = `f2 meter fix off|on`.
   std::atomic<int> fix_override{-1};
+  // -1 = follow the config; 0 / 1 = `f2 meter smooth off|on`.
+  std::atomic<int> smooth_override{-1};
   std::atomic<uint64_t> step_count{0};
   std::atomic<uint64_t> judge_count{0};
   std::atomic<uint64_t> judge_used{0};
@@ -55,6 +59,12 @@ struct Shared {
   std::atomic<uint32_t> render_tid{0};
   std::atomic<uint32_t> judge_tid{0};
   std::atomic<uint32_t> pad_tid{0};
+  // Smooth dot (OnFrame): main-loop frames, redraws, and frames skipped
+  // because the main loop wasn't on the dot step's thread.
+  std::atomic<uint64_t> frame_count{0};
+  std::atomic<uint64_t> smooth_draws{0};
+  std::atomic<uint64_t> smooth_wrong_thread{0};
+  std::atomic<uint32_t> frame_tid{0};
   // The last judgement, for `f2 meter`.
   std::mutex last_mutex;
   Judgement last{};
@@ -74,6 +84,11 @@ inline Shared& State() {
 inline bool FixOn() {
   const int o = State().fix_override.load(std::memory_order_relaxed);
   return o < 0 ? config::Get().meter_judge_at_press : o != 0;
+}
+
+inline bool SmoothOn() {
+  const int o = State().smooth_override.load(std::memory_order_relaxed);
+  return o < 0 ? config::Get().meter_smooth_dot : o != 0;
 }
 
 inline uint32_t ThreadId() {
@@ -186,7 +201,7 @@ class MeterLog {
     std::vector<Rec> batch;
     std::vector<std::string> notes;
     Shared& s = State();
-    uint64_t steps_prev = 0, render_prev = 0;
+    uint64_t steps_prev = 0, render_prev = 0, frames_prev = 0, draws_prev = 0;
     int64_t window_start = NowUs();
     int64_t gap_min = INT64_MAX, gap_max = 0;
     for (;;) {
@@ -221,18 +236,25 @@ class MeterLog {
       if (now - window_start >= 1'000'000) {
         const uint64_t steps = s.step_count.load(std::memory_order_relaxed);
         const uint64_t renders = s.render_count.load(std::memory_order_relaxed);
+        const uint64_t frames = s.frame_count.load(std::memory_order_relaxed);
+        const uint64_t draws = s.smooth_draws.load(std::memory_order_relaxed);
         if (On()) {
           const double secs = double(now - window_start) / 1e6;
           std::fprintf(f,
                        "T t=%lld steps_per_s=%.1f step_gap_us=%lld..%lld render_slot_per_s=%.1f "
-                       "step_tid=%u render_tid=%u judge_tid=%u pad_tid=%u\n",
+                       "step_tid=%u render_tid=%u judge_tid=%u pad_tid=%u frames_per_s=%.1f frame_tid=%u "
+                       "smooth_draws_per_s=%.1f smooth_wrong_thread=%llu\n",
                        (long long)now, double(steps - steps_prev) / secs,
                        gap_min == INT64_MAX ? 0LL : (long long)gap_min, (long long)gap_max,
                        double(renders - render_prev) / secs, s.step_tid.load(), s.render_tid.load(),
-                       s.judge_tid.load(), s.pad_tid.load());
+                       s.judge_tid.load(), s.pad_tid.load(), double(frames - frames_prev) / secs,
+                       s.frame_tid.load(), double(draws - draws_prev) / secs,
+                       (unsigned long long)s.smooth_wrong_thread.load());
         }
         steps_prev = steps;
         render_prev = renders;
+        frames_prev = frames;
+        draws_prev = draws;
         window_start = now;
         gap_min = INT64_MAX;
         gap_max = 0;
@@ -279,13 +301,64 @@ inline void OnPadRead(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32_t
   }
 }
 
+// The smooth dot, once per main-loop frame (the MainRenderLoop_82B9CD68 hook
+// in src/diagnostics/fps_meter.h, before the original runs). The game moves
+// and draws the dot only on its GUI update (15 a second, 30 with
+// high_tick_rate), while it may draw 60 frames a second, so on the frames in
+// between the dot stands still. Here it is redrawn where it is now:
+//   - only on the thread that runs the dot step, so this never runs alongside
+//     the game's own GUI update (frames on another thread are counted in
+//     smooth_wrong_thread and skipped);
+//   - only while the meter is stepping (a step in the last 100 ms) and the
+//     stored position and speed are still the last step's (not judged or
+//     reset since);
+//   - by calling the original step with dt = 0 at the in-between position:
+//     the move adds nothing, and the drawing code (transform, then the
+//     render-object update at EM+32) runs as on every update. The game's
+//     position and speed are then put back, so the game's own stepping, the
+//     hit test and every result are unaffected: only the picture changes.
+inline void OnFrame(PPCContext& ctx, uint8_t* base) {
+  Shared& s = State();
+  s.frame_count.fetch_add(1, std::memory_order_relaxed);
+  const uint32_t tid = ThreadId();
+  if (Diag().On()) s.frame_tid.store(tid, std::memory_order_relaxed);
+  if (!SmoothOn()) return;
+  Step from;
+  float pos = 0.0f;
+  if (!SmoothPosition(s.steps, NowUs(), from, pos)) return;
+  if (tid != s.step_tid.load(std::memory_order_relaxed)) {
+    s.smooth_wrong_thread.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
+  const uint32_t em = s.steps.Owner();
+  if (em == 0) return;
+  const uint32_t pip = em + 12;
+  const uint32_t pos_bits = REX_LOAD_U32(pip + 4);
+  const uint32_t speed_bits = REX_LOAD_U32(pip + 8);
+  if (pos_bits != FloatBits(from.pos) || speed_bits != FloatBits(from.speed)) return;
+
+  const PPCContext saved = ctx;
+  REX_STORE_U32(pip + 4, FloatBits(pos));
+  ctx.r3.u64 = pip;
+  ctx.f1.f64 = 0.0;
+  __imp__sub_822AC9E0(ctx, base);
+  REX_STORE_U32(pip + 4, pos_bits);
+  REX_STORE_U32(pip + 8, speed_bits);
+  ctx = saved;
+  s.smooth_draws.fetch_add(1, std::memory_order_relaxed);
+}
+
 // `f2 meter`: one status line.
 inline std::string StatusLine() {
   Shared& s = State();
   const int64_t now = NowUs();
   const int o = s.fix_override.load();
+  const int so = s.smooth_override.load();
   std::string line = std::string("fix ") + (FixOn() ? "on" : "off") +
-                     (o < 0 ? " (config)" : " (console)") + ", diag " + (Diag().On() ? "on" : "off") +
+                     (o < 0 ? " (config)" : " (console)") + ", smooth " + (SmoothOn() ? "on" : "off") +
+                     (so < 0 ? " (config)" : " (console)") + " (" + std::to_string(s.smooth_draws.load()) +
+                     " redraws, " + std::to_string(s.smooth_wrong_thread.load()) + " wrong-thread frames)" +
+                     ", diag " + (Diag().On() ? "on" : "off") +
                      ", steps " + std::to_string(s.step_count.load()) + ", judged " +
                      std::to_string(s.judge_count.load()) + " (" + std::to_string(s.judge_used.load()) +
                      " at press time)";

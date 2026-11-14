@@ -220,6 +220,15 @@ disable_motion_blur = false
 # Default: true
 meter_judge_at_press = true
 
+# Smooth Meter Dot (src/gui/job_meter_host.h, per-frame hook): the job and
+# held-expression meter's dot is redrawn every frame where it is at that
+# moment, instead of moving only on the game's GUI update (15 a second, 30
+# with high_tick_rate) and standing still in between. Only the picture
+# changes: same speeds, zones and results. `f2 meter smooth on|off`
+# switches it while the game runs. false = original.
+# Default: true
+meter_smooth_dot = true
+
 # Realtime Texture Morphing (mid-asm hook fable2_hook_realtime_texture_morphing):
 # the hero's and dog's morphed skin textures are rendered straight into their
 # final texture on the GPU (the game's own RealTimeTextureMorphing mode)
@@ -516,6 +525,9 @@ bool Load(const std::filesystem::path& path) {
     values.meter_judge_at_press =
         Read<bool>(patches_table, "patches", "meter_judge_at_press", "boolean",
                    values.meter_judge_at_press);
+    values.meter_smooth_dot =
+        Read<bool>(patches_table, "patches", "meter_smooth_dot", "boolean",
+                   values.meter_smooth_dot);
     values.realtime_texture_morphing =
         Read<bool>(patches_table, "patches", "realtime_texture_morphing", "boolean",
                    values.realtime_texture_morphing);

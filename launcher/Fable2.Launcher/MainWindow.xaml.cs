@@ -1015,6 +1015,9 @@ public partial class MainWindow : Window
         AddPatchRow("Judge Meter At Press", "meter_judge_at_press",
             "Jobs and held expressions judge a press where the dot was when you pressed. Same difficulty.",
             _advanced.MeterJudgeAtPress);
+        AddPatchRow("Smooth Meter Dot", "meter_smooth_dot",
+            "Jobs and held expressions: the meter's dot moves every frame instead of in steps.",
+            _advanced.MeterSmoothDot);
         AddPatchRow("Realtime Texture Morphing", "realtime_texture_morphing",
             "Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).",
             _advanced.RealtimeTextureMorphing);
@@ -1037,6 +1040,7 @@ public partial class MainWindow : Window
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
                 case "meter_judge_at_press": _advanced.MeterJudgeAtPress = value; break;
+                case "meter_smooth_dot": _advanced.MeterSmoothDot = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
             }

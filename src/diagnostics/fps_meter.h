@@ -24,6 +24,7 @@
 
 #include "fable2_func_trace.h"
 #include "fable2_f5_lua.h"  // F5 external-Lua run (polled per frame)
+#include "job_meter_host.h"  // job / expression meter smooth dot (per frame)
 
 namespace fable2::functrace_window {
 
@@ -147,5 +148,8 @@ extern "C" void MainRenderLoop_82B9CD68(PPCContext& ctx, uint8_t* base) {
   fable2::console::poll(ctx, base);
   // Main-menu mod item: keep the relabeled row's string cache fresh.
   fable2::modmenu::on_frame(base);
+  // Job / expression meter: redraw the dot between the game's GUI updates
+  // (src/gui/job_meter_host.h; [patches] meter_smooth_dot).
+  fable2::jobmeter::OnFrame(ctx, base);
   __imp__MainRenderLoop_82B9CD68(ctx, base);
 }

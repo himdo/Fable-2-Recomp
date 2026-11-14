@@ -36,6 +36,7 @@ public class Fable2ConfigValues
     public bool HigherHfTickRate { get; set; } = false;    // unstable
     public bool DisableMotionBlur { get; set; } = false;
     public bool MeterJudgeAtPress { get; set; } = true;
+    public bool MeterSmoothDot { get; set; } = true;
     public bool RealtimeTextureMorphing { get; set; } = true;
     public bool HeroDogTextureReadback { get; set; } = false;
 
@@ -143,6 +144,7 @@ public static class Fable2ConfigFile
                     else if (key == "higher_hf_tick_rate") values.HigherHfTickRate = ParseBool(rawValue, values.HigherHfTickRate);
                     else if (key == "disable_motion_blur") values.DisableMotionBlur = ParseBool(rawValue, values.DisableMotionBlur);
                     else if (key == "meter_judge_at_press") values.MeterJudgeAtPress = ParseBool(rawValue, values.MeterJudgeAtPress);
+                    else if (key == "meter_smooth_dot") values.MeterSmoothDot = ParseBool(rawValue, values.MeterSmoothDot);
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
                     break;
@@ -199,6 +201,7 @@ public static class Fable2ConfigFile
             ("patches", "higher_hf_tick_rate", values.HigherHfTickRate ? "true" : "false"),
             ("patches", "disable_motion_blur", values.DisableMotionBlur ? "true" : "false"),
             ("patches", "meter_judge_at_press", values.MeterJudgeAtPress ? "true" : "false"),
+            ("patches", "meter_smooth_dot", values.MeterSmoothDot ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),

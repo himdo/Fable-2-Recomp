@@ -139,6 +139,9 @@ class StepRing {
     return found && at_us - out.t_us <= max_gap_us;
   }
 
+  // The meter (EM address) the history belongs to, or 0.
+  uint32_t Owner() const { return owner_.load(std::memory_order_relaxed); }
+
   // The newest step, whatever its owner (status and diagnostics).
   bool Latest(Step& out) const {
     if (count_.load(std::memory_order_relaxed) == 0) return false;
@@ -228,6 +231,24 @@ class InputEdges {
   std::atomic<int64_t> a_press_{0}, a_release_{0}, any_press_{0}, any_release_{0};
   std::atomic<int64_t> used_press_{0}, used_release_{0};
 };
+
+// Smooth dot: redraw between steps only while the last step is this recent.
+// Longer means the meter stopped (judged, paused, closed). Steps come every
+// 33 ms (high_tick_rate) or 67 ms.
+inline constexpr int64_t kSmoothMaxStepAgeUs = 100'000;
+// Nothing to redraw this soon after a step: the step just drew the dot.
+inline constexpr int64_t kSmoothMinStepAgeUs = 1'000;
+
+// Where the smooth dot draws at `now_us`, or false when it shouldn't draw
+// (no recent step, the dot stopped, or a step just drew it).
+inline bool SmoothPosition(const StepRing& steps, int64_t now_us, Step& from, float& pos) {
+  if (!steps.Latest(from)) return false;
+  const int64_t age = now_us - from.t_us;
+  if (age < kSmoothMinStepAgeUs || age > kSmoothMaxStepAgeUs) return false;
+  if (from.speed == 0.0f || !std::isfinite(from.speed)) return false;
+  pos = static_cast<float>(PingPong(from.pos, from.speed, double(age) / 1000.0));
+  return true;
+}
 
 // Why a judgement used, or didn't use, the press time.
 enum class Reason : uint8_t {

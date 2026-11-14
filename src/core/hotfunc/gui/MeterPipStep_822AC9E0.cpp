@@ -9,6 +9,9 @@
 // moved the dot (src/gui/job_meter.h, StepRing), so the hit test can work out
 // where the dot was at the moment of a press.
 //
+// The smooth dot's redraws (job_meter_host.h, OnFrame) call the original
+// directly (__imp__), so they don't come through here.
+//
 // Hot path rules: one clock read, relaxed atomics and four guest loads; no
 // locks or I/O unless `f2 meter diag` is on. Registers are untouched before
 // the original runs.
@@ -41,8 +44,9 @@ extern "C" void sub_822AC9E0(PPCContext& __restrict ctx, uint8_t* base) {
   const bool had_prev = s.steps.Latest(prev);
   s.steps.Record(pip - 12, now, before, after, speed);
   s.step_count.fetch_add(1, std::memory_order_relaxed);
+  // Always: the smooth dot (job_meter_host.h, OnFrame) only redraws on this thread.
+  s.step_tid.store(jm::ThreadId(), std::memory_order_relaxed);
   if (jm::Diag().On()) {
-    s.step_tid.store(jm::ThreadId(), std::memory_order_relaxed);
     jm::Rec r;
     r.kind = 'S';
     r.tid = jm::ThreadId();

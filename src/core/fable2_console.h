@@ -683,9 +683,10 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     out("photo", std::string("photo mode ") + (pm::want_active().load() ? "requested on" : "requested off"));
     return true;
   }
-  // meter [status|fix on|off|config|diag on|off]: the job / expression meter's
-  // judge-at-press fix (src/gui/job_meter.h). `fix` overrides
-  // [patches] meter_judge_at_press until `fix config`; `diag` writes
+  // meter [status|fix on|off|config|smooth on|off|config|diag on|off]: the job /
+  // expression meter (src/gui/job_meter.h). `fix` overrides
+  // [patches] meter_judge_at_press and `smooth` [patches] meter_smooth_dot
+  // until `... config`; `diag` writes
   // fable2_meter.log (steps, input changes, judgements, rates and threads).
   if (name == "meter") {
     namespace jm = fable2::jobmeter;
@@ -700,11 +701,16 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       else if (on || off) jm::State().fix_override.store(on ? 1 : 0);
       else return out("meter", "usage: meter fix on|off|config", true), true;
       jm::Diag().Note(std::string("fix ") + (jm::FixOn() ? "on" : "off"));
+    } else if (sub == "smooth") {
+      if (arg == "config") jm::State().smooth_override.store(-1);
+      else if (on || off) jm::State().smooth_override.store(on ? 1 : 0);
+      else return out("meter", "usage: meter smooth on|off|config", true), true;
+      jm::Diag().Note(std::string("smooth ") + (jm::SmoothOn() ? "on" : "off"));
     } else if (sub == "diag") {
       if (!on && !off) return out("meter", "usage: meter diag on|off", true), true;
       jm::Diag().SetOn(on);
     } else if (sub != "status") {
-      return out("meter", "usage: meter [status|fix on|off|config|diag on|off]", true), true;
+      return out("meter", "usage: meter [status|fix on|off|config|smooth on|off|config|diag on|off]", true), true;
     }
     out("meter", jm::StatusLine());
     return true;

@@ -183,6 +183,10 @@ struct Values {
   // meter update left it (hotfunc wrappers in src/core/hotfunc/gui/,
   // src/gui/job_meter.h). Difficulty unchanged. false = original.
   bool meter_judge_at_press = true;
+  // [patches] meter_smooth_dot: redraw the meter's dot every frame where it
+  // is at that moment (src/gui/job_meter_host.h, OnFrame), instead of only
+  // on the GUI update. Picture only. false = original.
+  bool meter_smooth_dot = true;
   // [patches] realtime_texture_morphing: build the hero/dog morphed skin
   // textures on the GPU (the game's own RealTimeTextureMorphing mode) instead
   // of CPU-compressing a resolved scratch texture, so they are not black on a
