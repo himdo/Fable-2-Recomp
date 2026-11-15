@@ -644,12 +644,17 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
   r.t2 = have_step ? now - st.t_us : -1;
   // The render object: the blend it drew the last frame with (read before
   // this frame's updates), and whether previous == current after them (the
-  // matrices, the first 272 bytes), i.e. whether the blend can show anything
-  // other than current.
+  // header word and float, and the matrices at +16..272), i.e. whether the
+  // blend can show anything other than current.
   r.same = 2;
   r.f4 = last_blend;
   if (const uint32_t ro = RenderObject(base, live_handle)) {
-    r.same = std::memcmp(REX_RAW_ADDR(ro + kObjPrevXform), REX_RAW_ADDR(ro + kObjCurXform), 272) == 0 ? 1 : 0;
+    // CopyStructure2_82815108 copies +0..8 and +16..528 of a transform, not
+    // +8..16, so those bytes are skipped (run 10's "always different" was this).
+    const bool head = std::memcmp(REX_RAW_ADDR(ro + kObjPrevXform), REX_RAW_ADDR(ro + kObjCurXform), 8) == 0;
+    const bool mats =
+        std::memcmp(REX_RAW_ADDR(ro + kObjPrevXform + 16), REX_RAW_ADDR(ro + kObjCurXform + 16), 256) == 0;
+    r.same = head && mats ? 1 : 0;
   }
   Diag().Add(r);
 }
