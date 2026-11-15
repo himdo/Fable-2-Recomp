@@ -349,7 +349,7 @@ inline void OnPadRead(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32_t
 // --- Smooth dot (see job_meter.h) ------------------------------------------------------------
 
 // Once per main-loop frame (MainRenderLoop_82B9CD68 hook in
-// src/diagnostics/fps_meter.h): counts frames for the T line, and F7 (only
+// src/diagnostics/fps_meter.h): counts frames for the T line, and F8 (only
 // while the game window has focus) switches the smooth dot on and off without
 // the console, noted in fable2_meter.log for A/B comparisons.
 inline void CountFrame() {
@@ -364,11 +364,11 @@ inline void CountFrame() {
     ::GetWindowThreadProcessId(fg, &pid);
     focused = pid == ::GetCurrentProcessId();
   }
-  const bool down = focused && (::GetAsyncKeyState(VK_F7) & 0x8000) != 0;
+  const bool down = focused && (::GetAsyncKeyState(VK_F8) & 0x8000) != 0;
   if (down && !f7_was_down) {
     const bool on = !SmoothOn();
     s.smooth_override.store(on ? 1 : 0, std::memory_order_relaxed);
-    Diag().Note(std::string("smooth ") + (on ? "on" : "off") + " (F7)");
+    Diag().Note(std::string("smooth ") + (on ? "on" : "off") + " (F8)");
   }
   f7_was_down = down;
 #endif

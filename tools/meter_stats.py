@@ -2,7 +2,7 @@
 """Summarise fable2_meter.log into numbers for the job meter's dot.
 
 The log comes from src/gui/job_meter_host.h. Turn it on with `f2 meter diag on`,
-or with FABLE2_METER_DIAG=1 at launch. F7 in game switches the smooth dot on and
+or with FABLE2_METER_DIAG=1 at launch. F8 in game switches the smooth dot on and
 off, and every frame record carries its state (sm=), so one log can hold both
 for an A/B comparison.
 

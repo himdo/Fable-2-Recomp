@@ -52,9 +52,9 @@ def describe_parse_line():
         assert (r.kind, r.t, r.fields["mode"], r.fields["shown"]) == ("F", 42, "s", "3.500")
 
     def test_should_keep_words_without_a_value_as_text():
-        r = meter_stats.parse_line("N t=7 smooth on (F7)")
+        r = meter_stats.parse_line("N t=7 smooth on (F8)")
 
-        assert r.text == "smooth on (F7)"
+        assert r.text == "smooth on (F8)"
 
     def test_should_skip_blank_comment_and_timeless_lines():
         assert [meter_stats.parse_line(x) for x in ("", "# x", "F sm=1", "F t=abc")] == [None] * 4
