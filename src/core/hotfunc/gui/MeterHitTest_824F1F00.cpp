@@ -19,14 +19,15 @@
 // left in EM+16 on purpose: the meter stops after a judgement, so the dot
 // stays where the press landed.
 //
-// The smooth dot ([patches] meter_smooth_dot) may show the dot up to one
-// update ahead of the stored position. So the wrapper stops it first
-// (StopSmooth) and, after the original, has the game draw the dot once at
-// the stored (judged) position (RedrawStored), so it stops where it was judged.
+// The wrapper also stops the smooth dot ([patches] meter_smooth_dot) first
+// (StopSmooth): the meter stops once judged, and the dot keeps the frame
+// nearest the press. (It used to have the game redraw the dot at the judged
+// position from here. Calling the dot step outside the game's own stepping
+// can create or remove its render object, and the game crashed on the first
+// hit on 2026-11-15.)
 //
 // Registers are untouched before the original runs; the only change is the
-// one guest store to EM+16. The redraw restores every register, including the
-// result in r3.
+// one guest store to EM+16.
 #include "fable_2_pch.h"
 
 #include "job_meter_host.h"
@@ -43,7 +44,7 @@ extern "C" void sub_824F1F00(PPCContext& __restrict ctx, uint8_t* base) {
   const int64_t now = jm::NowUs();
   jm::Shared& s = jm::State();
 
-  const bool was_smooth = jm::StopSmooth(em);
+  jm::StopSmooth(em);
   const jm::Judgement j = jm::Decide(jm::FixOn(), s.steps, s.edges, em, stored, edge, now);
   if (j.reason == jm::Reason::kUsed) {
     REX_STORE_U32(em + 16, jm::FloatBits(j.pos));
@@ -58,7 +59,6 @@ extern "C" void sub_824F1F00(PPCContext& __restrict ctx, uint8_t* base) {
   __imp__sub_824F1F00(ctx, base);
 
   const bool hit = ctx.r3.u32 != 0;
-  if (was_smooth) jm::RedrawStored(ctx, base, em);
   s.judge_count.fetch_add(1, std::memory_order_relaxed);
   if (j.reason == jm::Reason::kUsed) s.judge_used.fetch_add(1, std::memory_order_relaxed);
   {

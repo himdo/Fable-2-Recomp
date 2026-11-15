@@ -325,6 +325,7 @@ class SampleTable {
   bool Live() const { return count_.load(std::memory_order_relaxed) != 0; }
   uint32_t Owner() const { return owner_.load(std::memory_order_relaxed); }
   uint32_t Channel() const { return channel_.load(std::memory_order_relaxed); }
+  uint32_t Handle() const { return handle_.load(std::memory_order_relaxed); }
 
   enum class ReadResult { kOk, kEmpty, kAge, kTorn };
 

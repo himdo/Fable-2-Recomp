@@ -35,9 +35,11 @@ extern "C" void sub_822AC9E0(PPCContext& __restrict ctx, uint8_t* base) {
   const uint32_t pip = ctx.r3.u32;  // r3 and f1 are not preserved by the original
   const double dt_ms = ctx.f1.f64;
   const float before = LoadF(base, pip + 4);
+  const uint32_t handle_before = REX_LOAD_U32(pip + 20);
 
   __imp__sub_822AC9E0(ctx, base);
 
+  jm::WatchHandle(pip, handle_before, REX_LOAD_U32(pip + 20));
   const float after = LoadF(base, pip + 4);
   if (jm::FloatBits(after) == jm::FloatBits(before)) return;  // the dot didn't move
   const float speed = LoadF(base, pip + 8);
@@ -47,7 +49,6 @@ extern "C" void sub_822AC9E0(PPCContext& __restrict ctx, uint8_t* base) {
   const bool had_prev = s.steps.Latest(prev);
   s.steps.Record(pip - 12, now, before, after, speed);
   s.step_count.fetch_add(1, std::memory_order_relaxed);
-  // Always: the judged-position redraw (RedrawStored) only runs on this thread.
   s.step_tid.store(jm::ThreadId(), std::memory_order_relaxed);
   jm::CaptureSamples(ctx, base, pip, after, speed, now, dt_ms);
   if (jm::Diag().On()) {

@@ -72,6 +72,7 @@ struct Shared {
   std::atomic<uint64_t> smooth_applies{0};    // samples applied
   std::atomic<uint64_t> smooth_skip_age{0};   // drains with the update overdue / not yet
   std::atomic<uint64_t> smooth_skip_torn{0};  // drains that met a table being written
+  std::atomic<uint64_t> smooth_skip_gone{0};  // drains after the meter stopped / the dot was removed
   std::atomic<uint32_t> frame_tid{0};
   std::atomic<uint32_t> drain_tid{0};
   // The last judgement, for `f2 meter`.
@@ -111,7 +112,7 @@ inline uint32_t ThreadId() {
 // --- fable2_meter.log ------------------------------------------------------------------------
 
 struct Rec {
-  char kind = 0;      // 'S' step, 'P' pad change, 'J' judge
+  char kind = 0;      // 'S' step, 'P' pad change, 'J' judge, 'H' dot handle change
   uint8_t reason = 0;  // J: Reason
   uint8_t hit = 0;     // J: the hit test's result
   uint8_t edge = 0;    // J: 0 press, 1 release
@@ -182,6 +183,10 @@ class MeterLog {
       case 'S':
         std::fprintf(f, "S t=%lld tid=%u host_dt_us=%lld game_dt_ms=%.3f pos=%.3f->%.3f speed=%.5f\n",
                      (long long)r.t, r.tid, (long long)r.t2, r.f0, r.f1, r.f2, r.f3);
+        break;
+      case 'H':
+        std::fprintf(f, "H t=%lld tid=%u em=%08X dot_handle=%08X->%08X\n", (long long)r.t, r.tid, r.u,
+                     r.m0, r.m1);
         break;
       case 'P':
         std::fprintf(f, "P t=%lld tid=%u user=%u mask=%05X->%05X\n", (long long)r.t, r.tid, r.u, r.m0,
@@ -256,7 +261,8 @@ class MeterLog {
                        "T t=%lld steps_per_s=%.1f step_gap_us=%lld..%lld render_slot_per_s=%.1f "
                        "step_tid=%u render_tid=%u judge_tid=%u pad_tid=%u frames_per_s=%.1f frame_tid=%u "
                        "drains_per_s=%.1f drain_tid=%u captures_per_s=%.1f smooth_applies_per_s=%.1f "
-                       "capture_failed=%llu smooth_skip_age=%llu smooth_skip_torn=%llu\n",
+                       "capture_failed=%llu smooth_skip_age=%llu smooth_skip_torn=%llu "
+                       "smooth_skip_gone=%llu\n",
                        (long long)now, double(steps - steps_prev) / secs,
                        gap_min == INT64_MAX ? 0LL : (long long)gap_min, (long long)gap_max,
                        double(renders - render_prev) / secs, s.step_tid.load(), s.render_tid.load(),
@@ -265,7 +271,8 @@ class MeterLog {
                        double(captures - captures_prev) / secs, double(applies - applies_prev) / secs,
                        (unsigned long long)s.capture_failed.load(),
                        (unsigned long long)s.smooth_skip_age.load(),
-                       (unsigned long long)s.smooth_skip_torn.load());
+                       (unsigned long long)s.smooth_skip_torn.load(),
+                       (unsigned long long)s.smooth_skip_gone.load());
         }
         steps_prev = steps;
         render_prev = renders;
@@ -365,12 +372,14 @@ inline bool DrawDotAt(PPCContext& ctx, uint8_t* base, uint32_t pip, float pos, C
   t_capture = capture;
   ctx.r3.u64 = pip;
   ctx.f1.f64 = 0.0;
+  const uint32_t handle = REX_LOAD_U32(pip + 20);
   __imp__sub_822AC9E0(ctx, base);
   t_capture = nullptr;
+  const bool same_handle = REX_LOAD_U32(pip + 20) == handle;
   REX_STORE_U32(pip + 4, pos_bits);
   REX_STORE_U32(pip + 8, speed_bits);
   ctx = saved;
-  return capture == nullptr || capture->got;
+  return same_handle && (capture == nullptr || capture->got);
 }
 
 // On the GUI thread, right after a real step of the dot at pip (EM+12) left it
@@ -417,11 +426,26 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
   s.drains.fetch_add(1, std::memory_order_relaxed);
   if (Diag().On()) s.drain_tid.store(ThreadId(), std::memory_order_relaxed);
   if (!SmoothOn()) return;
+  // The GUI thread invalidates on a judgement or a new/removed render object,
+  // but this frame may have read the table just before. So check the guest
+  // state too: the same handle at pip+20, and the meter still active (pip
+  // bytes 0 or 1, which the step checks before it draws).
+  const uint32_t pip = s.samples.Owner() + 12;
+  const bool active = REX_LOAD_U8(pip + 0) != 0 || REX_LOAD_U8(pip + 1) != 0;
+  if (!active || REX_LOAD_U32(pip + 20) != s.samples.Handle()) {
+    s.smooth_skip_gone.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
   uint8_t xform[kXformBytes];
   uint32_t handle = 0;
   int sample = 0;
   switch (s.samples.Read(NowUs(), xform, handle, sample)) {
-    case SampleTable::ReadResult::kOk: break;
+    case SampleTable::ReadResult::kOk:
+      if (handle != REX_LOAD_U32(pip + 20)) {  // the table changed since the check above
+        s.smooth_skip_gone.fetch_add(1, std::memory_order_relaxed);
+        return;
+      }
+      break;
     case SampleTable::ReadResult::kAge: s.smooth_skip_age.fetch_add(1, std::memory_order_relaxed); return;
     case SampleTable::ReadResult::kTorn: s.smooth_skip_torn.fetch_add(1, std::memory_order_relaxed); return;
     default: return;
@@ -443,25 +467,31 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
 }
 
 // At the start of a hit test of meter `em`: stops the smooth dot (the meter
-// stops once judged). Returns whether it was running, i.e. whether the dot on
-// screen may be ahead of the stored position.
-inline bool StopSmooth(uint32_t em) {
+// stops once judged). The dot keeps the last sample shown, the frame nearest
+// the press.
+inline void StopSmooth(uint32_t em) {
   Shared& s = State();
-  if (!s.samples.Live() || s.samples.Owner() != em) return false;
-  s.samples.Invalidate();
-  return true;
+  if (s.samples.Live() && s.samples.Owner() == em) s.samples.Invalidate();
 }
 
-// After that hit test, on the GUI thread: has the game draw the dot once more
-// at the position it stores (where it judged, with meter_judge_at_press), so
-// the dot stops exactly there. Posted after StopSmooth, so no later frame
-// applies an older sample over it.
-inline void RedrawStored(PPCContext& ctx, uint8_t* base, uint32_t em) {
-  // The draw posts to the GUI thread's render channel: only from that thread.
-  if (ThreadId() != State().step_tid.load(std::memory_order_relaxed)) return;
-  const uint32_t pip = em + 12;
-  if (REX_LOAD_U32(pip + 20) == 0xFFFFFFFFu) return;
-  DrawDotAt(ctx, base, pip, BitsFloat(REX_LOAD_U32(pip + 4)), nullptr);
+// After every call of the dot step (GUI thread): when the dot's render object
+// was created or removed (handle at pip+20 changed), the samples are for a
+// render object that may no longer exist, so they stop. Logged as an 'H'
+// record with diag on.
+inline void WatchHandle(uint32_t pip, uint32_t handle_before, uint32_t handle_after) {
+  if (handle_before == handle_after) return;
+  Shared& s = State();
+  if (s.samples.Live()) s.samples.Invalidate();
+  if (Diag().On()) {
+    Rec r;
+    r.kind = 'H';
+    r.tid = ThreadId();
+    r.t = NowUs();
+    r.u = pip - 12;
+    r.m0 = handle_before;
+    r.m1 = handle_after;
+    Diag().Add(r);
+  }
 }
 
 // `f2 meter`: one status line.
