@@ -13,10 +13,11 @@ SPEED = 0.09  # units per ms
 FRAME_US = 16_667
 
 
-def frame(t, shown, ideal, sm=1, mode="s", skip="-", speed=SPEED, new_steps=0, handle="000002D2"):
+def frame(t, shown, ideal, sm=1, mode="s", skip="-", speed=SPEED, new_steps=0, handle="000002D2", same=1):
     """An F line as src/gui/job_meter_host.h writes it."""
     return (f"F t={t} tid=1 sm={sm} mode={mode} skip={skip} i=0 new_steps={new_steps} shown={shown:.3f} "
-            f"ideal={ideal:.3f} step_age_us=0 step_pos=0.000 speed={speed:.5f} handle={handle}")
+            f"ideal={ideal:.3f} step_age_us=0 step_pos=0.000 speed={speed:.5f} handle={handle} "
+            f"blend=1.000 prev_eq_cur={same}")
 
 
 def even_frames(n, start=20.0, sm=1, t0=1_000_000):
@@ -93,6 +94,20 @@ def describe_motion():
         seg = analyse(stepped_frames(30))["segments"][0]
 
         assert seg["lead_mean"] < 0
+
+
+def describe_render_object():
+    def test_should_count_frames_whose_object_holds_two_transforms():
+        lines = [frame(1_000_000 + k * FRAME_US, 20.0 + k, 20.0 + k, same=k % 2) for k in range(10)]
+
+        seg = analyse(lines)["segments"][0]
+
+        assert (seg["prev_ne_cur"], seg["prev_known"]) == (5, 10)
+
+    def test_should_not_count_frames_without_the_field():
+        lines = [line.replace(" blend=1.000 prev_eq_cur=1", "") for line in even_frames(5)]
+
+        assert analyse(lines)["segments"][0]["prev_known"] == 0
 
 
 def describe_segments():

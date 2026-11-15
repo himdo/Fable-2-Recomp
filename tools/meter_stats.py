@@ -21,6 +21,10 @@ the same smooth-dot state:
   back-steps        frames where the dot moved backwards (not at an end)
   lead              shown - ideal, in the direction of travel: positive =
                     drawn ahead of where the dot really is, negative = behind
+  prev != cur       frames where the dot's render object still held two
+                    different transforms after this frame's updates. It draws
+                    blended between them, so these frames can show an older
+                    position (the "two dots" of run 9)
 
 Each job press (J lines from the job judge) gets a strip of the frames from
 100 ms before to 100 ms after it, until the game removes the dot (H lines). A
@@ -94,6 +98,7 @@ class Frame:
     speed: float
     new_steps: int
     handle: str
+    prev_eq_cur: int = -1  # 1 same, 0 different, -1 unknown (older logs, no object)
 
 
 def frames_of(records):
@@ -103,7 +108,8 @@ def frames_of(records):
             continue
         out.append(Frame(r.t, int(num(r, "sm")), r.fields.get("mode", "?"), r.fields.get("skip", "-"),
                          num(r, "shown"), num(r, "ideal", -1.0), num(r, "speed"),
-                         int(num(r, "new_steps")), r.fields.get("handle", "")))
+                         int(num(r, "new_steps")), r.fields.get("handle", ""),
+                         int(num(r, "prev_eq_cur", -1))))
     return out
 
 
@@ -173,6 +179,8 @@ def motion(frames):
         "back_steps": back,
         "lead_mean": lm,
         "lead_sd": lsd,
+        "prev_ne_cur": sum(1 for f in frames if f.prev_eq_cur == 0),
+        "prev_known": sum(1 for f in frames if f.prev_eq_cur >= 0),
     }
 
 
@@ -246,6 +254,8 @@ def format_result(d, strips_to_show=5):
                      f"over {s['moving_frames']} moving frames")
         lines.append(f"  holds {s['holds']}, back-steps {s['back_steps']}")
         lines.append(f"  lead         mean {fmt(s['lead_mean'])} sd {fmt(s['lead_sd'])} (units, + = ahead)")
+        if s["prev_known"]:
+            lines.append(f"  prev != cur  {s['prev_ne_cur']} of {s['prev_known']} frames (render object could blend to an older position)")
     hits = d["hits"]
     if hits:
         lines.append("")

@@ -132,7 +132,8 @@ struct Rec {
   float f0 = 0, f1 = 0, f2 = 0, f3 = 0;  // S: game dt (ms), before, after, speed
                                          // J: stored, judged, step pos, step speed
                                          // F: shown, ideal, step pos, step speed
-  float f4 = 0;        // J: last shown (the latest F frame's position)
+  float f4 = 0;        // J: last shown (the latest F frame's position); F: render object's blend
+  uint8_t same = 0;    // F: 1 = the render object's previous and current transforms match, 2 = no object
   uint8_t flag = 0;    // J: samples were live; F: smooth dot on
 };
 
@@ -219,9 +220,10 @@ class MeterLog {
         // t mid-write, g meter stopped / dot changed).
         std::fprintf(f,
                      "F t=%lld tid=%u sm=%u mode=%c skip=%c i=%d new_steps=%u shown=%.3f ideal=%.3f "
-                     "step_age_us=%lld step_pos=%.3f speed=%.5f handle=%08X\n",
+                     "step_age_us=%lld step_pos=%.3f speed=%.5f handle=%08X blend=%.3f prev_eq_cur=%d\n",
                      (long long)r.t, r.tid, r.flag, r.edge ? char(r.edge) : '?', r.reason ? char(r.reason) : '-',
-                     r.u == 0xFFFFFFFFu ? -1 : int(r.u), r.m0, r.f0, r.f1, (long long)r.t2, r.f2, r.f3, r.m1);
+                     r.u == 0xFFFFFFFFu ? -1 : int(r.u), r.m0, r.f0, r.f1, (long long)r.t2, r.f2, r.f3, r.m1, r.f4,
+                     r.same == 2 ? -1 : int(r.same));
         break;
       default:
         break;
@@ -453,6 +455,30 @@ inline void CaptureSamples(PPCContext& ctx, uint8_t* base, uint32_t pip, float a
 // sub_82261A80 with r5 = 1; captures confirm it).
 inline constexpr uint32_t kDotChannel = 1;
 
+// The dot's render object (class with vtable 0x820050A0, 1472 bytes, built by
+// sub_82A608F8 through the transform's factory slot 0x82A3B5D0). Verified in
+// the generated code on 2026-11-15:
+//   +72 / +80   double: time of the previous / current transform update
+//   +88         float: blend factor the renderer last used
+//   +96 / +624  the previous / current transform (528 bytes each)
+// Its transform update (vtable slot 5, sub_82A60DE8, reached through
+// sub_821F7BD8 from both the channel drain and the direct path) moves current
+// to previous when the update is newer, then writes current. Each frame,
+// sub_821DD2C0 draws it blended between previous and current by
+// (render time - t_prev) / (t_cur - t_prev), clamped to 0..1.
+inline constexpr uint32_t kRenderObjTable = 0x8349F4A8;  // vector: +4 begin, +8 end
+inline constexpr uint32_t kObjPrevXform = 96;
+inline constexpr uint32_t kObjCurXform = 624;
+inline constexpr uint32_t kObjBlend = 88;
+
+// The render object for `handle`, or 0.
+inline uint32_t RenderObject(uint8_t* base, uint32_t handle) {
+  const uint32_t begin = REX_LOAD_U32(kRenderObjTable + 4);
+  const uint32_t end = REX_LOAD_U32(kRenderObjTable + 8);
+  if (begin == 0 || end <= begin || handle >= (end - begin) / 4) return 0;
+  return REX_LOAD_U32(begin + handle * 4);
+}
+
 // On the render thread, after its frame applied render channel `index`
 // (sub_822E0508 with r5 = 0, from the render frame sub_821C38C8). When that
 // is the dot's channel, applies the sample for now through the game's direct
@@ -531,11 +557,20 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
       static_assert(128 + kXformBytes + 16 <= kFrame);
       REX_STORE_U32(sp, ctx.r1.u32);
       std::memcpy(REX_RAW_ADDR(obj), xform, kXformBytes);
-      ctx.r1.u64 = sp;
-      ctx.r3.u64 = handle;
-      ctx.r4.u64 = obj;
-      ctx.r5.u64 = 0;
-      __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
+      // Twice: the render object draws blended between its previous and
+      // current transform (see RenderObject above). On a frame that also
+      // drained the game's own update, one apply leaves previous = the game's
+      // position, and the frame's render time (taken before the drain) gives a
+      // blend of 0, so the game's older position was drawn on those frames and
+      // the sample on the others: two dots, 30 times a second (run 9,
+      // 2026-11-15). The second apply makes previous = current = the sample.
+      for (int pass = 0; pass < 2; ++pass) {
+        ctx.r1.u64 = sp;
+        ctx.r3.u64 = handle;
+        ctx.r4.u64 = obj;
+        ctx.r5.u64 = 0;
+        __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
+      }
       ctx = saved;
       s.smooth_applies.fetch_add(1, std::memory_order_relaxed);
     }
@@ -575,6 +610,14 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
   r.f2 = have_step ? st.pos : -1.0f;
   r.f3 = have_step ? st.speed : 0.0f;
   r.t2 = have_step ? now - st.t_us : -1;
+  // The render object after this frame's updates: the blend it last drew with
+  // (from the previous frame) and whether previous == current (the matrices,
+  // the first 272 bytes), i.e. whether the blend can show anything else.
+  r.same = 2;
+  if (const uint32_t ro = RenderObject(base, live_handle)) {
+    r.f4 = BitsFloat(REX_LOAD_U32(ro + kObjBlend));
+    r.same = std::memcmp(REX_RAW_ADDR(ro + kObjPrevXform), REX_RAW_ADDR(ro + kObjCurXform), 272) == 0 ? 1 : 0;
+  }
   Diag().Add(r);
 }
 
