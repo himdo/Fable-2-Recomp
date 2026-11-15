@@ -37,6 +37,11 @@ extern "C" void __imp__sub_822AC9E0(PPCContext& ctx, uint8_t* base);  // the dot
 // The render-object update (original): the dot's transform onto its render
 // channel (r5 > 0) or, with r5 <= 0, applied at once under the scene lock.
 extern "C" void __imp__ProcessAndProcessAndProcess640_82261A80(PPCContext& ctx, uint8_t* base);
+// The direct path's pieces: the scene lock, the render object's transform
+// update with an explicit time (f1), and the unlock.
+extern "C" void __imp__ProcessAndProcessAndProcess313_82A492B0(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__ProcessAndProcessAndProcess641_821F7BD8(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__ProcessAndProcessAndProcess314_82A493A8(PPCContext& ctx, uint8_t* base);
 
 namespace fable2::jobmeter {
 
@@ -220,7 +225,7 @@ class MeterLog {
         // t mid-write, g meter stopped / dot changed).
         std::fprintf(f,
                      "F t=%lld tid=%u sm=%u mode=%c skip=%c i=%d new_steps=%u shown=%.3f ideal=%.3f "
-                     "step_age_us=%lld step_pos=%.3f speed=%.5f handle=%08X blend=%.3f prev_eq_cur=%d\n",
+                     "step_age_us=%lld step_pos=%.3f speed=%.5f handle=%08X last_blend=%.3f prev_eq_cur=%d\n",
                      (long long)r.t, r.tid, r.flag, r.edge ? char(r.edge) : '?', r.reason ? char(r.reason) : '-',
                      r.u == 0xFFFFFFFFu ? -1 : int(r.u), r.m0, r.f0, r.f1, (long long)r.t2, r.f2, r.f3, r.m1, r.f4,
                      r.same == 2 ? -1 : int(r.same));
@@ -470,6 +475,7 @@ inline constexpr uint32_t kRenderObjTable = 0x8349F4A8;  // vector: +4 begin, +8
 inline constexpr uint32_t kObjPrevXform = 96;
 inline constexpr uint32_t kObjCurXform = 624;
 inline constexpr uint32_t kObjBlend = 88;
+inline constexpr uint32_t kObjTimeCur = 80;
 
 // The render object for `handle`, or 0.
 inline uint32_t RenderObject(uint8_t* base, uint32_t handle) {
@@ -507,6 +513,12 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
     if (diag) s.drain_tid.store(ThreadId(), std::memory_order_relaxed);
   }
   const bool smooth = SmoothOn();
+  // The blend the renderer drew this dot with on the last frame (+88, before
+  // this frame's updates reset it), for the 'F' record.
+  float last_blend = -2.0f;
+  if (diag && live_handle != 0xFFFFFFFFu) {
+    if (const uint32_t ro = RenderObject(base, live_handle)) last_blend = BitsFloat(REX_LOAD_U32(ro + kObjBlend));
+  }
   char skip = '-';
   bool applied = false;
   int sample = -1;
@@ -562,14 +574,34 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
       // drained the game's own update, one apply leaves previous = the game's
       // position, and the frame's render time (taken before the drain) gives a
       // blend of 0, so the game's older position was drawn on those frames and
-      // the sample on the others: two dots, 30 times a second (run 9,
-      // 2026-11-15). The second apply makes previous = current = the sample.
-      for (int pass = 0; pass < 2; ++pass) {
-        ctx.r1.u64 = sp;
-        ctx.r3.u64 = handle;
-        ctx.r4.u64 = obj;
-        ctx.r5.u64 = 0;
-        __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
+      // the sample on the others: two dots, 30 times a second (run 9).
+      //
+      // The second apply must carry a later time than the first, or the
+      // object doesn't move current to previous: the game's clock only ticks
+      // once a frame, so two "now" applies in one frame share a time, and
+      // previous stayed the last frame's sample (run 10: prev != cur on every
+      // frame; the dot settled one frame's travel forward when a press stopped
+      // the samples). So the second one goes through the same lock and update
+      // with the current time plus 1 microsecond: previous = current = the
+      // sample.
+      ctx.r1.u64 = sp;
+      ctx.r3.u64 = handle;
+      ctx.r4.u64 = obj;
+      ctx.r5.u64 = 0;
+      __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
+      if (const uint32_t ro = RenderObject(base, handle)) {
+        uint64_t t_bits = REX_LOAD_U64(ro + kObjTimeCur);
+        double t_cur = 0.0;
+        std::memcpy(&t_cur, &t_bits, 8);
+        if (std::isfinite(t_cur)) {
+          ctx.r1.u64 = sp;
+          __imp__ProcessAndProcessAndProcess313_82A492B0(ctx, base);  // lock
+          ctx.r3.u64 = handle;
+          ctx.r4.u64 = obj;
+          ctx.f1.f64 = t_cur + 1e-6;
+          __imp__ProcessAndProcessAndProcess641_821F7BD8(ctx, base);
+          __imp__ProcessAndProcessAndProcess314_82A493A8(ctx, base);  // unlock
+        }
       }
       ctx = saved;
       s.smooth_applies.fetch_add(1, std::memory_order_relaxed);
@@ -610,12 +642,13 @@ inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
   r.f2 = have_step ? st.pos : -1.0f;
   r.f3 = have_step ? st.speed : 0.0f;
   r.t2 = have_step ? now - st.t_us : -1;
-  // The render object after this frame's updates: the blend it last drew with
-  // (from the previous frame) and whether previous == current (the matrices,
-  // the first 272 bytes), i.e. whether the blend can show anything else.
+  // The render object: the blend it drew the last frame with (read before
+  // this frame's updates), and whether previous == current after them (the
+  // matrices, the first 272 bytes), i.e. whether the blend can show anything
+  // other than current.
   r.same = 2;
+  r.f4 = last_blend;
   if (const uint32_t ro = RenderObject(base, live_handle)) {
-    r.f4 = BitsFloat(REX_LOAD_U32(ro + kObjBlend));
     r.same = std::memcmp(REX_RAW_ADDR(ro + kObjPrevXform), REX_RAW_ADDR(ro + kObjCurXform), 272) == 0 ? 1 : 0;
   }
   Diag().Add(r);

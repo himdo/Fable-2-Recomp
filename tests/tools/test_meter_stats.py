@@ -17,7 +17,7 @@ def frame(t, shown, ideal, sm=1, mode="s", skip="-", speed=SPEED, new_steps=0, h
     """An F line as src/gui/job_meter_host.h writes it."""
     return (f"F t={t} tid=1 sm={sm} mode={mode} skip={skip} i=0 new_steps={new_steps} shown={shown:.3f} "
             f"ideal={ideal:.3f} step_age_us=0 step_pos=0.000 speed={speed:.5f} handle={handle} "
-            f"blend=1.000 prev_eq_cur={same}")
+            f"last_blend=1.000 prev_eq_cur={same}")
 
 
 def even_frames(n, start=20.0, sm=1, t0=1_000_000):
@@ -104,8 +104,16 @@ def describe_render_object():
 
         assert (seg["prev_ne_cur"], seg["prev_known"]) == (5, 10)
 
+    def test_should_count_frames_drawn_as_a_mix():
+        lines = [frame(1_000_000 + k * FRAME_US, 20.0 + k, 20.0 + k).replace("last_blend=1.000", f"last_blend={b}")
+                 for k, b in enumerate(["1.000", "0.400", "0.000", "-1.000"])]
+
+        seg = analyse(lines)["segments"][0]
+
+        assert (seg["mixed"], seg["blend_known"]) == (1, 3)
+
     def test_should_not_count_frames_without_the_field():
-        lines = [line.replace(" blend=1.000 prev_eq_cur=1", "") for line in even_frames(5)]
+        lines = [line.replace(" last_blend=1.000 prev_eq_cur=1", "") for line in even_frames(5)]
 
         assert analyse(lines)["segments"][0]["prev_known"] == 0
 

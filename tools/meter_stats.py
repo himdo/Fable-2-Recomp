@@ -25,6 +25,9 @@ the same smooth-dot state:
                     different transforms after this frame's updates. It draws
                     blended between them, so these frames can show an older
                     position (the "two dots" of run 9)
+  mixed frames      frames the renderer drew as a mix of previous and current
+                    (last_blend strictly between 0 and 1, read on the next
+                    frame), i.e. not exactly one position
 
 Each job press (J lines from the job judge) gets a strip of the frames from
 100 ms before to 100 ms after it, until the game removes the dot (H lines). A
@@ -99,6 +102,7 @@ class Frame:
     new_steps: int
     handle: str
     prev_eq_cur: int = -1  # 1 same, 0 different, -1 unknown (older logs, no object)
+    last_blend: float = -2.0  # the blend drawn on the previous frame; -2 unknown
 
 
 def frames_of(records):
@@ -109,7 +113,7 @@ def frames_of(records):
         out.append(Frame(r.t, int(num(r, "sm")), r.fields.get("mode", "?"), r.fields.get("skip", "-"),
                          num(r, "shown"), num(r, "ideal", -1.0), num(r, "speed"),
                          int(num(r, "new_steps")), r.fields.get("handle", ""),
-                         int(num(r, "prev_eq_cur", -1))))
+                         int(num(r, "prev_eq_cur", -1)), num(r, "last_blend", -2.0)))
     return out
 
 
@@ -181,6 +185,8 @@ def motion(frames):
         "lead_sd": lsd,
         "prev_ne_cur": sum(1 for f in frames if f.prev_eq_cur == 0),
         "prev_known": sum(1 for f in frames if f.prev_eq_cur >= 0),
+        "mixed": sum(1 for f in frames if 0.001 < f.last_blend < 0.999),
+        "blend_known": sum(1 for f in frames if 0.0 <= f.last_blend <= 1.0),
     }
 
 
@@ -256,6 +262,8 @@ def format_result(d, strips_to_show=5):
         lines.append(f"  lead         mean {fmt(s['lead_mean'])} sd {fmt(s['lead_sd'])} (units, + = ahead)")
         if s["prev_known"]:
             lines.append(f"  prev != cur  {s['prev_ne_cur']} of {s['prev_known']} frames (render object could blend to an older position)")
+        if s["blend_known"]:
+            lines.append(f"  mixed frames {s['mixed']} of {s['blend_known']} (drawn between two positions)")
     hits = d["hits"]
     if hits:
         lines.append("")
