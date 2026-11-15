@@ -248,14 +248,16 @@ static void TestSampleTable() {
   table.Begin();
   for (size_t i = 0; i < jm::kSmoothSamples; ++i) {
     std::memset(blob, int(0x10 + i), sizeof(blob));
-    table.Put(i, blob);
+    table.Put(i, blob, 40.0f + float(i));
   }
   CHECK(table.Read(1000, out, handle, index) == jm::SampleTable::ReadResult::kTorn);  // mid-write
   table.Commit(0x1000, 0x2A, 1, 100000, 32000);
   CHECK(table.Live() && table.Owner() == 0x1000 && table.Channel() == 1);
 
-  CHECK(table.Read(116000, out, handle, index) == jm::SampleTable::ReadResult::kOk);
+  float shown = 0.0f;
+  CHECK(table.Read(116000, out, handle, index, &shown) == jm::SampleTable::ReadResult::kOk);
   CHECK(index == 4 && handle == 0x2A && out[0] == 0x14 && out[jm::kXformBytes - 1] == 0x14);
+  CHECK(shown == 44.0f);  // the position stored with sample 4
   CHECK(table.Read(100000, out, handle, index) == jm::SampleTable::ReadResult::kOk && out[5] == 0x10);
   CHECK(table.Read(99000, out, handle, index) == jm::SampleTable::ReadResult::kAge);
   CHECK(table.Read(200000, out, handle, index) == jm::SampleTable::ReadResult::kAge);

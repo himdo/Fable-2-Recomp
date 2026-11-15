@@ -237,8 +237,8 @@ meter_judge_at_press = true
 # held-expression meter's dot is redrawn every frame where it is at that
 # moment, instead of moving only on the game's GUI update (15 a second, 30
 # with high_tick_rate) and standing still in between. Only the picture
-# changes: same speeds, zones and results. `f2 meter smooth on|off`
-# switches it while the game runs. false = original.
+# changes: same speeds, zones and results. `f2 meter smooth on|off`, or F7
+# in game, switches it while the game runs. false = original.
 # Default: true
 meter_smooth_dot = true
 

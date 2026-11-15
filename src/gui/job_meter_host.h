@@ -75,6 +75,10 @@ struct Shared {
   std::atomic<uint64_t> smooth_skip_gone{0};  // drains after the meter stopped / the dot was removed
   std::atomic<uint32_t> frame_tid{0};
   std::atomic<uint32_t> drain_tid{0};
+  // The meter whose dot last stepped (EM), so `F` records work with the
+  // smooth dot off too; and the position the last render frame showed.
+  std::atomic<uint32_t> dot_em{0};
+  std::atomic<uint32_t> last_shown_bits{0};
   // The last judgement, for `f2 meter`.
   std::mutex last_mutex;
   Judgement last{};
@@ -112,7 +116,7 @@ inline uint32_t ThreadId() {
 // --- fable2_meter.log ------------------------------------------------------------------------
 
 struct Rec {
-  char kind = 0;      // 'S' step, 'P' pad change, 'J' judge, 'H' dot handle change
+  char kind = 0;      // 'S' step, 'P' pad change, 'J' judge, 'H' dot handle change, 'F' frame
   uint8_t reason = 0;  // J: Reason
   uint8_t hit = 0;     // J: the hit test's result
   uint8_t edge = 0;    // J: 0 press, 1 release
@@ -127,6 +131,9 @@ struct Rec {
   int64_t t5 = 0;      // J: latest release edge (taken or not)
   float f0 = 0, f1 = 0, f2 = 0, f3 = 0;  // S: game dt (ms), before, after, speed
                                          // J: stored, judged, step pos, step speed
+                                         // F: shown, ideal, step pos, step speed
+  float f4 = 0;        // J: last shown (the latest F frame's position)
+  uint8_t flag = 0;    // J: samples were live; F: smooth dot on
 };
 
 class MeterLog {
@@ -197,14 +204,25 @@ class MeterLog {
         std::fprintf(f,
                      "J t=%lld tid=%u caller=%08X(%s) edge=%s reason=%s hit=%u stored=%.3f judged=%.3f "
                      "press_age_us=%lld step_age_at_press_us=%lld step_pos=%.3f step_speed=%.5f "
-                     "last_press_age_us=%lld last_release_age_us=%lld\n",
+                     "last_press_age_us=%lld last_release_age_us=%lld last_shown=%.3f samples_live=%u\n",
                      (long long)r.t, r.tid, r.u,
                      r.u == kJobJudgeReturn ? "job" : (r.u == kExpressionJudgeReturn ? "expression" : "?"),
                      r.edge ? "release" : "press", ReasonName(Reason(r.reason)), r.hit, r.f0, r.f1,
                      age(r.t2), r.t2 && r.t3 ? (long long)(r.t2 - r.t3) : -1LL, r.f2, r.f3, age(r.t4),
-                     age(r.t5));
+                     age(r.t5), r.f4, r.flag);
         break;
       }
+      case 'F':
+        // mode: s = a smooth-dot sample applied, g = the game's own update just
+        // drained, h = nothing new (the dot holds). skip: why no sample was
+        // applied (- none skipped, o smoothing off, n no samples, a overdue,
+        // t mid-write, g meter stopped / dot changed).
+        std::fprintf(f,
+                     "F t=%lld tid=%u sm=%u mode=%c skip=%c i=%d new_steps=%u shown=%.3f ideal=%.3f "
+                     "step_age_us=%lld step_pos=%.3f speed=%.5f handle=%08X\n",
+                     (long long)r.t, r.tid, r.flag, r.edge ? char(r.edge) : '?', r.reason ? char(r.reason) : '-',
+                     r.u == 0xFFFFFFFFu ? -1 : int(r.u), r.m0, r.f0, r.f1, (long long)r.t2, r.f2, r.f3, r.m1);
+        break;
       default:
         break;
     }
@@ -329,11 +347,29 @@ inline void OnPadRead(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32_t
 // --- Smooth dot (see job_meter.h) ------------------------------------------------------------
 
 // Once per main-loop frame (MainRenderLoop_82B9CD68 hook in
-// src/diagnostics/fps_meter.h): counts frames for the T line, nothing else.
+// src/diagnostics/fps_meter.h): counts frames for the T line, and F7 (only
+// while the game window has focus) switches the smooth dot on and off without
+// the console, noted in fable2_meter.log for A/B comparisons.
 inline void CountFrame() {
   Shared& s = State();
   s.frame_count.fetch_add(1, std::memory_order_relaxed);
   if (Diag().On()) s.frame_tid.store(ThreadId(), std::memory_order_relaxed);
+#ifdef _WIN32
+  static bool f7_was_down = false;
+  bool focused = false;
+  if (HWND fg = ::GetForegroundWindow()) {
+    DWORD pid = 0;
+    ::GetWindowThreadProcessId(fg, &pid);
+    focused = pid == ::GetCurrentProcessId();
+  }
+  const bool down = focused && (::GetAsyncKeyState(VK_F7) & 0x8000) != 0;
+  if (down && !f7_was_down) {
+    const bool on = !SmoothOn();
+    s.smooth_override.store(on ? 1 : 0, std::memory_order_relaxed);
+    Diag().Note(std::string("smooth ") + (on ? "on" : "off") + " (F7)");
+  }
+  f7_was_down = down;
+#endif
 }
 
 // Set while CaptureSamples has the game redraw the dot: the render-object
@@ -407,11 +443,15 @@ inline void CaptureSamples(PPCContext& ctx, uint8_t* base, uint32_t pip, float a
     }
     handle = capture->handle;
     channel = capture->channel;
-    s.samples.Put(i, capture->bytes);
+    s.samples.Put(i, capture->bytes, pos);
   }
   s.samples.Commit(pip - 12, handle, uint32_t(channel), now_us, gap);
   s.captures.fetch_add(1, std::memory_order_relaxed);
 }
+
+// The render channel the dot's updates are posted on (the step calls
+// sub_82261A80 with r5 = 1; captures confirm it).
+inline constexpr uint32_t kDotChannel = 1;
 
 // On the render thread, after its frame applied render channel `index`
 // (sub_822E0508 with r5 = 0, from the render frame sub_821C38C8). When that
@@ -420,50 +460,122 @@ inline void CaptureSamples(PPCContext& ctx, uint8_t* base, uint32_t pip, float a
 // transform update), so it replaces the update just applied and is what this
 // frame draws. The transform is copied onto this thread's guest stack, below
 // the caller's frame; every register is restored.
+//
+// With `f2 meter diag` on it also writes one 'F' record per frame while the
+// dot exists, smoothing on or off: where the dot is drawn this frame (the
+// sample applied, the game's update just drained, or unchanged) next to where
+// it really is now (PingPong from the last step). tools/meter_stats.py reads
+// them.
 inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
   Shared& s = State();
-  if (!s.samples.Live() || index != s.samples.Channel()) return;
-  s.drains.fetch_add(1, std::memory_order_relaxed);
-  if (Diag().On()) s.drain_tid.store(ThreadId(), std::memory_order_relaxed);
-  if (!SmoothOn()) return;
-  // The GUI thread invalidates on a judgement or a new/removed render object,
-  // but this frame may have read the table just before. So check the guest
-  // state too: the same handle at pip+20, and the meter still active (pip
-  // bytes 0 or 1, which the step checks before it draws).
-  const uint32_t pip = s.samples.Owner() + 12;
-  const bool active = REX_LOAD_U8(pip + 0) != 0 || REX_LOAD_U8(pip + 1) != 0;
-  if (!active || REX_LOAD_U32(pip + 20) != s.samples.Handle()) {
-    s.smooth_skip_gone.fetch_add(1, std::memory_order_relaxed);
-    return;
+  const bool live = s.samples.Live();
+  const bool diag = Diag().On();
+  if (index != (live ? s.samples.Channel() : kDotChannel)) return;
+  if (!live && !diag) return;
+  const uint32_t em = live ? s.samples.Owner() : s.dot_em.load(std::memory_order_relaxed);
+  if (em == 0) return;
+  const uint32_t pip = em + 12;
+  const uint32_t live_handle = REX_LOAD_U32(pip + 20);
+  if (live) {
+    s.drains.fetch_add(1, std::memory_order_relaxed);
+    if (diag) s.drain_tid.store(ThreadId(), std::memory_order_relaxed);
   }
-  uint8_t xform[kXformBytes];
-  uint32_t handle = 0;
-  int sample = 0;
-  switch (s.samples.Read(NowUs(), xform, handle, sample)) {
-    case SampleTable::ReadResult::kOk:
-      if (handle != REX_LOAD_U32(pip + 20)) {  // the table changed since the check above
-        s.smooth_skip_gone.fetch_add(1, std::memory_order_relaxed);
-        return;
+  const bool smooth = SmoothOn();
+  char skip = '-';
+  bool applied = false;
+  int sample = -1;
+  float sample_pos = 0.0f;
+  if (!smooth) {
+    skip = 'o';
+  } else if (!live) {
+    skip = 'n';
+  } else {
+    // The GUI thread invalidates on a judgement or a new/removed render
+    // object, but this frame may have read the table just before. So check
+    // the guest state too: the same handle at pip+20, and the meter still
+    // active (pip bytes 0 or 1, which the step checks before it draws).
+    const bool active = REX_LOAD_U8(pip + 0) != 0 || REX_LOAD_U8(pip + 1) != 0;
+    uint8_t xform[kXformBytes];
+    uint32_t handle = 0;
+    if (!active || live_handle != s.samples.Handle()) {
+      skip = 'g';
+      s.smooth_skip_gone.fetch_add(1, std::memory_order_relaxed);
+    } else {
+      switch (s.samples.Read(NowUs(), xform, handle, sample, &sample_pos)) {
+        case SampleTable::ReadResult::kOk:
+          if (handle != REX_LOAD_U32(pip + 20)) {  // the table changed since the check above
+            skip = 'g';
+            s.smooth_skip_gone.fetch_add(1, std::memory_order_relaxed);
+          } else {
+            applied = true;
+          }
+          break;
+        case SampleTable::ReadResult::kAge:
+          skip = 'a';
+          s.smooth_skip_age.fetch_add(1, std::memory_order_relaxed);
+          break;
+        case SampleTable::ReadResult::kTorn:
+          skip = 't';
+          s.smooth_skip_torn.fetch_add(1, std::memory_order_relaxed);
+          break;
+        default:
+          skip = 'n';
+          break;
       }
-      break;
-    case SampleTable::ReadResult::kAge: s.smooth_skip_age.fetch_add(1, std::memory_order_relaxed); return;
-    case SampleTable::ReadResult::kTorn: s.smooth_skip_torn.fetch_add(1, std::memory_order_relaxed); return;
-    default: return;
+    }
+    if (applied) {
+      const PPCContext saved = ctx;
+      constexpr uint32_t kFrame = 1024;  // our frame: back chain, then the transform at +128
+      const uint32_t sp = (ctx.r1.u32 - kFrame) & ~0xFu;
+      const uint32_t obj = sp + 128;
+      static_assert(128 + kXformBytes + 16 <= kFrame);
+      REX_STORE_U32(sp, ctx.r1.u32);
+      std::memcpy(REX_RAW_ADDR(obj), xform, kXformBytes);
+      ctx.r1.u64 = sp;
+      ctx.r3.u64 = handle;
+      ctx.r4.u64 = obj;
+      ctx.r5.u64 = 0;
+      __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
+      ctx = saved;
+      s.smooth_applies.fetch_add(1, std::memory_order_relaxed);
+    }
   }
-  const PPCContext saved = ctx;
-  constexpr uint32_t kFrame = 1024;  // our frame: back chain, then the transform at +128
-  const uint32_t sp = (ctx.r1.u32 - kFrame) & ~0xFu;
-  const uint32_t obj = sp + 128;
-  static_assert(128 + kXformBytes + 16 <= kFrame);
-  REX_STORE_U32(sp, ctx.r1.u32);
-  std::memcpy(REX_RAW_ADDR(obj), xform, kXformBytes);
-  ctx.r1.u64 = sp;
-  ctx.r3.u64 = handle;
-  ctx.r4.u64 = obj;
-  ctx.r5.u64 = 0;
-  __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
-  ctx = saved;
-  s.smooth_applies.fetch_add(1, std::memory_order_relaxed);
+  if (!diag || live_handle == 0xFFFFFFFFu) return;
+
+  // 'F': what this frame shows. Render thread only, so plain statics are fine.
+  static uint64_t steps_seen = 0;
+  const uint64_t steps_now = s.step_count.load(std::memory_order_relaxed);
+  const uint32_t new_steps = static_cast<uint32_t>(steps_now - steps_seen);
+  steps_seen = steps_now;
+  const int64_t now = NowUs();
+  Step st;
+  const bool have_step = s.steps.Latest(st) && s.steps.Owner() == em;
+  float shown = BitsFloat(s.last_shown_bits.load(std::memory_order_relaxed));
+  char mode = 'h';
+  if (applied) {
+    shown = sample_pos;
+    mode = 's';
+  } else if (new_steps > 0 && have_step) {
+    shown = st.pos;  // the game's own update, posted at that step, drained now
+    mode = 'g';
+  }
+  s.last_shown_bits.store(FloatBits(shown), std::memory_order_relaxed);
+  Rec r;
+  r.kind = 'F';
+  r.tid = ThreadId();
+  r.t = now;
+  r.flag = smooth ? 1 : 0;
+  r.edge = static_cast<uint8_t>(mode);
+  r.reason = static_cast<uint8_t>(skip);
+  r.u = sample < 0 ? 0xFFFFFFFFu : uint32_t(sample);
+  r.m0 = new_steps;
+  r.m1 = live_handle;
+  r.f0 = shown;
+  r.f1 = have_step ? static_cast<float>(PingPong(st.pos, st.speed, double(now - st.t_us) / 1000.0)) : -1.0f;
+  r.f2 = have_step ? st.pos : -1.0f;
+  r.f3 = have_step ? st.speed : 0.0f;
+  r.t2 = have_step ? now - st.t_us : -1;
+  Diag().Add(r);
 }
 
 // At the start of a hit test of meter `em`: stops the smooth dot (the meter

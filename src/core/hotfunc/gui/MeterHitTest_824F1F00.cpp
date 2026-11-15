@@ -44,6 +44,7 @@ extern "C" void sub_824F1F00(PPCContext& __restrict ctx, uint8_t* base) {
   const int64_t now = jm::NowUs();
   jm::Shared& s = jm::State();
 
+  const bool samples_live = jm::State().samples.Live();
   jm::StopSmooth(em);
   const jm::Judgement j = jm::Decide(jm::FixOn(), s.steps, s.edges, em, stored, edge, now);
   if (j.reason == jm::Reason::kUsed) {
@@ -87,6 +88,8 @@ extern "C" void sub_824F1F00(PPCContext& __restrict ctx, uint8_t* base) {
     r.f1 = j.pos;
     r.f2 = j.step.pos;
     r.f3 = j.step.speed;
+    r.f4 = jm::BitsFloat(s.last_shown_bits.load(std::memory_order_relaxed));
+    r.flag = samples_live ? 1 : 0;
     jm::Diag().Add(r);
   }
 }

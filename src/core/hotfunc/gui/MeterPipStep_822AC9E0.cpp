@@ -50,6 +50,7 @@ extern "C" void sub_822AC9E0(PPCContext& __restrict ctx, uint8_t* base) {
   s.steps.Record(pip - 12, now, before, after, speed);
   s.step_count.fetch_add(1, std::memory_order_relaxed);
   s.step_tid.store(jm::ThreadId(), std::memory_order_relaxed);
+  s.dot_em.store(pip - 12, std::memory_order_relaxed);  // for the 'F' frame records
   jm::CaptureSamples(ctx, base, pip, after, speed, now, dt_ms);
   if (jm::Diag().On()) {
     jm::Rec r;

@@ -298,8 +298,10 @@ class SampleTable {
     std::atomic_thread_fence(std::memory_order_release);
     count_.store(0, std::memory_order_relaxed);
   }
-  void Put(size_t i, const uint8_t* bytes) {
+  // Sample i: the transform bytes and the dot position they show.
+  void Put(size_t i, const uint8_t* bytes, float pos) {
     if (i >= kSmoothSamples) return;
+    pos_[i].store(FloatBits(pos), std::memory_order_relaxed);
     for (size_t w = 0; w < kWords; ++w) {
       uint64_t v = 0;
       std::memcpy(&v, bytes + w * 8, 8);
@@ -329,8 +331,9 @@ class SampleTable {
 
   enum class ReadResult { kOk, kEmpty, kAge, kTorn };
 
-  // Reader: the sample for `now_us` into out (kXformBytes), with its handle.
-  ReadResult Read(int64_t now_us, uint8_t* out, uint32_t& handle, int& index) const {
+  // Reader: the sample for `now_us` into out (kXformBytes), with its handle
+  // and (if pos is given) the dot position it shows.
+  ReadResult Read(int64_t now_us, uint8_t* out, uint32_t& handle, int& index, float* pos = nullptr) const {
     const uint32_t s1 = seq_.load(std::memory_order_acquire);
     if (s1 & 1) return ReadResult::kTorn;
     if (count_.load(std::memory_order_relaxed) == 0) return ReadResult::kEmpty;
@@ -343,6 +346,7 @@ class SampleTable {
       const uint64_t v = data_[size_t(index)][w].load(std::memory_order_relaxed);
       std::memcpy(out + w * 8, &v, 8);
     }
+    if (pos) *pos = BitsFloat(pos_[size_t(index)].load(std::memory_order_relaxed));
     std::atomic_thread_fence(std::memory_order_acquire);
     if (seq_.load(std::memory_order_relaxed) != s1) return ReadResult::kTorn;
     return ReadResult::kOk;
@@ -359,6 +363,7 @@ class SampleTable {
   std::atomic<uint32_t> owner_{0}, handle_{0}, channel_{0};
   std::atomic<int64_t> t_{0}, gap_{0};
   std::array<std::array<std::atomic<uint64_t>, kWords>, kSmoothSamples> data_{};
+  std::array<std::atomic<uint32_t>, kSmoothSamples> pos_{};
 };
 
 // Why a judgement used, or didn't use, the press time.
