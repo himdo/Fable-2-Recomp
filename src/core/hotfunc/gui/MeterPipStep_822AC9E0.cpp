@@ -9,12 +9,15 @@
 // moved the dot (src/gui/job_meter.h, StepRing), so the hit test can work out
 // where the dot was at the moment of a press.
 //
-// The smooth dot's redraws (job_meter_host.h, OnFrame) call the original
-// directly (__imp__), so they don't come through here.
+// With [patches] meter_smooth_dot on, it then has the game draw the dot at
+// kSmoothIntervals + 1 positions across the next update and keeps the
+// transforms, without posting them (job_meter_host.h, CaptureSamples); the
+// render thread shows the one for each frame (OnDrain). Those draws call the
+// original directly (__imp__), so they don't come through here.
 //
-// Hot path rules: one clock read, relaxed atomics and four guest loads; no
+// Hot path rules: one clock read, relaxed atomics and a few guest loads; no
 // locks or I/O unless `f2 meter diag` is on. Registers are untouched before
-// the original runs.
+// the original runs, and restored after the smooth dot's draws.
 #include "fable_2_pch.h"
 
 #include "job_meter_host.h"
@@ -44,8 +47,9 @@ extern "C" void sub_822AC9E0(PPCContext& __restrict ctx, uint8_t* base) {
   const bool had_prev = s.steps.Latest(prev);
   s.steps.Record(pip - 12, now, before, after, speed);
   s.step_count.fetch_add(1, std::memory_order_relaxed);
-  // Always: the smooth dot (job_meter_host.h, OnFrame) only redraws on this thread.
+  // Always: the judged-position redraw (RedrawStored) only runs on this thread.
   s.step_tid.store(jm::ThreadId(), std::memory_order_relaxed);
+  jm::CaptureSamples(ctx, base, pip, after, speed, now, dt_ms);
   if (jm::Diag().On()) {
     jm::Rec r;
     r.kind = 'S';

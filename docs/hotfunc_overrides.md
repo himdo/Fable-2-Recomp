@@ -56,6 +56,8 @@ are hand-written readable C++ rewrites (see
 | `gui/MeterPipStep_822AC9E0.cpp` | **wrapper**, not a copy: records each step of the job / expression meter's dot (time, position, speed) for `[patches] meter_judge_at_press` (`src/gui/job_meter.h`), then calls `__imp__sub_822AC9E0`. Not in the generator's table. |
 | `gui/MeterHitTest_824F1F00.cpp` | **wrapper**, not a copy: with `meter_judge_at_press` on, replaces the stored dot position at EM+16 with the position at the press time, then calls `__imp__sub_824F1F00`, which judges it against the zone as usual. Not in the generator's table. |
 | `gui/GuiRenderSlot_82295F28.cpp` | **wrapper**, measurement only: counts calls and records the thread for `f2 meter diag`, then calls `__imp__sub_82295F28`. Not in the generator's table. |
+| `gui/RenderObjUpdate_82261A80.cpp` | **wrapper**, not a copy: while the smooth meter dot samples the dot's transform (`[patches] meter_smooth_dot`, GUI thread), keeps the transform instead of posting it; otherwise calls `__imp__ProcessAndProcessAndProcess640_82261A80` untouched. Not in the generator's table. |
+| `gui/RenderChannelDrain_822E0508.cpp` | **wrapper**, not a copy: calls `__imp__ProcessAndProcessAndProcess1408_822E0508`, then, after the render frame applies the meter dot's channel, applies the smooth dot's transform for that moment (`src/gui/job_meter_host.h`, `OnDrain`). Not in the generator's table. |
 
 Transforms:
 - **nv** — non-volatile `GV*/SV*` guest-RAM access (rules below).

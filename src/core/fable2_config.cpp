@@ -220,7 +220,7 @@ disable_motion_blur = false
 # Default: true
 meter_judge_at_press = true
 
-# Smooth Meter Dot (src/gui/job_meter_host.h, per-frame hook): the job and
+# Smooth Meter Dot (src/gui/job_meter_host.h, render-frame hook): the job and
 # held-expression meter's dot is redrawn every frame where it is at that
 # moment, instead of moving only on the game's GUI update (15 a second, 30
 # with high_tick_rate) and standing still in between. Only the picture

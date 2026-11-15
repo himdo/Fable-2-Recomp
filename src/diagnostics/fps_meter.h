@@ -148,8 +148,8 @@ extern "C" void MainRenderLoop_82B9CD68(PPCContext& ctx, uint8_t* base) {
   fable2::console::poll(ctx, base);
   // Main-menu mod item: keep the relabeled row's string cache fresh.
   fable2::modmenu::on_frame(base);
-  // Job / expression meter: redraw the dot between the game's GUI updates
-  // (src/gui/job_meter_host.h; [patches] meter_smooth_dot).
-  fable2::jobmeter::OnFrame(ctx, base);
+  // Job / expression meter: count frames for `f2 meter diag` (the smooth dot
+  // itself runs on the render thread, src/gui/job_meter_host.h OnDrain).
+  fable2::jobmeter::CountFrame();
   __imp__MainRenderLoop_82B9CD68(ctx, base);
 }

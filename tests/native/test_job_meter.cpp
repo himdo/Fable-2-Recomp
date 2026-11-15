@@ -7,6 +7,9 @@
 //   - PadMask and InputEdges: press and release edges, A preferred, held
 //     buttons, separate users, the age limit, one press judging one hit;
 //   - Decide: off, no input, no step, a stopped dot, and a used judgement;
+//   - the smooth dot's samples: the expected gap, sample times, picking the
+//     nearest sample (early, late, overdue), and SampleTable's seqlock
+//     (mid-write, commit, invalidate, an abandoned write);
 //   - a 15 Hz simulation of the game's own stepping: the judged position is
 //     where the dot was at the press, the stored one up to a step behind.
 #include "src/gui/job_meter.h"
@@ -208,23 +211,65 @@ static void TestDecide() {
   }
 }
 
-static void TestSmoothPosition() {
-  jm::StepRing ring;
-  jm::Step from;
-  float pos = 0.0f;
-  CHECK(!jm::SmoothPosition(ring, 1000, from, pos));  // no steps yet
-  ring.Record(0x1000, 100000, 40.0f, 43.0f, 0.09f);
-  CHECK(!jm::SmoothPosition(ring, 100500, from, pos));  // the step just drew it
-  CHECK(jm::SmoothPosition(ring, 116667, from, pos));   // half a 30 Hz step on
-  CHECK(from.t_us == 100000 && Near(pos, 43.0 + 0.09 * 16.667, 1e-3));
-  CHECK(!jm::SmoothPosition(ring, 250000, from, pos));  // stopped stepping
-  jm::StepRing stopped;
-  stopped.Record(0x1000, 100000, 40.0f, 40.5f, 0.0f);
-  CHECK(!jm::SmoothPosition(stopped, 120000, from, pos));  // speed 0
-  // Bounces like the game's dot near an end.
-  jm::StepRing top;
-  top.Record(0x1000, 100000, 96.0f, 99.0f, 0.12f);
-  CHECK(jm::SmoothPosition(top, 125000, from, pos) && Near(pos, 98.0, 1e-3));  // 99 + 3 = 102 -> 98
+static void TestSmoothSamples() {
+  // The expected gap is the game's dt, within limits.
+  CHECK(jm::SmoothGapUs(33.3) == 33300);
+  CHECK(jm::SmoothGapUs(1.0) == jm::kSmoothMinGapUs);
+  CHECK(jm::SmoothGapUs(500.0) == jm::kSmoothMaxGapUs);
+  CHECK(jm::SmoothGapUs(NAN) == jm::kSmoothMaxGapUs);
+  // Sample times span the gap; the last is the next update.
+  CHECK(Near(jm::SampleDtMs(0, 33333), 0.0));
+  CHECK(Near(jm::SampleDtMs(4, 33333), 16.6665));
+  CHECK(Near(jm::SampleDtMs(jm::kSmoothIntervals, 33333), 33.333));
+  // Picking the nearest sample.
+  const int64_t gap = 32000;  // 4 ms per interval
+  CHECK(jm::PickSample(-1, gap) == -1);  // before the step
+  CHECK(jm::PickSample(0, gap) == 0);
+  CHECK(jm::PickSample(1999, gap) == 0);
+  CHECK(jm::PickSample(2000, gap) == 1);
+  CHECK(jm::PickSample(16000, gap) == 4);
+  CHECK(jm::PickSample(31000, gap) == 8);
+  CHECK(jm::PickSample(40000, gap) == 8);   // update a little late: hold at the end
+  CHECK(jm::PickSample(gap + jm::kSmoothMaxLateUs + 1, gap) == -1);  // overdue: stop
+  CHECK(jm::PickSample(1000, 0) == -1);
+  // Near an end the samples bounce like the game's dot (99 + 0.12 * 25 = 102 -> 98).
+  CHECK(Near(jm::PingPong(99.0, 0.12, jm::SampleDtMs(jm::kSmoothIntervals, 25000)), 98.0, 1e-3));
+}
+
+static void TestSampleTable() {
+  static jm::SampleTable table;  // ~5 KB
+  uint8_t blob[jm::kXformBytes];
+  uint8_t out[jm::kXformBytes];
+  uint32_t handle = 0;
+  int index = 0;
+  CHECK(!table.Live());
+  CHECK(table.Read(1000, out, handle, index) == jm::SampleTable::ReadResult::kEmpty);
+
+  table.Begin();
+  for (size_t i = 0; i < jm::kSmoothSamples; ++i) {
+    std::memset(blob, int(0x10 + i), sizeof(blob));
+    table.Put(i, blob);
+  }
+  CHECK(table.Read(1000, out, handle, index) == jm::SampleTable::ReadResult::kTorn);  // mid-write
+  table.Commit(0x1000, 0x2A, 1, 100000, 32000);
+  CHECK(table.Live() && table.Owner() == 0x1000 && table.Channel() == 1);
+
+  CHECK(table.Read(116000, out, handle, index) == jm::SampleTable::ReadResult::kOk);
+  CHECK(index == 4 && handle == 0x2A && out[0] == 0x14 && out[jm::kXformBytes - 1] == 0x14);
+  CHECK(table.Read(100000, out, handle, index) == jm::SampleTable::ReadResult::kOk && out[5] == 0x10);
+  CHECK(table.Read(99000, out, handle, index) == jm::SampleTable::ReadResult::kAge);
+  CHECK(table.Read(200000, out, handle, index) == jm::SampleTable::ReadResult::kAge);
+
+  // A judgement or a stop invalidates; invalidating twice is harmless.
+  table.Invalidate();
+  CHECK(!table.Live());
+  CHECK(table.Read(116000, out, handle, index) == jm::SampleTable::ReadResult::kEmpty);
+  table.Invalidate();
+  CHECK(table.Read(116000, out, handle, index) == jm::SampleTable::ReadResult::kEmpty);
+  // An abandoned write (Begin, then Invalidate) leaves it readable as empty, not torn.
+  table.Begin();
+  table.Invalidate();
+  CHECK(table.Read(116000, out, handle, index) == jm::SampleTable::ReadResult::kEmpty);
 }
 
 // The game's own step (sub_822AC9E0): pos += speed * dt, clamp to the ends and
@@ -273,7 +318,8 @@ int main() {
   TestStepRing();
   TestInputEdges();
   TestDecide();
-  TestSmoothPosition();
+  TestSmoothSamples();
+  TestSampleTable();
   TestFifteenHzSimulation();
   if (failures) {
     std::printf("%d failure(s)\n", failures);

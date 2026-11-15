@@ -34,6 +34,9 @@
 #include "job_meter.h"
 
 extern "C" void __imp__sub_822AC9E0(PPCContext& ctx, uint8_t* base);  // the dot step (original)
+// The render-object update (original): the dot's transform onto its render
+// channel (r5 > 0) or, with r5 <= 0, applied at once under the scene lock.
+extern "C" void __imp__ProcessAndProcessAndProcess640_82261A80(PPCContext& ctx, uint8_t* base);
 
 namespace fable2::jobmeter {
 
@@ -59,12 +62,18 @@ struct Shared {
   std::atomic<uint32_t> render_tid{0};
   std::atomic<uint32_t> judge_tid{0};
   std::atomic<uint32_t> pad_tid{0};
-  // Smooth dot (OnFrame): main-loop frames, redraws, and frames skipped
-  // because the main loop wasn't on the dot step's thread.
-  std::atomic<uint64_t> frame_count{0};
-  std::atomic<uint64_t> smooth_draws{0};
-  std::atomic<uint64_t> smooth_wrong_thread{0};
+  // Smooth dot: the transforms of the last update (CaptureSamples) and what the
+  // render thread did with them (OnDrain).
+  SampleTable samples;
+  std::atomic<uint64_t> frame_count{0};       // main-loop frames (CountFrame)
+  std::atomic<uint64_t> captures{0};          // updates with a full sample table
+  std::atomic<uint64_t> capture_failed{0};    // the game didn't draw a sample
+  std::atomic<uint64_t> drains{0};            // render-frame drains of the dot's channel
+  std::atomic<uint64_t> smooth_applies{0};    // samples applied
+  std::atomic<uint64_t> smooth_skip_age{0};   // drains with the update overdue / not yet
+  std::atomic<uint64_t> smooth_skip_torn{0};  // drains that met a table being written
   std::atomic<uint32_t> frame_tid{0};
+  std::atomic<uint32_t> drain_tid{0};
   // The last judgement, for `f2 meter`.
   std::mutex last_mutex;
   Judgement last{};
@@ -201,7 +210,8 @@ class MeterLog {
     std::vector<Rec> batch;
     std::vector<std::string> notes;
     Shared& s = State();
-    uint64_t steps_prev = 0, render_prev = 0, frames_prev = 0, draws_prev = 0;
+    uint64_t steps_prev = 0, render_prev = 0, frames_prev = 0;
+    uint64_t captures_prev = 0, drains_prev = 0, applies_prev = 0;
     int64_t window_start = NowUs();
     int64_t gap_min = INT64_MAX, gap_max = 0;
     for (;;) {
@@ -237,24 +247,32 @@ class MeterLog {
         const uint64_t steps = s.step_count.load(std::memory_order_relaxed);
         const uint64_t renders = s.render_count.load(std::memory_order_relaxed);
         const uint64_t frames = s.frame_count.load(std::memory_order_relaxed);
-        const uint64_t draws = s.smooth_draws.load(std::memory_order_relaxed);
+        const uint64_t captures = s.captures.load(std::memory_order_relaxed);
+        const uint64_t drains = s.drains.load(std::memory_order_relaxed);
+        const uint64_t applies = s.smooth_applies.load(std::memory_order_relaxed);
         if (On()) {
           const double secs = double(now - window_start) / 1e6;
           std::fprintf(f,
                        "T t=%lld steps_per_s=%.1f step_gap_us=%lld..%lld render_slot_per_s=%.1f "
                        "step_tid=%u render_tid=%u judge_tid=%u pad_tid=%u frames_per_s=%.1f frame_tid=%u "
-                       "smooth_draws_per_s=%.1f smooth_wrong_thread=%llu\n",
+                       "drains_per_s=%.1f drain_tid=%u captures_per_s=%.1f smooth_applies_per_s=%.1f "
+                       "capture_failed=%llu smooth_skip_age=%llu smooth_skip_torn=%llu\n",
                        (long long)now, double(steps - steps_prev) / secs,
                        gap_min == INT64_MAX ? 0LL : (long long)gap_min, (long long)gap_max,
                        double(renders - render_prev) / secs, s.step_tid.load(), s.render_tid.load(),
                        s.judge_tid.load(), s.pad_tid.load(), double(frames - frames_prev) / secs,
-                       s.frame_tid.load(), double(draws - draws_prev) / secs,
-                       (unsigned long long)s.smooth_wrong_thread.load());
+                       s.frame_tid.load(), double(drains - drains_prev) / secs, s.drain_tid.load(),
+                       double(captures - captures_prev) / secs, double(applies - applies_prev) / secs,
+                       (unsigned long long)s.capture_failed.load(),
+                       (unsigned long long)s.smooth_skip_age.load(),
+                       (unsigned long long)s.smooth_skip_torn.load());
         }
         steps_prev = steps;
         render_prev = renders;
         frames_prev = frames;
-        draws_prev = draws;
+        captures_prev = captures;
+        drains_prev = drains;
+        applies_prev = applies;
         window_start = now;
         gap_min = INT64_MAX;
         gap_max = 0;
@@ -301,51 +319,149 @@ inline void OnPadRead(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32_t
   }
 }
 
-// The smooth dot, once per main-loop frame (the MainRenderLoop_82B9CD68 hook
-// in src/diagnostics/fps_meter.h, before the original runs). The game moves
-// and draws the dot only on its GUI update (15 a second, 30 with
-// high_tick_rate), while it may draw 60 frames a second, so on the frames in
-// between the dot stands still. Here it is redrawn where it is now:
-//   - only on the thread that runs the dot step, so this never runs alongside
-//     the game's own GUI update (frames on another thread are counted in
-//     smooth_wrong_thread and skipped);
-//   - only while the meter is stepping (a step in the last 100 ms) and the
-//     stored position and speed are still the last step's (not judged or
-//     reset since);
-//   - by calling the original step with dt = 0 at the in-between position:
-//     the move adds nothing, and the drawing code (transform, then the
-//     render-object update at EM+32) runs as on every update. The game's
-//     position and speed are then put back, so the game's own stepping, the
-//     hit test and every result are unaffected: only the picture changes.
-inline void OnFrame(PPCContext& ctx, uint8_t* base) {
+// --- Smooth dot (see job_meter.h) ------------------------------------------------------------
+
+// Once per main-loop frame (MainRenderLoop_82B9CD68 hook in
+// src/diagnostics/fps_meter.h): counts frames for the T line, nothing else.
+inline void CountFrame() {
   Shared& s = State();
   s.frame_count.fetch_add(1, std::memory_order_relaxed);
-  const uint32_t tid = ThreadId();
-  if (Diag().On()) s.frame_tid.store(tid, std::memory_order_relaxed);
-  if (!SmoothOn()) return;
-  Step from;
-  float pos = 0.0f;
-  if (!SmoothPosition(s.steps, NowUs(), from, pos)) return;
-  if (tid != s.step_tid.load(std::memory_order_relaxed)) {
-    s.smooth_wrong_thread.fetch_add(1, std::memory_order_relaxed);
-    return;
-  }
-  const uint32_t em = s.steps.Owner();
-  if (em == 0) return;
-  const uint32_t pip = em + 12;
+  if (Diag().On()) s.frame_tid.store(ThreadId(), std::memory_order_relaxed);
+}
+
+// Set while CaptureSamples has the game redraw the dot: the render-object
+// update wrapper (RenderObjUpdate_82261A80.cpp) then copies the transform
+// here instead of posting it.
+struct Capture {
+  uint8_t bytes[kXformBytes];
+  uint32_t handle = 0;
+  int32_t channel = 0;
+  bool got = false;
+};
+inline thread_local Capture* t_capture = nullptr;
+
+inline bool Capturing() { return t_capture != nullptr; }
+
+// From the render-object update wrapper while capturing: r3 = handle, r4 = the
+// transform object, r5 = channel.
+inline void CaptureXform(uint8_t* base, uint32_t handle, uint32_t xform, int32_t channel) {
+  Capture& c = *t_capture;
+  std::memcpy(c.bytes, REX_RAW_ADDR(xform), kXformBytes);
+  c.handle = handle;
+  c.channel = channel;
+  c.got = true;
+}
+
+// Has the game draw the dot at `pos` (the original step with dt = 0: the
+// move adds nothing, then the same drawing code as every update). With
+// `capture`, the transform is kept instead of posted. Restores the dot's
+// position and speed and every register.
+inline bool DrawDotAt(PPCContext& ctx, uint8_t* base, uint32_t pip, float pos, Capture* capture) {
+  const PPCContext saved = ctx;
   const uint32_t pos_bits = REX_LOAD_U32(pip + 4);
   const uint32_t speed_bits = REX_LOAD_U32(pip + 8);
-  if (pos_bits != FloatBits(from.pos) || speed_bits != FloatBits(from.speed)) return;
-
-  const PPCContext saved = ctx;
   REX_STORE_U32(pip + 4, FloatBits(pos));
+  if (capture) capture->got = false;
+  t_capture = capture;
   ctx.r3.u64 = pip;
   ctx.f1.f64 = 0.0;
   __imp__sub_822AC9E0(ctx, base);
+  t_capture = nullptr;
   REX_STORE_U32(pip + 4, pos_bits);
   REX_STORE_U32(pip + 8, speed_bits);
   ctx = saved;
-  s.smooth_draws.fetch_add(1, std::memory_order_relaxed);
+  return capture == nullptr || capture->got;
+}
+
+// On the GUI thread, right after a real step of the dot at pip (EM+12) left it
+// at `after` with `speed`: has the game build the dot's transform at each
+// sample position across the next update, and publishes them.
+inline void CaptureSamples(PPCContext& ctx, uint8_t* base, uint32_t pip, float after, float speed,
+                           int64_t now_us, double game_dt_ms) {
+  Shared& s = State();
+  if (!SmoothOn() || speed == 0.0f || !std::isfinite(speed) || REX_LOAD_U32(pip + 20) == 0xFFFFFFFFu) {
+    if (s.samples.Live()) s.samples.Invalidate();
+    return;
+  }
+  static thread_local Capture* capture = new Capture;  // GUI thread only; never freed
+  const int64_t gap = SmoothGapUs(game_dt_ms);
+  uint32_t handle = 0;
+  int32_t channel = 0;
+  s.samples.Begin();
+  for (size_t i = 0; i < kSmoothSamples; ++i) {
+    const float pos = static_cast<float>(PingPong(after, speed, SampleDtMs(i, gap)));
+    if (!DrawDotAt(ctx, base, pip, pos, capture) || capture->channel <= 0 ||
+        (i > 0 && capture->handle != handle)) {
+      s.samples.Invalidate();
+      s.capture_failed.fetch_add(1, std::memory_order_relaxed);
+      return;
+    }
+    handle = capture->handle;
+    channel = capture->channel;
+    s.samples.Put(i, capture->bytes);
+  }
+  s.samples.Commit(pip - 12, handle, uint32_t(channel), now_us, gap);
+  s.captures.fetch_add(1, std::memory_order_relaxed);
+}
+
+// On the render thread, after its frame applied render channel `index`
+// (sub_822E0508 with r5 = 0, from the render frame sub_821C38C8). When that
+// is the dot's channel, applies the sample for now through the game's direct
+// path (sub_82261A80 with r5 = 0: the scene lock, then the render object's own
+// transform update), so it replaces the update just applied and is what this
+// frame draws. The transform is copied onto this thread's guest stack, below
+// the caller's frame; every register is restored.
+inline void OnDrain(PPCContext& ctx, uint8_t* base, uint32_t index) {
+  Shared& s = State();
+  if (!s.samples.Live() || index != s.samples.Channel()) return;
+  s.drains.fetch_add(1, std::memory_order_relaxed);
+  if (Diag().On()) s.drain_tid.store(ThreadId(), std::memory_order_relaxed);
+  if (!SmoothOn()) return;
+  uint8_t xform[kXformBytes];
+  uint32_t handle = 0;
+  int sample = 0;
+  switch (s.samples.Read(NowUs(), xform, handle, sample)) {
+    case SampleTable::ReadResult::kOk: break;
+    case SampleTable::ReadResult::kAge: s.smooth_skip_age.fetch_add(1, std::memory_order_relaxed); return;
+    case SampleTable::ReadResult::kTorn: s.smooth_skip_torn.fetch_add(1, std::memory_order_relaxed); return;
+    default: return;
+  }
+  const PPCContext saved = ctx;
+  constexpr uint32_t kFrame = 1024;  // our frame: back chain, then the transform at +128
+  const uint32_t sp = (ctx.r1.u32 - kFrame) & ~0xFu;
+  const uint32_t obj = sp + 128;
+  static_assert(128 + kXformBytes + 16 <= kFrame);
+  REX_STORE_U32(sp, ctx.r1.u32);
+  std::memcpy(REX_RAW_ADDR(obj), xform, kXformBytes);
+  ctx.r1.u64 = sp;
+  ctx.r3.u64 = handle;
+  ctx.r4.u64 = obj;
+  ctx.r5.u64 = 0;
+  __imp__ProcessAndProcessAndProcess640_82261A80(ctx, base);
+  ctx = saved;
+  s.smooth_applies.fetch_add(1, std::memory_order_relaxed);
+}
+
+// At the start of a hit test of meter `em`: stops the smooth dot (the meter
+// stops once judged). Returns whether it was running, i.e. whether the dot on
+// screen may be ahead of the stored position.
+inline bool StopSmooth(uint32_t em) {
+  Shared& s = State();
+  if (!s.samples.Live() || s.samples.Owner() != em) return false;
+  s.samples.Invalidate();
+  return true;
+}
+
+// After that hit test, on the GUI thread: has the game draw the dot once more
+// at the position it stores (where it judged, with meter_judge_at_press), so
+// the dot stops exactly there. Posted after StopSmooth, so no later frame
+// applies an older sample over it.
+inline void RedrawStored(PPCContext& ctx, uint8_t* base, uint32_t em) {
+  // The draw posts to the GUI thread's render channel: only from that thread.
+  if (ThreadId() != State().step_tid.load(std::memory_order_relaxed)) return;
+  const uint32_t pip = em + 12;
+  if (REX_LOAD_U32(pip + 20) == 0xFFFFFFFFu) return;
+  DrawDotAt(ctx, base, pip, BitsFloat(REX_LOAD_U32(pip + 4)), nullptr);
 }
 
 // `f2 meter`: one status line.
@@ -356,8 +472,9 @@ inline std::string StatusLine() {
   const int so = s.smooth_override.load();
   std::string line = std::string("fix ") + (FixOn() ? "on" : "off") +
                      (o < 0 ? " (config)" : " (console)") + ", smooth " + (SmoothOn() ? "on" : "off") +
-                     (so < 0 ? " (config)" : " (console)") + " (" + std::to_string(s.smooth_draws.load()) +
-                     " redraws, " + std::to_string(s.smooth_wrong_thread.load()) + " wrong-thread frames)" +
+                     (so < 0 ? " (config)" : " (console)") + " (" + std::to_string(s.smooth_applies.load()) +
+                     " frames smoothed, " + std::to_string(s.captures.load()) + " updates sampled, " +
+                     std::to_string(s.capture_failed.load()) + " failed)" +
                      ", diag " + (Diag().On() ? "on" : "off") +
                      ", steps " + std::to_string(s.step_count.load()) + ", judged " +
                      std::to_string(s.judge_count.load()) + " (" + std::to_string(s.judge_used.load()) +
