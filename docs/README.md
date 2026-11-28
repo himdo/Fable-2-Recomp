@@ -47,6 +47,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [mouse_camera](feature/mouse_camera/overview.md) | merged | 80e8361 (#177); follow-ups c5c80ff (#189), aae1116 (#227) | Direct mouse camera: a fixed angle per count, no stick top speed or coast |
 | [player_complaints](feature/player_complaints/overview.md) | no commit yet (research only) | — | What players complained about in 2008–2009, and what the recomp already covers |
 | [prefer_performance_cores](feature/prefer_performance_cores/overview.md) | open PR | — | Keep the game on the performance cores of hybrid Intel CPUs (Windows 10 has no Thread Director) |
+| [preload_game_data](feature/preload_game_data/overview.md) | open PR | — | Read the game data into RAM before playing, so loads on a hard disk or USB drive don't hitch |
 | [qol_candidates](feature/qol_candidates/overview.md) | no commit yet (research only) | — | Reasonable (R1–R19) and out-of-scope (U1–U10) fixes and features, with what each builds on; achievements and website items already work |
 | [recomp_landscape](feature/recomp_landscape/overview.md) | no commit yet (research only) | — | Other Xbox 360 recomps and what Fable 2 Recomp can borrow from them |
 | [scenario_runner](feature/scenario_runner/overview.md) | no commit yet | — | Plays a list of console commands in the running game through `console\in.txt` and reports pass or fail |

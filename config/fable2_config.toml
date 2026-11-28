@@ -433,6 +433,18 @@ idle_yield_sleep_us = -1
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
 
+# Preload Game Data: read every file in the game's data folder once at start-up,
+# so Windows keeps it in its file cache and later loads (new areas, streaming)
+# come from RAM instead of the disk. Helps most when the game is on a hard disk
+# or a USB drive, where a slow read shows up as a hitch. Needs enough free RAM
+# for the data (about 6.6 GB); when memory is short, Windows simply drops the
+# cached files again. Pressing Play in the launcher reads the data first, with
+# a progress bar, and then starts the game; starting fable_2.exe directly reads
+# it in the background at a very low disk priority instead.
+# false = read files only when the game asks for them (original behaviour).
+# Default: false
+preload_game_data = false
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour

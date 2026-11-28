@@ -35,6 +35,7 @@
 #include "fable2_address_scan.h"
 #include "fable2_config.h"
 #include "fable2_cpu_affinity.h"
+#include "fable2_data_preload.h"
 #include "fable2_fit_window.h"
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
@@ -129,6 +130,9 @@ class Fable2App : public rex::ReXApp {
     // Before the runtime starts its threads, so they all inherit the mask.
     if (fable2::config::Get().prefer_performance_cores) {
       fable2::ApplyPerformanceCoreAffinity();
+    }
+    if (fable2::config::Get().preload_game_data) {
+      fable2::StartDataPreload(game_data_root());
     }
     std::string plugin = config.gpu_plugin.empty() ? "xenos" : config.gpu_plugin;
     config.gpu_plugin = plugin;
