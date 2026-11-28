@@ -53,7 +53,7 @@ For a bug report, set `log_level = "info"` in `fable_2.toml`, reproduce the prob
 - **Steam Deck button icons.** The game and pub games use Deck glyphs styled to match Fable II. Choose **Steam Deck (Dark)**, **Steam Deck (Light)** or **Xbox 360** under **Display → Button Icons**, then restart the game to update its prompts.
 - **Faster, adjustable menus.** Menus respond sooner by default, with quicker animations, a shorter delay before held directions repeat and faster scrolling as you keep holding. Each of those behaviours can be tuned in the **Interface** tab.
 - **In-game settings.** Open **Options → Deck Recomp Settings** from the pause menu. The page uses the game's book layout and has **Performance**, **Display** and **Interface** tabs, with an explanation and timing for each setting. [How to use the settings page](#in-game-settings)
-- **Live minimap.** The pause menu's region map tracks your hero and dog in the top-right corner while you play. Press **View** on the Deck or **Back** on an Xbox controller to show or hide it. The game remembers your choice. It moves below top-bar messages and follows HUD visibility. The **Interface** tab offers three sizes and opacity from 10% to 100%.
+- **Live minimap.** The pause menu's region map tracks your hero and dog in the top-right corner while you play. Press **View** on the Deck or **Back** on an Xbox controller to show or hide it. The game remembers your choice. It moves below top-bar messages and follows HUD visibility. The **Interface** tab offers three sizes, opacity from 10% to 100% and an optional heading-up rotation, where the map turns with your hero and the arrow always points up.
 
 <p align="center">
   <img src="docs/screenshots/title-deck-buttons.jpg" alt="Fable II's title screen with the Steam Deck A button icon" width="49%">
@@ -88,6 +88,7 @@ Pause the game and open **Options → Deck Recomp Settings**, after the game's o
 | Interface | Minimap | On | Enables the live map and its View shortcut |
 | Interface | Minimap Size | Medium | Small, medium or large |
 | Interface | Minimap Opacity | 100% | 10% to 100%, in 10% steps |
+| Interface | Minimap Rotation | Off | The map turns as you do and your arrow always points up; the frame stays fixed and the north badge is hidden |
 
 ### In the settings file
 
@@ -95,10 +96,10 @@ Pause the game and open **Options → Deck Recomp Settings**, after the game's o
 
 ## Performance
 
-Steam Deck benchmarks with default graphics settings held around **60 fps** in demanding test scenes such as Bowerstone Old Town. With the cap removed, Old Town tests leading up to 1.0.5 reached about **65–68 fps**. Results vary with the area and graphics settings. Visiting new areas can still cause brief stalls while shaders and pipelines are prepared.
+Steam Deck benchmarks with default graphics settings hold **60 fps** in most of the game. Release 1.0.8 runs the heaviest areas we test **14–27% faster** than 1.0.7: with the cap removed, a busy view of Bowerstone Market went from about **56 to 71 fps** and the Crucible camp from about **57 to 65 fps**. Results vary with the area and graphics settings. Visiting new areas can still cause brief stalls while shaders and pipelines are prepared.
 
 - **GPU.** Vulkan shaders are specialised for the signed and unsigned textures they read, reducing per-pixel checks. In one Deck comparison this reduced GPU cycles per frame by about 14%. The renderer also avoids render-target copies when clears can be applied directly and reduces GPU waits when the camera turns.
-- **CPU.** The Steam Deck release builds use profile-guided optimisation from Deck play sessions, ThinLTO and a Zen 2 target. Recompiled register handling, native Lua garbage collection and less busy-waiting reduce CPU work.
+- **CPU.** The Steam Deck release builds use profile-guided optimisation from Deck play sessions, ThinLTO and a Zen 2 target. Recompiled register handling, native Lua garbage collection and less busy-waiting reduce CPU work. The GPU command thread, which limits the frame rate on the Deck, checks memory the game keeps rewriting by content instead of with page protection, skips unchanged shader constants and reuses texture bindings without allocating.
 - **Frame pacing.** The default cap is 60 fps on Deck. Background shader compilation is enabled and compiled shaders are cached for later runs. During gameplay, the minimap draws with the game frames so the Deck's FPS overlay still reflects the game's rate.
 
 The renderer and runtime changes are on the SDK fork's Deck branch. [ReXGlue SDK fork](https://github.com/darokk/rexglue-sdk/tree/steam-deck-vulkan)
@@ -114,6 +115,7 @@ The renderer and runtime changes are on the SDK fork's Deck branch. [ReXGlue SDK
 
 | Version | Date | Highlights |
 |---|---|---|
+| [1.0.8](https://github.com/darokk/Fable-2-Recomp/releases/tag/steamdeck-1.0.8) | 2026-11-28 | 14–27% faster in the heaviest areas, optional heading-up minimap rotation |
 | [1.0.7](https://github.com/darokk/Fable-2-Recomp/releases/tag/steamdeck-1.0.7) | 2026-11-26 | Live minimap (View button), with size and opacity settings |
 | [1.0.6](https://github.com/darokk/Fable-2-Recomp/releases/tag/steamdeck-1.0.6) | 2026-11-25 | Deck Recomp Settings page in Options, Draw and Detail Distance, Anti-Aliasing setting |
 | [1.0.5](https://github.com/darokk/Fable-2-Recomp/releases/tag/steamdeck-1.0.5) | 2026-11-25 | Deck Recomp settings menu, smooth 60 fps in heavy scenes, async shader compilation |
