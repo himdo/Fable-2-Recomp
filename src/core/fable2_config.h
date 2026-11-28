@@ -277,6 +277,9 @@ struct Values {
   // -1 = the platform default (see IdleYieldSleepUs() in
   // src/core/hotfunc/hotfunc_idle_sleep.h).
   int32_t idle_yield_sleep_us = -1;
+  // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
+  // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
+  bool prefer_performance_cores = false;
 };
 
 // Load the config from `path`.
