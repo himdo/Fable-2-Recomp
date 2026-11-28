@@ -1,6 +1,6 @@
 # Fable II for Steam Deck
 
-**Fable II for Steam Deck** is a native SteamOS and Linux build of Fable 2 Recomp, the static recompilation of Fable II. It runs on Vulkan without Proton and targets 60 fps on the Deck, including in demanding areas such as Bowerstone. It adds selectable Steam Deck button icons, faster and adjustable menus, an in-game settings page, and a live minimap. [Fable 2 Recomp](https://github.com/himdo/Fable-2-Recomp)
+**Fable II for Steam Deck** is a native SteamOS and Linux build of Fable 2 Recomp, the static recompilation of Fable II. It runs on Vulkan without Proton and achieves a locked 60 fps on the Deck, including in demanding areas such as Bowerstone. It adds selectable Steam Deck button icons, faster and adjustable menus, an in-game settings page, and a live minimap. [Fable 2 Recomp](https://github.com/himdo/Fable-2-Recomp)
 
 **[⬇ Download the latest release](https://github.com/darokk/Fable-2-Recomp/releases/latest)** · [Install](#install) · [Playing](#playing) · [Deck Recomp features](#deck-recomp-features) · [Settings](#settings) · [Performance](#performance) · [Releases](#releases) · [Build from source](#building-from-source) · [Credits](#credits)
 
@@ -53,7 +53,7 @@ For a bug report, set `log_level = "info"` in `fable_2.toml`, reproduce the prob
 - **Steam Deck button icons.** The game and pub games use Deck glyphs styled to match Fable II. Choose **Steam Deck (Dark)**, **Steam Deck (Light)** or **Xbox 360** under **Display → Button Icons**, then restart the game to update its prompts.
 - **Faster, adjustable menus.** Menus respond sooner by default, with quicker animations, a shorter delay before held directions repeat and faster scrolling as you keep holding. Each of those behaviours can be tuned in the **Interface** tab.
 - **In-game settings.** Open **Options → Deck Recomp Settings** from the pause menu. The page uses the game's book layout and has **Performance**, **Display** and **Interface** tabs, with an explanation and timing for each setting. [How to use the settings page](#in-game-settings)
-- **Live minimap.** The pause menu's region map tracks your hero and dog in the top-right corner while you play. Press **View** on the Deck or **Back** on an Xbox controller to show or hide it. The game remembers your choice. It moves below top-bar messages and follows HUD visibility. The **Interface** tab offers three sizes, opacity from 10% to 100% and an optional heading-up rotation, where the map turns with your hero and the arrow always points up.
+- **Live minimap.** The pause menu's region map tracks your hero and dog in the top-right corner while you play. Press **View** on the Deck or **Back** on an Xbox controller to show or hide it. The game remembers your choice. It moves below top-bar messages and follows HUD visibility. The **Interface** tab offers three sizes and opacity from 10% to 100%. An optional rotation turns the map with your hero, but we don't recommend it: the minimap shows the whole round region map and turns it around its own centre, so the farther you are from the middle of the region, the more the map sweeps around as you turn.
 
 <p align="center">
   <img src="docs/screenshots/title-deck-buttons.jpg" alt="Fable II's title screen with the Steam Deck A button icon" width="49%">
@@ -88,7 +88,7 @@ Pause the game and open **Options → Deck Recomp Settings**, after the game's o
 | Interface | Minimap | On | Enables the live map and its View shortcut |
 | Interface | Minimap Size | Medium | Small, medium or large |
 | Interface | Minimap Opacity | 100% | 10% to 100%, in 10% steps |
-| Interface | Minimap Rotation | Off | The map turns as you do and your arrow always points up; the frame stays fixed and the north badge is hidden |
+| Interface | Minimap Rotation | Off | Turns the map with your hero so your arrow points up. Not recommended: away from the middle of the region the map sweeps around as you turn |
 
 ### In the settings file
 
