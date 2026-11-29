@@ -539,7 +539,7 @@ end)
 
 -- Time ----------------------------------------------------------------------
 section("time")
-add("time", "time [hour]  print or set time of day (Timing.SetTimeOfDay, hour 0-24 assumed)", function(W)
+add("time", "time [hh.mm]  print the time of day (fraction of a day) or set it (Timing.SetTimeOfDay takes hours.minutes: 19.30 = 19:30)", function(W)
   if type(Timing) ~= "table" then return out("Timing table not available") end
   if not W[2] then return try("timeofday", Timing.GetTimeOfDay) end
   local h = tonumber(W[2])

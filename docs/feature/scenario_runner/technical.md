@@ -43,6 +43,7 @@ The research assumed this needed new C++ in the Debug-only remote-control server
 
 - Every reply the scenario produced is printed.
 - A reply is a **failure** when it matches `^\[[^\]]+\] ERR ` (any host command's error, including a failed `expect` or `boot`), starts with `[lua] error:`, or starts with `[lua] unknown command`. The last one is what `console_cmds.lua` replies to a typo: `unknown command: <word>` for a lone word that is neither a command nor a Lua value, and `unknown command (and not valid Lua): …` for a line that isn't Lua at all. Neither carries `ERR`, so without this rule a misspelt step would pass.
+- A Lua command whose game call didn't work is a **failure** too. `console_cmds.lua` reports that as `<label> failed: …` (also `failed: …`, `set failed`, `give … failed at …`), `<label>: not available in this game build` (also `Timing table not available`, `… not available here`), `entity not found: …` / `not found: …`, `no hero (load a save first)`, `usage: …` or `cannot compile …` (Verified in `try`, `try_shapes` and the commands). None of these carry `ERR`, so a broken binding used to pass. The rule is `^\[lua\] [^"=]*\b(failed|not available|not found)\b` plus the three fixed starts. No `"` or `=` may come before the word, so a value such as `[lua] = "Quest failed"` or `title: ok -> "…"` doesn't count. `n/a` (a `stats` getter that neither shape fitted) and `no target` are not failures.
 - **Screenshots** are lines of the form `[shot] saved <path> <w>x<h>`. They are listed at the end, so whoever runs the scenario knows which pictures to open. The `shot` command on `feature/console-screenshot` writes exactly this form; master has no such command yet.
 
 **Exit codes:**
@@ -67,23 +68,44 @@ gold -100
 money
 ```
 
-The `money` lines print the gold. `gold -100` takes the 100 back, so an autosave leaves the save as it was. The runner shows them, but it can't compare them yet (see "Follow-ups"). `expect <addr> <value>` is the check that exists today; it needs a known guest address, such as one found with `scan`.
+The `money` lines print the gold. `gold -100` takes the 100 back, so an autosave leaves the save as it was. This example only prints; `tools/scenarios/gold.txt` checks the same change.
+
+### Checking a result
+
+- **Guest memory:** `expect <addr> <value> [8|16|32]` replies `ok` or `ERR`. It needs a known address, such as one found with `scan` or documented in the code (`widescreen.txt`).
+- **Lua values:** `lua assert(<condition>, "<message>")`. The `lua` command runs the code in `pcall`, so a failed assert replies `[lua] error: …<message>`, which fails the run (Verified in `console_cmds.lua`, the `lua` command). Values can be kept between lines in globals; name them `__f2_*` and set them to `nil` at the end. For example (`gold.txt`):
+
+  ```text
+  lua __f2_gold = Money.Get(QuestManager.HeroEntity)
+  gold 100
+  lua assert(Money.Get(QuestManager.HeroEntity) == __f2_gold + 100, "gold did not go up by 100")
+  ```
+
+  `lua …` lines keep their `;` (`enqueue_text`), so a check can be several statements. Compare changes, not amounts, when the game can change a value by itself (see "Gold isn't fixed between runs").
+- **The HUD's own Lua:** `gui <lua>` runs in the GameFace state, and an error there replies `[gui] ERR …`. A `gui` line is split at `;` like any other command, so it must not contain one.
 
 ### Scenarios in `tools/scenarios`
 
-Two ready-made scenarios, both run in the game (see "Verification"). Each file starts with a comment saying what it checks, how to start the game for it and how long it takes.
+Each file starts with a comment saying what it checks, where to start the game, what fails it, whether it changes the save and how long it takes. Run them in this order in one game session: start the game and leave it on the start-up screens.
 
-| File | What it checks | Fails when | Start from |
+| File | What it checks | Fails when | Needs |
 | --- | --- | --- | --- |
+| `widescreen.txt` | The fit-window code writes the right floats into the camera: 21:9, 16:9, 32:9, the clamps below 4:3 and above 4:1, and the snap of 1.78 to the game's own 16:9 constants. Ends with `ws aspect auto` | An `expect` finds another value | The game running, no save |
+| `settings.txt` | `cvar <name>` for each setting `fable2_config.toml` hands to a cvar (`seed_cvar` in `src/core/fable_2_app.h`) | `[cvar] ERR unknown cvar …`: the build doesn't register a setting | The game running, no save |
 | `smoke.txt` | The build gets into a save and Lua works: `boot slot 1`, then `status`, `level`, `pos`, `info`, `money` | `boot` gives up, Lua isn't ready or reports an error, or the game crashes (exit 2) | The start-up screens |
-| `widescreen.txt` | The fit-window code writes the right floats into the camera. `ws aspect 21:9` must write 21/9 (`0x40155555`) to `8209FE7C` and 1.75 (`0x3FE00000`) to `8209FDF4`; `ws aspect 16:9` must give back the game's own `0x3FE38E39` and `0x3FAAAAAB`. Ends with `ws aspect auto` | An `expect` finds another value | Anywhere, no save needed |
+| `gold.txt` | `gold 100` and `gold -100` change the hero's gold by exactly 100, checked with `lua assert` | An assert or `Money` fails | A loaded save |
+| `lua_round_trips.txt` | `repeat 100 money`, then `info`: every Lua command is a game script started on the world thread, the path the #189 crash went through | A reply times out (`[lua] ERR no reply …`), Lua errors, or the game crashes (exit 2) | A loaded save |
+| `console_bindings.txt` | The read-only console commands (`info`, `stats`, `hp`, `time`, `clock`, `campos`, `ground`, `near`, …) and toggles switched back (`god`, `gui`, `names`, `ui hide`/`show Minimap`) all reach the game. `ui state` is left out: it asks for a "movie playing" function this game build doesn't have | A reply says failed / not available / not found / usage | A loaded save, outdoors |
+| `warp.txt` | `warp rel 0 0 20` lifts the hero at least 15 m, and `warp <place>` brings it back within 1 m, both with `lua assert` on the height read from `GetPosition()` | An assert or a warp fails | A loaded save, outdoors |
+| `time.txt` | With time stopped, `time 12` reads back 0.5 and the old time of day is put back to the minute (`lua assert`). `Timing.SetTimeOfDay` takes hours.minutes, so the old fraction `f` goes back as `floor(24f) + (24f % 1) * 60 / 100` | An assert or a `Timing` call fails | A loaded save |
 
-- **Why these two:** the smoke test is the check behind most PRs: one command, about a minute, no hands. The widescreen test is the first to check a feature's *effect* in game memory rather than only "no errors", and it takes a second.
+- **Why these:** the smoke test is the check behind most PRs: one command, about a minute, no hands. `widescreen.txt`, `gold.txt` and `warp.txt` check a feature's *effect* rather than only "no errors". `settings.txt` and `console_bindings.txt` catch a setting or game binding that a build, game version or language pack lost. `lua_round_trips.txt` exercises the world-thread RunScript path every Lua command takes.
+- **Why not the HUD bridge (yet):** a `hud.txt` with `gui assert(getElement('Scene.Layer.Minimap') ~= nil, …)`, `ui get Minimap` and `ui reset all` was tried and dropped. In the game those three chunks printed nothing; `gui status` then showed `hud 0x00000000, pending 3`. The bridge runs a chunk only when a GameFace state calls in (`gui thread separate`), and no HUD state had been captured in that session. A run can't wait for that reliably (see "Follow-ups").
 - **Why not photo mode (yet):** a third scenario opened photo mode, posed and closed it three times. It passed in the game but didn't test what it meant to, so it was dropped (see "Verification" and "Follow-ups").
 - **Values:** the floats come from `ApplySize` in `src/core/fable2_fit_window.h`: the aspect is a float, the reference is `aspect * 0.75f`, and a 16:9 aspect gets the original constants back bit for bit. `expect` reads its value with `strtoll(..., 0)`, so hex needs `0x` (Verified in `parse_i`).
-- **`boot` needs the start-up screens.** Started from inside a save, it would wait for a title that doesn't come and give up after 4 minutes, or press A in play (Verified in `BootStep`). Restart the game before each scenario that starts with `boot`. `widescreen.txt` can run first, on the start-up screens, then `smoke.txt`.
+- **`boot` needs the start-up screens.** Started from inside a save, it would wait for a title that doesn't come and give up after 4 minutes, or press A in play (Verified in `BootStep`). So only `smoke.txt` boots, and the scenarios that need a save run after it in the same session. Started on the start-up screens instead, they fail at once with `[lua] ERR Lua commands are not ready (load a save first)`.
 - **Comments go on their own lines.** The console only skips lines that start with `#` (`enqueue_text`). A `#` after a command becomes part of its arguments.
-- **Checked without the game:** `tests/tools/test_run_scenario.py` reads the command names from `fable2_console.h` (`name == "..."`) and `console_cmds.lua` (`add("...")`) and fails if a scenario uses an unknown command, puts a comment after a command, gives `expect`, `poke` or `freeze` a value `strtoll` can't read, has a BOM or has no header comment.
+- **Checked without the game:** `tests/tools/test_run_scenario.py` reads the command names from `fable2_console.h` (`name == "..."`) and `console_cmds.lua` (`add("...")`) and fails if a scenario uses an unknown command, puts a comment after a command (raw `lua` lines may use `#`), gives `expect`, `poke` or `freeze` a value `strtoll` can't read, has a `;` in a `gui` line, has a BOM or has no header comment. It also fails if any scenario but `smoke.txt` uses `boot`, or if `settings.txt` doesn't list exactly the `seed_cvar("…")` names in `src/core/fable_2_app.h`.
 
 ### How an AI assistant uses it
 
@@ -96,9 +118,11 @@ The server (`src/input/remote_control_server.h`) only exists in Debug builds, wh
 ## What changed
 
 - `tools/run_scenario.py`: the new runner, stdlib only.
-- `tools/scenarios/{smoke,widescreen}.txt`: two ready-made scenarios (see above).
-- `tests/tools/test_run_scenario.py`: 58 tests in describe/should style. The `main()` tests run against a **fake game**, a thread that takes `in.txt`, deletes it and appends replies to `out.txt`, all inside a temporary folder. The last group checks the files in `tools/scenarios` against the console's command names.
-- `tests/README.md`: a row for the new tests.
+- `tools/scenarios/*.txt`: eight ready-made scenarios (see above).
+- `tools/run_scenario.py` also counts Lua commands whose call didn't work (`failed`, `not available`, `not found`, `no hero`, `usage:`, `cannot compile`) as failures.
+- `tests/tools/test_run_scenario.py`: 114 tests in describe/should style. The `main()` tests run against a **fake game**, a thread that takes `in.txt`, deletes it and appends replies to `out.txt`, all inside a temporary folder. The last group checks the files in `tools/scenarios` against the console's command names.
+- `tests/README.md`: a row for the new tests, and a section "Testing in the running game: scenarios": how to run them, the table and order of `tools/scenarios`, how to check a result, and the suggestion to consider a scenario for every new feature or fix.
+- `CLAUDE.md`: the scenario command in "Build and test", and in Workflow step 5 the same suggestion (say in the PR whether a scenario was added and run, or why not).
 - `docs/feature/function_mapping/{technical,overview}.md`: the "What's missing for scenario files" list said nothing could read game state, run checks or load a save. It now lists what the console already does, and what is really still missing.
 - `src/lua/console_cmds.lua`: a lone word that is neither a command nor a Lua value now replies `unknown command: <word>  -- try help` instead of `= (nothing)`. The first real run showed that a misspelt `mony` ran as Lua, read an undefined global and passed. A call that returns nothing still prints `= (nothing)`, because the rule only covers a single bare name.
 - `docs/feature/console_commands/technical.md`: points to the runner, notes that Lua replies are also copied to `out.txt`, and describes the new `unknown command:` reply.
@@ -130,6 +154,12 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 - Coverage of `tools/run_scenario.py` is still 99%.
 - Each fix was broken on purpose (the typo rule removed, plain `utf-8`, the early stop removed), and each break failed its test.
 - With `tools/scenarios` and their checks: 591 passed, 1 skipped, 15 xfailed. A misspelt `mony` in `smoke.txt`, `3FE00000` without `0x` in `widescreen.txt` and a comment after a command (tried in the dropped photo-mode scenario) each failed one test.
+- With the six new scenarios, the wider Lua failure rule and their checks: 652 passed, 1 skipped, 15 xfailed. Breaks tried on purpose, each failing at least one test:
+  - the Lua failure rule removed (13 tests);
+  - the rule loosened to allow `"`/`=` before the word (3);
+  - a `;` in a `gui` line (2);
+  - `user_language` dropped from `settings.txt` (1);
+  - `boot` added to `gold.txt` (1).
 
 **In the game** (Windows 11, Release build of this branch, game started on the start-up screens, nobody at the controls; Verified):
 
@@ -141,6 +171,15 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 | Any scenario with the game closed | exit 2, "the game didn't read console/in.txt", and the runner's own `in.txt` was removed | 10 s |
 | `tools/scenarios/widescreen.txt`, on the title screen | PASS, exit 0: all four `expect` lines `ok` with the values above; `ws aspect auto` went back to the window's 2.38889 | 1 s |
 | `tools/scenarios/smoke.txt`, right after it | PASS, exit 0: `[boot] in game`, then `status`, `level` (`albion`, `bwsmarket`), `pos`, `info` and `money` answered | 55 s |
+| Second session, in order, from the title screen: `widescreen.txt` (12 `expect` lines), `settings.txt` | PASS, PASS. All 18 cvars known; both clamps (`clamped to 1.33333..4`) and the 1.78 snap gave the bits above | 1 s each |
+| … `smoke.txt` | PASS | 58 s |
+| … `gold.txt` | PASS: both asserts held | 1 s |
+| … `lua_round_trips.txt` | PASS: 100 `money` replies, no timeout | 7 s |
+| … `console_bindings.txt`, first version | **FAIL** on `[lua] movie playing: not available in this game build`, from `ui state`. The game has no such function, so `ui state` was taken out and `ui hide`/`show Minimap` put in; that version PASSED in the same session | 2 s |
+| … `warp.txt` | PASS: the height went 39.63 → 59.63 → 39.63 | 1 s |
+| … a copy of `gold.txt` expecting `+ 101` | FAIL, exit 1, on `[lua] error: …gold did not go up by 101 (deliberate failure)` only | under 1 s |
+| … `time.txt`, first version | **FAIL**: the old time didn't read back. A probe showed `Timing.SetTimeOfDay` takes hours.minutes (19.5 → 19:50, 19.77 → 20:17, 13 → 13:00; minutes truncated), while `GetTimeOfDay` returns the fraction of a day (`time 12` → 0.5, `time 6` → 0.25). With the conversion, two runs in a row PASSED | 1 s |
+| … a `hud.txt` (dropped) | PASS, but its `gui`, `ui get` and `ui reset` chunks never ran (see "Why not the HUD bridge") | 1 s |
 | A photo-mode scenario (dropped): `boot slot 1`, three times `photo on`, `photo pose 1`, `photo off` with waits, then `money` and `info` | **PASS, exit 0, but not a real test.** The three `[lua] pose …` and `pose: locked … again` replies came *after* the end marker | 92 s |
 
 - **Why the photo-mode run proved little (Verified in the code and `out.txt`):**
@@ -157,6 +196,8 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 ## Not tested
 
 - `widescreen.txt` with `fit_game_to_window` off. The `expect` lines would then fail, which is the intended result (Inference).
+- The scenarios on another save, game version or language pack, and indoors (`ground` and `warp rel 0 0 20` may then reply differently; Inference). All runs used save slot 1 in Bowerstone Market.
+- `gold.txt` when a rent payout lands between two of its lines. The lines run within a frame or two of each other, so it is unlikely (Inference).
 - A save that opens with a video. A Lua line waits at most 20 s for the Lua pump, then is dropped with `[lua] ERR Lua commands are not ready` (Verified in `poll`). Such a save might need a `wait` after `boot` (Inference).
 - A `waitui` timeout in the game. The runner's early stop is tested against the fake game only.
 - Two runners at once on one game root. The second waits for the first one's `in.txt`, but their replies would mix (Inference).
@@ -164,10 +205,11 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 
 ## Follow-ups
 
-- **Comparing Lua values,** for example a runner line such as `#expect money = 220`, or a console command that turns a Lua reading into `ok`/`ERR`.
+- **Shorter Lua checks (optional).** `lua assert(...)` already compares Lua values (see "Checking a result"). A console command that wraps a reading and a comparison, such as `check money +100`, would only make scenarios shorter.
 - **`shot`:** a console command that saves a screenshot using photo mode's capture (`fable2::photomode::take_screenshot`, Release builds) and writes `[shot] saved <path> <w>x<h>`. Written on `feature/console-screenshot` (not built yet).
 - **A `console` command in the remote-control server,** with `--port` for the runner. Planned on `feature/remote-console`.
 - **A console lane for photo mode,** so its `pose …` and `pose relock` lines run even while a scenario holds the queue, for example a short list the console runs ahead of the queue and its waits. With that, a photo-mode scenario (open, pose, close a few times, then check that Lua still answers) becomes a real test of the path where photo mode starts game Lua. A script started from the wrong thread once corrupted Lua there (#189, [alt_tab_script_crash](../../fix/alt_tab_script_crash/technical.md)).
+- **A way to wait for the HUD bridge,** for example a `gui` command that waits until a HUD state has been captured, or a reply such as `[gui] pending: no HUD state yet`. With that, a HUD scenario (`gui assert(getElement(...) ~= nil)`, `ui get`, `ui reset all`) could test the bridge the widescreen HUD-to-edges option uses.
 - **More scenarios:**
   - mouse look: `mouse diag on`, then the same `mouse inject` moves every run, read back with `tools/mouse_stats.py`;
   - evidence for function names: `traceworld` while `gold 100` runs and once without it, to list the functions only the gold change enters (needs a check that the trace catches the update the Lua command runs in).

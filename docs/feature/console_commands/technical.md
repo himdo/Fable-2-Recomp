@@ -131,7 +131,7 @@ For `[on|off]` toggles, no argument or any value other than `off`/`false`/`no` t
 
 | Command | Usage | What it does | Notes |
 |---|---|---|---|
-| `time` | `time [hour]` | With no argument, prints the time of day. With an hour, sets it. | No argument calls `Timing.GetTimeOfDay` with none. Setting calls `Timing.SetTimeOfDay(hour)`, Same shape as the scripts. The usage text assumes hour 0-24. |
+| `time` | `time [hh.mm]` | With no argument, prints the time of day. With a time, sets it. | No argument calls `Timing.GetTimeOfDay` with none; it returns the fraction of a day (`time 12` reads 0.5). Setting calls `Timing.SetTimeOfDay(value)`, same shape as the scripts. The value is the clock as hours.minutes, not decimal hours: `19.30` is 19:30, `19.5` is 19:50 and `19.77` is 20:17; minutes are truncated (measured in the game, [scenario_runner](../scenario_runner/technical.md), `tools/scenarios/time.txt`). |
 | `ffwd` | `ffwd <hour>` | Fast-forwards the time of day to an hour. | Same shape as the scripts (`Timing.FastForwardTimeOfDayTo`). Needs an hour. |
 
 ## Spawning and cleanup

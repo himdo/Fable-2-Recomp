@@ -129,6 +129,24 @@ def describe_failures():
         assert runner.failures(["[lua] error: attempt to call a nil value", "[lua] = 120"]) == [
             "[lua] error: attempt to call a nil value"]
 
+    @pytest.mark.parametrize("line", [
+        "[lua] money failed: attempt to call a nil value",       # try / try_shapes
+        "[lua] failed: attempt to index a nil value",            # target, ent
+        "[lua] warp failed: bad argument #1",
+        "[lua] give ObjectX failed at 3: no such item",
+        "[lua] gametime: not available in this game build",      # a missing engine function
+        "[lua] Timing table not available",
+        "[lua] landscape height not available here",
+        "[lua] entity not found: Bob",
+        "[lua] not found: Debug.Nothing",
+        "[lua] not found",
+        "[lua] no hero (load a save first)",
+        "[lua] usage: time <hour>",
+        "[lua] cannot compile (or loadstring unavailable): x(",
+    ])
+    def test_should_find_a_lua_command_that_says_its_call_did_not_work(line):
+        assert runner.failures([line]) == [line]
+
     def test_should_find_a_line_that_is_neither_a_command_nor_lua():
         # What console_cmds.lua replies to a typo such as "mony".
         typo = "[lua] unknown command (and not valid Lua): mony  -- try help"
@@ -141,6 +159,19 @@ def describe_failures():
 
     def test_should_not_count_a_reply_that_only_mentions_err():
         assert runner.failures(["[lua] = ERROR_NONE", "[echo] ERRANDS done", "[lua] the error count is 0"]) == []
+
+    @pytest.mark.parametrize("line", [
+        '[lua] = "Quest failed"',                                # a Lua value, not a failure
+        '[lua] title: ok -> "not found yet"',
+        "[lua] target: ok -> Entity: UID = 1 | Name = \"Guard failed\"",
+        "[lua] money: ok -> 5599996",
+        "[lua] morality: n/a",                                   # stats: neither shape fitted
+        "[lua] no target",
+        "[lua] pose ExpressionFlexLoop: made available for now",
+        "[lua] places: (none)",
+    ])
+    def test_should_not_count_values_and_harmless_replies(line):
+        assert runner.failures([line]) == []
 
 
 def describe_dropped_lines():
@@ -327,24 +358,58 @@ LUA_COMMANDS = set(re.findall(r'^add\("([a-z0-9_]+)"',
 VALUE_COMMANDS = {"expect", "poke", "freeze"}
 
 
+SEEDED_CVARS = set(re.findall(r'seed_cvar\("([a-z0-9_]+)"',
+                              (ROOT / "src/core/fable_2_app.h").read_text(encoding="utf-8")))
+
+
+def is_raw_lua(command):
+    """`lua ...` and `!...` lines keep their ';' and may hold '#' (enqueue_text in fable2_console.h)."""
+    return command[:4].lower() == "lua " or command.startswith("!")
+
+
 def commands(path):
-    """The commands of a scenario as the console queues them: no blank or # lines, split on ';'."""
+    """The commands of a scenario as the console queues them: no blank or # lines, split on ';'
+    except raw Lua lines."""
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
-        if line and not line.startswith("#"):
+        if not line or line.startswith("#"):
+            continue
+        if is_raw_lua(line):
+            yield line
+        else:
             yield from (part.strip() for part in line.split(";") if part.strip())
+
+
+def lines_of(path):
+    """The non-blank, non-comment lines of a scenario, as written."""
+    return [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")]
 
 
 def describe_the_scenarios_in_tools_scenarios():
     # --- Happy flow -------------------------------------------------------
 
-    def test_should_ship_the_smoke_and_widescreen_scenarios():
-        assert [path.name for path in SCENARIOS] == ["smoke.txt", "widescreen.txt"]
+    def test_should_ship_the_scenarios_described_in_tests_readme():
+        assert [path.name for path in SCENARIOS] == [
+            "console_bindings.txt", "gold.txt", "lua_round_trips.txt", "settings.txt", "smoke.txt",
+            "time.txt", "warp.txt", "widescreen.txt"]
 
     def test_should_find_the_console_s_command_names():
-        # A guard for the two patterns above: if they stop matching, every scenario would fail.
-        assert {"boot", "wait", "expect", "ws", "photo", "status"} <= HOST_COMMANDS
-        assert {"money", "info", "level", "pos"} <= LUA_COMMANDS
+        # A guard for the patterns above: if they stop matching, every scenario would fail.
+        assert {"boot", "wait", "expect", "ws", "photo", "status", "cvar", "repeat", "gui"} <= HOST_COMMANDS
+        assert {"money", "info", "level", "pos", "lua", "warp", "ui"} <= LUA_COMMANDS
+        assert {"mouse_look", "user_language"} <= SEEDED_CVARS
+
+    def test_should_check_every_setting_seeded_into_a_cvar():
+        # settings.txt must follow src/core/fable_2_app.h: add a line there when you add a seed_cvar.
+        names = [command.split()[1] for command in commands(ROOT / "tools/scenarios/settings.txt")]
+        assert sorted(names) == sorted(SEEDED_CVARS)
+
+    def test_should_boot_only_in_the_smoke_scenario():
+        # boot only works from the start-up screens, so the other scenarios run in a loaded save.
+        booting = [path.name for path in SCENARIOS
+                   if any(command.split()[0].lower() == "boot" for command in commands(path))]
+        assert booting == ["smoke.txt"]
 
     @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
     def test_should_use_only_commands_the_console_knows(path):
@@ -360,7 +425,13 @@ def describe_the_scenarios_in_tools_scenarios():
     @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
     def test_should_keep_comments_on_their_own_lines(path):
         # The console only skips lines that start with '#'; a '#' after a command becomes arguments.
-        assert [command for command in commands(path) if "#" in command] == []
+        # Raw Lua may use '#', Lua's length operator.
+        assert [command for command in commands(path) if "#" in command and not is_raw_lua(command)] == []
+
+    @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
+    def test_should_keep_gui_lua_free_of_semicolons(path):
+        # enqueue_text splits a `gui <lua>` line at ';' (only `lua` and `!` lines keep theirs).
+        assert [line for line in lines_of(path) if line.lower().startswith("gui ") and ";" in line] == []
 
     @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
     def test_should_give_values_the_console_can_read(path):

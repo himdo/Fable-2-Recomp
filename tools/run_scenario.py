@@ -22,8 +22,11 @@ The runner hands it to the running game through the console's file transport
 
 It then prints every reply the scenario produced. A reply is a failure when
 the console marks it as an error ("[tag] ERR ...", for example a failed
-`expect`), Lua reports one ("[lua] error: ..."), or a line was neither a
-command nor valid Lua ("[lua] unknown command ..."). A `waitui` that times out
+`expect`), Lua reports one ("[lua] error: ...", for example a failed
+`lua assert(...)`), a line was neither a command nor valid Lua ("[lua] unknown
+command ..."), or a Lua command says its call didn't work ("... failed",
+"... not available", "... not found", "no hero ...", "usage: ...",
+"cannot compile ..."). A `waitui` that times out
 drops the rest of the console's queue, end marker included, so the runner
 stops there and reports a failure. Screenshots ("[shot] saved
 <path> <w>x<h>") are listed at the end, so they can be opened afterwards.
@@ -51,6 +54,12 @@ MARKER = "__scenario_done"
 FAILURE = re.compile(r"^\[[^\]]+\] ERR ")
 # Lua's own errors, and a line that is neither a command nor valid Lua (a typo).
 LUA_FAILURES = ("[lua] error:", "[lua] unknown command")
+# How console_cmds.lua reports a call that didn't work: "<label> failed: ...", "set failed",
+# "<label>: not available in this game build", "Timing table not available", "entity not
+# found: x", "no hero (load a save first)", "usage: ...", "cannot compile ...". No '"' or '='
+# may come before the word, so a value such as `= "Quest failed"` or `ok -> "..."` doesn't count.
+LUA_FAILURE = re.compile(r'^\[lua\] [^"=]*\b(failed|not available|not found)\b'
+                         r"|^\[lua\] (no hero \(load a save first\)|usage: |cannot compile)")
 # A timed-out `waitui` clears the console's queue, end marker included.
 DROPPED = re.compile(r"^\[waitui\] ERR .*queued commands dropped$")
 SCREENSHOT = re.compile(r"^\[shot\] saved (.+) \d+x\d+$")
@@ -74,7 +83,8 @@ def scenario_lines(out_lines: list[str], marker: str) -> list[str] | None:
 
 def failures(lines: list[str]) -> list[str]:
     """The replies the console or Lua marked as errors."""
-    return [line for line in lines if FAILURE.match(line) or line.startswith(LUA_FAILURES)]
+    return [line for line in lines
+            if FAILURE.match(line) or line.startswith(LUA_FAILURES) or LUA_FAILURE.match(line)]
 
 
 def dropped_lines(out_lines: list[str]) -> list[str] | None:

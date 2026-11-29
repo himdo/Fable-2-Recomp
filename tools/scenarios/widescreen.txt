@@ -20,4 +20,24 @@ ws aspect 16:9
 expect 8209FE7C 0x3FE38E39 32
 expect 8209FDF4 0x3FAAAAAB 32
 
+# 32:9 writes 32/9 (0x40638E39) and 32/9 * 3/4 = 8/3 (0x402AAAAB).
+ws aspect 32:9
+expect 8209FE7C 0x40638E39 32
+expect 8209FDF4 0x402AAAAB 32
+
+# Below 4:3 is clamped to 4:3 (0x3FAAAAAB), so the reference is 1.0 (0x3F800000).
+ws aspect 1:1
+expect 8209FE7C 0x3FAAAAAB 32
+expect 8209FDF4 0x3F800000 32
+
+# Above 4:1 is clamped to 4.0 (0x40800000), so the reference is 3.0 (0x40400000).
+ws aspect 5:1
+expect 8209FE7C 0x40800000 32
+expect 8209FDF4 0x40400000 32
+
+# Within 0.005 of 16:9 snaps to the game's own constants bit for bit.
+ws aspect 1.78
+expect 8209FE7C 0x3FE38E39 32
+expect 8209FDF4 0x3FAAAAAB 32
+
 ws aspect auto
