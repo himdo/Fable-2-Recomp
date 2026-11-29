@@ -49,6 +49,7 @@
 #include <thread>
 #include <vector>
 
+#include "fable2_console_replies.h"
 #include "fable2_f5_lua.h"
 #include "fable2_fit_window.h"
 #include "fable2_gui_lua.h"
@@ -277,10 +278,17 @@ inline bool enabled() {
 // and collects every reply out() writes until its own end marker. out() runs
 // on several threads, so the captures have their own lock; the count lets
 // out() skip that lock when nobody is listening (always, in Release builds).
+// A capture starts at its own start marker, so replies still coming from an
+// earlier request that timed out (or anything printed before) stay out of it.
+// A timed-out `waitui` clears the whole queue, end markers included, so its
+// reply ends every capture at once (dropped).
 struct Capture {
+  std::string start;               // "[echo] __remote_start <n>"
   std::string marker;              // "[echo] __remote_done <n>"
-  std::vector<std::string> lines;  // what out() wrote before the marker
+  std::vector<std::string> lines;  // what out() wrote between the two
+  bool started = false;
   bool done = false;
+  bool dropped = false;            // ended by a waitui timeout, not the marker
   bool truncated = false;          // more than kCaptureMaxLines replies
 };
 inline constexpr size_t kCaptureMaxLines = 2000;
@@ -304,17 +312,33 @@ inline std::atomic<int>& capture_count() {
 inline void feed_captures(const std::string& line) {
   if (capture_count().load(std::memory_order_acquire) == 0) return;
   bool finished = false;
+  const bool dropped = replies::IsQueueDroppedLine(line);
   {
     std::lock_guard<std::mutex> lock(capture_mu());
     for (Capture* c : captures()) {
       if (c->done) continue;
+      if (!c->started) {
+        if (line == c->start) {
+          c->started = true;
+        } else if (dropped) {  // cleared while this request's lines were still queued
+          c->lines.push_back(line);
+          c->done = c->dropped = true;
+          finished = true;
+        }
+        continue;
+      }
       if (line == c->marker) {
         c->done = true;
         finished = true;
-      } else if (c->lines.size() < kCaptureMaxLines) {
+        continue;
+      }
+      if (c->lines.size() < kCaptureMaxLines)
         c->lines.push_back(line);
-      } else {
+      else
         c->truncated = true;
+      if (dropped) {
+        c->done = c->dropped = true;
+        finished = true;
       }
     }
   }
@@ -536,8 +560,10 @@ inline void enqueue_text(const std::string& text, bool front = false) {
 // the world thread (never RunScript from here; see CLAUDE.md). Waits until the
 // lines' end marker is printed, `timeout` passes, or keep_waiting() returns
 // false (the server is stopping). On a timeout the queued lines still run.
+// `dropped`: a timed-out `waitui` cleared the queue, so the rest never runs.
 struct RemoteResult {
   bool finished = false;
+  bool dropped = false;
   bool truncated = false;
   std::vector<std::string> lines;
 };
@@ -546,6 +572,7 @@ inline RemoteResult run_remote(const std::string& text, std::chrono::millisecond
   static std::atomic<uint64_t> next{0};
   const std::string id = std::to_string(++next);
   Capture capture;
+  capture.start = "[echo] __remote_start " + id;
   capture.marker = "[echo] __remote_done " + id;
   {
     std::lock_guard<std::mutex> lock(capture_mu());
@@ -553,7 +580,7 @@ inline RemoteResult run_remote(const std::string& text, std::chrono::millisecond
     capture_count().fetch_add(1, std::memory_order_release);
   }
   S().active.store(true, std::memory_order_relaxed);  // like typing `f2`: runs with the file transport off too
-  enqueue_text(text + "\necho __remote_done " + id);
+  enqueue_text("echo __remote_start " + id + "\n" + text + "\necho __remote_done " + id);
 
   std::unique_lock<std::mutex> lock(capture_mu());
   const auto deadline = Clock::now() + timeout;
@@ -564,7 +591,8 @@ inline RemoteResult run_remote(const std::string& text, std::chrono::millisecond
   list.erase(std::remove(list.begin(), list.end(), &capture), list.end());
   capture_count().fetch_sub(1, std::memory_order_release);
   RemoteResult result;
-  result.finished = capture.done;
+  result.finished = capture.done && !capture.dropped;
+  result.dropped = capture.dropped;
   result.truncated = capture.truncated;
   result.lines = std::move(capture.lines);
   return result;

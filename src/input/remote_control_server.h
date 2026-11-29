@@ -97,6 +97,7 @@ inline void CloseSock(sock_t s) {
 
 #include "remote_input_state.h"
 #include "fable2_frame_capture.h"
+#include "fable2_console_replies.h"
 
 // Game-state accessors (defined in fable2_state_probe.h); forward-declared here
 // so the "game_state" command can read the classifier without pulling the whole
@@ -585,21 +586,13 @@ inline InputSnapshot ResolveTimeline(const Timeline& tl,
 // SetConsoleRunner, so this header doesn't include the console.
 struct ConsoleReply {
   bool finished = false;   // the lines' end marker came back in time
+  bool dropped = false;    // a timed-out waitui cleared the queue, end marker included
   bool truncated = false;  // more replies than the console keeps for one request
   std::vector<std::string> lines;
 };
 using ConsoleRunner = std::function<ConsoleReply(
     const std::string& text, int64_t timeout_ms, const std::function<bool()>& keep_waiting)>;
 
-// A console reply that reports a failure: one the console marked as an error
-// ("[tag] ERR ...", e.g. a failed `expect`) or a Lua error ("[lua] error: ...").
-// The same rule as tools/run_scenario.py.
-inline bool IsFailingConsoleLine(std::string_view line) {
-  if (line.rfind("[lua] error:", 0) == 0) return true;
-  if (line.empty() || line[0] != '[') return false;
-  const size_t close = line.find(']');
-  return close != std::string_view::npos && close > 1 && line.substr(close + 1, 5) == " ERR ";
-}
 
 class ControlServer {
  public:
@@ -1253,16 +1246,19 @@ class ControlServer {
     for (const std::string& line : r.lines) {
       if (!lines.empty()) lines += ',';
       lines += "\"" + json_min::JEsc(line) + "\"";
-      if (IsFailingConsoleLine(line)) ++failing;
+      if (fable2::console::replies::IsFailingLine(line)) ++failing;
     }
     std::string error;
-    if (!r.finished)
+    if (r.dropped)
+      error = R"(,"error":"a waitui timed out and dropped the rest of the commands")";
+    else if (!r.finished)
       error = std::format(R"(,"error":"the commands didn't finish within {} ms")", timeout_ms);
     else if (failing > 0)
-      error = std::format(R"(,"error":"{} failing line(s)")", failing);
+      error = std::format(R"j(,"error":"{} failing line(s)")j", failing);
     return std::format(
-        R"({{"ok":{},"finished":{},"failing":{},"truncated":{},"lines":[{}]{}{}}})",
-        r.finished && failing == 0, r.finished, failing, r.truncated, lines, error, IdEcho(v));
+        R"({{"ok":{},"finished":{},"dropped":{},"failing":{},"truncated":{},"lines":[{}]{}{}}})",
+        r.finished && failing == 0, r.finished, r.dropped, failing, r.truncated, lines, error,
+        IdEcho(v));
   }
 
   //--- State -----------------------------------------------------------------
