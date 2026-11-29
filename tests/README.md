@@ -279,6 +279,7 @@ start-up screens, so only `smoke.txt` uses it):
 | `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
+| `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable
