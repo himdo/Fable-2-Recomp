@@ -163,8 +163,10 @@ start `mouse_direct.lua`, the numbers it returns to Lua, the fallback for a
 NaN or infinite setting, and the inject speed profiles), the RunScript gate
 (scripts only run inside the world-update service, per thread; see
 `src/core/world_thread.h`), the GUI bank file writes (a bank is replaced in
-full or left as it was; see `src/gui/bank_file.h`), and the version catalogue
-in each build profile.
+full or left as it was; see `src/gui/bank_file.h`), the shape of screenshots
+(the size a captured frame shows at with fit-to-window, and the one-axis
+area-average shrink to it; see `src/diagnostics/fable2_frame_aspect.h`), and
+the version catalogue in each build profile.
 Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a

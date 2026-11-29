@@ -1,8 +1,18 @@
 // fable_2 - Frame capture: save the game's rendered frame as a PNG file.
 //
-// Used by the remote control server's `screenshot` command (see
-// src/input/remote_control_server.h) so an external AI harness can "see" the
-// game.
+// Used by photo mode's screenshot key (src/core/fable2_photo_mode.h), the
+// console's `shot` command (src/core/fable2_console.h) and the remote control
+// server's `screenshot` command (src/input/remote_control_server.h), so a
+// player, a scenario or an external AI harness can "see" the game.
+//
+// THE PICTURE'S SHAPE
+// With fit-to-window on, the game draws a wider (or narrower) view into its
+// 16:9 output, and the presenter stretches it to the window. The PNG is
+// shrunk to the shape the player sees (fable2_frame_aspect.h), using the
+// aspect from DisplayAspectSource(), which src/core/fable_2_app.h points at
+// fable2::fitwindow::CurrentAspect. Without that, a 2.39:1 window gave
+// pictures 1.34x too narrow (measured: the same scene captured at the window's
+// aspect and at a forced 16:9).
 //
 // HOW IT WORKS
 // We ask the renderer's presenter to read back the guest output texture - the
@@ -32,12 +42,14 @@
 //    the true game frame.
 //
 // COST
-// A capture is one GPU-to-CPU readback plus a ~15 MB write; it blocks the
-// caller for well under a second. That is fine for the remote-control debug
-// channel, which is otherwise idle.
+// A capture is one GPU-to-CPU readback, an optional one-axis shrink, and an
+// uncompressed write of width x height x 3 bytes (about 25 MB at 3840x2160);
+// it blocks the caller for well under a second (measured about 0.5 s), so the
+// callers run it on a thread of their own.
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -46,13 +58,25 @@
 
 #include <rex/ui/presenter.h>
 
+#include "fable2_frame_aspect.h"
+
 namespace fable2::framecapture {
+
+// The aspect (width / height) the player sees the game's output at, or 0 to
+// keep the output's own shape. Set once at start-up; nullptr also keeps it.
+using AspectFn = float (*)();
+inline std::atomic<AspectFn>& DisplayAspectSource() {
+  static std::atomic<AspectFn> fn{nullptr};
+  return fn;
+}
 
 struct Result {
   bool ok = false;
   std::string error;
-  int width = 0;
+  int width = 0;         // the PNG's size
   int height = 0;
+  int frame_width = 0;   // the game's output size when it was shrunk, else 0
+  int frame_height = 0;
   int64_t bytes = 0;  // PNG file size
   int avg_luma = 0;   // 0..255 mean brightness of the captured frame (diag)
   bool looked_black = false;
@@ -230,28 +254,39 @@ inline Result CaptureGuestOutputToPng(rex::ui::Presenter* presenter,
     }
   }
 
-  // 2) Encode + save the PNG.
-  if (!detail::WritePngRgb(utf8_path, w, h, rgb.data()))
-    return fail("could not write the PNG file");
+  // 2) Give it the shape the player sees (fit-to-window stretches the output).
+  const AspectFn aspect_fn = DisplayAspectSource().load(std::memory_order_relaxed);
+  const Size shown = DisplaySize(w, h, aspect_fn ? aspect_fn() : 0.0);
+  if (shown.width != w || shown.height != h) {
+    rgb = ShrinkRgb(rgb, w, h, shown);
+    r.frame_width = w;
+    r.frame_height = h;
+  }
+  const int ow = shown.width;
+  const int oh = shown.height;
+
+  // 3) Encode + save the PNG.
+  if (!detail::WritePngRgb(utf8_path, ow, oh, rgb.data()))
+    return fail("could not write the PNG file " + utf8_path);
 
   std::error_code ec;
   const std::filesystem::path out(utf8_path);
   r.bytes = std::filesystem::file_size(out, ec);
 
-  // 3) Brightness diagnostic (catch a black/empty capture).
+  // 4) Brightness diagnostic (catch a black/empty capture).
   uint64_t luma_sum = 0;
-  const int step = (w * h) / 200000 + 1;  // ~200k samples max
-  for (int i = 0; i < w * h; i += step) {
+  const int step = (ow * oh) / 200000 + 1;  // ~200k samples max
+  for (int i = 0; i < ow * oh; i += step) {
     const uint8_t* p = rgb.data() + static_cast<size_t>(i) * 3;
     luma_sum += (p[0] * 77u + p[1] * 150u + p[2] * 29u) / 256u;
   }
-  const int samples = (w * h + step - 1) / step;
+  const int samples = (ow * oh + step - 1) / step;
   r.avg_luma = static_cast<int>(luma_sum / static_cast<uint64_t>(samples));
   r.looked_black = (r.avg_luma < 4);
 
   r.ok = true;
-  r.width = w;
-  r.height = h;
+  r.width = ow;
+  r.height = oh;
   return r;
 }
 
