@@ -1,6 +1,6 @@
 # Scenario runner: overview
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** c2a9d12
+**Status:** no commit yet · **Commits:** none · **Last checked against:** a1ebb93
 
 ## What it does
 
@@ -15,7 +15,13 @@ Scenarios are meant for two things:
 
 ## What's different now
 
-The tool and its tests are in place. It hasn't been run against the real game yet; that happens next, on a Windows machine with the game files. Screenshots from the console and comparing values such as gold are planned as separate steps.
+The tool works with the real game. Started at the title screen, it loaded the first save, read and changed the hero's gold and reported a pass, all in about a minute without anyone touching the controls. A misspelt command now makes the run fail instead of slipping through.
+
+Two ready-made scenarios come with it, and both passed in the game:
+
+- **A quick check after building:** does the game still load a save, with its scripts working?
+- **Widescreen:** does the widescreen option set the camera to the right shape? This one checks the game's memory directly, so a wrong value fails the run.
+A third one, for photo mode, is planned. Trying it showed that photo mode's poses wait while a scenario is running, so the console first needs a small change to give them priority. Screenshots from the console and comparing values such as gold are planned as separate steps.
 
 ## What players need to do
 

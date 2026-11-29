@@ -2062,6 +2062,12 @@ local function run_line(l, depth)
   local f = loadstring and (loadstring("return " .. l) or loadstring(l))
   if not f then return out("unknown command (and not valid Lua): " .. name .. "  -- try help") end
   local r = { pcall(f) }
+  -- A lone word that is nil in Lua is almost always a misspelt command (not a
+  -- call that returned nothing). Say so, so scripted runs count it as a failure
+  -- (tools/run_scenario.py).
+  if r[1] and r[2] == nil and l:match("^[%a_][%w_]*$") then
+    return out("unknown command: " .. name .. "  -- try help")
+  end
   if r[1] then out("= " .. (#r > 1 and describe(unpack(r, 2, #r)):gsub("^ok %-> ", "") or "(nothing)"))
   else out("error: " .. tostring(r[2])) end
 end

@@ -1,6 +1,8 @@
-"""Check the scenario runner (tools/run_scenario.py) against a fake game, without game files."""
+"""Check the scenario runner (tools/run_scenario.py) against a fake game, and the scenarios in
+tools/scenarios against the console's command names, without game files."""
 import importlib.util
 from pathlib import Path
+import re
 import threading
 import time
 
@@ -127,6 +129,11 @@ def describe_failures():
         assert runner.failures(["[lua] error: attempt to call a nil value", "[lua] = 120"]) == [
             "[lua] error: attempt to call a nil value"]
 
+    def test_should_find_a_line_that_is_neither_a_command_nor_lua():
+        # What console_cmds.lua replies to a typo such as "mony".
+        typo = "[lua] unknown command (and not valid Lua): mony  -- try help"
+        assert runner.failures([typo, "[lua] = 120"]) == [typo]
+
     # --- Edge cases -------------------------------------------------------
 
     def test_should_not_count_an_ok_reply():
@@ -134,6 +141,24 @@ def describe_failures():
 
     def test_should_not_count_a_reply_that_only_mentions_err():
         assert runner.failures(["[lua] = ERROR_NONE", "[echo] ERRANDS done", "[lua] the error count is 0"]) == []
+
+
+def describe_dropped_lines():
+    # --- Happy flow -------------------------------------------------------
+
+    def test_should_return_the_replies_up_to_the_dropped_queue():
+        lines = ["[boot] waiting", "[waitui] ERR timed out waiting for LOAD_CARD_ACTIVE; queued commands dropped",
+                 "[status] from someone else"]
+        assert runner.dropped_lines(lines) == lines[:2]
+
+    # --- Edge cases -------------------------------------------------------
+
+    def test_should_return_none_without_a_dropped_queue():
+        assert runner.dropped_lines(["[waitui] fired: END_LEGAL", "[boot] ERR gave up: title"]) is None
+
+    def test_should_read_windows_line_endings():
+        assert runner.dropped_lines(["[waitui] ERR timed out waiting for X; queued commands dropped\r"]) == [
+            "[waitui] ERR timed out waiting for X; queued commands dropped"]
 
 
 def describe_screenshots():
@@ -217,6 +242,17 @@ def describe_main():
 
     # --- Bad flow ---------------------------------------------------------
 
+    def test_should_fail_at_once_when_a_waitui_timeout_drops_the_end_marker(game_root, play, capsys):
+        # The real console clears its queue on a waitui timeout, so the marker's echo never comes.
+        drop = "[waitui] ERR timed out waiting for LOAD_CARD_ACTIVE; queued commands dropped"
+        play(["[boot] waiting", drop], finish=False)
+        started = time.monotonic()
+        assert run(game_root, "--timeout", "30") == 1
+        assert time.monotonic() - started < 5
+        captured = capsys.readouterr()
+        assert captured.out == f"[boot] waiting\n{drop}\nFAIL: 1 failing line\n  {drop}\n"
+        assert "dropped the rest of the scenario" in captured.err
+
     def test_should_exit_2_without_a_console_folder(tmp_path, capsys):
         (tmp_path / "scenario.txt").write_text("status\n", encoding="utf-8")
         assert runner.main([str(tmp_path / "scenario.txt"), "--root", str(tmp_path)]) == 2
@@ -255,6 +291,13 @@ def describe_main():
 
     # --- Edge cases -------------------------------------------------------
 
+    def test_should_drop_a_byte_order_mark_from_the_scenario(game_root, play):
+        # PowerShell 5.1's Out-File writes one; the console would read it as part of the first command.
+        (game_root / "scenario.txt").write_bytes(b"\xef\xbb\xbfstatus\n")
+        game = play([])
+        assert run(game_root) == 0
+        assert game.taken[0].startswith("status\necho __scenario_done ")
+
     def test_should_leave_no_temporary_file_behind(game_root, play):
         play([])
         run(game_root)
@@ -269,3 +312,65 @@ def describe_main():
         play([])
         assert run(game_root) == 0
         assert capsys.readouterr().out == "PASS (0 lines)\n"
+
+
+# --- The scenarios in tools/scenarios ------------------------------------------
+
+SCENARIOS = sorted((ROOT / "tools/scenarios").glob("*.txt"))
+# Host commands are matched by name in src/core/fable2_console.h, Lua commands are
+# registered with add("<name>", ...) in src/lua/console_cmds.lua.
+HOST_COMMANDS = set(re.findall(r'name == "([a-z0-9]+)"',
+                               (ROOT / "src/core/fable2_console.h").read_text(encoding="utf-8")))
+LUA_COMMANDS = set(re.findall(r'^add\("([a-z0-9_]+)"',
+                              (ROOT / "src/lua/console_cmds.lua").read_text(encoding="utf-8"), re.MULTILINE))
+# Commands whose second word is a value the console reads with strtoll(..., 0).
+VALUE_COMMANDS = {"expect", "poke", "freeze"}
+
+
+def commands(path):
+    """The commands of a scenario as the console queues them: no blank or # lines, split on ';'."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            yield from (part.strip() for part in line.split(";") if part.strip())
+
+
+def describe_the_scenarios_in_tools_scenarios():
+    # --- Happy flow -------------------------------------------------------
+
+    def test_should_ship_the_smoke_and_widescreen_scenarios():
+        assert [path.name for path in SCENARIOS] == ["smoke.txt", "widescreen.txt"]
+
+    def test_should_find_the_console_s_command_names():
+        # A guard for the two patterns above: if they stop matching, every scenario would fail.
+        assert {"boot", "wait", "expect", "ws", "photo", "status"} <= HOST_COMMANDS
+        assert {"money", "info", "level", "pos"} <= LUA_COMMANDS
+
+    @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
+    def test_should_use_only_commands_the_console_knows(path):
+        known = HOST_COMMANDS | LUA_COMMANDS
+        assert [command for command in commands(path) if command.split()[0].lower() not in known] == []
+
+    @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
+    def test_should_start_with_a_comment_saying_what_it_checks(path):
+        assert path.read_text(encoding="utf-8").startswith("# ")
+
+    # --- Edge cases -------------------------------------------------------
+
+    @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
+    def test_should_keep_comments_on_their_own_lines(path):
+        # The console only skips lines that start with '#'; a '#' after a command becomes arguments.
+        assert [command for command in commands(path) if "#" in command] == []
+
+    @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
+    def test_should_give_values_the_console_can_read(path):
+        # strtoll(..., 0) needs 0x for hex: "3FE00000" alone is a usage error in the game.
+        for command in commands(path):
+            words = command.split()
+            if words[0].lower() in VALUE_COMMANDS:
+                int(words[2], 0)
+
+    @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.name)
+    def test_should_have_no_byte_order_mark(path):
+        # The runner drops one, but `f2 exec` reads the file as it is.
+        assert not path.read_bytes().startswith(b"\xef\xbb\xbf")

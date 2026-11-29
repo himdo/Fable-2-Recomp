@@ -11,7 +11,7 @@ Build: **console-v9**. Source: `src/core/fable2_console.h` (host commands) and `
 - The queue runs one command per frame on the game thread (from the `MainRenderLoop` hook). Host commands (memory, files, cvars, timers) are handled in C++; every other line goes to Lua.
 - Host replies go to the `~` console (`REXLOG_INFO`) and to `<game root>\console\out.txt`. Lua replies go through `cprint` as `[console] ...` lines; whether `cprint` reaches the `~` console is unconfirmed, so check `logs\` if they do not show. While the file transport is on, the host's `cprint` hook also appends them to `console\out.txt` as `[lua] ...` lines (read in the code, `src/core/fable2_console.h`, not yet checked in a log).
 - A leading `!` (for example `f2 !info`) also shows the Lua reply in a message box.
-- If the first word is a command, that command runs. Anything else runs as Lua. Lua results print as `= <value>` and errors as `error: ...`.
+- If the first word is a command, that command runs. Anything else runs as Lua. Lua results print as `= <value>` and errors as `error: ...`. A lone word that is neither a command nor a Lua value (a typo such as `mony`) prints `unknown command: mony  -- try help` rather than `= (nothing)`, so `tools/run_scenario.py` counts it as a failure. A line that isn't valid Lua prints `unknown command (and not valid Lua): ...`.
 - Command names are case-insensitive. Arguments are split on spaces.
 - Engine calls print `<label>: ok -> <values>` on success, `<label> failed: <error>` on error, or `<label>: not available in this game build` if the function is missing.
 - Typed values are converted as follows: numbers become numbers, `true`/`on`/`yes` become `true`, `false`/`off`/`no` become `false`, `nil` becomes nil, and anything else stays a string.

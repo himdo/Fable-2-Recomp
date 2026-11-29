@@ -22,7 +22,10 @@ The runner hands it to the running game through the console's file transport
 
 It then prints every reply the scenario produced. A reply is a failure when
 the console marks it as an error ("[tag] ERR ...", for example a failed
-`expect`) or Lua reports one ("[lua] error: ..."). Screenshots ("[shot] saved
+`expect`), Lua reports one ("[lua] error: ..."), or a line was neither a
+command nor valid Lua ("[lua] unknown command ..."). A `waitui` that times out
+drops the rest of the console's queue, end marker included, so the runner
+stops there and reports a failure. Screenshots ("[shot] saved
 <path> <w>x<h>") are listed at the end, so they can be opened afterwards.
 
 usage: run_scenario.py --root <game root> [--timeout SECONDS] <scenario file>
@@ -46,7 +49,10 @@ TAKE_SECONDS = 10.0   # how long the game may take to pick up in.txt
 DEFAULT_TIMEOUT = 300.0
 MARKER = "__scenario_done"
 FAILURE = re.compile(r"^\[[^\]]+\] ERR ")
-LUA_ERROR = "[lua] error:"
+# Lua's own errors, and a line that is neither a command nor valid Lua (a typo).
+LUA_FAILURES = ("[lua] error:", "[lua] unknown command")
+# A timed-out `waitui` clears the console's queue, end marker included.
+DROPPED = re.compile(r"^\[waitui\] ERR .*queued commands dropped$")
 SCREENSHOT = re.compile(r"^\[shot\] saved (.+) \d+x\d+$")
 
 
@@ -68,7 +74,16 @@ def scenario_lines(out_lines: list[str], marker: str) -> list[str] | None:
 
 def failures(lines: list[str]) -> list[str]:
     """The replies the console or Lua marked as errors."""
-    return [line for line in lines if FAILURE.match(line) or line.startswith(LUA_ERROR)]
+    return [line for line in lines if FAILURE.match(line) or line.startswith(LUA_FAILURES)]
+
+
+def dropped_lines(out_lines: list[str]) -> list[str] | None:
+    """The replies up to a `waitui` timeout that dropped the rest of the queue, or None without one."""
+    lines = [line.rstrip("\r") for line in out_lines]
+    for index, line in enumerate(lines):
+        if DROPPED.match(line):
+            return lines[:index + 1]
+    return None
 
 
 def screenshots(lines: list[str]) -> list[str]:
@@ -138,7 +153,9 @@ def main(argv: list[str] | None = None) -> int:
     if not console.is_dir():
         return stop(f"no console folder in {args.root} (is this the game root?)")
     try:
-        text = args.scenario.read_text(encoding="utf-8")
+        # utf-8-sig drops a byte order mark (PowerShell 5.1's Out-File writes one), which the
+        # console would otherwise read as part of the first command.
+        text = args.scenario.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as error:
         return stop(str(error))
 
@@ -160,6 +177,11 @@ def main(argv: list[str] | None = None) -> int:
         new_lines = read_from(out_file, offset)
         lines = scenario_lines(new_lines, marker)
         if lines is not None:
+            return report(lines)
+        lines = dropped_lines(new_lines)
+        if lines is not None:
+            print("run_scenario: a waitui timed out and the console dropped the rest of the scenario",
+                  file=sys.stderr)
             return report(lines)
         if time.monotonic() >= deadline:
             for line in new_lines:
