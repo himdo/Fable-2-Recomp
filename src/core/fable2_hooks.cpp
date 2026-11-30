@@ -22,6 +22,7 @@
 
 #include <fmt/format.h>
 
+#include "shadow_receiver.h"
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
 #include "mouse_look.h"  // fable2::mouselook (shared host/guest mouse-delta state)
@@ -734,4 +735,38 @@ void fable2_hook_cloth_world_transform(PPCRegister& r4, PPCRegister& r30) {
   const uint32_t owner = LoadU32(r30.u32);
   if (owner == 0) return;
   r4.u64 = owner + 208;
+}
+
+namespace {
+fable_receiver::Matrix ReadShadowMatrix(uint32_t address) {
+  fable_receiver::Matrix matrix;
+  for (auto& row : matrix) {
+    for (float& value : row) {
+      value = LoadF32(address);
+      address += sizeof(float);
+    }
+  }
+  return matrix;
+}
+
+void CorrectShadowReceiver(uint32_t cascade, uint32_t upload) {
+  if (!fable2::patches::GuestBase()) return;
+  auto receiver = ReadShadowMatrix(upload);
+  if (!fable_receiver::correct_uv(receiver, ReadShadowMatrix(cascade + 512))) return;
+  // Only the U and V camera-forward coefficients change in the staged upload.
+  for (unsigned row = 0; row < 2; ++row) {
+    const auto bits = __builtin_bswap32(std::bit_cast<uint32_t>(receiver[row][3]));
+    std::memcpy(GuestMem(upload + row * 16 + 12), &bits, sizeof(bits));
+  }
+}
+}  // namespace
+
+void fable2_hook_shadow_near_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
+  if (fable2::config::Get().shadow_near_receiver_uv)
+    CorrectShadowReceiver(cascade.u32, upload.u32);
+}
+
+void fable2_hook_shadow_far_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
+  if (fable2::config::Get().shadow_far_receiver_uv)
+    CorrectShadowReceiver(cascade.u32, upload.u32);
 }

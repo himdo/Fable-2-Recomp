@@ -46,6 +46,20 @@ setjmp_address = 0x83000200
 # keyed by address in codegen (a duplicate address overrides the earlier one),
 # so each address appears exactly once below.
 #
+# After li r4,36, before the upload of the four directional receiver rows.
+[[entrypoint.midasm_hook]]
+address = 0x821E2518
+name = "fable2_hook_shadow_near_receiver_uv"
+registers = ["r30", "r5"]
+after_instruction = true
+
+# After li r4,40, before the upload of the four directional receiver rows.
+[[entrypoint.midasm_hook]]
+address = 0x821E25C0
+name = "fable2_hook_shadow_far_receiver_uv"
+registers = ["r30", "r5"]
+after_instruction = true
+
 # Unlock Website Items (Xenia "Unlock Website Items" by Guy). GuildChest_GetWebsiteItem_8256E368 is
 # the "is a website/Guild-chest item available" check. It is gated by the
 # player's website-registration flags on the chest object (r4): GATE 1 = bit6

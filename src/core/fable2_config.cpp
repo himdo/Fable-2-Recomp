@@ -349,6 +349,10 @@ hero_dog_texture_readback = false
 # Default: true
 dog_fur_depth_bias = true
 
+# Stabilize directional shadow coordinates during camera movement.
+shadow_near_receiver_uv = true
+shadow_far_receiver_uv = true
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -709,6 +713,12 @@ bool Load(const std::filesystem::path& path) {
     values.dog_fur_depth_bias =
         Read<bool>(patches_table, "patches", "dog_fur_depth_bias", "boolean",
                    values.dog_fur_depth_bias);
+    values.shadow_near_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_near_receiver_uv", "boolean",
+                   values.shadow_near_receiver_uv);
+    values.shadow_far_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_far_receiver_uv", "boolean",
+                   values.shadow_far_receiver_uv);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);

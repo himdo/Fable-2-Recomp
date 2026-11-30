@@ -235,6 +235,9 @@ struct Values {
   // at random, which shows as flickering patches on the dog. Seeds the SDK
   // cvars depth_bias_shader(_units) in Fable2App. false = no bias.
   bool dog_fur_depth_bias = true;
+  bool shadow_near_receiver_uv = true;
+  bool shadow_far_receiver_uv = true;
+
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel
   // (c47.zw times the resolution scale) and scales its filter radius (c77.x).
