@@ -313,7 +313,14 @@ hero_dog_texture_readback = false
 # Default: true
 dog_fur_depth_bias = true
 
-# Stabilize directional shadow coordinates during camera movement.
+# Shadow Receiver Stability: sun shadow edges can slide along walls and roofs
+# while the camera moves. The game builds the matrix that maps each screen
+# pixel to its spot in the shadow map with a slightly inconsistent camera
+# forward direction; this rebuilds that one term from the camera's other two
+# axes, separately for the near and the far shadow map. No effect on cost.
+# Some motion of distant shadow edges remains (the game's coarse far filter).
+# false = the game's own matrix.
+# Default: true
 shadow_near_receiver_uv = true
 shadow_far_receiver_uv = true
 

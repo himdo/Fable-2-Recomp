@@ -737,6 +737,14 @@ void fable2_hook_cloth_world_transform(PPCRegister& r4, PPCRegister& r30) {
   r4.u64 = owner + 208;
 }
 
+// Shadow receiver stability (docs/feature/shadow_receiver_stability/). Both
+// hooks sit in Shadow_UploadSunReceiver_821E2488, just before it uploads a
+// cascade's four receiver rows from the stack copy at r5 (r30 = the cascade,
+// whose world-to-texture matrix is at +512). The game's camera-forward term in
+// the U and V rows doesn't agree with its own camera axes; the correction
+// rebuilds it from them (shadow_receiver.h). Only the staged copy changes, and
+// the game rebuilds it on every call. Toggles: [patches] shadow_near_receiver_uv
+// and shadow_far_receiver_uv.
 namespace {
 fable_receiver::Matrix ReadShadowMatrix(uint32_t address) {
   fable_receiver::Matrix matrix;

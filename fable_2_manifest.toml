@@ -46,14 +46,19 @@ setjmp_address = 0x83000200
 # keyed by address in codegen (a duplicate address overrides the earlier one),
 # so each address appears exactly once below.
 #
-# After li r4,36, before the upload of the four directional receiver rows.
+# Shadow receiver stability (docs/feature/shadow_receiver_stability/). In
+# Shadow_UploadSunReceiver_821E2488, after li r4,36, before the near
+# cascade's four receiver rows (staged on the stack at r5) are uploaded to
+# pixel shader constants c36-c39. r30 = the cascade. Toggle:
+# [patches] shadow_near_receiver_uv.
 [[entrypoint.midasm_hook]]
 address = 0x821E2518
 name = "fable2_hook_shadow_near_receiver_uv"
 registers = ["r30", "r5"]
 after_instruction = true
 
-# After li r4,40, before the upload of the four directional receiver rows.
+# The same for the far cascade: after li r4,40, before the upload to
+# c40-c43. Toggle: [patches] shadow_far_receiver_uv.
 [[entrypoint.midasm_hook]]
 address = 0x821E25C0
 name = "fable2_hook_shadow_far_receiver_uv"
@@ -16369,6 +16374,17 @@ name = "ProcessRecursive3_82C20680"
 # particular state, a
 # particular result, a particular size / a
 # particular allocation).
+
+# Sun shadow receiver upload, called once per directional cascade (r3 = the
+# cascade, r4 = which cascade, r5 = the camera matrix to combine with). It
+# multiplies the cascade's world-to-texture matrix (cascade+0x200) by r5 into a
+# stack copy and uploads the four rows as pixel shader constants c36-c39 (near,
+# li r4,36) or c40-c43 (far, li r4,40), which the receiver pass uses to turn a
+# screen position and depth into a shadow map position. Verified: read in the
+# guest image and at runtime (the shadow receiver stability hooks sit before
+# both uploads, docs/feature/shadow_receiver_stability/).
+[entrypoint.functions."0x821E2488"]
+name = "Shadow_UploadSunReceiver_821E2488"
 
 # Args: obj (r3, r31, ->0 = a field, a value, a particular value, a particular size / a
 # particular allocation, a

@@ -235,6 +235,9 @@ struct Values {
   // at random, which shows as flickering patches on the dog. Seeds the SDK
   // cvars depth_bias_shader(_units) in Fable2App. false = no bias.
   bool dog_fur_depth_bias = true;
+  // [patches] shadow_near_receiver_uv / shadow_far_receiver_uv: rebuild the
+  // camera-forward term of the near / far sun shadow receiver matrix before it
+  // is uploaded (fable2_hook_shadow_*_receiver_uv in fable2_hooks.cpp).
   bool shadow_near_receiver_uv = true;
   bool shadow_far_receiver_uv = true;
 
