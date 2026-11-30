@@ -369,6 +369,24 @@ shadow_fine_grain = true
 # Default: 1.0
 shadow_filter_radius = 1.0
 
+# Sun Shadow Bias: how far the sun shadow maps push each shadow caster away
+# from the surfaces it shades, for the near map (up to about 20 m) and the far
+# map (beyond that, to about 45 m). The constant part is a fixed depth distance;
+# the slope part adds more on surfaces at an angle to the sun. Less bias keeps
+# more contact shadow (under eaves, railings and fence posts), but too little
+# shows as shadow acne: speckle that crawls over lit ground. Each value can be
+# set on its own. The best values depend on the renderer's depth offset mode:
+# these defaults were tuned with the SDK cvar
+# depth_float24_absolute_polygon_offset on. With it off (the default host
+# render target path), shadow_near_constant_bias = 0.002 with the game's other
+# values stops the midday road flicker.
+# The game's own values: 0.001, 0.005, 2, 5 (in the order below).
+# Default: 0.0005, 0.0005, 1.5, 4.0
+shadow_near_constant_bias = 0.0005
+shadow_far_constant_bias = 0.0005
+shadow_near_slope_bias = 1.5
+shadow_far_slope_bias = 4.0
+
 # Terrain Tessellation on CPU (SDK cvar terrain_tess_cpu): compute the terrain's
 # tessellation factors on the CPU so the game does not wait every frame for the
 # GPU to read them back. The draw still runs on the GPU. D3D12 only.
@@ -720,6 +738,18 @@ bool Load(const std::filesystem::path& path) {
                   values.shadow_filter_radius);
       values.shadow_filter_radius = 1.0f;
     }
+    values.shadow_near_constant_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_near_constant_bias", "number",
+                     values.shadow_near_constant_bias));
+    values.shadow_far_constant_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_far_constant_bias", "number",
+                     values.shadow_far_constant_bias));
+    values.shadow_near_slope_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_near_slope_bias", "number",
+                     values.shadow_near_slope_bias));
+    values.shadow_far_slope_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_far_slope_bias", "number",
+                     values.shadow_far_slope_bias));
     values.terrain_tess_cpu =
         Read<bool>(patches_table, "patches", "terrain_tess_cpu", "boolean",
                    values.terrain_tess_cpu);
