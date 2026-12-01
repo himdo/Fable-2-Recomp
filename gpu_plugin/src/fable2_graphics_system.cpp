@@ -3,6 +3,7 @@
 // with the Forza-Horizon-specific hooks removed. The game starts on ReGPU's
 // console-accurate defaults; a shader or draw quirk found with Fable II goes here,
 // the same way FH1's quirks went into Glue2GPU's plugin.
+#include "debug_overlay.h"
 #include "fable2_graphics_system.h"
 #include "stack_dump.h"
 
@@ -181,6 +182,10 @@ void Fable2GraphicsSystem::FillHost()
     host.interruptLockAcquire = InterruptLockAcquire;
     host.interruptLockRelease = InterruptLockRelease;
     host.logThreadStacks = LogThreadStacks;
+    // F3 debug overlay: the frame timing (shared perf registry, the same one the
+    // SDK's F3 overlay reads) and the overlay itself, drawn over the frame.
+    host.onSwap = OnFrameDone;
+    host.overlayLines = OverlayLines;
 }
 
 X_STATUS Fable2GraphicsSystem::SetupGuestGpu(rex::runtime::FunctionDispatcher* dispatcher,

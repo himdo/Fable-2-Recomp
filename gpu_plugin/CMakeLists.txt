@@ -28,6 +28,7 @@ add_subdirectory("${REPO_ROOT}/thirdparty/ReGPU" regpu)
 add_library(rexgpu-regpu SHARED
     src/plugin_main.cpp
     src/fable2_graphics_system.cpp
+    src/debug_overlay.cpp
     src/stack_dump.cpp)
 target_link_libraries(rexgpu-regpu PRIVATE regpu rex::runtime dbghelp shell32)
 # ReGPU's microcode and texture decoders (the shader search, the boot screen's art).

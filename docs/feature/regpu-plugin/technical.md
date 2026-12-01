@@ -76,8 +76,14 @@ events.
 - **No game-specific shader fixes**: shader issues found on Fable 2 need a `rewriteShader`/
   `onDraw` hook in `gpu_plugin/src/fable2_graphics_system.cpp` (the FH1-specific ones were
   removed).
-- **Frame capture / F3 overlays / console overlays are not available** with the plugin: ReGPU
-  presents into ReXGlue's window and leaves the SDK's presenter/ImGui null (the Glue2GPU design).
+- **Frame capture and console overlays are not available** with the plugin: ReGPU presents into
+  ReXGlue's window and leaves the SDK's presenter/ImGui null (the Glue2GPU design). The SDK's
+  F12 capture and console overlay stay out. The **F3 debug overlay works**: pressing F3 toggles
+  "Guest: X FPS (Y ms)" drawn over the presented frame (ReGPU's overlay path, GDI text into a
+  520x140 texture copied over the top-left). The plugin records per-swap guest frame timing into
+  the shared `rex::perf` registry (same counters the xenos overlay reads) and exposes it through
+  a new `Host::overlayLines` hook (`thirdparty/ReGPU/include/regpu/regpu.h`, consumed in
+  `renderer.cpp`'s `OverlayWanted`).
 - **No launcher support**: the launcher doesn't know `regpu`; set `--gpu_plugin=regpu` by hand.
 - **Crash noise**: an access violation in the host executable (`fable_2.exe+0x639d01e`) occurs
   during a run in some sessions on this machine and is logged by `fable2_crash_log`. It happens

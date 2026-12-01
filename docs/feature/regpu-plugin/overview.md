@@ -26,6 +26,8 @@ Nothing — the plugin is optional. To try it: start the game with `--gpu_plugin
   shader or rendering bugs would need a closer look.
 - **The game may crash** (access violation logged in `fable2_crash.log`) — that crash also happens
   with the default renderer and is not caused by the plugin.
-- **Frame capture, F3 overlays and console overlays don't work on the plugin** (ReGPU presents
-  into ReXGlue's window and doesn't provide the SDK's presenter/ImGui).
+- **Frame capture and console overlays don't work on the plugin** (ReGPU presents into ReXGlue's
+  window and doesn't provide the SDK's presenter/ImGui, so the F12 capture and the console
+  overlay stay unavailable). The **F3 debug overlay works**: pressing F3 toggles a readout of
+  the guest frame rate ("Guest: X FPS (Y ms)") drawn over the frame.
 - **The launcher doesn't know the plugin**; `--gpu_plugin=regpu` must be passed by hand.

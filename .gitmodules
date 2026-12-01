@@ -4,5 +4,5 @@
 	branch = main
 [submodule "thirdparty/ReGPU"]
 	path = thirdparty/ReGPU
-	url = https://github.com/zer0ducksgiven/ReGPU
+	url = https://github.com/himdo/Fable2-ReGPU
 	branch = rexglue-driver
