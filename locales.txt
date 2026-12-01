@@ -394,6 +394,392 @@
 [Game_ErrorDialog_ConfigParseFailed]
   en = fable2_config.toml could not be parsed\n\n{0}\n\nFile: {1}\nThe game will continue with built-in defaults. Fix the file (or delete it to recreate the defaults) and start again.
 
+# Photo mode (menus, items, poses, filters). English defaults to Fable 2 Recompiled.
+[Game_PhotoMode_BurstPhotos]
+  en = {0} photos
+[Game_PhotoMode_CameraKeys]
+  en = WASD Move    Q / E Down, Up    Right Mouse Look
+[Game_PhotoMode_Cancel]
+  en = Cancel
+[Game_PhotoMode_Change]
+  en = Change
+[Game_PhotoMode_Choose]
+  en = Choose
+[Game_PhotoMode_Desc_Bloom]
+  en = The glow around bright light.
+[Game_PhotoMode_Desc_BloomThreshold]
+  en = How bright something must be to glow.
+[Game_PhotoMode_Desc_BlurFalloff]
+  en = How gradually things blur outside the sharp zone.
+[Game_PhotoMode_Desc_BlurStrength]
+  en = How strong the blur is.
+[Game_PhotoMode_Desc_Brightness]
+  en = Lift or lower the mid tones, keeping black and white.
+[Game_PhotoMode_Desc_Burst]
+  en = How many photos to take in a row.
+[Game_PhotoMode_Desc_BurstInterval]
+  en = The time between photos in a burst.
+[Game_PhotoMode_Desc_CameraSpeed]
+  en = How fast the camera flies. Hold the left stick in (or Shift) to go faster.
+[Game_PhotoMode_Desc_CinemaBars]
+  en = Widescreen bars to frame the shot. Never in the photo.
+[Game_PhotoMode_Desc_Contrast]
+  en = The difference between light and dark.
+[Game_PhotoMode_Desc_ControllerShortcut]
+  en = The controller buttons that open and close photo mode.
+[Game_PhotoMode_Desc_DepthOfField]
+  en = Blur what is nearer or further than the point you focus on.
+[Game_PhotoMode_Desc_EdgeShadow]
+  en = A second, softer darkening around the edges.
+[Game_PhotoMode_Desc_Exposure]
+  en = Brighten or darken the whole picture.
+[Game_PhotoMode_Desc_FieldOfView]
+  en = Zoom the lens. Lower values bring distant things closer.
+[Game_PhotoMode_Desc_FilmTexture]
+  en = The game's own film overlay.
+[Game_PhotoMode_Desc_Filter]
+  en = A colour look for the whole picture. Fine-tune it with the settings below.
+[Game_PhotoMode_Desc_FilterStrength]
+  en = How strongly the filter is applied.
+[Game_PhotoMode_Desc_FocusDistance]
+  en = How far from the camera things are sharpest.
+[Game_PhotoMode_Desc_Fog]
+  en = Haze in the distance.
+[Game_PhotoMode_Desc_FramingGuide]
+  en = Lines to help you compose. Never in the photo.
+[Game_PhotoMode_Desc_GroundMist]
+  en = Mist lying low on the ground.
+[Game_PhotoMode_Desc_HideTheHUD]
+  en = Hide the health bar, minimap and other on-screen information.
+[Game_PhotoMode_Desc_HideWorldMarkers]
+  en = Hide the glowing quest and interaction markers in the world.
+[Game_PhotoMode_Desc_LevelTheHorizon]
+  en = Remove any roll.
+[Game_PhotoMode_Desc_LookSpeed]
+  en = How fast the camera turns.
+[Game_PhotoMode_Desc_MoonGlow]
+  en = The glow around the moon.
+[Game_PhotoMode_Desc_OpenPhotoFolder]
+  en = Show your photos in Explorer.
+[Game_PhotoMode_Desc_PauseTheWorld]
+  en = Freeze people, creatures, water and time while you frame the shot.
+[Game_PhotoMode_Desc_Pose]
+  en = Pick one of your hero's expressions from the cards. Resting on a card plays it on your hero; the world runs for the hold time, then freezes again.
+[Game_PhotoMode_Desc_PoseHold]
+  en = How long the world runs after a pose before it freezes again. Longer catches later moments of the pose.
+[Game_PhotoMode_Desc_RecordShortcut]
+  en = Hold the controller buttons you want, then let go of them.
+[Game_PhotoMode_Desc_ReplayPose]
+  en = Play the last pose again.
+[Game_PhotoMode_Desc_ResetCamera]
+  en = Put the camera back where photo mode started.
+[Game_PhotoMode_Desc_ResetColour]
+  en = No filter, and every colour setting back to the game's own.
+[Game_PhotoMode_Desc_ResetLight]
+  en = Back to the game's own lighting.
+[Game_PhotoMode_Desc_Roll]
+  en = Tilt the camera to one side.
+[Game_PhotoMode_Desc_Saturation]
+  en = How strong the colours are. 0 is black and white.
+[Game_PhotoMode_Desc_SelfTimer]
+  en = Wait before taking the photo.
+[Game_PhotoMode_Desc_SetTheTimeOfDay]
+  en = Choose the hour yourself instead of the game's clock.
+[Game_PhotoMode_Desc_SharpDepth]
+  en = How deep the sharp zone around the focus point is.
+[Game_PhotoMode_Desc_SoftLens]
+  en = Blur the whole picture.
+[Game_PhotoMode_Desc_Stars]
+  en = How bright the stars are at night.
+[Game_PhotoMode_Desc_Sun]
+  en = How bright the sun's disc is.
+[Game_PhotoMode_Desc_SunBeams]
+  en = Shafts of light from the sun.
+[Game_PhotoMode_Desc_TakePhoto]
+  en = Saved as a PNG in the screenshots folder next to the game.
+[Game_PhotoMode_Desc_TimeOfDay]
+  en = Dawn, midday, dusk or the middle of the night.
+[Game_PhotoMode_Desc_Tint]
+  en = Shift towards green or magenta.
+[Game_PhotoMode_Desc_UndoLastChange]
+  en = Put back the setting you changed last.
+[Game_PhotoMode_Desc_Vignette]
+  en = Darken the corners of the picture.
+[Game_PhotoMode_Desc_Warmth]
+  en = Cooler blue or warmer orange light.
+[Game_PhotoMode_DoF_AsInTheGame]
+  en = As in the Game
+[Game_PhotoMode_DoF_Focus]
+  en = Focus
+[Game_PhotoMode_Exit]
+  en = Exit
+[Game_PhotoMode_Filter_BlackAndWhite]
+  en = Black and White
+[Game_PhotoMode_Filter_BleachBypass]
+  en = Bleach Bypass
+[Game_PhotoMode_Filter_CoolNight]
+  en = Cool Night
+[Game_PhotoMode_Filter_CrossProcess]
+  en = Cross-Process
+[Game_PhotoMode_Filter_Cyanotype]
+  en = Cyanotype
+[Game_PhotoMode_Filter_Dreamy]
+  en = Dreamy
+[Game_PhotoMode_Filter_Dusk]
+  en = Dusk
+[Game_PhotoMode_Filter_FadedFilm]
+  en = Faded Film
+[Game_PhotoMode_Filter_GoldenHour]
+  en = Golden Hour
+[Game_PhotoMode_Filter_HighKey]
+  en = High Key
+[Game_PhotoMode_Filter_Kodachrome]
+  en = Kodachrome
+[Game_PhotoMode_Filter_LowKey]
+  en = Low Key
+[Game_PhotoMode_Filter_Matte]
+  en = Matte
+[Game_PhotoMode_Filter_Noir]
+  en = Noir
+[Game_PhotoMode_Filter_Original]
+  en = Original
+[Game_PhotoMode_Filter_Pastel]
+  en = Pastel
+[Game_PhotoMode_Filter_Polaroid]
+  en = Polaroid
+[Game_PhotoMode_Filter_Sepia]
+  en = Sepia
+[Game_PhotoMode_Filter_TealAndOrange]
+  en = Teal and Orange
+[Game_PhotoMode_Filter_Vintage]
+  en = Vintage
+[Game_PhotoMode_Filter_Vivid]
+  en = Vivid
+[Game_PhotoMode_Guide_Centre]
+  en = Centre
+[Game_PhotoMode_Guide_RuleOfThirds]
+  en = Rule of Thirds
+[Game_PhotoMode_Guide_ThirdsAndCentre]
+  en = Thirds and Centre
+[Game_PhotoMode_HideMenu]
+  en = Hide Menu
+[Game_PhotoMode_Hold]
+  en = Hold
+[Game_PhotoMode_Label_Bloom]
+  en = Bloom
+[Game_PhotoMode_Label_BloomThreshold]
+  en = Bloom Threshold
+[Game_PhotoMode_Label_BlurFalloff]
+  en = Blur Falloff
+[Game_PhotoMode_Label_BlurStrength]
+  en = Blur Strength
+[Game_PhotoMode_Label_Brightness]
+  en = Brightness
+[Game_PhotoMode_Label_Burst]
+  en = Burst
+[Game_PhotoMode_Label_BurstInterval]
+  en = Burst Interval
+[Game_PhotoMode_Label_CameraSpeed]
+  en = Camera Speed
+[Game_PhotoMode_Label_CinemaBars]
+  en = Cinema Bars
+[Game_PhotoMode_Label_Contrast]
+  en = Contrast
+[Game_PhotoMode_Label_ControllerShortcut]
+  en = Controller Shortcut
+[Game_PhotoMode_Label_DepthOfField]
+  en = Depth of Field
+[Game_PhotoMode_Label_EdgeShadow]
+  en = Edge Shadow
+[Game_PhotoMode_Label_Exposure]
+  en = Exposure
+[Game_PhotoMode_Label_FieldOfView]
+  en = Field of View
+[Game_PhotoMode_Label_FilmTexture]
+  en = Film Texture
+[Game_PhotoMode_Label_Filter]
+  en = Filter
+[Game_PhotoMode_Label_FilterStrength]
+  en = Filter Strength
+[Game_PhotoMode_Label_FocusDistance]
+  en = Focus Distance
+[Game_PhotoMode_Label_Fog]
+  en = Fog
+[Game_PhotoMode_Label_FramingGuide]
+  en = Framing Guide
+[Game_PhotoMode_Label_GroundMist]
+  en = Ground Mist
+[Game_PhotoMode_Label_HideTheHUD]
+  en = Hide the HUD
+[Game_PhotoMode_Label_HideWorldMarkers]
+  en = Hide World Markers
+[Game_PhotoMode_Label_LevelTheHorizon]
+  en = Level the Horizon
+[Game_PhotoMode_Label_LookSpeed]
+  en = Look Speed
+[Game_PhotoMode_Label_MoonGlow]
+  en = Moon Glow
+[Game_PhotoMode_Label_OpenPhotoFolder]
+  en = Open Photo Folder
+[Game_PhotoMode_Label_PauseTheWorld]
+  en = Pause the World
+[Game_PhotoMode_Label_Pose]
+  en = Pose
+[Game_PhotoMode_Label_PoseHold]
+  en = Pose Hold
+[Game_PhotoMode_Label_Rain]
+  en = Rain
+[Game_PhotoMode_Label_RecordShortcut]
+  en = Record Shortcut
+[Game_PhotoMode_Label_ReplayPose]
+  en = Replay Pose
+[Game_PhotoMode_Label_ResetCamera]
+  en = Reset Camera
+[Game_PhotoMode_Label_ResetColour]
+  en = Reset Colour
+[Game_PhotoMode_Label_ResetLight]
+  en = Reset Light
+[Game_PhotoMode_Label_Roll]
+  en = Roll
+[Game_PhotoMode_Label_Saturation]
+  en = Saturation
+[Game_PhotoMode_Label_SelfTimer]
+  en = Self-Timer
+[Game_PhotoMode_Label_SetTheTimeOfDay]
+  en = Set the Time of Day
+[Game_PhotoMode_Label_SharpDepth]
+  en = Sharp Depth
+[Game_PhotoMode_Label_Snow]
+  en = Snow
+[Game_PhotoMode_Label_SoftLens]
+  en = Soft Lens
+[Game_PhotoMode_Label_Stars]
+  en = Stars
+[Game_PhotoMode_Label_Sun]
+  en = Sun
+[Game_PhotoMode_Label_SunBeams]
+  en = Sun Beams
+[Game_PhotoMode_Label_TakePhoto]
+  en = Take Photo
+[Game_PhotoMode_Label_TimeOfDay]
+  en = Time of Day
+[Game_PhotoMode_Label_Tint]
+  en = Tint
+[Game_PhotoMode_Label_UndoLastChange]
+  en = Undo Last Change
+[Game_PhotoMode_Label_Vignette]
+  en = Vignette
+[Game_PhotoMode_Label_Warmth]
+  en = Warmth
+[Game_PhotoMode_MultiplierNote]
+  en = 1.00x is how the game has it.
+[Game_PhotoMode_Neutral]
+  en = Neutral
+[Game_PhotoMode_None]
+  en = None
+[Game_PhotoMode_Off]
+  en = Off
+[Game_PhotoMode_On]
+  en = On
+[Game_PhotoMode_Page_Camera]
+  en = Camera
+[Game_PhotoMode_Page_Capture]
+  en = Capture
+[Game_PhotoMode_Page_Colour]
+  en = Colour
+[Game_PhotoMode_Page_Hero]
+  en = Hero
+[Game_PhotoMode_Page_Lens]
+  en = Lens
+[Game_PhotoMode_Page_Light]
+  en = Light
+[Game_PhotoMode_Page_World]
+  en = World
+[Game_PhotoMode_PoseTitle]
+  en = Poses
+[Game_PhotoMode_Pose_Apologise]
+  en = Apologise
+[Game_PhotoMode_Pose_Beg]
+  en = Beg
+[Game_PhotoMode_Pose_Belch]
+  en = Belch
+[Game_PhotoMode_Pose_BloodlustRoar]
+  en = Bloodlust Roar
+[Game_PhotoMode_Pose_BlowKiss]
+  en = Blow Kiss
+[Game_PhotoMode_Pose_Chicken]
+  en = Chicken
+[Game_PhotoMode_Pose_ComeBackToMine]
+  en = Come Back to Mine
+[Game_PhotoMode_Pose_Dance]
+  en = Dance
+[Game_PhotoMode_Pose_Extort]
+  en = Extort
+[Game_PhotoMode_Pose_FakeOut]
+  en = Fake-Out
+[Game_PhotoMode_Pose_Fart]
+  en = Fart
+[Game_PhotoMode_Pose_Follow]
+  en = Follow
+[Game_PhotoMode_Pose_Gift]
+  en = Gift
+[Game_PhotoMode_Pose_Growl]
+  en = Growl
+[Game_PhotoMode_Pose_HatMoustacheHeadband]
+  en = Hat, Moustache, Headband
+[Game_PhotoMode_Pose_HeroicPose]
+  en = Heroic Pose
+[Game_PhotoMode_Pose_Insult]
+  en = Insult
+[Game_PhotoMode_Pose_Kiss]
+  en = Kiss
+[Game_PhotoMode_Pose_KissMyAss]
+  en = Kiss My Ass
+[Game_PhotoMode_Pose_Laugh]
+  en = Laugh
+[Game_PhotoMode_Pose_PickUpLine]
+  en = Pick-Up Line
+[Game_PhotoMode_Pose_PlayDead]
+  en = Play Dead
+[Game_PhotoMode_Pose_PointAndLaugh]
+  en = Point and Laugh
+[Game_PhotoMode_Pose_ScaryLaugh]
+  en = Scary Laugh
+[Game_PhotoMode_Pose_SexyPose]
+  en = Sexy Pose
+[Game_PhotoMode_Pose_Slap]
+  en = Slap
+[Game_PhotoMode_Pose_SockPuppet]
+  en = Sock Puppet
+[Game_PhotoMode_Pose_Threaten]
+  en = Threaten
+[Game_PhotoMode_Pose_ThumbsDown]
+  en = Thumbs Down
+[Game_PhotoMode_Pose_ThumbsUp]
+  en = Thumbs Up
+[Game_PhotoMode_Pose_Trophy]
+  en = Trophy
+[Game_PhotoMode_Pose_VictoryArmPump]
+  en = Victory Arm Pump
+[Game_PhotoMode_Pose_VulgarThrust]
+  en = Vulgar Thrust
+[Game_PhotoMode_Pose_Wait]
+  en = Wait
+[Game_PhotoMode_Pose_Whistle]
+  en = Whistle
+[Game_PhotoMode_Pose_Worship]
+  en = Worship
+[Game_PhotoMode_RebindHint]
+  en = Hold the buttons for the new shortcut, then let go
+[Game_PhotoMode_RebindKeep]
+  en = Nothing pressed for 10 seconds keeps the current one
+[Game_PhotoMode_ShowMenu]
+  en = Show Menu
+[Game_PhotoMode_Single]
+  en = Single
+[Game_PhotoMode_Title]
+  en = Photo Mode
+
 [game-locales]
   cs-cz
   de-de
@@ -410,4 +796,3 @@
   zh-cht
   es-la
   pt-br
-  

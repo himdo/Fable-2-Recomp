@@ -33,6 +33,7 @@
 #include "photo_mode_font.h"
 #include "photo_mode_icons.h"
 #include "photo_mode_state.h"
+#include "game_locales.h"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -65,8 +66,8 @@ struct Box {
 };
 
 struct Item {
-  const char* label;
-  const char* desc;
+  std::string label;
+  std::string desc;
   Kind kind;
   // Slider / toggle / option value (toggle: 0 or 1; option: index).
   std::function<float(const Settings&)> get;
@@ -78,10 +79,11 @@ struct Item {
   std::function<void(Settings&)> action;
   std::function<bool(const Settings&)> visible;
   int special = 0;  // 1 = undo (handled by the menu)
+  bool screenshot = false;  // Take Photo: the Enter prompt must not duplicate it
 };
 
 struct Page {
-  const char* name;
+  std::string name;
   std::vector<Item> items;
 };
 
@@ -91,18 +93,56 @@ inline std::string Fmt(const char* f, float v) {
   return b;
 }
 
+// --- Localized strings -----------------------------------------------------------
+// Resolves a Game_PhotoMode_* key through locales.txt (requested locale ->
+// en -> raw id), falling back to the literal English text if the key is absent
+// (e.g. a missing re-parse). Every user-facing string in this menu goes through
+// here so it tracks the game's live locale.
+inline std::string L(std::string_view id, const char* fallback) {
+  const std::string t = fable2::menu::ResolveGameTextNarrow(id, fable2::menu::LastGuestLocale());
+  return t == id ? fallback : t;
+}
+
+// Pose/filter names live in photo_mode_state.h as English data (used by the
+// logging and the guest side); the menu resolves its own copies by index.
+namespace photo_names {
+inline const char* kPoseSlugs[] = {
+    "HeroicPose", "SexyPose", "VictoryArmPump", "Dance", "Laugh", "SockPuppet",
+    "HatMoustacheHeadband", "ThumbsUp", "ThumbsDown", "Trophy", "Wait", "BlowKiss",
+    "Kiss", "PickUpLine", "Whistle", "Worship", "ComeBackToMine", "Apologise",
+    "Follow", "Gift", "BloodlustRoar", "Threaten", "Growl", "ScaryLaugh",
+    "FakeOut", "Slap", "Extort", "PointAndLaugh", "Insult", "Chicken",
+    "VulgarThrust", "KissMyAss", "PlayDead", "Beg", "Belch", "Fart"};
+inline const char* kFilterSlugs[] = {
+    "Original", "BlackAndWhite", "Noir", "Sepia", "Cyanotype", "Vintage",
+    "FadedFilm", "TealAndOrange", "GoldenHour", "CoolNight", "Dusk", "Pastel",
+    "Dreamy", "Polaroid", "Kodachrome", "CrossProcess", "Matte", "BleachBypass",
+    "HighKey", "LowKey", "Vivid"};
+static_assert(sizeof(kPoseSlugs) / sizeof(kPoseSlugs[0]) == kPoseCount, "pose slugs must match kPoses");
+static_assert(sizeof(kFilterSlugs) / sizeof(kFilterSlugs[0]) == kFilterPresetCount, "filter slugs must match kFilterPresets");
+
+inline std::string PoseName(int i) {
+  if (i < 0 || i >= kPoseCount) return "";
+  return L(std::string("Game_PhotoMode_Pose_") + kPoseSlugs[i], kPoses[i].label);
+}
+inline std::string FilterName(int i) {
+  if (i < 0 || i >= kFilterPresetCount) return "";
+  return L(std::string("Game_PhotoMode_Filter_") + kFilterSlugs[i], kFilterPresets[i].name);
+}
+}  // namespace photo_names
+
 // --- Item builders -----------------------------------------------------------------
-inline Item Toggle(const char* label, const char* desc, bool Settings::*m) {
-  Item it{label, desc, Kind::kToggle};
+inline Item Toggle(std::string_view label, std::string_view desc, bool Settings::*m) {
+  Item it{std::string(label), std::string(desc), Kind::kToggle};
   it.get = [m](const Settings& s) { return (s.*m) ? 1.0f : 0.0f; };
   it.set = [m](Settings& s, float v) { s.*m = v > 0.5f; };
   it.lo = 0;
   it.hi = 1;
   return it;
 }
-inline Item Slider(const char* label, const char* desc, float Settings::*m, float lo, float hi,
+inline Item Slider(std::string_view label, std::string_view desc, float Settings::*m, float lo, float hi,
                    float step, const char* fmt, bool log = false) {
-  Item it{label, desc, Kind::kSlider};
+  Item it{std::string(label), std::string(desc), Kind::kSlider};
   it.get = [m](const Settings& s) { return s.*m; };
   it.set = [m](Settings& s, float v) { s.*m = v; };
   it.lo = lo;
@@ -113,13 +153,13 @@ inline Item Slider(const char* label, const char* desc, float Settings::*m, floa
   it.fmt = [f](float v) { return Fmt(f.c_str(), v); };
   return it;
 }
-inline Item Multiplier(const char* label, const char* desc, float Settings::*m, float hi) {
+inline Item Multiplier(std::string_view label, std::string_view desc, float Settings::*m, float hi) {
   return Slider(label, desc, m, 0.0f, hi, 0.05f, "%.2fx");
 }
-inline Item Option(const char* label, const char* desc, std::vector<std::string> names,
+inline Item Option(std::string_view label, std::string_view desc, std::vector<std::string> names,
                    std::function<float(const Settings&)> get,
                    std::function<void(Settings&, float)> set) {
-  Item it{label, desc, Kind::kOption};
+  Item it{std::string(label), std::string(desc), Kind::kOption};
   it.options = std::move(names);
   it.get = std::move(get);
   it.set = std::move(set);
@@ -127,8 +167,8 @@ inline Item Option(const char* label, const char* desc, std::vector<std::string>
   it.hi = float(it.options.size() - 1);
   return it;
 }
-inline Item Action(const char* label, const char* desc, std::function<void(Settings&)> fn) {
-  Item it{label, desc, Kind::kAction};
+inline Item Action(std::string_view label, std::string_view desc, std::function<void(Settings&)> fn) {
+  Item it{std::string(label), std::string(desc), Kind::kAction};
   it.action = std::move(fn);
   return it;
 }
@@ -161,97 +201,97 @@ inline std::vector<Page> BuildPages() {
 
   // Camera ---------------------------------------------------------------------------
   {
-    Page p{"Camera"};
-    p.items.push_back(Toggle("Pause the World", "Freeze people, creatures, water and time while you frame the shot.",
+    Page p{L("Game_PhotoMode_Page_Camera", "Camera")};
+    p.items.push_back(Toggle(L("Game_PhotoMode_Label_PauseTheWorld", "Pause the World"), L("Game_PhotoMode_Desc_PauseTheWorld", "Freeze people, creatures, water and time while you frame the shot."),
                              &Settings::freeze_world));
-    p.items.push_back(Toggle("Hide the HUD", "Hide the health bar, minimap and other on-screen information.",
+    p.items.push_back(Toggle(L("Game_PhotoMode_Label_HideTheHUD", "Hide the HUD"), L("Game_PhotoMode_Desc_HideTheHUD", "Hide the health bar, minimap and other on-screen information."),
                              &Settings::hide_hud));
-    p.items.push_back(Toggle("Hide World Markers", "Hide the glowing quest and interaction markers in the world.",
+    p.items.push_back(Toggle(L("Game_PhotoMode_Label_HideWorldMarkers", "Hide World Markers"), L("Game_PhotoMode_Desc_HideWorldMarkers", "Hide the glowing quest and interaction markers in the world."),
                              &Settings::hide_world_icons));
-    p.items.push_back(Slider("Field of View", "Zoom the lens. Lower values bring distant things closer.",
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_FieldOfView", "Field of View"), L("Game_PhotoMode_Desc_FieldOfView", "Zoom the lens. Lower values bring distant things closer."),
                              &Settings::fov_deg, 5.0f, 120.0f, 1.0f, "%.0f\xC2\xB0"));
-    p.items.push_back(Slider("Roll", "Tilt the camera to one side.", &Settings::roll_deg, -180.0f, 180.0f,
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_Roll", "Roll"), L("Game_PhotoMode_Desc_Roll", "Tilt the camera to one side."), &Settings::roll_deg, -180.0f, 180.0f,
                              1.0f, "%.0f\xC2\xB0"));
-    p.items.push_back(Slider("Camera Speed", "How fast the camera flies. Hold the left stick in (or Shift) to go faster.",
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_CameraSpeed", "Camera Speed"), L("Game_PhotoMode_Desc_CameraSpeed", "How fast the camera flies. Hold the left stick in (or Shift) to go faster."),
                              &Settings::move_speed, 0.25f, 40.0f, 0.1f, "%.1f m/s", true));
-    p.items.push_back(Slider("Look Speed", "How fast the camera turns.", &Settings::look_speed, 0.2f, 3.0f, 0.1f,
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_LookSpeed", "Look Speed"), L("Game_PhotoMode_Desc_LookSpeed", "How fast the camera turns."), &Settings::look_speed, 0.2f, 3.0f, 0.1f,
                              "%.1fx"));
-    p.items.push_back(Action("Reset Camera", "Put the camera back where photo mode started.",
+    p.items.push_back(Action(L("Game_PhotoMode_Label_ResetCamera", "Reset Camera"), L("Game_PhotoMode_Desc_ResetCamera", "Put the camera back where photo mode started."),
                              [](Settings&) { reset_camera_request().store(true); }));
-    p.items.push_back(Action("Level the Horizon", "Remove any roll.", [](Settings& s) { s.roll_deg = 0.0f; }));
+    p.items.push_back(Action(L("Game_PhotoMode_Label_LevelTheHorizon", "Level the Horizon"), L("Game_PhotoMode_Desc_LevelTheHorizon", "Remove any roll."), [](Settings& s) { s.roll_deg = 0.0f; }));
     pages.push_back(std::move(p));
   }
 
   // Lens -----------------------------------------------------------------------------
   {
-    Page p{"Lens"};
+    Page p{L("Game_PhotoMode_Page_Lens", "Lens")};
     auto focus = [](const Settings& s) { return s.dof_mode == DofMode::kFocus; };
     p.items.push_back(Option(
-        "Depth of Field", "Blur what is nearer or further than the point you focus on.",
-        {"As in the Game", "Off", "Focus"}, [](const Settings& s) { return float(int(s.dof_mode)); },
+        L("Game_PhotoMode_Label_DepthOfField", "Depth of Field"), L("Game_PhotoMode_Desc_DepthOfField", "Blur what is nearer or further than the point you focus on."),
+        {L("Game_PhotoMode_DoF_AsInTheGame", "As in the Game"), L("Game_PhotoMode_Off", "Off"), L("Game_PhotoMode_DoF_Focus", "Focus")}, [](const Settings& s) { return float(int(s.dof_mode)); },
         [](Settings& s, float v) { s.dof_mode = static_cast<DofMode>(int(std::lround(v))); }));
-    Item it = Slider("Focus Distance", "How far from the camera things are sharpest.", &Settings::dof_focus,
+    Item it = Slider(L("Game_PhotoMode_Label_FocusDistance", "Focus Distance"), L("Game_PhotoMode_Desc_FocusDistance", "How far from the camera things are sharpest."), &Settings::dof_focus,
                      0.2f, 200.0f, 0.08f, "%.1f m", true);
     it.visible = focus;
     p.items.push_back(it);
-    it = Slider("Sharp Depth", "How deep the sharp zone around the focus point is.", &Settings::dof_range, 0.05f,
+    it = Slider(L("Game_PhotoMode_Label_SharpDepth", "Sharp Depth"), L("Game_PhotoMode_Desc_SharpDepth", "How deep the sharp zone around the focus point is."), &Settings::dof_range, 0.05f,
                 50.0f, 0.1f, "%.2f m", true);
     it.visible = focus;
     p.items.push_back(it);
-    it = Slider("Blur Falloff", "How gradually things blur outside the sharp zone.", &Settings::dof_falloff, 0.1f,
+    it = Slider(L("Game_PhotoMode_Label_BlurFalloff", "Blur Falloff"), L("Game_PhotoMode_Desc_BlurFalloff", "How gradually things blur outside the sharp zone."), &Settings::dof_falloff, 0.1f,
                 100.0f, 0.1f, "%.1f m", true);
     it.visible = focus;
     p.items.push_back(it);
-    it = Slider("Blur Strength", "How strong the blur is.", &Settings::dof_strength, 0.0f, 1.0f, 0.05f, "%.2f");
+    it = Slider(L("Game_PhotoMode_Label_BlurStrength", "Blur Strength"), L("Game_PhotoMode_Desc_BlurStrength", "How strong the blur is."), &Settings::dof_strength, 0.0f, 1.0f, 0.05f, "%.2f");
     it.visible = focus;
     p.items.push_back(it);
-    p.items.push_back(Slider("Vignette", "Darken the corners of the picture.", &Settings::vignette_a, 0.0f, 1.0f,
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_Vignette", "Vignette"), L("Game_PhotoMode_Desc_Vignette", "Darken the corners of the picture."), &Settings::vignette_a, 0.0f, 1.0f,
                              0.05f, "%.2f"));
-    p.items.push_back(Slider("Edge Shadow", "A second, softer darkening around the edges.", &Settings::vignette_b,
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_EdgeShadow", "Edge Shadow"), L("Game_PhotoMode_Desc_EdgeShadow", "A second, softer darkening around the edges."), &Settings::vignette_b,
                              0.0f, 1.0f, 0.05f, "%.2f"));
-    p.items.push_back(Slider("Soft Lens", "Blur the whole picture.", &Settings::blur, 0.0f, 1.0f, 0.05f, "%.2f"));
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_SoftLens", "Soft Lens"), L("Game_PhotoMode_Desc_SoftLens", "Blur the whole picture."), &Settings::blur, 0.0f, 1.0f, 0.05f, "%.2f"));
     pages.push_back(std::move(p));
   }
 
   // Colour ---------------------------------------------------------------------------
   {
-    Page p{"Colour"};
+    Page p{L("Game_PhotoMode_Page_Colour", "Colour")};
     std::vector<std::string> names;
-    for (int i = 0; i < kFilterPresetCount; ++i) names.emplace_back(kFilterPresets[i].name);
+    for (int i = 0; i < kFilterPresetCount; ++i) names.emplace_back(photo_names::FilterName(i));
     p.items.push_back(Option(
-        "Filter", "A colour look for the whole picture. Fine-tune it with the settings below.", names,
+        L("Game_PhotoMode_Label_Filter", "Filter"), L("Game_PhotoMode_Desc_Filter", "A colour look for the whole picture. Fine-tune it with the settings below."), names,
         [](const Settings& s) { return float(s.filter); },
         [](Settings& s, float v) {
           s.filter = std::clamp(int(std::lround(v)), 0, kFilterPresetCount - 1);
           apply_filter(s, kFilterPresets[s.filter]);
         }));
-    Item strength = Slider("Filter Strength", "How strongly the filter is applied.", &Settings::filter_strength,
+    Item strength = Slider(L("Game_PhotoMode_Label_FilterStrength", "Filter Strength"), L("Game_PhotoMode_Desc_FilterStrength", "How strongly the filter is applied."), &Settings::filter_strength,
                            0.0f, 1.0f, 0.05f, "");
     strength.fmt = [](float v) { return Fmt("%.0f%%", v * 100.0f); };
     strength.visible = [](const Settings& s) { return s.filter != 0; };
     p.items.push_back(strength);
-    p.items.push_back(Slider("Exposure", "Brighten or darken the whole picture.", &Settings::exposure, 0.25f, 3.0f,
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_Exposure", "Exposure"), L("Game_PhotoMode_Desc_Exposure", "Brighten or darken the whole picture."), &Settings::exposure, 0.25f, 3.0f,
                              0.05f, "%.2fx"));
-    p.items.push_back(Slider("Contrast", "The difference between light and dark.", &Settings::contrast, 0.4f, 2.5f,
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_Contrast", "Contrast"), L("Game_PhotoMode_Desc_Contrast", "The difference between light and dark."), &Settings::contrast, 0.4f, 2.5f,
                              0.05f, "%.2fx"));
-    p.items.push_back(Slider("Saturation", "How strong the colours are. 0 is black and white.",
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_Saturation", "Saturation"), L("Game_PhotoMode_Desc_Saturation", "How strong the colours are. 0 is black and white."),
                              &Settings::saturation, 0.0f, 2.5f, 0.05f, "%.2fx"));
-    p.items.push_back(Slider("Brightness", "Lift or lower the mid tones, keeping black and white.",
+    p.items.push_back(Slider(L("Game_PhotoMode_Label_Brightness", "Brightness"), L("Game_PhotoMode_Desc_Brightness", "Lift or lower the mid tones, keeping black and white."),
                              &Settings::brightness, 0.4f, 2.5f, 0.05f, "%.2fx"));
-    Item warm = Slider("Warmth", "Cooler blue or warmer orange light.", &Settings::warmth, -1.0f, 1.0f, 0.05f, "");
-    warm.fmt = [](float v) { return std::fabs(v) < 0.005f ? std::string("Neutral") : Fmt("%+.2f", v); };
+    Item warm = Slider(L("Game_PhotoMode_Label_Warmth", "Warmth"), L("Game_PhotoMode_Desc_Warmth", "Cooler blue or warmer orange light."), &Settings::warmth, -1.0f, 1.0f, 0.05f, "");
+    warm.fmt = [](float v) { return std::fabs(v) < 0.005f ? L("Game_PhotoMode_Neutral", "Neutral") : Fmt("%+.2f", v); };
     p.items.push_back(warm);
-    Item tint = Slider("Tint", "Shift towards green or magenta.", &Settings::tint, -1.0f, 1.0f, 0.05f, "");
-    tint.fmt = [](float v) { return std::fabs(v) < 0.005f ? std::string("Neutral") : Fmt("%+.2f", v); };
+    Item tint = Slider(L("Game_PhotoMode_Label_Tint", "Tint"), L("Game_PhotoMode_Desc_Tint", "Shift towards green or magenta."), &Settings::tint, -1.0f, 1.0f, 0.05f, "");
+    tint.fmt = [](float v) { return std::fabs(v) < 0.005f ? L("Game_PhotoMode_Neutral", "Neutral") : Fmt("%+.2f", v); };
     p.items.push_back(tint);
-    p.items.push_back(Action("Reset Colour", "No filter, and every colour setting back to the game's own.",
+    p.items.push_back(Action(L("Game_PhotoMode_Label_ResetColour", "Reset Colour"), L("Game_PhotoMode_Desc_ResetColour", "No filter, and every colour setting back to the game's own."),
                              [](Settings& s) {
                                s.filter = 0;
                                s.filter_strength = 1.0f;
                                s.exposure = s.contrast = s.saturation = s.brightness = 1.0f;
                                s.warmth = s.tint = 0.0f;
                              }));
-    Item undo = Action("Undo Last Change", "Put back the setting you changed last.", [](Settings&) {});
+    Item undo = Action(L("Game_PhotoMode_Label_UndoLastChange", "Undo Last Change"), L("Game_PhotoMode_Desc_UndoLastChange", "Put back the setting you changed last."), [](Settings&) {});
     undo.special = 1;
     p.items.push_back(undo);
     pages.push_back(std::move(p));
@@ -259,15 +299,15 @@ inline std::vector<Page> BuildPages() {
 
   // Light: the game's own lighting effects ------------------------------------------------
   {
-    Page p{"Light"};
-    p.items.push_back(Multiplier("Bloom", "The glow around bright light.", &Settings::bloom, 5.0f));
-    p.items.push_back(Multiplier("Bloom Threshold", "How bright something must be to glow.",
+    Page p{L("Game_PhotoMode_Page_Light", "Light")};
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_Bloom", "Bloom"), L("Game_PhotoMode_Desc_Bloom", "The glow around bright light."), &Settings::bloom, 5.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_BloomThreshold", "Bloom Threshold"), L("Game_PhotoMode_Desc_BloomThreshold", "How bright something must be to glow."),
                                  &Settings::bloom_threshold, 3.0f));
-    p.items.push_back(Multiplier("Sun Beams", "Shafts of light from the sun.", &Settings::sun_beams, 5.0f));
-    p.items.push_back(Multiplier("Film Texture", "The game's own film overlay.", &Settings::overlay, 4.0f));
-    p.items.push_back(Multiplier("Fog", "Haze in the distance.", &Settings::fog, 4.0f));
-    p.items.push_back(Multiplier("Ground Mist", "Mist lying low on the ground.", &Settings::ground_mist, 4.0f));
-    p.items.push_back(Action("Reset Light", "Back to the game's own lighting.", [](Settings& s) {
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_SunBeams", "Sun Beams"), L("Game_PhotoMode_Desc_SunBeams", "Shafts of light from the sun."), &Settings::sun_beams, 5.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_FilmTexture", "Film Texture"), L("Game_PhotoMode_Desc_FilmTexture", "The game's own film overlay."), &Settings::overlay, 4.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_Fog", "Fog"), L("Game_PhotoMode_Desc_Fog", "Haze in the distance."), &Settings::fog, 4.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_GroundMist", "Ground Mist"), L("Game_PhotoMode_Desc_GroundMist", "Mist lying low on the ground."), &Settings::ground_mist, 4.0f));
+    p.items.push_back(Action(L("Game_PhotoMode_Label_ResetLight", "Reset Light"), L("Game_PhotoMode_Desc_ResetLight", "Back to the game's own lighting."), [](Settings& s) {
       s.bloom = s.bloom_threshold = s.sun_beams = s.overlay = s.fog = s.ground_mist = 1.0f;
     }));
     pages.push_back(std::move(p));
@@ -275,10 +315,10 @@ inline std::vector<Page> BuildPages() {
 
   // World ----------------------------------------------------------------------------
   {
-    Page p{"World"};
-    p.items.push_back(Toggle("Set the Time of Day", "Choose the hour yourself instead of the game's clock.",
+    Page p{L("Game_PhotoMode_Page_World", "World")};
+    p.items.push_back(Toggle(L("Game_PhotoMode_Label_SetTheTimeOfDay", "Set the Time of Day"), L("Game_PhotoMode_Desc_SetTheTimeOfDay", "Choose the hour yourself instead of the game's clock."),
                              &Settings::override_time));
-    Item t = Slider("Time of Day", "Dawn, midday, dusk or the middle of the night.", &Settings::time_hours, 0.0f,
+    Item t = Slider(L("Game_PhotoMode_Label_TimeOfDay", "Time of Day"), L("Game_PhotoMode_Desc_TimeOfDay", "Dawn, midday, dusk or the middle of the night."), &Settings::time_hours, 0.0f,
                     23.75f, 0.25f, "");
     t.fmt = [](float v) {
       const int mins = int(std::lround(v * 60.0f)) % (24 * 60);
@@ -288,31 +328,31 @@ inline std::vector<Page> BuildPages() {
     };
     t.visible = [](const Settings& s) { return s.override_time; };
     p.items.push_back(t);
-    const char* mult = "1.00x is how the game has it.";
-    p.items.push_back(Multiplier("Rain", mult, &Settings::rain, 3.0f));
-    p.items.push_back(Multiplier("Snow", mult, &Settings::snow, 3.0f));
-    p.items.push_back(Multiplier("Stars", "How bright the stars are at night.", &Settings::stars, 3.0f));
-    p.items.push_back(Multiplier("Moon Glow", "The glow around the moon.", &Settings::moon_glare, 3.0f));
-    p.items.push_back(Multiplier("Sun", "How bright the sun's disc is.", &Settings::sun_disc, 3.0f));
+    const std::string mult = L("Game_PhotoMode_MultiplierNote", "1.00x is how the game has it.");
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_Rain", "Rain"), mult, &Settings::rain, 3.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_Snow", "Snow"), mult, &Settings::snow, 3.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_Stars", "Stars"), L("Game_PhotoMode_Desc_Stars", "How bright the stars are at night."), &Settings::stars, 3.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_MoonGlow", "Moon Glow"), L("Game_PhotoMode_Desc_MoonGlow", "The glow around the moon."), &Settings::moon_glare, 3.0f));
+    p.items.push_back(Multiplier(L("Game_PhotoMode_Label_Sun", "Sun"), L("Game_PhotoMode_Desc_Sun", "How bright the sun's disc is."), &Settings::sun_disc, 3.0f));
     pages.push_back(std::move(p));
   }
 
   // Hero -----------------------------------------------------------------------------
   {
-    Page p{"Hero"};
-    Item pose = Action("Pose", "Pick one of your hero's expressions from the cards. Resting on a card plays it on your hero; the world runs for the hold time, then freezes again.",
+    Page p{L("Game_PhotoMode_Page_Hero", "Hero")};
+    Item pose = Action(L("Game_PhotoMode_Label_Pose", "Pose"), L("Game_PhotoMode_Desc_Pose", "Pick one of your hero's expressions from the cards. Resting on a card plays it on your hero; the world runs for the hold time, then freezes again."),
                        [](Settings&) { pose_grid_open().store(true); });
     pose.fmt = [](float) {
       const Settings s = settings_copy();
-      return std::string(s.pose >= 0 && s.pose < kPoseCount ? kPoses[s.pose].label : "None");
+      return s.pose >= 0 && s.pose < kPoseCount ? photo_names::PoseName(s.pose) : L("Game_PhotoMode_None", "None");
     };
     p.items.push_back(pose);
-    Item replay = Action("Replay Pose", "Play the last pose again.", [](Settings& s) {
+    Item replay = Action(L("Game_PhotoMode_Label_ReplayPose", "Replay Pose"), L("Game_PhotoMode_Desc_ReplayPose", "Play the last pose again."), [](Settings& s) {
       if (s.pose >= 0 && s.pose < kPoseCount) pose_request().store(s.pose + 1);
     });
     replay.visible = [](const Settings& s) { return s.pose >= 0; };
     p.items.push_back(replay);
-    Item hold{"Pose Hold", "How long the world runs after a pose before it freezes again. Longer catches later moments of the pose.", Kind::kSlider};
+    Item hold{L("Game_PhotoMode_Label_PoseHold", "Pose Hold"), L("Game_PhotoMode_Desc_PoseHold", "How long the world runs after a pose before it freezes again. Longer catches later moments of the pose."), Kind::kSlider};
     hold.get = [](const Settings& s) { return s.pose_hold; };
     hold.set = [](Settings& s, float v) { s.pose_hold = v; };
     hold.lo = 0.2f;
@@ -325,33 +365,37 @@ inline std::vector<Page> BuildPages() {
 
   // Capture --------------------------------------------------------------------------
   {
-    Page p{"Capture"};
+    Page p{L("Game_PhotoMode_Page_Capture", "Capture")};
     p.items.push_back(Option(
-        "Framing Guide", "Lines to help you compose. Never in the photo.",
-        {"None", "Rule of Thirds", "Centre", "Thirds and Centre"},
+        L("Game_PhotoMode_Label_FramingGuide", "Framing Guide"), L("Game_PhotoMode_Desc_FramingGuide", "Lines to help you compose. Never in the photo."),
+        {L("Game_PhotoMode_None", "None"), L("Game_PhotoMode_Guide_RuleOfThirds", "Rule of Thirds"), L("Game_PhotoMode_Guide_Centre", "Centre"), L("Game_PhotoMode_Guide_ThirdsAndCentre", "Thirds and Centre")},
         [](const Settings& s) { return float(s.guides); },
         [](Settings& s, float v) { s.guides = int(std::lround(v)); }));
     p.items.push_back(Option(
-        "Cinema Bars", "Widescreen bars to frame the shot. Never in the photo.",
-        {"None", "1.85 : 1", "2.35 : 1", "2.39 : 1"}, [](const Settings& s) { return float(s.letterbox); },
+        L("Game_PhotoMode_Label_CinemaBars", "Cinema Bars"), L("Game_PhotoMode_Desc_CinemaBars", "Widescreen bars to frame the shot. Never in the photo."),
+        {L("Game_PhotoMode_None", "None"), "1.85 : 1", "2.35 : 1", "2.39 : 1"}, [](const Settings& s) { return float(s.letterbox); },
         [](Settings& s, float v) { s.letterbox = int(std::lround(v)); }));
-    Item timer{"Self-Timer", "Wait before taking the photo.", Kind::kSlider};
+    Item timer{L("Game_PhotoMode_Label_SelfTimer", "Self-Timer"), L("Game_PhotoMode_Desc_SelfTimer", "Wait before taking the photo."), Kind::kSlider};
     timer.get = [](const Settings&) { return ShotGet(&ShotPlan::delay_s); };
     timer.set = [](Settings&, float v) { ShotSet(&ShotPlan::delay_s, v); };
     timer.lo = 0;
     timer.hi = 30;
     timer.step = 1;
-    timer.fmt = [](float v) { return v < 0.5f ? std::string("Off") : Fmt("%.0f s", v); };
+    timer.fmt = [](float v) { return v < 0.5f ? L("Game_PhotoMode_Off", "Off") : Fmt("%.0f s", v); };
     p.items.push_back(timer);
-    Item burst{"Burst", "How many photos to take in a row.", Kind::kSlider};
+    Item burst{L("Game_PhotoMode_Label_Burst", "Burst"), L("Game_PhotoMode_Desc_Burst", "How many photos to take in a row."), Kind::kSlider};
     burst.get = [](const Settings&) { return ShotGet(&ShotPlan::shots); };
     burst.set = [](Settings&, float v) { ShotSet(&ShotPlan::shots, v); };
     burst.lo = 1;
     burst.hi = 10;
     burst.step = 1;
-    burst.fmt = [](float v) { return v < 1.5f ? std::string("Single") : Fmt("%.0f photos", v); };
+    burst.fmt = [](float v) {
+      if (v < 1.5f) return L("Game_PhotoMode_Single", "Single");
+      return fable2::menu::ResolveGameTextF("Game_PhotoMode_BurstPhotos", fable2::menu::LastGuestLocale(),
+                                            {std::to_string(int(v))});
+    };
     p.items.push_back(burst);
-    Item gap{"Burst Interval", "The time between photos in a burst.", Kind::kSlider};
+    Item gap{L("Game_PhotoMode_Label_BurstInterval", "Burst Interval"), L("Game_PhotoMode_Desc_BurstInterval", "The time between photos in a burst."), Kind::kSlider};
     gap.get = [](const Settings&) { return ShotGet(&ShotPlan::spacing_ms); };
     gap.set = [](Settings&, float v) { ShotSet(&ShotPlan::spacing_ms, v); };
     gap.lo = 100;
@@ -359,15 +403,17 @@ inline std::vector<Page> BuildPages() {
     gap.step = 50;
     gap.fmt = [](float v) { return Fmt("%.2f s", v / 1000.0f); };
     p.items.push_back(gap);
-    p.items.push_back(Action("Take Photo", "Saved as a PNG in the screenshots folder next to the game.",
-                             [](Settings&) { screenshot_request().store(true); }));
+    auto take_photo = Action(L("Game_PhotoMode_Label_TakePhoto", "Take Photo"), L("Game_PhotoMode_Desc_TakePhoto", "Saved as a PNG in the screenshots folder next to the game."),
+                             [](Settings&) { screenshot_request().store(true); });
+    take_photo.screenshot = true;
+    p.items.push_back(take_photo);
     {
       // Controller shortcut that opens / closes photo mode (saved to
       // fable2_config.toml, [photo_mode] gamepad_toggle).
       static const uint16_t kPresets[] = {kPadGuide, 0x0040 | 0x0080, 0x0010 | 0x0020, 0x0100 | 0x0200, 0};
       Item sc = Option(
-          "Controller Shortcut", "The controller buttons that open and close photo mode.",
-          {"Guide", "L3 + R3", "Back + Start", "LB + RB", "Off"},
+          L("Game_PhotoMode_Label_ControllerShortcut", "Controller Shortcut"), L("Game_PhotoMode_Desc_ControllerShortcut", "The controller buttons that open and close photo mode."),
+          {"Guide", "L3 + R3", "Back + Start", "LB + RB", L("Game_PhotoMode_Off", "Off")},
           [](const Settings&) {
             const uint16_t m = pad_toggle_mask().load();
             for (int i = 0; i < 5; ++i)
@@ -377,13 +423,12 @@ inline std::vector<Page> BuildPages() {
           [](Settings&, float v) { set_pad_toggle(kPresets[std::clamp(int(std::lround(v)), 0, 4)]); });
       sc.fmt = [](float) { return PadComboName(pad_toggle_mask().load()); };
       p.items.push_back(sc);
-      p.items.push_back(Action("Record Shortcut",
-                               "Hold the controller buttons you want, then let go of them.", [](Settings&) {
+      p.items.push_back(Action(L("Game_PhotoMode_Label_RecordShortcut", "Record Shortcut"), L("Game_PhotoMode_Desc_RecordShortcut", "Hold the controller buttons you want, then let go of them."), [](Settings&) {
                                  pad_rebind_started_ms().store(now_ms());
                                  pad_rebinding().store(true);
                                }));
     }
-    p.items.push_back(Action("Open Photo Folder", "Show your photos in Explorer.", [](Settings&) {
+    p.items.push_back(Action(L("Game_PhotoMode_Label_OpenPhotoFolder", "Open Photo Folder"), L("Game_PhotoMode_Desc_OpenPhotoFolder", "Show your photos in Explorer."), [](Settings&) {
 #ifdef _WIN32
       const std::filesystem::path dir = PhotosFolder();
       std::error_code ec;
@@ -402,6 +447,12 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
  public:
   explicit PhotoModeDialog(rex::ui::ImGuiDrawer* drawer)
       : rex::ui::ImGuiDialog(drawer), pages_(menu::BuildPages()) {}
+
+  // Re-resolves every localized string in the menu (page tabs, item labels and
+  // descriptions, option names, prompts). Called from the locale-change path
+  // (the app re-reads the game's locale on each menu rebuild and marshals
+  // this to the UI thread, the same way it refreshes the window title).
+  void RefreshLocales() { pages_ = menu::BuildPages(); }
 
  protected:
   void OnDraw(ImGuiIO& io) override {
@@ -894,7 +945,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
       } else {
         // No icon (game data missing or not decodable): the name instead.
         TextWrapped(ImVec2(r.Min.x + X(6.0f), r.Min.y + X(8.0f)), kSmall, (r.Max.x - r.Min.x) - X(12.0f),
-                    menu::with_alpha(cur ? menu::kCream : menu::kCreamDim, cards_fade), kPoses[index].label);
+                    menu::with_alpha(cur ? menu::kCream : menu::kCreamDim, cards_fade), menu::photo_names::PoseName(index).c_str());
       }
       if (chosen)
         Diamond(ImVec2(r.Max.x - X(9.0f), r.Min.y + X(9.0f)), X(4.0f), menu::with_alpha(menu::kGold, cards_fade));
@@ -904,14 +955,14 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     // the pose hold bar.
     const float y = GridBottom() + X(2.0f);
     Rule(X(kLeft - 14.0f), X(kRight + 10.0f), y, 0.5f * fade);
-    Text(ImVec2(X(kLeft), y + X(8.0f)), kNormal, menu::with_alpha(menu::kCream, fade), kPoses[grid_cursor_].label);
+    Text(ImVec2(X(kLeft), y + X(8.0f)), kNormal, menu::with_alpha(menu::kCream, fade), menu::photo_names::PoseName(grid_cursor_).c_str());
     if (pages > 1) {
       const std::string pg = std::to_string(page + 1) + " / " + std::to_string(pages);
       TextRight(X(kRight), y + X(11.0f), kSmall, menu::with_alpha(menu::kFaint, fade), pg.c_str());
     }
     const float by = HoldBarY();
     const float ly = by - X(kSmall) * 0.52f;
-    Text(ImVec2(X(kLeft), ly), kSmall, menu::with_alpha(menu::kCreamDim, fade), "Hold");
+    Text(ImVec2(X(kLeft), ly), kSmall, menu::with_alpha(menu::kCreamDim, fade), menu::L("Game_PhotoMode_Hold", "Hold").c_str());
     const bool pad = prompts_pad().load(std::memory_order_relaxed);
     {
       // LT / [ on the left of the bar, RT / ] on the right.
@@ -974,7 +1025,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (io.MouseClicked[0]) {
       float x = X(kLeft);
       for (int p = 0; p < int(pages_.size()); ++p) {
-        const float w = TextW(pages_[p].name, kSmall);
+        const float w = TextW(pages_[p].name.c_str(), kSmall);
         if (m.x >= x - X(6) && m.x < x + w + X(6) && m.y >= X(kTabsY - 4) && m.y < X(kTabsY + 30)) {
           SetPage(p);
           vis = Visible(s);
@@ -1039,8 +1090,9 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
                                  dark);
 
     // Title and rule.
-    Text(ImVec2(X(kLeft), X(kTitleY)), kLarge, menu::with_alpha(menu::kCream, fade),
-         pose_grid_open().load() ? "Poses" : "Photo Mode");
+    const std::string title = pose_grid_open().load() ? menu::L("Game_PhotoMode_PoseTitle", "Poses")
+                                                       : menu::L("Game_PhotoMode_Title", "Photo Mode");
+    Text(ImVec2(X(kLeft), X(kTitleY)), kLarge, menu::with_alpha(menu::kCream, fade), title.c_str());
     Rule(X(kLeft - 14.0f), X(kRight + 10.0f), X(kTitleY + 40.0f), fade);
 
     // Pages: LB  Camera  Lens  Colour  World  Capture  RB
@@ -1053,8 +1105,8 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     }
     for (int p = 0; p < int(pages_.size()); ++p) {
       const bool cur = p == page_;
-      const float w = TextW(pages_[p].name, kSmall);
-      Text(ImVec2(x, ty), kSmall, menu::with_alpha(cur ? menu::kGold : menu::kFaint, fade), pages_[p].name);
+      const float w = TextW(pages_[p].name.c_str(), kSmall);
+      Text(ImVec2(x, ty), kSmall, menu::with_alpha(cur ? menu::kGold : menu::kFaint, fade), pages_[p].name.c_str());
       if (cur) {
         const float uy = ty + X(28.0f);
         dl_->AddRectFilled(ImVec2(x, uy), ImVec2(x + w, uy + std::max(1.0f, X(1.5f))),
@@ -1087,13 +1139,14 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
         Diamond(ImVec2(X(kLeft - 12.0f), (r.Min.y + r.Max.y) * 0.5f), X(3.5f), menu::with_alpha(menu::kGold, fade));
       }
       const ImU32 label_col = menu::with_alpha(cur ? menu::kCream : menu::kCreamDim, fade);
-      Text(ImVec2(X(kLeft), ty2), kText, label_col, it.label);
+      Text(ImVec2(X(kLeft), ty2), kText, label_col, it.label.c_str());
 
       const float cy = (r.Min.y + r.Max.y) * 0.5f;
       switch (it.kind) {
         case menu::Kind::kToggle: {
           const bool v = it.get(s) > 0.5f;
-          TextRight(BarX1(), ty2, kText, menu::with_alpha(v ? menu::kGold : menu::kCreamDim, fade), v ? "On" : "Off");
+          const std::string onoff = v ? menu::L("Game_PhotoMode_On", "On") : menu::L("Game_PhotoMode_Off", "Off");
+          TextRight(BarX1(), ty2, kText, menu::with_alpha(v ? menu::kGold : menu::kCreamDim, fade), onoff.c_str());
           break;
         }
         case menu::Kind::kOption: {
@@ -1141,7 +1194,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
       const float y = X(kListY + kRow * vis.size() + 14.0f);
       Rule(X(kLeft - 14.0f), X(kRight + 10.0f), y, 0.5f * fade);
       TextWrapped(ImVec2(X(kLeft), y + X(12.0f)), kSmall, X(kRight - kLeft), menu::with_alpha(menu::kFaint, fade),
-                  items[vis[sel_]].desc);
+                  items[vis[sel_]].desc.c_str());
     }
   }
 
@@ -1153,30 +1206,42 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (shown) {
       const Settings s = settings_copy();
       const auto vis = Visible(s);
-      const char* a = "Take Photo";
+      std::string a = menu::L("Game_PhotoMode_Label_TakePhoto", "Take Photo");
+      bool is_screenshot = false;
       if (!vis.empty()) {
         const auto& it = pages_[page_].items[vis[std::min(sel_, int(vis.size()) - 1)]];
-        if (it.kind == menu::Kind::kAction) a = it.label;
-        else if (it.kind != menu::Kind::kSlider) a = "Change";
+        if (it.kind == menu::Kind::kAction) {
+          a = it.label;
+          is_screenshot = it.screenshot;
+        } else if (it.kind != menu::Kind::kSlider) a = menu::L("Game_PhotoMode_Change", "Change");
       }
+      const std::string choose = menu::L("Game_PhotoMode_Choose", "Choose");
+      const std::string hide_menu = menu::L("Game_PhotoMode_HideMenu", "Hide Menu");
+      const std::string cancel = menu::L("Game_PhotoMode_Cancel", "Cancel");
+      const std::string exit = menu::L("Game_PhotoMode_Exit", "Exit");
+      const std::string show_menu = menu::L("Game_PhotoMode_ShowMenu", "Show Menu");
+      const std::string take_photo = menu::L("Game_PhotoMode_Label_TakePhoto", "Take Photo");
+      const std::string reset_camera = menu::L("Game_PhotoMode_Label_ResetCamera", "Reset Camera");
       if (pose_grid_open().load()) {
-        list = pad ? std::vector<P>{{"A", "Choose"}, {"Y", "Hide Menu"}, {"B", "Cancel"}}
-                   : std::vector<P>{{"Enter", "Choose"}, {"H", "Hide Menu"}, {"Esc", "Cancel"}};
+        list = pad ? std::vector<P>{{"A", choose}, {"Y", hide_menu}, {"B", cancel}}
+                   : std::vector<P>{{"Enter", choose}, {"H", hide_menu}, {"Esc", cancel}};
       } else if (pad) {
-        list = {{"A", a}, {"X", "Reset Camera"}, {"Y", "Hide Menu"}, {"B", "Exit"}};
+        list = {{"A", a}, {"X", reset_camera}, {"Y", hide_menu}, {"B", exit}};
       } else {
         list.clear();
-        if (std::strcmp(a, "Take Photo") != 0) list.push_back({"Enter", a});
-        list.push_back({config::Get().photo_mode_screenshot_key, "Take Photo"});
-        list.push_back({"H", "Hide Menu"});
-        list.push_back({"Esc", "Exit"});
+        if (!is_screenshot) list.push_back({"Enter", a});
+        list.push_back({config::Get().photo_mode_screenshot_key, take_photo});
+        list.push_back({"H", hide_menu});
+        list.push_back({"Esc", exit});
       }
       // A thin dark band behind the prompts.
       dl_->AddRectFilledMultiColor(ImVec2(0, H - X(90.0f)), ImVec2(W, H), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0),
                                    IM_COL32(0, 0, 0, 150), IM_COL32(0, 0, 0, 150));
     } else {
-      list = pad ? std::vector<P>{{"A", "Take Photo"}, {"Y", "Show Menu"}}
-                 : std::vector<P>{{config::Get().photo_mode_screenshot_key, "Take Photo"}, {"H", "Show Menu"}};
+      const std::string take_photo = menu::L("Game_PhotoMode_Label_TakePhoto", "Take Photo");
+      const std::string show_menu = menu::L("Game_PhotoMode_ShowMenu", "Show Menu");
+      list = pad ? std::vector<P>{{"A", take_photo}, {"Y", show_menu}}
+                 : std::vector<P>{{config::Get().photo_mode_screenshot_key, take_photo}, {"H", show_menu}};
     }
     // Right-aligned row along the bottom.
     float total = 0.0f;
@@ -1187,9 +1252,9 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     for (const P& p : list) x += Prompt(x, y, p.button.c_str(), p.label.c_str()) + gap;
     if (shown && !pad) {
       // Camera keys on the left, when there is room beside the prompts.
-      const char* keys = "WASD Move    Q / E Down, Up    Right Mouse Look";
-      if (X(kLeft) + TextW(keys, kSmall) + X(40.0f) < W - X(48.0f) - (total - gap))
-        Text(ImVec2(X(kLeft), y + X(30.0f) * 0.5f - X(kSmall) * 0.52f), kSmall, menu::kFaint, keys);
+      const std::string keys = menu::L("Game_PhotoMode_CameraKeys", "WASD Move    Q / E Down, Up    Right Mouse Look");
+      if (X(kLeft) + TextW(keys.c_str(), kSmall) + X(40.0f) < W - X(48.0f) - (total - gap))
+        Text(ImVec2(X(kLeft), y + X(30.0f) * 0.5f - X(kSmall) * 0.52f), kSmall, menu::kFaint, keys.c_str());
     }
   }
 
@@ -1214,15 +1279,15 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (pad_rebinding().load()) {
       // Recording a controller shortcut: say so in the middle of the screen.
       const float H = io.DisplaySize.y;
-      const char* t1 = "Hold the buttons for the new shortcut, then let go";
-      const char* t2 = "Nothing pressed for 10 seconds keeps the current one";
-      const float w1 = TextW(t1, kNormal), w2 = TextW(t2, kSmall);
+      const std::string t1 = menu::L("Game_PhotoMode_RebindHint", "Hold the buttons for the new shortcut, then let go");
+      const std::string t2 = menu::L("Game_PhotoMode_RebindKeep", "Nothing pressed for 10 seconds keeps the current one");
+      const float w1 = TextW(t1.c_str(), kNormal), w2 = TextW(t2.c_str(), kSmall);
       const float cy = H * 0.5f;
       dl_->AddRectFilled(ImVec2(0, cy - X(50.0f)), ImVec2(W, cy + X(50.0f)), IM_COL32(0, 0, 0, 170), 0.0f, 0);
       Rule(W * 0.5f - X(260.0f), W * 0.5f + X(260.0f), cy - X(50.0f), 1.0f);
       Rule(W * 0.5f - X(260.0f), W * 0.5f + X(260.0f), cy + X(50.0f), 1.0f);
-      Text(ImVec2(W * 0.5f - w1 * 0.5f, cy - X(32.0f)), kNormal, menu::kCream, t1);
-      Text(ImVec2(W * 0.5f - w2 * 0.5f, cy + X(6.0f)), kSmall, menu::with_alpha(menu::kCreamDim, 0.9f), t2);
+      Text(ImVec2(W * 0.5f - w1 * 0.5f, cy - X(32.0f)), kNormal, menu::kCream, t1.c_str());
+      Text(ImVec2(W * 0.5f - w2 * 0.5f, cy + X(6.0f)), kSmall, menu::with_alpha(menu::kCreamDim, 0.9f), t2.c_str());
     }
     if (toast_.empty()) return;
     const float age = float(now_ms() - toast_ms_) / 1000.0f;

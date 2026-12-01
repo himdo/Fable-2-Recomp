@@ -178,6 +178,9 @@ class Fable2App : public rex::ReXApp {
     fable2::branding::SetTitleRefreshCallback([this](const std::string& locale) {
       app_context().CallInUIThread([this, locale] {
         if (window()) fable2::branding::ApplyTitle(window(), locale);
+        // The photo mode dialog caches every localized string at construction
+        // (see PhotoModeDialog), so re-resolve it too.
+        if (photo_dialog_) photo_dialog_->RefreshLocales();
       });
     });
     fable2::menu::SetQuitHandler([this] {
