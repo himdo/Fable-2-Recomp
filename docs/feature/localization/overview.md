@@ -2,7 +2,7 @@
 
 **Status:** open PR · **Commits:** — · **Last checked against:** 7863041 (master, before this PR)
 
-The recomp uses one `locales.txt` file for its strings: one section per key, English always visible and always the fallback, lines for each locale together, with `#`/`;` comments and a `[game-locales]` section listing the game's known locales (`cs-cz`, `de-de`, `en-uk`, `es-es`, `fr-fr`, `hu-hu`, `it-it`, `ja-jp`, `ko-kr`, `pl-pl`, `ru-ru`, `sk-sk`, `zh-cht`, `es-la`). `Launcher_...` keys are for the launcher, `Game_...` keys are for the game-side text added by this project (not yet wired in game).
+The recomp uses one `locales.txt` file for its strings: one section per key, English always visible and always the fallback, lines for each locale together, with `#`/`;` comments and a `[game-locales]` section listing the game's known locales (`cs-cz`, `de-de`, `en-uk`, `es-es`, `fr-fr`, `hu-hu`, `it-it`, `ja-jp`, `ko-kr`, `pl-pl`, `ru-ru`, `sk-sk`, `zh-cht`, `es-la`). `Launcher_...` keys are for the launcher, `Game_...` keys are for the game-side text added by this project (wired in `src/menu/game_locales.h`, read once at startup).
 
 ## What changed
 
@@ -13,4 +13,4 @@ The recomp uses one `locales.txt` file for its strings: one section per key, Eng
 
 ## What is not covered yet
 
-The English-only patch keys currently translate nothing outside English (a locale without the key falls back to English). The game's own text (menus added by the recomp) still uses its own string table; the same `locales.txt` and `Game_*` keys are the planned home for it, and the launcher's selector is not yet wired to the game. Most free-form messages (extraction progress, the PT-BR pack flow, update messages) remain in English.
+The English-only patch keys currently translate nothing outside English (a locale without the key falls back to English). The recomp menus resolve through `src/menu/game_locales.h` (`Game_*` keys, guest language from the locale table, English fallback, raw-id last resort). The menus do not yet distinguish the launcher's per-launcher locale from the guest's in-game one, and free-form messages (extraction progress, the PT-BR pack flow, update messages) remain in English.

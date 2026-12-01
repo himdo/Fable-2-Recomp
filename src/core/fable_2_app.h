@@ -44,6 +44,7 @@
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
 #include "menu_items.h"
+#include "game_locales.h"
 #include "mouse_wheel_listener.h"
 // The console pad (f2 pad) uses the remote-pad driver in every build.
 #include "remote_gamepad_driver.h"
@@ -416,6 +417,10 @@ class Fable2App : public rex::ReXApp {
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
     fable2::config::Load(exe_dir / "fable2_config.toml");
+    // The game-side string loader reads and parses locales.txt once here, in
+    // host startup, so the menu rebuilds that call ResolveGameText() on guest
+    // threads never do file I/O.
+    fable2::menu::InitializeGameLocales();
     REXSYS_INFO("[photo-mode] {} (enabled={}, toggle key {})", fable2::photomode::kBuildTag,
                 fable2::config::Get().photo_mode_enabled,
                 fable2::config::Get().photo_mode_toggle_key);

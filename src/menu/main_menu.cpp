@@ -6,12 +6,14 @@
 
 #include "fable_2_pch.h"
 
+#include <cctype>
 #include <mutex>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "menu_items.h"
-#include "menu_labels.h"
+#include "game_locales.h"
 
 extern "C" void ConstructRefCounted_8222CF18(PPCContext& ctx, uint8_t* base);
 extern "C" void DestructRefCounted_82214F08(PPCContext& ctx, uint8_t* base);
@@ -72,21 +74,25 @@ void DestructString(PPCContext& ctx, uint8_t* base, uint32_t slot) {
 
 // FrontMenu_HandleEvent selects the language through Locale_SetActiveByIndex_82373D60.
 // Read the same table on each menu rebuild so a language change updates the label.
-std::string_view CurrentLanguage(uint8_t* base) {
+// The selected record carries its locale code as a NUL-terminated string at
+// offset 0; anything missing, unreadable or unparseable falls back to English.
+std::string CurrentLanguage(uint8_t* base) {
   constexpr uint32_t kLanguageTable = 0x833197BC;
   constexpr uint32_t kLanguageRecordSize = 0x60;
   const uint32_t records = REX_LOAD_U32(kLanguageTable);
   const uint32_t count = REX_LOAD_U32(kLanguageTable + 4);
   const uint32_t selected = REX_LOAD_U32(kLanguageTable + 8);
-  constexpr std::string_view kPortuguese = "pt-br";
   if (records && selected < count) {
     const uint32_t code = records + selected * kLanguageRecordSize;
-    for (size_t i = 0; i < kPortuguese.size(); ++i) {
-      if (REX_LOAD_U8(code + i) != kPortuguese[i]) return kFallbackLanguage;
+    std::string out;
+    for (size_t i = 0; i + 1 < kLanguageRecordSize; ++i) {
+      const char c = static_cast<char>(REX_LOAD_U8(code + i));
+      if (c == 0) break;
+      out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
     }
-    if (REX_LOAD_U8(code + kPortuguese.size()) == 0) return kPortuguese;
+    if (!out.empty()) return out;
   }
-  return kFallbackLanguage;
+  return "en";
 }
 
 // Mirrors one add-item call in FrontMenu_Populate. The label is handed over as
@@ -99,7 +105,7 @@ void AddItem(PPCContext& ctx, uint8_t* base, uint32_t menu, const MenuItem& item
   WriteString(base, sp + kNameChars, item.id, kParentChars - kNameChars - 1);
   WriteString(base, sp + kParentChars, kRootParent, kIconChars - kParentChars - 1);
   WriteString(base, sp + kIconChars, kIcon, kTextChars - kIconChars - 1);
-  WriteWideString(base, sp + kTextChars, LabelText(item.label, CurrentLanguage(base)));
+  WriteWideString(base, sp + kTextChars, fable2::menu::ResolveGameText(item.label, CurrentLanguage(base)));
   REX_STORE_U32(sp + kTextSlot, sp + kTextHandle);
   REX_STORE_U32(sp + kTextHandle, sp + kTextChars);
   ctx.r1.u64 = sp;
