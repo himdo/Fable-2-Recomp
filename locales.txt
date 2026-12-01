@@ -364,6 +364,35 @@
   en = Quit
   pt-br = Sair (credit: lguscouto (github), human)
 
+[Game_PhotoMode_Toast_Saved]
+  en = Photo Saved
+
+[Game_PhotoMode_Toast_Failed]
+  en = Screenshot failed: {0}
+
+[Game_PhotoMode_Toast_ShortcutSet]
+  en = Shortcut set to {0}
+
+[Game_PhotoMode_Toast_ShortcutUnchanged]
+  en = Shortcut unchanged
+
+[Game_ErrorDialog_HashMismatch]
+  en = default.xex hash mismatch\n\nThis build only supports verified original GOTY executables.\nThe XEX in the selected game folder is not supported.\n\nFile:     {0}\nActual:   {1}\nExpected: {2}\n\nYou can check the hash yourself in a Windows terminal:\n  certutil -hashfile "{3}" SHA256\n(PowerShell: Get-FileHash "{4}" -Algorithm SHA256)\n\nSelect a complete matching GOTY dump and start again.\nDo not mix an XEX from another version with these game files.
+
+[Game_ErrorDialog_HashReadFailed]
+  en = default.xex could not be read. Check the selected game folder and file permissions.
+
+[Game_ErrorDialog_IncompleteContent]
+  en = Incomplete or mixed GOTY content. Select an original matching GOTY dump; do not replace its XEX with another version.
+
+[Game_ErrorDialog_MissingXex]
+  en = default.xex was not found next to fable_2.exe ({0}).\n\nStage the game content there (the build does this automatically) or pass --game_data_root=<path>.
+
+[Game_ErrorDialog_MissingDataFolder]
+  en = The data folder was not found in {0}.
+
+[Game_ErrorDialog_ConfigParseFailed]
+  en = fable2_config.toml could not be parsed\n\n{0}\n\nFile: {1}\nThe game will continue with built-in defaults. Fix the file (or delete it to recreate the defaults) and start again.
 
 [game-locales]
   cs-cz

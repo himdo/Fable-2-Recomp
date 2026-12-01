@@ -44,7 +44,7 @@ struct LocaleFile {
 };
 
 std::string Width(const std::u16string& text) {
-  // Crude wide-to-narrow for comparison; the test file is ASCII.
+  // Crude wide-to-narrow for comparison; the test files are ASCII.
   std::string out;
   for (auto c : text) out.push_back(static_cast<char>(c));
   return out;
@@ -98,4 +98,50 @@ TEST_CASE("game locales loader tolerates missing and malformed files") {
   CHECK(Width(fable2::menu::ResolveGameText("Game_Broken", "en")) == "Game_Broken");
   fable2::menu::SetGameLocaleFileOverrideForTest("");
   fable2::menu::InitializeGameLocales();
+}
+
+TEST_CASE("game locales loader formats placeholders and escapes") {
+  auto dir = fs::temp_directory_path() / "fable2-game-locales-test" / "fmt";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  auto file = dir / "locales.txt";
+  { std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out << "[Game_Message]\n"
+           "  en = Hello {0}, {1}; bye ({2})\n"
+           "\n"
+           "[Game_MultiLine]\n"
+           "  en = Line one" << std::string("\\") << "n" << "Line two\n"; }
+  fable2::menu::SetGameLocaleFileOverrideForTest(file.string());
+  fable2::menu::InitializeGameLocales();
+
+  auto formatted_en = fable2::menu::ResolveGameTextF(
+      "Game_Message", "en", {"World", "2024", "ok"});
+  CHECK(formatted_en == "Hello World, 2024; bye (ok)");
+  // Out-of-range placeholders are left as-is.
+  CHECK(fable2::menu::ResolveGameTextF("Game_Message", "en", {"World"}) ==
+        "Hello World, {1}; bye ({2})");
+  // Missing key falls back to the raw id, unformatted.
+  CHECK(fable2::menu::ResolveGameTextF("Game_DoesNotExist", "en", {"World"}) ==
+        "Game_DoesNotExist");
+  // Backslash-n escapes decode to real newlines.
+  CHECK(Width(fable2::menu::ResolveGameText("Game_MultiLine", "en")) ==
+        "Line one\nLine two");
+  // Unknown locale falls back to en (same decoded text).
+  CHECK(Width(fable2::menu::ResolveGameText("Game_MultiLine", "xx")) ==
+        "Line one\nLine two");
+
+  fs::remove_all(dir);
+  fable2::menu::SetGameLocaleFileOverrideForTest("");
+  fable2::menu::InitializeGameLocales();
+}
+
+TEST_CASE("game locales loader remembers the live guest locale") {
+  fable2::menu::SetLastGuestLocale("fr-fr");
+  CHECK(fable2::menu::LastGuestLocale() == "fr-fr");
+  fable2::menu::SetLastGuestLocale("PT-BR");
+  CHECK(fable2::menu::LastGuestLocale() == "pt-br");
+  // Empty resolves to English.
+  fable2::menu::SetLastGuestLocale("");
+  CHECK(fable2::menu::LastGuestLocale() == "en");
+  fable2::menu::SetLastGuestLocale("en");
 }

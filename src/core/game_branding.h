@@ -34,6 +34,7 @@ inline void SetTitleRefreshCallback(std::function<void(const std::string&)> fn) 
 inline void OnGuestLocaleSeen(uint8_t* base) {
   if (!base) return;
   const std::string locale = fable2::menu::CurrentGuestLanguage(base);
+  fable2::menu::SetLastGuestLocale(locale);
   if (auto& cb = TitleRefreshCallback(); cb) cb(locale);
 }
 

@@ -29,7 +29,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
+#include <initializer_list>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -62,6 +64,22 @@ inline std::string Trim(std::string_view s) {
 inline std::string Lowercase(std::string_view s) {
   std::string out(s);
   for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return out;
+}
+
+// Decodes the file's backslash-n escape into a real newline. The file is
+// line-based, so multi-line values carry literal backslash-n sequences.
+inline std::string DecodeEscapes(std::string_view text) {
+  std::string out;
+  out.reserve(text.size() + 8);
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '\\' && i + 1 < text.size() && text[i + 1] == 'n') {
+      out += '\n';
+      ++i;
+    } else {
+      out += text[i];
+    }
+  }
   return out;
 }
 
@@ -252,16 +270,83 @@ inline std::string ResolveGameTextNarrow(std::string_view id, std::string_view l
   std::lock_guard<std::mutex> lock(state.mutex);
   const std::string want = locales_detail::Lowercase(id);
   const std::string lang = locales_detail::Lowercase(locales_detail::Trim(locale));
+  std::string result;
   if (state.loaded) {
     const auto it = state.parsed.find(want);
     if (it != state.parsed.end()) {
       const auto sel = it->second.find(lang);
-      if (sel != it->second.end()) return sel->second;
-      const auto en = it->second.find("en");
-      if (en != it->second.end()) return en->second;
+      if (sel != it->second.end()) result = sel->second;
+      else {
+        const auto en = it->second.find("en");
+        if (en != it->second.end()) result = en->second;
+      }
     }
   }
-  return std::string(id);
+  if (result.empty()) result = std::string(id);
+  return locales_detail::DecodeEscapes(result);
+}
+
+// Formats a resolved string with {0}/{1}/... placeholders, the same style the
+// launcher supports. Unknown or out-of-range placeholders are left as-is.
+inline std::string FormatGameText(std::string_view text, std::initializer_list<std::string_view> args) {
+  std::string out;
+  out.reserve(text.size() + args.size() * 8);
+  for (size_t i = 0; i < text.size();) {
+    if (text[i] == '{') {
+      const size_t close = text.find('}', i);
+      if (close != std::string_view::npos && close > i + 1 && close < i + 12) {
+        try {
+          const int n = std::stoi(std::string(text.substr(i + 1, close - i - 1)));
+          const std::string_view fallback_key = text.substr(i, close - i + 1);
+          if (n >= 0 && n < static_cast<int>(args.size())) {
+            out += std::string(*(args.begin() + n));
+            i = close + 1;
+            continue;
+          }
+          out += fallback_key;
+          i = close + 1;
+          continue;
+        } catch (const std::exception&) {
+          // not a placeholder -- fall through and emit the character
+        }
+      }
+    }
+    out += text[i++];
+  }
+  return out;
+}
+
+// Resolves `id` in the requested locale and formats it with the given
+// {0}-style placeholders (see FormatGameText).
+inline std::string ResolveGameTextF(std::string_view id, std::string_view locale,
+                                    std::initializer_list<std::string_view> args) {
+  return FormatGameText(ResolveGameTextNarrow(id, locale), args);
+}
+
+// The live game locale as seen on the guest thread (set by the menu rebuild
+// hook): the same source that swaps the window title, reused by every
+// surface that needs the current locale after boot (dialogs, toasts).
+struct GuestLocaleState {
+  std::mutex mutex;
+  std::string last = "en";
+};
+
+inline GuestLocaleState& GetGuestLocaleState() {
+  static GuestLocaleState state;
+  return state;
+}
+
+inline void SetLastGuestLocale(const std::string& locale) {
+  auto& st = GetGuestLocaleState();
+  std::lock_guard<std::mutex> lock(st.mutex);
+  st.last = locales_detail::Lowercase(locales_detail::Trim(locale));
+  if (st.last.empty()) st.last = "en";
+}
+
+inline std::string LastGuestLocale() {
+  auto& st = GetGuestLocaleState();
+  std::lock_guard<std::mutex> lock(st.mutex);
+  return st.last;
 }
 
 // Resolves `id` to its UTF-16 text in the requested locale: requested -> en ->

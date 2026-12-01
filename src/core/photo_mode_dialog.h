@@ -1228,9 +1228,8 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     const float age = float(now_ms() - toast_ms_) / 1000.0f;
     if (age > 3.5f) return;
     const float a = age < 3.0f ? 1.0f : 1.0f - (age - 3.0f) / 0.5f;
-    // "Saved Fable2_....png (2560x1440)" -> "Photo saved".
-    const bool saved = toast_.rfind("Saved", 0) == 0;
-    const char* t = saved ? "Photo Saved" : toast_.c_str();
+    // The toast text IS the message; the saved case is the short localized one.
+    const char* t = toast_.c_str();
     const float w = TextW(t, kNormal);
     const float x = W - X(48.0f) - w;
     Rule(x - X(20.0f), W - X(28.0f), X(80.0f), a);

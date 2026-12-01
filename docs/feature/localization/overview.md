@@ -2,7 +2,7 @@
 
 **Status:** open PR · **Commits:** — · **Last checked against:** 7863041 (master, before this PR)
 
-The recomp uses one `locales.txt` file for its strings: one section per key, English always visible and always the fallback, lines for each locale together, with `#`/`;` comments and a `[game-locales]` section listing the game's known locales (`cs-cz`, `de-de`, `en-uk`, `es-es`, `fr-fr`, `hu-hu`, `it-it`, `ja-jp`, `ko-kr`, `pl-pl`, `ru-ru`, `sk-sk`, `zh-cht`, `es-la`). `Launcher_...` keys are for the launcher, `Game_...` keys are for the game-side text added by this project (wired in `src/menu/game_locales.h`, read once at startup) -- the menu labels and the window title.
+The recomp uses one `locales.txt` file for its strings: one section per key, English always visible and always the fallback, lines for each locale together, with `#`/`;` comments and a `[game-locales]` section listing the game's known locales (`cs-cz`, `de-de`, `en-uk`, `es-es`, `fr-fr`, `hu-hu`, `it-it`, `ja-jp`, `ko-kr`, `pl-pl`, `ru-ru`, `sk-sk`, `zh-cht`, `es-la`). `Launcher_...` keys are for the launcher, `Game_...` keys are for the game-side text added by this project (wired in `src/menu/game_locales.h`, read once at startup) -- the menu labels, the window title, the photo mode toasts and the startup error dialogs.
 
 ## What changed
 
