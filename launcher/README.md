@@ -11,6 +11,39 @@ Close the game and open **Merge Locales → Merge Brazilian Portuguese** in the 
 
 The launcher adds the text and dialogue resources, installs the four Pub Games localization files and merges the PT-BR entries into the disc's own `cultures.txt`. It keeps the previous contents in `.fable2-pt-br.json` next to `default.xex`. Keep that backup with the game folder. With the game closed, choose **Merge Locales → Remove Brazilian Portuguese** to restore those files. Remove the pack before re-extracting into the same folder. Removal also cleans manifest entries added for the pack and preserves other mods' entries. If another tool has edited a managed file, removal reports the conflict and keeps the backup.
 
+## Text locales
+
+The launcher reads strings from **`locales.txt`**, a single plain-text file at
+the repository root, copied next to `Fable2Launcher.exe` by the build. One
+section per key; English is always present (it is the fallback):
+
+```
+[Launcher_SaveSettings]
+  en = Save settings
+  pt-br = Salvar configurações (credit: Dio Carvalho, human)
+```
+
+Keys use the `PROJECT_IDSTRING` syntax — `Launcher_...` for the launcher,
+`Game_...` for game-side UI text (same format, not yet wired in game). Lines
+starting with `#` or `;` are comments. English lines are source text and usually
+stay plain; every translation line can carry its own credit and machine flag in
+a trailing `(credit: Who, human)` suffix — per string, not per file. The
+`[game-locales]` section lists the game's known locales (`cs-cz`, `de-de`,
+`en-uk`, `es-es`, `fr-fr`, `hu-hu`, `it-it`, `ja-jp`, `ko-kr`, `pl-pl`, `ru-ru`,
+`sk-sk`, `zh-cht`, `es-la`) — the game's own locale catalogue, not the launcher's
+renderable strings.
+
+The launcher does not surface a credit line — the file is where contributors
+credit and mark translations. `tools/locale_coverage.py` prints which keys each
+locale is missing, which makers made them and whether they are machine-translated
+— the quick way to see what locales are not yet created.
+
+A locale selector in the top bar switches the language immediately and
+persists the choice in `launcher-locale.txt` beside the exe (gitignored). The
+selected locale applies to the launcher's chrome — title bar, section titles,
+buttons, overlays and state texts — and also to future game-side text through
+the same `locales.txt`.
+
 ## Extracting from an ISO
 
 "Extract from ISO" opens a file picker for a raw Xbox 360 disc image (`.iso`)

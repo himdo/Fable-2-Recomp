@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     // launcher must only restart into the new one.
     private AvailableUpdate? _update;
     private string? _installedVersion;
+    private string? _appVersion;
+    private string? _selectedPreset;
     private CancellationTokenSource? _updateCancel;
     private bool _updating;
     private bool _updateInstalling;
@@ -76,7 +78,160 @@ public partial class MainWindow : Window
                     "Update not finished", MessageBoxButton.OK, MessageBoxImage.Warning);
             await ShowAvailableUpdateAsync();
         };
-        VersionText.Text = $"Version {UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory) ?? "???"}";
+        _appVersion = UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory) ?? "???";
+        InitLocalization();
+    }
+
+    // ---- Localized strings (locales.txt) ----
+
+    private void InitLocalization()
+    {
+        foreach (string code in Localization.AvailableLocales)
+            LocaleSelector.Items.Add(new ComboBoxItem { Content = Localization.GetDisplayName(code), Tag = code });
+        foreach (object item in LocaleSelector.Items)
+            if (item is ComboBoxItem { Tag: string code } && string.Equals(code, Localization.CurrentLocale, StringComparison.OrdinalIgnoreCase))
+                LocaleSelector.SelectedItem = item;
+        RefreshLocalizedText();
+    }
+
+    private void LocaleSelectorChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (e.AddedItems.Count == 0 || e.AddedItems[0] is not ComboBoxItem { Tag: string code }) return;
+        if (string.Equals(code, Localization.CurrentLocale, StringComparison.OrdinalIgnoreCase)) return;
+        if (!Localization.SetLocale(code)) return;
+        RefreshLocalizedText();
+    }
+
+    private void RefreshLocalizedText()
+    {
+        Title = Localization.GetText("Launcher_Title");
+        BrandSubtitle.Text = Localization.GetText("Launcher_Subtitle");
+        VersionText.Text = Localization.GetText("Launcher_Version", null, _appVersion ?? "???");
+
+        MergeLocalesMenuItem.Header = Localization.GetText("Launcher_MergeLocales");
+        MergePortugueseItem.Header = Localization.GetText("Launcher_MergePortuguesePack");
+        RemovePortugueseItem.Header = Localization.GetText("Launcher_RemovePortuguesePack");
+
+        AdvancedOptionsButton.Content = Localization.GetText("Launcher_AdvancedOptions");
+        SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
+        LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
+        SaveAdvancedButton.Content = Localization.GetText("Launcher_SaveAdvancedSettings");
+        BackButton.Content = Localization.GetText("Launcher_BackToLauncher");
+        ExtractButton.Content = Localization.GetText("Launcher_ExtractFromISO");
+        ExtractionTitleText.Text = Localization.GetText("Launcher_ExtractingFromISO");
+        StopButton.Content = Localization.GetText("Launcher_Stop");
+        CancelButton.Content = Localization.GetText("Launcher_Cancel");
+        ExtractAnywaysButton.Content = Localization.GetText("Launcher_ExtractAnyways");
+        UpdateStartButton.Content = Localization.GetText("Launcher_UpdateNow");
+        UpdatePageButton.Content = Localization.GetText("Launcher_ReleaseNotes");
+        UpdateCloseButton.Content = Localization.GetText("Launcher_NotNow");
+
+        GraphicsTitle.Text = Localization.GetText("Launcher_Graphics");
+        QuickPresetsTitle.Text = Localization.GetText("Launcher_QuickPresets");
+        GameLocationTitle.Text = Localization.GetText("Launcher_GameLocation");
+        OriginalGameFilesLabel.Text = Localization.GetText("Launcher_OriginalGameFiles");
+        EffectiveQualityTitle.Text = Localization.GetText("Launcher_EffectiveQuality");
+        KeybindsTitle.Text = Localization.GetText("Launcher_Keybinds");
+        MouseTitle.Text = Localization.GetText("Launcher_Mouse");
+        PatchesTitle.Text = Localization.GetText("Launcher_Patches");
+        PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
+        PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
+
+        OriginalPresetButton.Content = Localization.GetText("Launcher_PresetOriginal");
+        BalancedPresetButton.Content = Localization.GetText("Launcher_PresetBalanced");
+        EnhancedPresetButton.Content = Localization.GetText("Launcher_PresetEnhanced");
+        UltraPresetButton.Content = Localization.GetText("Launcher_PresetUltra");
+        PresetDescription.Text = SelectedPresetDescriptionKey() is string key
+            ? Localization.GetText(key)
+            : Localization.GetText("Launcher_PresetDescriptionDefault");
+
+        // Static XAML text panels: field labels, bold labels and descriptions.
+        // Every one of these carries a Launcher_* key in locales.txt; a locale
+        // missing one falls back to English.
+        OutputResolutionLabel.Text = Localization.GetText("Launcher_FieldOutputResolution");
+        InternalRenderScaleLabel.Text = Localization.GetText("Launcher_FieldInternalRenderScale");
+        TextureFilteringLabel.Text = Localization.GetText("Launcher_FieldTextureFiltering");
+        DisplayModeLabel.Text = Localization.GetText("Launcher_FieldDisplayMode");
+        AntiAliasingLabel.Text = Localization.GetText("Launcher_FieldAntiAliasing");
+        AntiAliasingDescription.Text = Localization.GetText("Launcher_DescriptionAntiAliasing");
+        GuestFpsLimitLabel.Text = Localization.GetText("Launcher_FieldGuestFpsLimit");
+        GuestFpsLimitDescription.Text = Localization.GetText("Launcher_DescriptionGuestFpsLimit");
+        HostFpsLimitLabel.Text = Localization.GetText("Launcher_FieldHostFpsLimit");
+        HostFpsLimitDescription.Text = Localization.GetText("Launcher_DescriptionHostFpsLimit");
+        VerticalSyncLabel.Text = Localization.GetText("Launcher_LabelVerticalSync");
+        VerticalSyncDescription.Text = Localization.GetText("Launcher_DescriptionVerticalSync");
+        InternalScaleDescription.Text = Localization.GetText("Launcher_DescriptionInternalScale");
+        HostKeyToGuestInputLabel.Text = Localization.GetText("Launcher_FieldHostKeyToGuestInput");
+        AddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
+        ResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
+        HostKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionHostKeyHint");
+        MouseLookLabel.Text = Localization.GetText("Launcher_LabelMouseLook");
+        MouseLookDescription.Text = Localization.GetText("Launcher_DescriptionMouseLook");
+        MouseSensitivityLabel.Text = Localization.GetText("Launcher_FieldMouseSensitivity");
+        CameraModeLabel.Text = Localization.GetText("Launcher_FieldCameraMode");
+        CameraModeDescription.Text = Localization.GetText("Launcher_DescriptionCameraMode");
+        AimLabel.Text = Localization.GetText("Launcher_FieldAim");
+        AimDescription.Text = Localization.GetText("Launcher_DescriptionAim");
+        AimSensitivityLabel.Text = Localization.GetText("Launcher_FieldAimSensitivity");
+        AimSensitivityDescription.Text = Localization.GetText("Launcher_DescriptionAimSensitivity");
+        PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
+        HotFuncYieldDescription.Text = Localization.GetText("Launcher_DescriptionHotFuncYield");
+        HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
+        EnablePhotoModeLabel.Text = Localization.GetText("Launcher_LabelEnablePhotoMode");
+        EnablePhotoModeDescription.Text = Localization.GetText("Launcher_DescriptionEnablePhotoMode");
+        ToggleKeyLabel.Text = Localization.GetText("Launcher_FieldToggleKey");
+        ScreenshotKeyLabel.Text = Localization.GetText("Launcher_FieldScreenshotKey");
+        ControllerShortcutLabel.Text = Localization.GetText("Launcher_FieldControllerShortcut");
+        ControllerShortcutDescription.Text = Localization.GetText("Launcher_DescriptionControllerShortcut");
+        PhotoModeMoveSpeedLabel.Text = Localization.GetText("Launcher_FieldPhotoModeMoveSpeed");
+        PhotoModeMouseSensitivityLabel.Text = Localization.GetText("Launcher_FieldMouseSensitivity");
+        PhotoModeMaxDistanceLabel.Text = Localization.GetText("Launcher_FieldPhotoModeMaxDistance");
+        MaxDistanceDescription.Text = Localization.GetText("Launcher_DescriptionMaxDistance");
+        ScreenshotFolderLabel.Text = Localization.GetText("Launcher_FieldScreenshotFolder");
+        ScreenshotFolderDescription.Text = Localization.GetText("Launcher_DescriptionScreenshotFolder");
+        ChooseGameFolderButton.Content = Localization.GetText("Launcher_ButtonChooseGameFolder");
+
+        // Combo-box item texts (dropdown options, not the number/value ones).
+        SetComboItemTexts(DisplayModeCombo, new Dictionary<string, string>
+        {
+            ["windowed"] = "Launcher_DisplayModeWindowed",
+            ["borderless"] = "Launcher_DisplayModeBorderless",
+            ["exclusive"] = "Launcher_DisplayModeExclusive",
+        });
+        SetComboItemTexts(MouseLookModeCombo, new Dictionary<string, string>
+        {
+            ["direct"] = "Launcher_CameraModeDirect",
+            ["stick"] = "Launcher_CameraModeStick",
+        });
+        SetComboItemTexts(MouseAimModeCombo, new Dictionary<string, string>
+        {
+            ["both"] = "Launcher_AimModeBoth",
+            ["rmb"] = "Launcher_AimModeRmb",
+            ["detect"] = "Launcher_AimModeDetect",
+            ["off"] = "Launcher_AimModeOff",
+        });
+    }
+
+    private static void SetComboItemTexts(ComboBox combo, Dictionary<string, string> idsByTag)
+    {
+        foreach (object item in combo.Items)
+        {
+            if (item is ComboBoxItem { Tag: string tag } cbi && idsByTag.TryGetValue(tag, out string? key))
+                cbi.Content = Localization.GetText(key);
+        }
+    }
+
+    private string? SelectedPresetDescriptionKey()
+    {
+        return _selectedPreset switch
+        {
+            "original" => "Launcher_PresetDescriptionOriginal",
+            "balanced" => "Launcher_PresetDescriptionBalanced",
+            "enhanced" => "Launcher_PresetDescriptionEnhanced",
+            "ultra" => "Launcher_PresetDescriptionUltra",
+            _ => null
+        };
     }
 
     // ---- Update check and in-place upgrade ----
@@ -352,7 +507,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             StatusText.Text = exception.Message;
-            ConfigStateText.Text = "Not ready to launch";
+            ConfigStateText.Text = Localization.GetText("Launcher_NotReadyToLaunch");
         }
     }
 
@@ -381,7 +536,7 @@ public partial class MainWindow : Window
             {
                 var compatibility = GameCompatibilityInspector.Inspect(_gameDirectory);
                 if (!compatibility.Supported) throw new InvalidOperationException(compatibility.Message);
-                var dialog = new OpenFileDialog { Title = "Choose Dio Carvalho's Fable II PT-BR pack", Filter = "Translation ZIP (*.zip)|*.zip" };
+                var dialog = new OpenFileDialog { Title = Localization.GetText("Launcher_ChoosePack"), Filter = "Translation ZIP (*.zip)|*.zip" };
                 if (dialog.ShowDialog(this) != true) return;
                 BrazilianPortuguesePack.Install(_gameDirectory, dialog.FileName);
                 message = "Brazilian Portuguese merged. In the game, choose Language → Portuguese (Brazil).";
@@ -430,7 +585,7 @@ public partial class MainWindow : Window
         }
         finally { _loading = false; }
         RefreshSummary();
-        ConfigStateText.Text = "Settings loaded";
+        ConfigStateText.Text = Localization.GetText("Launcher_SettingsLoaded");
     }
 
     private string GetValue(string key, string fallback) =>
@@ -494,8 +649,8 @@ public partial class MainWindow : Window
             return false;
         }
 
-        StatusText.Text = $"Saved {Path.GetFileName(path)}.";
-        ConfigStateText.Text = "Settings saved";
+        StatusText.Text = Localization.GetText("Launcher_Saved", null, Path.GetFileName(path));
+        ConfigStateText.Text = Localization.GetText("Launcher_SettingsSaved");
         return true;
     }
 
@@ -518,8 +673,8 @@ public partial class MainWindow : Window
             };
             foreach (string argument in plan.Arguments) startInfo.ArgumentList.Add(argument);
             Process.Start(startInfo);
-            StatusText.Text = "Fable II launched.";
-            ConfigStateText.Text = "Game running";
+            StatusText.Text = Localization.GetText("Launcher_GameLaunched");
+            ConfigStateText.Text = Localization.GetText("Launcher_GameRunning");
             // The game is a separate process, so the launcher can close itself
             // now that it has started. Only close on a successful launch.
             Close();
@@ -549,7 +704,7 @@ public partial class MainWindow : Window
 
         if (!_loading && markDirty)
         {
-            ConfigStateText.Text = "Unsaved changes";
+            ConfigStateText.Text = Localization.GetText("Launcher_UnsavedChanges");
         }
     }
 
@@ -566,33 +721,31 @@ public partial class MainWindow : Window
     private void PresetClicked(object sender, RoutedEventArgs e)
     {
         string preset = (sender as Button)?.Tag?.ToString() ?? "balanced";
+        _selectedPreset = preset;
         switch (preset)
         {
             case "original":
                 SelectByTag(ResolutionCombo, "720p");
                 SelectByTag(RenderScaleCombo, "1");
                 SelectByTag(AnisotropicCombo, "-1");
-                PresetDescription.Text = "Original Xbox 360 rendering: 720p internal and game-controlled texture filtering.";
                 break;
             case "balanced":
                 SelectByTag(ResolutionCombo, "1080p");
                 SelectByTag(RenderScaleCombo, "2");
                 SelectByTag(AnisotropicCombo, "4");
-                PresetDescription.Text = "1440p internal rendering with 8× anisotropic filtering, presented at 1080p.";
                 break;
             case "enhanced":
                 SelectByTag(ResolutionCombo, "4k");
                 SelectByTag(RenderScaleCombo, "3");
                 SelectByTag(AnisotropicCombo, "5");
-                PresetDescription.Text = "True 4K internal rendering with 16× anisotropic filtering. Recommended for modern GPUs.";
                 break;
             case "ultra":
                 SelectByTag(ResolutionCombo, "4k");
                 SelectByTag(RenderScaleCombo, "4");
                 SelectByTag(AnisotropicCombo, "5");
-                PresetDescription.Text = "5K internal supersampling down to 4K. Experimental and very GPU-memory intensive.";
                 break;
         }
+        PresetDescription.Text = Localization.GetText(SelectedPresetDescriptionKey() ?? "Launcher_PresetDescriptionDefault");
         SelectByTag(DisplayModeCombo, "borderless");
         SelectByTag(AntiAliasingCombo, "none");
         VsyncCheck.IsChecked = true;
