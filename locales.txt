@@ -3,15 +3,9 @@
 # One section per key. Each locale line carries the string for that locale,
 # and optionally its credit and human flag in a trailing "(...)" suffix:
 #
-#   [Launcher_SaveSettings]
-#     en = Save settings
-#     pt-br = Salvar configurações (credit: ..., human)
-#
-#  Or
-#
 #   [Game_QuitMenuItem]
 #     en = Quit
-#     pt-br = Sair (credit: ..., human)
+#     de-de = Beenden (credit: ..., human)
 #
 # Suffix keys:
 #   credit = who did the translation (or "credit: <name>")
@@ -28,6 +22,8 @@
 # own locale catalogue, not the launcher's renderable strings).
 #
 # 
+
+# [display-names] lists the display name shown for each known locale.
 [display-names]
   en = English
   en-uk = English (UK)
@@ -46,399 +42,321 @@
   zh-cht = 繁體中文
   es-la = Español (Latam)
 
-
 [Launcher_AdvancedOptions]
   en = Advanced Options
-
-
 [Launcher_AimModeBoth]
   en = Aim button held and aiming
-
 
 [Launcher_AimModeDetect]
   en = Whenever the game is aiming
 
-
 [Launcher_AimModeOff]
   en = Off: the mouse never moves the reticle
-
 
 [Launcher_AimModeRmb]
   en = Aim button held
 
-
 [Launcher_BackToLauncher]
   en = Back to launcher
-
-
 [Launcher_ButtonAddBinding]
   en = + Add binding
-
 
 [Launcher_ButtonChooseGameFolder]
   en = Choose game folder…
 
-
 [Launcher_ButtonResetKeybinds]
   en = Reset to defaults
-
 
 [Launcher_CameraModeDirect]
   en = Direct: a fixed turn per mouse movement
 
-
 [Launcher_CameraModeStick]
   en = Stick: the mouse acts as the right stick
 
-
 [Launcher_Cancel]
   en = Cancel
-
-
 [Launcher_ChoosePack]
   en = Choose Dio Carvalho's Fable II PT-BR pack
-
-
 [Launcher_ConfigurationReady]
   en = Configuration ready
-
-
 [Launcher_DescriptionAim]
   en = When the mouse moves the aim reticle instead of the camera. A controller aims as before.
-
 
 [Launcher_DescriptionAimSensitivity]
   en = Sideways reticle movement per mouse count. Up/down follows the screen shape.
 
-
 [Launcher_DescriptionAntiAliasing]
   en = Optional edge smoothing. Higher internal scales also provide supersampling.
-
 
 [Launcher_DescriptionCameraMode]
   en = Direct has no top speed and stops when the mouse stops. Target lock and cutscenes still use the stick. Stick turns like a controller, with its top speed.
 
-
 [Launcher_DescriptionControllerShortcut]
   en = Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture > Record Shortcut).
-
 
 [Launcher_DescriptionEnablePhotoMode]
   en = Freeze the world, fly a free camera, add filters and take screenshots. Off = its keys and controller shortcut do nothing.
 
-
 [Launcher_DescriptionGuestFpsLimit]
   en = Requires the matching runtime. VSync may impose a lower limit; gameplay timing above 60 FPS is not fully verified.
-
 
 [Launcher_DescriptionHostFpsLimit]
   en = Caps how often frames reach your display, without slowing the game. Requires the matching runtime.
 
-
 [Launcher_DescriptionHostKeyHint]
   en = Click a host-key box, then press the key or mouse button you want to bind (Esc cancels). Changes are saved to fable2_config.toml and take effect the next time the game is launched.
-
 
 [Launcher_DescriptionHotFuncYield]
   en = Hot-function yield batching. 1 = original (yield every call); larger = fewer context switches; 0 = never yield.
 
-
 [Launcher_DescriptionInternalScale]
   en = Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory.
-
 
 [Launcher_DescriptionMaxDistance]
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
 
-
 [Launcher_DescriptionMouseLook]
   en = Turn the camera with the mouse. Disable to keep the cursor free.
 
+[Launcher_DescriptionPatchDisableMotionBlur]
+  en = Zero the camera's full-screen motion blur amount each frame.
+
+[Launcher_DescriptionPatchDisableMsaa]
+  en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
+
+[Launcher_DescriptionPatchGuiEveryHfTick]
+  en = Update subtitles and HUD text every HF tick instead of every LF tick.
+
+[Launcher_DescriptionPatchHeroDogTextureReadback]
+  en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
+
+[Launcher_DescriptionPatchHighTickRate]
+  en = Double the LF tick from 15 to 30 Hz (Xenia "High Tick Rate").
+
+[Launcher_DescriptionPatchHigherHfTickRate]
+  en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
+
+[Launcher_DescriptionPatchInterpolation]
+  en = Keep cloth (capes, coats) in step with the drawn body.
+
+[Launcher_DescriptionPatchRealtimeTextureMorphing]
+  en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
+
+[Launcher_DescriptionPatchSkipIntroVideos]
+  en = Skip the Microsoft and Lionhead logo videos at boot.
+
+[Launcher_DescriptionPatchUnlockCe]
+  en = Force-grant the Collectors Edition chest content at save load.
+
+[Launcher_DescriptionPatchUnlockWebsite]
+  en = Force-grant the Fable 2 website items at save load.
 
 [Launcher_DescriptionPatches]
   en = Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched.
 
-
 [Launcher_DescriptionScreenshotFolder]
   en = Relative to fable_2.exe, or a full path.
-
 
 [Launcher_DescriptionVerticalSync]
   en = Synchronizes display pacing; may limit FPS below the selected cap.
 
-
 [Launcher_DisplayModeBorderless]
   en = Borderless fullscreen
-
 
 [Launcher_DisplayModeExclusive]
   en = Exclusive fullscreen
 
-
 [Launcher_DisplayModeWindowed]
   en = Windowed
 
-
 [Launcher_EffectiveQuality]
   en = Effective quality
-
-
 [Launcher_ExtractAnyways]
   en = Extract Anyways
-
-
 [Launcher_ExtractFromISO]
   en = Extract from ISO
-
-
 [Launcher_ExtractingFromISO]
   en = Extracting from ISO
-
-
 [Launcher_FieldAim]
   en = AIM (RANGED WEAPONS)
-
 
 [Launcher_FieldAimSensitivity]
   en = AIM SENSITIVITY
 
-
 [Launcher_FieldAntiAliasing]
   en = ANTI-ALIASING (POST-PROCESS)
-
 
 [Launcher_FieldCameraMode]
   en = CAMERA MODE
 
-
 [Launcher_FieldControllerShortcut]
   en = CONTROLLER SHORTCUT
-
 
 [Launcher_FieldDisplayMode]
   en = DISPLAY MODE
 
-
 [Launcher_FieldGuestFpsLimit]
   en = GUEST FPS LIMIT
-
 
 [Launcher_FieldHostFpsLimit]
   en = HOST FPS LIMIT
 
-
 [Launcher_FieldHostKeyToGuestInput]
   en = HOST KEY  →  GUEST INPUT
-
 
 [Launcher_FieldHotFuncYieldEvery]
   en = HOTFUNC YIELD EVERY
 
-
 [Launcher_FieldInternalRenderScale]
   en = INTERNAL RENDER SCALE
-
 
 [Launcher_FieldMouseSensitivity]
   en = MOUSE SENSITIVITY
 
-
 [Launcher_FieldOutputResolution]
   en = OUTPUT RESOLUTION
-
 
 [Launcher_FieldPhotoModeMaxDistance]
   en = MAX DISTANCE (M)
 
-
 [Launcher_FieldPhotoModeMoveSpeed]
   en = MOVE SPEED (M/S)
-
 
 [Launcher_FieldScreenshotFolder]
   en = SCREENSHOT FOLDER
 
-
 [Launcher_FieldScreenshotKey]
   en = SCREENSHOT KEY
-
 
 [Launcher_FieldTextureFiltering]
   en = TEXTURE FILTERING
 
-
 [Launcher_FieldToggleKey]
   en = TOGGLE KEY
 
-
 [Launcher_GameLaunched]
   en = Fable II launched.
-
-
 [Launcher_GameLocation]
   en = Game location
-
-
 [Launcher_GameRunning]
   en = Game running
-
-
 [Launcher_Graphics]
   en = Graphics
-
-
 [Launcher_Keybinds]
   en = Keybinds
-
-
 [Launcher_LabelEnablePhotoMode]
   en = Enable photo mode
-
 
 [Launcher_LabelMouseLook]
   en = Mouse look (camera)
 
-
 [Launcher_LabelVerticalSync]
   en = Vertical synchronization
 
-
 [Launcher_MergeLocales]
   en = Merge Locales
-
-
 [Launcher_MergePortuguesePack]
   en = Merge Brazilian Portuguese
-
-
 [Launcher_Mouse]
   en = Mouse
-
-
 [Launcher_NotNow]
   en = Not now
-
-
 [Launcher_NotReadyToLaunch]
   en = Not ready to launch
-
-
 [Launcher_NotSelected]
   en = Not selected
-
-
 [Launcher_OriginalGameFiles]
   en = ORIGINAL GAME FILES
+[Launcher_PatchDisableMotionBlur]
+  en = Disable Motion Blur
 
+[Launcher_PatchDisableMsaa]
+  en = Disable MSAA
+
+[Launcher_PatchGuiEveryHfTick]
+  en = GUI Every HF Tick
+
+[Launcher_PatchHeroDogTextureReadback]
+  en = Hero/Dog Texture Readback
+
+[Launcher_PatchHighTickRate]
+  en = High Tick Rate
+
+[Launcher_PatchHigherHfTickRate]
+  en = Higher HF Tick Rate
+
+[Launcher_PatchInterpolation]
+  en = Interpolation
+
+[Launcher_PatchRealtimeTextureMorphing]
+  en = Realtime Texture Morphing
+
+[Launcher_PatchSkipIntroVideos]
+  en = Skip Intro Videos
+
+[Launcher_PatchUnlockCe]
+  en = Unlock Collectors Edition
+
+[Launcher_PatchUnlockWebsite]
+  en = Unlock Website Items
+
+[Launcher_PatchUnstable]
+  en = (unstable)
 
 [Launcher_Patches]
   en = Patches
-
-
 [Launcher_Performance]
   en = Performance
-
-
 [Launcher_PhotoMode]
   en = Photo Mode
-
-
 [Launcher_PlayFableII]
   en = Play Fable II
-
-
 [Launcher_PresetBalanced]
   en = Balanced
-
-
 [Launcher_PresetDescriptionBalanced]
   en = 1440p internal rendering with 8× anisotropic filtering, presented at 1080p.
-
-
 [Launcher_PresetDescriptionDefault]
   en = Choose a preset or tune every option above.
-
-
 [Launcher_PresetDescriptionEnhanced]
   en = True 4K internal rendering with 16× anisotropic filtering. Recommended for modern GPUs.
-
-
 [Launcher_PresetDescriptionOriginal]
   en = Original Xbox 360 rendering: 720p internal and game-controlled texture filtering.
-
-
 [Launcher_PresetDescriptionUltra]
   en = 5K internal supersampling down to 4K. Experimental and very GPU-memory intensive.
-
-
 [Launcher_PresetEnhanced]
   en = Enhanced
-
-
 [Launcher_PresetOriginal]
   en = Original
-
-
 [Launcher_PresetUltra]
   en = Ultra
-
-
 [Launcher_QuickPresets]
   en = Quick presets
-
-
 [Launcher_ReleaseNotes]
   en = Release notes
-
-
 [Launcher_RemovePortuguesePack]
   en = Remove Brazilian Portuguese
-
-
 [Launcher_SaveAdvancedSettings]
   en = Save advanced settings
-
-
 [Launcher_SaveSettings]
   en = Save settings
-
-
 [Launcher_Saved]
   en = Saved {0}.
-
-
 [Launcher_SettingsLoaded]
   en = Settings loaded
-
-
 [Launcher_SettingsSaved]
   en = Settings saved
-
-
 [Launcher_Stop]
   en = Stop
-
-
 [Launcher_Subtitle]
   en = RECOMP LAUNCHER
-
-
 [Launcher_Title]
   en = Fable 2 Recompiled — Launcher
-
-
 [Launcher_UnsavedChanges]
   en = Unsaved changes
-
-
 [Launcher_UpdateNow]
   en = Update now
-
-
 [Launcher_Version]
   en = Version {0}
-
-
 [Game_QuitMenuItem]
   en = Quit
   pt-br = Sair (credit: lguscouto (github), human)
@@ -459,3 +377,5 @@
   sk-sk
   zh-cht
   es-la
+  pt-br
+  

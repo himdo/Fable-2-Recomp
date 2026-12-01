@@ -36,6 +36,9 @@ public partial class MainWindow : Window
     private readonly List<Border> _keyFields = new();
     private readonly List<ComboBox> _buttonCombos = new();
     private readonly List<(string key, CheckBox check)> _patchChecks = new();
+    // (name block, description block, name key, description key, unstable) for
+    // re-rendering the patch rows without touching the checkbox state.
+    private readonly List<(TextBlock nameBlock, TextBlock descriptionBlock, string nameKey, string descriptionKey, bool unstable)> _patchRowTexts = new();
     private Border? _activeKeyField;
     private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x8A, 0x99, 0x92));
     // Red accent for unstable/experimental patches.
@@ -211,6 +214,10 @@ public partial class MainWindow : Window
             ["detect"] = "Launcher_AimModeDetect",
             ["off"] = "Launcher_AimModeOff",
         });
+
+        // Patch rows (built by BuildPatchRows): refresh the text in place so the
+        // checkbox state and the two-part layout are preserved on locale change.
+        RefreshPatchRows();
     }
 
     private static void SetComboItemTexts(ComboBox combo, Dictionary<string, string> idsByTag)
@@ -1358,7 +1365,7 @@ public partial class MainWindow : Window
     }
 
     // Build one "checkbox + label + description" row in the PatchList.
-    private void AddPatchRow(string name, string key, string description, bool value,
+    private void AddPatchRow(string nameKey, string key, string descriptionKey, bool value,
         bool unstable = false, Action? onChecked = null, Action? onUnchecked = null)
     {
         var grid = new Grid();
@@ -1368,19 +1375,21 @@ public partial class MainWindow : Window
         var labelStack = new StackPanel();
         var nameBlock = new TextBlock
         {
-            Text = unstable ? name + "  (unstable)" : name,
+            Text = PatchRowName(nameKey, unstable),
             FontWeight = FontWeights.SemiBold,
         };
         if (unstable) nameBlock.Foreground = UnstableBrush;
         labelStack.Children.Add(nameBlock);
-        labelStack.Children.Add(new TextBlock
+        var descriptionBlock = new TextBlock
         {
-            Text = description,
+            Text = Localization.GetText(descriptionKey),
             FontSize = 12,
             Foreground = MutedBrush,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 0),
-        });
+        };
+        labelStack.Children.Add(descriptionBlock);
+        _patchRowTexts.Add((nameBlock, descriptionBlock, nameKey, descriptionKey, unstable));
 
         var check = new CheckBox
         {
@@ -1411,6 +1420,20 @@ public partial class MainWindow : Window
         _patchChecks.Add((key, check));
     }
 
+    private static string PatchRowName(string nameKey, bool unstable) =>
+        unstable
+            ? Localization.GetText(nameKey) + "  " + Localization.GetText("Launcher_PatchUnstable")
+            : Localization.GetText(nameKey);
+
+    private void RefreshPatchRows()
+    {
+        foreach (var (nameBlock, descriptionBlock, nameKey, descriptionKey, unstable) in _patchRowTexts)
+        {
+            nameBlock.Text = PatchRowName(nameKey, unstable);
+            descriptionBlock.Text = Localization.GetText(descriptionKey);
+        }
+    }
+
     // Set a patch checkbox by key (used to satisfy the higher_hf_tick_rate ->
     // high_tick_rate requirement).
     private void SetPatchChecked(string key, bool isChecked)
@@ -1423,36 +1446,37 @@ public partial class MainWindow : Window
     {
         PatchList.Children.Clear();
         _patchChecks.Clear();
-        AddPatchRow("Unlock Website Items", "unlock_website",
-            "Force-grant the Fable 2 website items at save load.", _advanced.UnlockWebsite);
-        AddPatchRow("Unlock Collectors Edition", "unlock_ce",
-            "Force-grant the Collectors Edition chest content at save load.", _advanced.UnlockCe);
-        AddPatchRow("Skip Intro Videos", "skip_intro_videos",
-            "Skip the Microsoft and Lionhead logo videos at boot.", _advanced.SkipIntroVideos);
-        AddPatchRow("High Tick Rate", "high_tick_rate",
-            "Double the LF tick from 15 to 30 Hz (Xenia \"High Tick Rate\").",
+        _patchRowTexts.Clear();
+        AddPatchRow("Launcher_PatchUnlockWebsite", "unlock_website",
+            "Launcher_DescriptionPatchUnlockWebsite", _advanced.UnlockWebsite);
+        AddPatchRow("Launcher_PatchUnlockCe", "unlock_ce",
+            "Launcher_DescriptionPatchUnlockCe", _advanced.UnlockCe);
+        AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
+            "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
+        AddPatchRow("Launcher_PatchHighTickRate", "high_tick_rate",
+            "Launcher_DescriptionPatchHighTickRate",
             _advanced.HighTickRate, unstable: true,
             onUnchecked: () => SetPatchChecked("higher_hf_tick_rate", false));
-        AddPatchRow("Higher HF Tick Rate", "higher_hf_tick_rate",
-            "Double the HF tick from 30 to 60 Hz (Xenia \"Higher HF Tick Rate\"). Requires High Tick Rate.",
+        AddPatchRow("Launcher_PatchHigherHfTickRate", "higher_hf_tick_rate",
+            "Launcher_DescriptionPatchHigherHfTickRate",
             _advanced.HigherHfTickRate, unstable: true,
             onChecked: () => SetPatchChecked("high_tick_rate", true));
-        AddPatchRow("GUI Every HF Tick", "gui_every_hf_tick",
-            "Update subtitles and HUD text every HF tick instead of every LF tick.",
+        AddPatchRow("Launcher_PatchGuiEveryHfTick", "gui_every_hf_tick",
+            "Launcher_DescriptionPatchGuiEveryHfTick",
             _advanced.GuiEveryHfTick);
-        AddPatchRow("Interpolation", "interpolation",
-            "Keep cloth (capes, coats) in step with the drawn body.",
+        AddPatchRow("Launcher_PatchInterpolation", "interpolation",
+            "Launcher_DescriptionPatchInterpolation",
             _advanced.Interpolation);
-        AddPatchRow("Disable Motion Blur", "disable_motion_blur",
-            "Zero the camera's full-screen motion blur amount each frame.", _advanced.DisableMotionBlur);
-        AddPatchRow("Disable MSAA", "disable_msaa",
-            "Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.",
+        AddPatchRow("Launcher_PatchDisableMotionBlur", "disable_motion_blur",
+            "Launcher_DescriptionPatchDisableMotionBlur", _advanced.DisableMotionBlur);
+        AddPatchRow("Launcher_PatchDisableMsaa", "disable_msaa",
+            "Launcher_DescriptionPatchDisableMsaa",
             _advanced.DisableMsaa);
-        AddPatchRow("Realtime Texture Morphing", "realtime_texture_morphing",
-            "Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).",
+        AddPatchRow("Launcher_PatchRealtimeTextureMorphing", "realtime_texture_morphing",
+            "Launcher_DescriptionPatchRealtimeTextureMorphing",
             _advanced.RealtimeTextureMorphing);
-        AddPatchRow("Hero/Dog Texture Readback", "hero_dog_texture_readback",
-            "CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.",
+        AddPatchRow("Launcher_PatchHeroDogTextureReadback", "hero_dog_texture_readback",
+            "Launcher_DescriptionPatchHeroDogTextureReadback",
             _advanced.HeroDogTextureReadback);
     }
 

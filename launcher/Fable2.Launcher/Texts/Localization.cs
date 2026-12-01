@@ -11,7 +11,7 @@ namespace Fable2Launcher;
 /// <code>
 /// [Launcher_SaveSettings]
 ///   en = Save settings
-///   pt-br = Salvar configurações (credit: Dio Carvalho, human)
+///   de-de = Einstellungen speichern (credit: ..., human)
 /// </code>
 /// Lines starting with "#" or ";" are comments. A key missing from the active
 /// locale falls back to English, then to the raw id. Each translation carries its
@@ -19,7 +19,7 @@ namespace Fable2Launcher;
 /// <code>
 /// [Launcher_SaveSettings]
 ///   en = Save settings
-///   pt-br = Salvar configurações (credit: Dio Carvalho, human)
+///   de-de = Einstellungen speichern (credit: ..., human)
 /// </code>
 /// Suffix keys: "credit" (who did the translation) and "human" (default true;
 /// set false for machine-translated). English lines usually stay plain. The
@@ -34,7 +34,7 @@ internal static class Localization
     private static readonly Regex KeyPattern = new(@"^(Launcher|Game)_[A-Za-z0-9_]+$", RegexOptions.Compiled);
     private static readonly Regex LocalePattern = new(@"^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.Compiled);
     // The suffix meta may contain nested parentheses (e.g. "credit: Jane (github)"):
-    // plain text with no suffix (e.g. "Mesclar Português (Brasil)") is still left alone.
+    // plain text with no suffix (e.g. "Foo Bar (Baz)") is still left alone.
     private static readonly Regex MetaSuffixPattern = new(@"^(?<text>.*?)(?:\s*\((?<meta>(?:[^()]|\([^()]*\))*)\))?\s*$", RegexOptions.Compiled);
 
     // Test seam: when set, the service reads this file instead of auto-detecting.
@@ -115,7 +115,7 @@ internal static class Localization
     }
 
     /// <summary>The display name of a locale, read from the file's [display-names]
-    /// section (e.g. "Português (Brasil)"). Falls back to the raw code when the
+    /// section (e.g. "Deutsch (Deutschland)"). Falls back to the raw code when the
     /// file has no name for it.</summary>
     public static string GetDisplayName(string locale)
     {

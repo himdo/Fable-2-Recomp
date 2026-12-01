@@ -20,7 +20,7 @@ section per key; English is always present (it is the fallback):
 ```
 [Launcher_SaveSettings]
   en = Save settings
-  pt-br = Salvar configurações (credit: Dio Carvalho, human)
+  de-de = Einstellungen speichern (credit: ..., human)
 ```
 
 Keys use the `PROJECT_IDSTRING` syntax — `Launcher_...` for the launcher,

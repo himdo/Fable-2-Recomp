@@ -5,7 +5,7 @@ Reads the single-file translation format:
 
   [Launcher_SaveSettings]
     en = Save settings
-    pt-br = Salvar configurações (credit: Dio Carvalho, human)
+    de-de = Einstellungen speichern (credit: ..., human)
 
   [game-locales]
     cs-cz
