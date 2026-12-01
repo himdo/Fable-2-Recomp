@@ -54,6 +54,15 @@ if errorlevel 1 (
     )
 )
 if defined LLVM set "PATH=%LLVM%;%PATH%"
+rem FidelityFX's FSR1 shader embedding needs fxc (Windows SDK) on PATH to
+rem compile the FSR1 shaders at plugin build time. Only needed for the ReGPU
+rem plugin; skip with -DFABLE2_REGPU=OFF.
+where fxc >nul 2>nul
+if errorlevel 1 (
+    for %%D in ("C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64" "C:\Program Files (x86)\Windows Kits\10\bin\10.0.18362.0\x64") do (
+        if exist "%%~D\fxc.exe" set "PATH=%%~D;%PATH%"
+    )
+)
 rem Ninja: prefer one on PATH, else the user bin, else the WinGet package dir
 where ninja >nul 2>nul
 if errorlevel 1 (

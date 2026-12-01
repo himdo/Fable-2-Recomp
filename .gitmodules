@@ -2,3 +2,7 @@
 	path = thirdparty/rexglue-sdk
 	url = https://github.com/himdo/rexglue-sdk.git
 	branch = main
+[submodule "thirdparty/ReGPU"]
+	path = thirdparty/ReGPU
+	url = https://github.com/zer0ducksgiven/ReGPU
+	branch = rexglue-driver

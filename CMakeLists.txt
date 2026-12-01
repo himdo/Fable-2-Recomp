@@ -110,7 +110,64 @@ target_include_directories(fable_2 PRIVATE
 # Stage the Xenos GPU emulation plugin next to the exe (rexglue picks the
 # per-configuration variant: rexgpu-xenosd.dll for Debug, rexgpu-xenos.dll
 # for Release). Without it the game runs with no GPU emulation.
-rexglue_setup_target(fable_2 GPU_PLUGINS xenos)
+#
+# Fable II's ReGPU plugin (gpu_plugin/): the Xbox 360 GPU on Direct3D 12 via the
+# ReGPU rexglue-driver branch (thirdparty/ReGPU), behind ReXGlue's GPU plugin
+# interface. Staged as rexgpu-regpu[d].dll next to the exe; opt in at launch with
+# --gpu_plugin=regpu (the default renderer stays xenos). Requires fxc on PATH
+# (Windows SDK) to embed the FSR1 shaders; set -DFABLE2_REGPU=OFF to skip the
+# plugin build entirely.
+# Auto: build the plugin when fxc is available (the FSR1 shader embedding needs it);
+# pass -DFABLE2_REGPU=ON to require it, or -DFABLE2_REGPU=OFF to skip it.
+find_program(REGPU_FX_FXC NAMES fxc
+    HINTS
+        "C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64"
+        "C:/Program Files (x86)/Windows Kits/10/bin/10.0.18362.0/x64")
+if(NOT DEFINED FABLE2_REGPU)
+    if(WIN32 AND REGPU_FX_FXC)
+        set(FABLE2_REGPU ON CACHE BOOL "Build Fable II's ReGPU plugin (rexgpu-regpu.dll)" FORCE)
+    else()
+        set(FABLE2_REGPU OFF CACHE BOOL "Build Fable II's ReGPU plugin (rexgpu-regpu.dll)" FORCE)
+    endif()
+endif()
+if(NOT WIN32 AND FABLE2_REGPU)
+    message(WARNING "ReGPU is Direct3D 12 (Windows only); skipping the plugin")
+    set(FABLE2_REGPU OFF)
+endif()
+if(FABLE2_REGPU)
+    if(NOT REGPU_FX_FXC)
+        message(FATAL_ERROR
+            "ReGPU plugin: required but fxc was not found. Put the Windows SDK's fxc.exe "
+            "on PATH (e.g. C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64) "
+            "to embed the FSR1 shaders, or pass -DFABLE2_REGPU=OFF to skip the plugin.")
+    endif()
+    add_subdirectory(gpu_plugin gpu-plugin)
+    set(FABLE2_GPU_PLUGINS xenos regpu)
+else()
+    set(FABLE2_GPU_PLUGINS xenos)
+    if(NOT WIN32)
+        message(STATUS "ReGPU plugin: skipped (Linux)")
+    else()
+        message(STATUS "ReGPU plugin: skipped (fxc not found) - '--gpu_plugin=regpu' will not be available")
+    endif()
+endif()
+rexglue_setup_target(fable_2 GPU_PLUGINS ${FABLE2_GPU_PLUGINS})
+
+# Fable II's ReGPU plugin (see above): ReGPU loads d3dcompiler_47.dll from the
+# executable's directory to compile its translated shaders (Microsoft's redistributable).
+if(FABLE2_REGPU)
+    set(REGPU_D3DCOMPILER "C:/Program Files (x86)/Windows Kits/10/Redist/D3D/x64/d3dcompiler_47.dll"
+        CACHE FILEPATH "redistributable d3dcompiler_47.dll (Windows SDK)")
+    if(EXISTS "${REGPU_D3DCOMPILER}")
+        add_custom_command(TARGET fable_2 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${REGPU_D3DCOMPILER}" "$<TARGET_FILE_DIR:fable_2>"
+            COMMENT "Staging d3dcompiler_47.dll next to fable_2.exe (ReGPU)"
+            VERBATIM)
+    else()
+        message(STATUS "d3dcompiler_47.dll not found at ${REGPU_D3DCOMPILER}; ReGPU will use the system copy")
+    endif()
+endif()
 # In-tree SDK build (REXSDK_DIR, the Linux path): rex/rex_app.h includes
 # <imgui.h>, which an installed SDK ships in its include dir but the in-tree
 # rex::runtime target does not propagate.

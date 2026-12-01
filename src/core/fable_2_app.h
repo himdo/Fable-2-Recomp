@@ -111,13 +111,16 @@ class Fable2App : public rex::ReXApp {
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
   std::unique_ptr<fable2::photomode::PhotoModeDialog> photo_dialog_;
 
-  // Emulate the Xbox 360 Xenos GPU. Two plugins are staged next to the exe:
+  // Emulate the Xbox 360 Xenos GPU. Three plugins are staged next to the exe:
   //   rexgpu-xenos[d].dll        -> D3D12 (prebuilt SDK plugin; the default)
   //   rexgpu-xenos-vulkan[d].dll -> Vulkan (built from the SDK source via
   //                                   tools/build_sdk_vulkan.cmd)
+  //   rexgpu-regpu[d].dll        -> ReGPU (built in-tree from thirdparty/ReGPU
+  //                                   via gpu_plugin/; D3D12, opt-in)
   // Swap the renderer at launch with --gpu_plugin, no rebuild required:
   //   --gpu_plugin=xenos            D3D12 (default)
   //   --gpu_plugin=xenos-vulkan     Vulkan
+  //   --gpu_plugin=regpu            ReGPU (D3D12; see docs/feature/regpu-plugin/)
   void OnPreSetup(rex::RuntimeConfig& config) override {
     std::string plugin = config.gpu_plugin.empty() ? "xenos" : config.gpu_plugin;
     config.gpu_plugin = plugin;

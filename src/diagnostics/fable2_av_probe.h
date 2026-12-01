@@ -41,6 +41,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 namespace fable2_av_probe {
 
@@ -198,9 +199,10 @@ LONG WINAPI handler(EXCEPTION_POINTERS* ep) {
     s.seen_total++;
     // Log the first ~32 events and then every 4096th, with a hard cap.
     if (s.seen_total <= 32 || (s.seen_total % 4096) == 0) {
-      log_line("diag av_seen=%u total_seen=%u code=0x%08llX access=%d rip=+0x%llX "
+      log_line("diag av_seen=%u total_seen=%u code=0x%08llX fault=0x%08llX access=%d rip=+0x%llX "
                "tid=0x%llX", s.seen_av, s.seen_total, (unsigned long long)code,
-               access, (unsigned long long)(c->Rip - s.module_base),
+               (unsigned long long)ep->ExceptionRecord->ExceptionInformation[0], access,
+               (unsigned long long)(c->Rip - s.module_base),
                (unsigned long long)GetCurrentThreadId());
       s.diag_logged++;
     }
@@ -273,21 +275,18 @@ struct Registrar {
   Registrar() {
     state().module_base = reinterpret_cast<u64>(GetModuleHandleA(nullptr));
     char dir[MAX_PATH] = {0};
-    // Release build: don't create the AV-probe log file. Every write path
-    // (log_line/handler) no-ops when state().log is null, so the VEH handler
-    // stays installed but purely silent.
-    // if (GetModuleFileNameA(nullptr, dir, MAX_PATH)) {
-    //   char* cut = nullptr;
-    //   for (char* p = dir + strlen(dir) - 1; p >= dir; --p) {
-    //     if (*p == '\\' || *p == '/') {
-    //       cut = p;
-    //       break;
+    // Diagnostic run: log the guest state at each AV only when FABLE2_AV_PROBE=1.
+    // if (const char* gate = getenv("FABLE2_AV_PROBE"); gate && gate[0] && gate[0] != '0') {
+    //   if (GetModuleFileNameA(nullptr, dir, MAX_PATH)) {
+    //     char* cut = nullptr;
+    //     for (char* p = dir + strlen(dir) - 1; p >= dir; --p) {
+    //       if (*p == '\\' || *p == '/') { cut = p; break; }
     //     }
+    //     if (cut) *(cut + 1) = 0;
+    //     char path[MAX_PATH + 32];
+    //     snprintf(path, sizeof(path), "%sfable2_av_probe.log", dir);
+    //     state().log = fopen(path, "a");
     //   }
-    //   if (cut) *(cut + 1) = 0;
-    //   char path[MAX_PATH + 32];
-    //   snprintf(path, sizeof(path), "%sfable2_av_probe.log", dir);
-    //   state().log = fopen(path, "a");
     // }
     (void)dir;
     // FIRST priority so we run before guest SEH can swallow the AV.
