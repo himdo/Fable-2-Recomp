@@ -442,6 +442,15 @@ refresh_gpu_memory_each_frame = false
 # Default: -1
 idle_yield_sleep_us = -1
 
+# Prefer Performance Cores (Windows): on a CPU with performance and efficiency
+# cores (Intel 12th gen and later), run the game only on the performance cores.
+# Windows 10 has no Thread Director, so the game's main or render thread can
+# land on an efficiency core and miss frames; on an i5-13600K that showed up as
+# hitches on the title screen and in busy areas. Read at start-up. Does nothing
+# on a CPU whose cores are all of one kind, or on Linux.
+# false = let Windows place the threads (original behaviour). Default: false
+prefer_performance_cores = false
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour
@@ -758,6 +767,9 @@ bool Load(const std::filesystem::path& path) {
     values.idle_yield_sleep_us = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "idle_yield_sleep_us", "integer",
         values.idle_yield_sleep_us));
+    values.prefer_performance_cores = Read<bool>(
+        perf_table, "perf", "prefer_performance_cores", "boolean",
+        values.prefer_performance_cores);
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];
