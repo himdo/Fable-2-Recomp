@@ -165,6 +165,14 @@ mouse_aim_invert_y = false
 # Default: 256
 mouse_aim_scale = 256
 
+# Enable co-op: when true, all plugged-in controllers are treated as separate
+# players instead of remapping all controllers to player 1. This allows true
+# co-op gameplay but may cause the black menu bug if two controllers are
+# plugged in and the second one presses a button at the main menu. Set to true
+# to play co-op. false = all controllers map to player 1 (original).
+# Default: false
+enable_coop = false
+
 # Direct mouse-to-camera look: apply mouse movement straight to the active
 # camera's orientation (desktop-FPS style, no stick rate cap) instead of
 # writing it into the pad's right stick. false = legacy right-stick mapping.
@@ -625,6 +633,8 @@ bool Load(const std::filesystem::path& path) {
                                            values.mouse_aim_invert_y);
     values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
         input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
+                                    values.enable_coop);
     values.direct_mouse_look =
         Read<bool>(input_table, "input", "direct_mouse_look", "boolean",
                    values.direct_mouse_look);

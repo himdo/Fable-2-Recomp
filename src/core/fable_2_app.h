@@ -120,6 +120,11 @@ class Fable2App : public rex::ReXApp {
   //   --gpu_plugin=xenos            D3D12 (default)
   //   --gpu_plugin=xenos-vulkan     Vulkan
   void OnPreSetup(rex::RuntimeConfig& config) override {
+    // Co-op mode: disable primary-slot remap to allow multiple controllers.
+    // This is set before input system init so the SDK picks it up.
+    if (fable2::config::Get().enable_coop) {
+      _putenv("FABLE2_PRIMARY_SLOT_REMAP=0");
+    }
     // Before the runtime starts its threads, so they all inherit the mask.
     if (fable2::config::Get().prefer_performance_cores) {
       fable2::ApplyPerformanceCoreAffinity();

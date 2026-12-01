@@ -67,6 +67,12 @@ struct Values {
   double mouse_aim_y_ratio = 1.0;          // range 0.1..10 (cvar constraint)
   bool mouse_aim_invert_y = false;
   int32_t mouse_aim_scale = 256;  // stick aim; range 1..4096 (cvar constraint)
+  // Enable co-op: when true, all plugged-in controllers are treated as separate
+  // players instead of remapping all controllers to player 1. This allows true
+  // co-op gameplay but may cause the black menu bug if two controllers are
+  // plugged in and the second one presses a button at the main menu. Set to
+  // true to play co-op. false = all controllers map to player 1 (original).
+  bool enable_coop = false;
   // Direct mouse-to-camera look (see src/input/mouse_look.h). EXPERIMENTAL.
   // When true, mouse movement bypasses the synthetic pad's right stick and is
   // applied directly to the active camera's orientation by
