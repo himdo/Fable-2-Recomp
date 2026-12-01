@@ -40,6 +40,8 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -47,6 +49,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -80,12 +83,17 @@ extern "C" void __imp__WideString_Assign_82B39DD8(PPCContext& ctx, uint8_t* base
 extern "C" void __imp__Release_RefCounted_821C67D8(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Difficulty_GetMultiplier_823C92F0(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__LuaExperience_Modify_8251C8E0(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__Experience_ScaleAward_8251CDD8(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__LuaPlayer_SetDifficultyLevel_823C9458(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Item_GetBuyPrice_828E7F78(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Item_GetSellPrice_828E8320(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Property_GetBuyPrice_8274DD78(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Property_GetSellPrice_8274DFD0(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__MoneyComp_Modify_8239E698(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__ItemCard_SetGoldText_82403FE8(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__DefData_GetInt_823B12E8(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__WideString_FromInt_82303F98(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__LuaGUI_SetGoldRewardInEpilogueScreen_82908BD0(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__HealthComp_Modify_8268BD90(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Faction_GetRelationship_822040D0(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__GuiMenu_AddButton_82408338(PPCContext& ctx, uint8_t* base);
@@ -218,7 +226,7 @@ thread_local bool t_scripted_xp = false;
 
 // Return addresses of MoneyComp_Modify_8239E698 calls whose gains are not scaled
 // (found in the decrypted image; technical.md section 2 and 17).
-constexpr std::array<uint32_t, 8> kUnscaledGoldCallers = {
+constexpr std::array<uint32_t, 9> kUnscaledGoldCallers = {
     0x827AFCA4u,  // Shopkeeper_SellItem_827AFB58: already / prices
     0x828B0438u,  // Ownership_SellProperty_828B01C8: already / prices
     0x8239EA5Cu,  // MoneyComp_Modify_8239E698: the co-op share recursion
@@ -227,6 +235,7 @@ constexpr std::array<uint32_t, 8> kUnscaledGoldCallers = {
     0x823106ACu,  // Network_DropClient_8230FEB0: transfer
     0x8238D5F8u,  // OrbGift_Apply_8238D4A8: a gift from another player, or a refund
     0x82380C34u,  // Network_HandleMessage_8237DE18: gold copied from the other machine
+    0x825AC068u,  // PubGame_PayResult_825ABDC0: pub game winnings (gambling, technical.md 26)
 };
 
 bool IsUnscaledGoldCaller(uint32_t lr) {
@@ -278,6 +287,45 @@ extern "C" void Difficulty_GetMultiplier_823C92F0(PPCContext& __restrict ctx, ui
       break;  // the hero's own damage, mana cost and the (unused) price stay as they are
   }
   ctx.f1.f64 = static_cast<double>(static_cast<float>(v));
+}
+
+// Whole XP per orb. The hero's XP totals are floats (Experience_Add_8251C0A8 adds each award
+// to the component's arrays at +16 and +32), and a potion pays out in about ten orbs. With a
+// multiplier below 1 every orb is fractional, and near a total of 10000 a float only holds
+// steps of about 0.001, so the orbs of a 2500 Will potion on Hard (1750) added up to
+// 10050.99 on a total of 8301 and the hero got 1749 (in game, 2026-12-01). Here each scaled
+// orb is rounded down to whole XP and the fraction carried to the next orb of the same
+// component and type, so whole numbers are added (exact, as on Easy) and the potion gives
+// exactly the 1750 its line shows. The 0.01 absorbs the float products' error; real
+// fractions are multiples of 0.05 (the multipliers times whole XP).
+namespace {
+
+struct XpCarryKey {
+  uint32_t component;
+  uint32_t type;
+  bool operator==(const XpCarryKey&) const = default;
+};
+struct XpCarryHash {
+  size_t operator()(const XpCarryKey& k) const { return (size_t(k.component) << 3) ^ k.type; }
+};
+std::mutex g_xp_carry_mutex;
+std::unordered_map<XpCarryKey, double, XpCarryHash> g_xp_carry;
+constexpr uint32_t kExperienceAddScale = 0x8251C4B4u;  // the call in Experience_Add_8251C0A8
+
+}  // namespace
+
+// r3 = the experience component, f1 = the amount; the caller's r22 is the XP type.
+extern "C" void Experience_ScaleAward_8251CDD8(PPCContext& __restrict ctx, uint8_t* base) {
+  const uint32_t lr = static_cast<uint32_t>(ctx.lr);
+  const XpCarryKey key{ctx.r3.u32, ctx.r22.u32};
+  __imp__Experience_ScaleAward_8251CDD8(ctx, base);
+  if (lr != kExperienceAddScale || t_scripted_xp || Current().xp == 1.0 || !(ctx.f1.f64 > 0.0)) return;
+  std::lock_guard<std::mutex> lock(g_xp_carry_mutex);
+  double& carry = g_xp_carry[key];
+  const double total = ctx.f1.f64 + carry;
+  const double whole = std::floor(total + 0.01);
+  carry = total - whole;
+  ctx.f1.f64 = whole;
 }
 
 extern "C" void LuaExperience_Modify_8251C8E0(PPCContext& __restrict ctx, uint8_t* base) {
@@ -408,6 +456,103 @@ extern "C" void MoneyComp_Modify_8239E698(PPCContext& __restrict ctx, uint8_t* b
     }
   }
   __imp__MoneyComp_Modify_8239E698(ctx, base);
+}
+
+// --- Gold shown on the received-item and received-money cards (technical.md 26) ---------
+//
+// ItemCard_SetGoldText_82403FE8(card r3, amount r4) writes "N Gold" on the card a chest,
+// a gift or a money bag shows. It is the only gold formatter for both card kinds
+// (ItemCard_Build_824036D8 and Hud_ShowReceivedMoney_824F9718), and those cards show gold
+// the hero gains through MoneyComp_Modify_8239E698, which Scale()s it. Scaling the shown
+// amount the same way makes the card show exactly what arrives (a 1000 bag shows and pays
+// 700 on Hard). The cards are only built for the local hero.
+extern "C" void ItemCard_SetGoldText_82403FE8(PPCContext& __restrict ctx, uint8_t* base) {
+  const int32_t amount = ctx.r4.s32;
+  const double gold = Current().gold;
+  if (amount > 0 && gold != 1.0) {
+    const int32_t shown = Scale(amount, gold);
+    REXSYS_INFO("[difficulty] gold card {} -> {}", amount, shown);
+    ctx.r4.s64 = shown;
+  }
+  __imp__ItemCard_SetGoldText_82403FE8(ctx, base);
+}
+
+// --- Quest gold shown before and after a quest (technical.md 26) -------------------------
+//
+// A quest's gold reward is kept unscaled at quest+36 (it is saved, and the level can change
+// before the quest ends); Quest_GiveRewards_825FC180 pays it through MoneyComp_Modify_8239E698,
+// which Scale()s it. The world map's quest pages print quest+36 with
+// WideString_FromInt_82303F98 (WorldMap_QuestCardRewards_828D69A8, call returning to
+// 0x828D6BF8, and WorldMap_QuestPageRewards_82901E30, returning to 0x82901F54); those two
+// numbers are scaled the same way. The repeatable quests (slave trader, creature hunter,
+// assassinations) work their reward out in Lua, put it on the epilogue screen with
+// GUI.SetGoldRewardInEpilogueScreen and pay it with Money.Modify (scaled), so the screen's
+// amount is scaled in that binding.
+namespace {
+
+constexpr std::array<uint32_t, 2> kQuestGoldPrints = {
+    0x828D6BF8u,  // WorldMap_QuestCardRewards_828D69A8
+    0x82901F54u,  // WorldMap_QuestPageRewards_82901E30
+};
+
+}  // namespace
+
+extern "C" void WideString_FromInt_82303F98(PPCContext& __restrict ctx, uint8_t* base) {
+  const uint32_t lr = static_cast<uint32_t>(ctx.lr);
+  if ((lr == kQuestGoldPrints[0] || lr == kQuestGoldPrints[1]) && ctx.r4.s32 > 0) {
+    const double gold = Current().gold;
+    if (gold != 1.0) ctx.r4.s64 = Scale(ctx.r4.s32, gold);
+  }
+  __imp__WideString_FromInt_82303F98(ctx, base);
+}
+
+// r3 = the amount (the binding's native body; it also forwards the amount to a co-op partner).
+extern "C" void LuaGUI_SetGoldRewardInEpilogueScreen_82908BD0(PPCContext& __restrict ctx, uint8_t* base) {
+  const int32_t amount = ctx.r3.s32;
+  const double gold = Current().gold;
+  if (amount > 0 && gold != 1.0) {
+    const int32_t shown = Scale(amount, gold);
+    REXSYS_INFO("[difficulty] epilogue gold {} -> {}", amount, shown);
+    ctx.r3.s64 = shown;
+  }
+  __imp__LuaGUI_SetGoldRewardInEpilogueScreen_82908BD0(ctx, base);
+}
+
+// --- XP shown in item descriptions (potions; technical.md 26) ----------------------------
+//
+// BonusEffects_BuildDescription_82836188 lists an item's "BonusEffects" fields (a Will
+// potion's XP line). Its first seven fields are whole numbers read with
+// DefData_GetInt_823B12E8, and the call for field i returns to 0x82836238 with r30 = 4 * i;
+// fields 3..6 are GeneralExpModifier, StrengthExpModifier, SkillExpModifier and
+// WillExpModifier (the name table BonusEffects_InitFieldNames_83263B50 fills). Drinking the
+// potion hands that XP out through Experience_Add_8251C0A8, where Experience_ScaleAward_8251CDD8
+// multiplies it by Difficulty_GetMultiplier_823C92F0(2), and the override above pays whole XP.
+// The shown number is the amount times the multiplier rounded down, which the hero then gains
+// (2500 shows 1750 on Hard; an amount with half an XP, 250 on Medium, shows 212 and can pay
+// 213 when the carry from earlier orbs tops it up).
+namespace {
+
+constexpr uint32_t kBonusEffectIntField = 0x82836238u;
+constexpr uint32_t kFirstExpField = 3 * 4;  // GeneralExpModifier
+constexpr uint32_t kLastExpField = 6 * 4;   // WillExpModifier
+
+int32_t ShownXp(int32_t amount) {
+  // Experience_ScaleAward_8251CDD8 (override above) pays whole XP: the sum rounded down.
+  return static_cast<int32_t>(std::floor(static_cast<double>(amount) * Current().xp + 0.01));
+}
+
+}  // namespace
+
+extern "C" void DefData_GetInt_823B12E8(PPCContext& __restrict ctx, uint8_t* base) {
+  const uint32_t lr = static_cast<uint32_t>(ctx.lr);
+  const uint32_t field = ctx.r30.u32;  // the builder's field offset (4 * i)
+  __imp__DefData_GetInt_823B12E8(ctx, base);
+  if (lr != kBonusEffectIntField || field < kFirstExpField || field > kLastExpField) return;
+  const int32_t amount = ctx.r3.s32;
+  if (amount <= 0 || Current().xp == 1.0) return;
+  const int32_t shown = ShownXp(amount);
+  REXSYS_INFO("[difficulty] XP line {} -> {}", amount, shown);
+  ctx.r3.s64 = shown;
 }
 
 // --- The difficulty cards: New Game and in game ----------------------------------------
@@ -685,8 +830,25 @@ DialogState& Dialog() {
   return d;
 }
 
+bool DebugKeyEnabled() {
+  static const bool on = [] {
+    const char* e = std::getenv("FABLE2_DIFFICULTY_DEBUG");
+    return e != nullptr && e[0] == '1';
+  }();
+  return on;
+}
+
 void RequestInGameDialog() {
   DialogState& d = Dialog();
+  if (!DebugKeyEnabled()) {
+    static bool logged = false;
+    if (!logged) {
+      logged = true;
+      REXSYS_INFO("[difficulty] F8: off; set FABLE2_DIFFICULTY_DEBUG=1 to use it "
+                  "(players change the level in Pause > Options > Game)");
+    }
+    return;
+  }
   if (DialogOpen()) return;
   if (CurrentIndex() < 0) {
     REXSYS_INFO("[difficulty] F8: no hero yet, the cards only open in game");

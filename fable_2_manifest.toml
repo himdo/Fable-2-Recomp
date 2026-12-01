@@ -35317,7 +35317,7 @@ name = "ProcessAndConstructAndProcess3_823728E0"
 # pointer's +0 field; otherwise it reads a .data pointer and adds 63. It then validates and constructs (ProcessAndValidateAndConstruct_82BED548, with the value, a .data pointer, and 85). When the
 # result is positive and a .data pointer's field is non-zero it constructs a 16-byte object (Construct16Byte_82275368), constructs a reference-counted object (ConstructRefCounted_8222CF18), and
 # destructs (DestructRefCounted_82214F08). This is the "construct and process this data" routine (fourth form), part of the 0x82374 process cluster. 106 lines. 5 callees (including
-# ProcessAndValidateAndConstruct and ConstructRefCounted). 3 callers (sub_8238E7D8, ProcessAndConstructAndProcess3_823728E0, and sub_825AB7C0).
+# ProcessAndValidateAndConstruct and ConstructRefCounted). 3 callers (sub_8238E7D8, ProcessAndConstructAndProcess3_823728E0, and PubGame_OpenTable_825AB7C0).
 [entrypoint.functions."0x82374CA0"]
 name = "ProcessAndConstructAndProcess4_82374CA0"
 
@@ -50277,11 +50277,38 @@ name = "LuaQuestTracker_SetAsCompleted_825F9748"
 [entrypoint.functions."0x825FC878"]
 name = "LuaQuestTracker_GiveRewards_825FC878"
 
-# Pub games: pays the net result sub_82EE1DF0(obj+124) - obj+96 with r6 = 1, which can
+# Pub games: pays the net result PubPlayer_GetGold_82EE1DF0(obj+124) - obj+96 with r6 = 1, which can
 # be negative, then applies the "PurityBalancing" step ("MaxGoldForScalingFromGambling",
 # "MaxPurityModifierForGambling"). Verified in the generated code.
 [entrypoint.functions."0x825ABDC0"]
 name = "PubGame_PayResult_825ABDC0"
+
+# Pub games: sets a table up when the hero sits down (loads the game's localization .xml,
+# then sets the table player obj+124 to the hero's gold through PubPlayer_SetGold_82EE1E00,
+# call returning to 0x825ABBE4, and keeps the same amount at obj+96 as the stake
+# PubGame_PayResult_825ABDC0 subtracts). Verified in the generated code; seen in game at
+# Keystone (2026-12-01).
+[entrypoint.functions."0x825AB7C0"]
+name = "PubGame_OpenTable_825AB7C0"
+
+# Pub games: handles a command from the game's movie (Initialized, Loaded, GameOver,
+# PointsEarned, TournamentBuyIn, PlaySound, ...). "UpdatePlayerHoldings" takes two numbers;
+# the first is the table gold, set with PubPlayer_SetGold_82EE1E00 (call returning to
+# 0x82EEC5DC). Verified in the generated code; in game at Keystone the movie sends it on a
+# debt repayment and on cashing out (2026-12-01).
+[entrypoint.functions."0x82EEC440"]
+name = "PubGame_HandleMovieCommand_82EEC440"
+
+# Pub games: returns a table player's gold (int64 at +264). Verified in the generated code.
+[entrypoint.functions."0x82EE1DF0"]
+name = "PubPlayer_GetGold_82EE1DF0"
+
+# Pub games: sets a table player's gold. r3 = the player, r4 = the gold (int64, stored at
+# +264); sets the byte at +868 when the value changes. Called by PubGame_OpenTable_825AB7C0,
+# PubGame_HandleMovieCommand_82EEC440, sub_824E43C0 and sub_824EBB78. Verified in the
+# generated code.
+[entrypoint.functions."0x82EE1E00"]
+name = "PubPlayer_SetGold_82EE1E00"
 
 # Marriage: reads "RenownBoostForMarrying" and "DowryForMarrying" from the spouse's
 # data and pays the dowry with r6 = 1. Its caller sub_82824C38 holds the marriage
@@ -50296,6 +50323,107 @@ name = "Marriage_PayDowry_8282AEB8"
 # for the money part; the item part and the exact Lua name are Inference.
 [entrypoint.functions."0x8261A738"]
 name = "Inventory_GiveItemOrMoney_8261A738"
+
+# Builds the "received item" card for an entity (r4): name, description and icon through
+# sub_82403B08 / sub_82403DF8. For an item whose definition has a "MoneyComponent" it reads
+# the same "Money" value Inventory_GiveItemOrMoney_8261A738 pays and shows it with
+# ItemCard_SetGoldText_82403FE8. Called from Hud_ShowReceivedItem_824F9570. Verified in the
+# generated code (docs/feature/difficulty_settings/technical.md section 26).
+[entrypoint.functions."0x824036D8"]
+name = "ItemCard_Build_824036D8"
+
+# Writes the card's gold line: r3 = the card, r4 = the amount, formatted as the number plus
+# " Gold" into the text parameter "String1". The only gold formatter for both received-item
+# cards (ItemCard_Build_824036D8) and received-money cards (Hud_ShowReceivedMoney_824F9718).
+# The difficulty feature scales r4 so the card shows the gold the hero gets. Verified in
+# the generated code, and in game (2026-12-01): a money bag's description reads the same
+# String1.
+[entrypoint.functions."0x82403FE8"]
+name = "ItemCard_SetGoldText_82403FE8"
+
+# Shows the "received item" card (plays SE_HERO_PICKUP_ITEM, then ItemCard_Build_824036D8).
+# Called from GiftReward_Give_827ADCF8, the "DisplayReceivedItem" message handler
+# sub_8299B5D8 and sub_82906B20 (no direct callers; Inference: the glue of Lua
+# GUI.DisplayReceivedItem, which chests use). Verified for the calls.
+[entrypoint.functions."0x824F9570"]
+name = "Hud_ShowReceivedItem_824F9570"
+
+# Shows the "received money" card (an ObjectInventoryGoldBag picture, the amount through
+# ItemCard_SetGoldText_82403FE8). Called from GiftReward_Give_827ADCF8, a GUI test screen
+# (sub_82411948, a fixed 5000) and sub_82906B58 (no direct callers; Inference: the glue of
+# Lua GUI.DisplayReceivedMoney, used for a chest's own coins and extortion). Verified for
+# the calls.
+[entrypoint.functions."0x824F9718"]
+name = "Hud_ShowReceivedMoney_824F9718"
+
+# Reads a whole-number field of a definition node: r3 = the node, r4 = the field name (a C
+# string, hashed with FNV1Hash_821F3C28 and looked up with type 1 through
+# ProcessAndProcessAndProcess1754_829FB978); returns the value in r3, 0 when the node has no
+# such field. ProcessAndProcessAndProcess2670_82196E10 is the float twin (type 3). 231
+# callers. The difficulty feature scales the XP fields that BonusEffects_BuildDescription_82836188
+# reads through it (call returning to 0x82836238). Verified in the generated code.
+[entrypoint.functions."0x823B12E8"]
+name = "DefData_GetInt_823B12E8"
+
+# Builds the effect lines of an item description from the item definition's "BonusEffects"
+# node (r5 = the definition, r3 = the description being built; the first line goes to
+# r3+8 / r3+12, every line to the lists at r3+32 / r3+48). It walks the 12 field names
+# BonusEffects_InitFieldNames_83263B50 stores at 0x8349BE50, with the label keys
+# BonusEffects_InitLabelKeys_83263C78 stores at 0x8349BE80 (index 3..6: GUI_SCREEN_INVENTORY_EXP,
+# _EXP_STRENGTH, _EXP_SKILL, _EXP_WILL). The byte table at 0x8209B9DC says which fields are
+# whole numbers (0..6, DefData_GetInt_823B12E8, printed with "%d") and which are floats
+# (7..11; values between -1 and 1 are shown as a percentage). Verified in the generated code;
+# a Will potion's XP line was seen coming from it in game (2026-12-01).
+[entrypoint.functions."0x82836188"]
+name = "BonusEffects_BuildDescription_82836188"
+
+# Static initialiser: stores the 12 "BonusEffects" field names at 0x8349BE50 (MaxHealthModifier,
+# HealthModifier, ManaModifier, GeneralExpModifier, StrengthExpModifier, SkillExpModifier,
+# WillExpModifier, MoralityModifier, PurityModifier, FatModifier, AgeModifier, AlcoholLevel)
+# for BonusEffects_BuildDescription_82836188. Verified in the generated code.
+[entrypoint.functions."0x83263B50"]
+name = "BonusEffects_InitFieldNames_83263B50"
+
+# Static initialiser: stores the GUI text keys at 0x8349BE80 that label the "BonusEffects"
+# lines (one per field of BonusEffects_InitFieldNames_83263B50, index 3..6 the
+# GUI_SCREEN_INVENTORY_EXP* keys). Verified in the generated code.
+[entrypoint.functions."0x83263C78"]
+name = "BonusEffects_InitLabelKeys_83263C78"
+
+# Formats a whole number as a wide string: r3 = the result, r4 = the number
+# (WideString_Format_82B39260 with "%d"). Used for the "BonusEffects" lines, money and many
+# other GUI numbers. The difficulty feature scales the quest gold that the world map prints
+# through it (calls returning to 0x828D6BF8 and 0x82901F54). Verified in the generated code.
+[entrypoint.functions."0x82303F98"]
+name = "WideString_FromInt_82303F98"
+
+# The native body of Lua GUI.SetGoldRewardInEpilogueScreen (registered by sub_82908E20 with
+# the other GUI functions): r3 = the amount. In co-op it also sends the amount to the other
+# machine (sub_8290A108), then finds GUI screen 12 and calls QuestEpilogue_SetGold_824F28D8.
+# The repeatable quests' scripts call it next to Money.Modify for their reward. Verified in
+# the generated code and the scripts.
+[entrypoint.functions."0x82908BD0"]
+name = "LuaGUI_SetGoldRewardInEpilogueScreen_82908BD0"
+
+# Sets the gold line of the quest epilogue screen: r3 = the screen, r4 = the amount (0 clears
+# the line; otherwise GUI_QUEST_COMPLETION_GOLD and the formatted amount). Called by
+# LuaGUI_SetGoldRewardInEpilogueScreen_82908BD0 and by the network handler sub_82310D70 for
+# the amount the other machine sent. Verified in the generated code.
+[entrypoint.functions."0x824F28D8"]
+name = "QuestEpilogue_SetGold_824F28D8"
+
+# World map: adds a quest's reward lines (gold from quest+36, renown from quest+32, reward
+# items) to a quest card's text, the gold through WideString_FromInt_82303F98 (call returning
+# to 0x828D6BF8). Called by sub_828D6890. Verified in the generated code; which card it fills
+# is Inference.
+[entrypoint.functions."0x828D69A8"]
+name = "WorldMap_QuestCardRewards_828D69A8"
+
+# World map: the reward lines (gold from quest+36, renown from quest+32) of the quest
+# description page built by sub_82901C60, the gold through WideString_FromInt_82303F98 (call
+# returning to 0x82901F54). Verified in the generated code.
+[entrypoint.functions."0x82901E30"]
+name = "WorldMap_QuestPageRewards_82901E30"
 
 # Constructor of the gift/reward object (vtable 0x82002320), made by sub_8244FD18.
 # Reads "IsMoneyGift", "MoneyAmount" (+32), "GiftItem" (+28) and "IsRandomReward"
@@ -50503,8 +50631,10 @@ name = "Combat_GetDamageTakenFactor_8249F298"
 # Scales an XP award. r3 = the experience component, f1 = the amount, r5 = also apply
 # the collection multiplier (+52). For a positive amount whose owner has a type-33
 # component at level > 1: x Difficulty_GetMultiplier_823C92F0(2) (ExperienceReceived).
-# Returns the scaled amount in f1. Called from Experience_Add_8251C0A8 (Verified in the
-# generated code; the gate fires on XP pickups in game).
+# Returns the scaled amount in f1. Called only from Experience_Add_8251C0A8 (call returning
+# to 0x8251C4B4, with the XP type in r22). The difficulty feature rounds the result down to
+# whole XP and carries the fraction to the next award, as the float totals lose fractions
+# (technical.md 26). Verified in the generated code; the gate fires on XP pickups in game.
 [entrypoint.functions."0x8251CDD8"]
 name = "Experience_ScaleAward_8251CDD8"
 

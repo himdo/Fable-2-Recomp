@@ -58,7 +58,10 @@ inline bool DialogOpen() { return Dialog().mode.load() != int(DialogMode::kClose
 
 // The in-game key (F8; F7 is the SDK achievements overlay): opens the cards over a running game. A debug tool:
 // every level can be set there, Hardcore and Hardcore+ too (the Options > Game row keeps decision 2).
+// Off unless the environment variable FABLE2_DIFFICULTY_DEBUG=1 is set (himdo's review of #257).
 void RequestInGameDialog();
+// True when FABLE2_DIFFICULTY_DEBUG=1 (read once).
+bool DebugKeyEnabled();
 
 // Called by the dialog on the UI thread when a card is confirmed.
 void Choose(int index);

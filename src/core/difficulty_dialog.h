@@ -79,7 +79,7 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     DialogState& d = Dialog();
     const int mode = d.mode.load();
     if (ClosePending()) {
-      k_ = std::max(0.5f, io.DisplaySize.y / 720.0f);
+      Fit(io);
       dl_ = ImGui::GetForegroundDrawList();
       ClosingNotice(io);
     }
@@ -87,7 +87,7 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
       was_open_ = false;
       // The game's boy and girl cards have no button prompts: draw ours under them.
       if (GenderCardsWaitingForInput()) {
-        k_ = std::max(0.5f, io.DisplaySize.y / 720.0f);
+        Fit(io);
         dl_ = ImGui::GetForegroundDrawList();
         float px = io.DisplaySize.x * 0.5f - X(160.0f);
         const float py = io.DisplaySize.y - X(70.0f);
@@ -104,7 +104,7 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
       REXSYS_INFO("[difficulty] cards shown ({}), selected {}",
                   mode == int(DialogMode::kNewGame) ? "New Game" : "in game", Level(sel_).name);
     }
-    k_ = std::max(0.5f, io.DisplaySize.y / 720.0f);
+    Fit(io);
     dl_ = ImGui::GetForegroundDrawList();
     const bool new_game = mode == int(DialogMode::kNewGame);
 
@@ -155,6 +155,17 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
   static constexpr float kCardW = 210.0f;
   static constexpr float kCardH = 320.0f;
   static constexpr float kGap = 22.0f;
+  static constexpr float kSideMargin = 40.0f;
+
+  // The size of one 720p unit in pixels: by the window's height, but never so large that
+  // the row of cards (plus a margin each side) is wider than the window. Height alone let
+  // the row run off narrow, tall or very small windows (himdo's review of #257).
+  void Fit(const ImGuiIO& io) {
+    constexpr float kRowW = kLevelCount * kCardW + (kLevelCount - 1) * kGap + 2.0f * kSideMargin;
+    width_ = io.DisplaySize.x;
+    k_ = std::max(0.2f, std::min(io.DisplaySize.y / 720.0f, io.DisplaySize.x / kRowW));
+  }
+  float width_ = 1280.0f;
 
   static constexpr ImU32 kCream = IM_COL32(240, 230, 204, 255);
   static constexpr ImU32 kCreamDim = IM_COL32(196, 184, 156, 255);
@@ -183,8 +194,15 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
       dl_->AddText(p, col, t, nullptr);
     }
   }
+  // Centred on cx; a line wider than the window (minus a margin) is drawn smaller so it fits.
   void TextCentred(float cx, float y, float size, ImU32 col, const char* t, float scale = 1.0f) {
-    Text(ImVec2(cx - TextW(t, size, scale) * 0.5f, y), size, col, t, scale);
+    float w = TextW(t, size, scale);
+    const float room = width_ - 2.0f * X(kSideMargin);
+    if (gamefont::AnyReady() && w > room && room > 0.0f) {
+      scale *= room / w;
+      w = room;
+    }
+    Text(ImVec2(cx - w * 0.5f, y), size, col, t, scale);
   }
 
   // A thin gold rule that fades out at both ends (as in photo mode).
