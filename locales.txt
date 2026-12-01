@@ -357,6 +357,9 @@
   en = Update now
 [Launcher_Version]
   en = Version {0}
+[Game_WindowTitle]
+  en = Fable 2 Recompiled
+
 [Game_QuitMenuItem]
   en = Quit
   pt-br = Sair (credit: lguscouto (github), human)

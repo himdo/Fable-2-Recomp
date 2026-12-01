@@ -16,6 +16,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <functional>
+#include <string>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -170,6 +172,14 @@ class Fable2App : public rex::ReXApp {
 
   void OnPostSetup() override {
     fable2::branding::Apply(window());
+    // Swap the title when the guest language is detected during a menu rebuild.
+    // The guest reports its locale on the guest thread; the window call itself
+    // is marshalled to the UI thread, the same pattern as the quit handler.
+    fable2::branding::SetTitleRefreshCallback([this](const std::string& locale) {
+      app_context().CallInUIThread([this, locale] {
+        if (window()) fable2::branding::ApplyTitle(window(), locale);
+      });
+    });
     fable2::menu::SetQuitHandler([this] {
       app_context().CallInUIThread([this] {
         if (window()) window()->RequestClose();

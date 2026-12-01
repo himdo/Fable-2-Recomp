@@ -2,8 +2,8 @@
 //
 // The launcher reads its strings from a single plain-text file, locales.txt,
 // staged next to fable_2.exe by the build. The game resolves the same file
-// for the menus this project adds: one section per key, one line per locale,
-// e.g.
+// for anything it adds that carries text: menu item labels, the window title.
+// One section per key, one line per locale:
 //
 //   [Game_QuitMenuItem]
 //     en = Quit
@@ -17,12 +17,12 @@
 //
 // The file is read and parsed ONCE at startup from host context, via
 // InitializeGameLocales() (called from Fable2App::OnPostInitLogging, next to
-// fable2::config::Load). ResolveGameText() then runs on the guest thread and
-// is an in-memory lookup: no file I/O, so it is safe to call from the menu
-// rebuild, which happens on guest threads (see the "no file I/O in hooks"
-// rule). Editing locales.txt takes effect on the next launch.
-// SetGameLocaleFileOverrideForTest() points the loader elsewhere (tests,
-// alternate layouts); call InitializeGameLocales() afterwards.
+// fable2::config::Load). The resolvers then run on the guest thread and are
+// in-memory lookups: no file I/O, so they are safe to call from the menu
+// rebuild (see the "no file I/O in hooks" rule). Editing locales.txt takes
+// effect on the next launch. SetGameLocaleFileOverrideForTest() points the
+// loader elsewhere (tests, alternate layouts); call
+// InitializeGameLocales() afterwards.
 
 #pragma once
 
@@ -48,8 +48,8 @@ namespace fable2::menu {
 
 namespace locales_detail {
 
-// Shared shape: lowercased id -> lowercased locale code -> UTF-16 text.
-using Parsed = std::map<std::string, std::map<std::string, std::u16string>>;
+// Shared shape: lowercased id -> lowercased locale code -> UTF-8 text.
+using Parsed = std::map<std::string, std::map<std::string, std::string>>;
 
 inline std::string Trim(std::string_view s) {
   size_t begin = 0;
@@ -172,7 +172,7 @@ inline Parsed ParseLocales(const std::string& content) {
     const std::string code = Lowercase(Trim(std::string_view(line).substr(0, eq)));
     const std::string text = Trim(StripMetaSuffix(Trim(std::string_view(line).substr(eq + 1))));
     if (!IsValidLocale(code) || text.empty()) continue;
-    entries[section][code] = Utf8ToUtf16(text);
+    entries[section][code] = text;
   }
   return entries;
 }
@@ -244,11 +244,10 @@ inline void InitializeGameLocales() {
   state.loaded = true;
 }
 
-// Resolves `id` in the requested locale: requested -> en -> raw id.
-// Runs on the guest thread; the returned text points into the cached parsed
-// data (or, for the raw-id fallback, is freshly built), so no file I/O ever
-// happens here.
-inline std::u16string ResolveGameText(std::string_view id, std::string_view locale) {
+// Resolves `id` to its UTF-8 text in the requested locale: requested -> en ->
+// raw id. Runs on the guest thread; the returned text is freshly built (no
+// persistent views), so the caller owns it.
+inline std::string ResolveGameTextNarrow(std::string_view id, std::string_view locale) {
   auto& state = GameLocalesMutableState();
   std::lock_guard<std::mutex> lock(state.mutex);
   const std::string want = locales_detail::Lowercase(id);
@@ -262,7 +261,14 @@ inline std::u16string ResolveGameText(std::string_view id, std::string_view loca
       if (en != it->second.end()) return en->second;
     }
   }
-  return locales_detail::Utf8ToUtf16(std::string(id));
+  return std::string(id);
+}
+
+// Resolves `id` to its UTF-16 text in the requested locale: requested -> en ->
+// raw id. Same fallback chain as the launcher; the caller hands the wide text
+// to the guest's wide-string slot.
+inline std::u16string ResolveGameText(std::string_view id, std::string_view locale) {
+  return locales_detail::Utf8ToUtf16(ResolveGameTextNarrow(id, locale));
 }
 
 }  // namespace fable2::menu
