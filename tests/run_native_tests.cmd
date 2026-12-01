@@ -71,6 +71,9 @@ rem Keycap prompt textures (memory scan, raw BC3 path, labels).
 rem GUI bank files on disk: a write replaces a file in full or leaves it alone.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_bank_file.cpp" %CATCH_MAIN% -o "%OUT%\bank-file.exe" || exit /b 1
 "%OUT%\bank-file.exe" %RUN% || exit /b 1
+rem The function tracer probing logs: the line formats tools/probe_timeline.py reads.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_func_probe.cpp" %CATCH_MAIN% -o "%OUT%\func-probe.exe" || exit /b 1
+"%OUT%\func-probe.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1

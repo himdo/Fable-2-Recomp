@@ -31,6 +31,12 @@
 // Output toggles (both on by default; set 0 to produce just the other file):
 //   FABLE2_FUNC_TRACE_LOG=0        no fable2_func_trace.log (summary only)
 //   FABLE2_FUNC_TRACE_SUMMARY=0    no fable2_func_summary.log (trace only)
+// Probing logs, for tools/probe_timeline.py (off by default; turns the
+// summary on, since both come from its counts; formats in fable2_func_probe.h):
+//   FABLE2_FUNC_TRACE_PROBE=1      fable2_func_firstseen.log (each function,
+//                                  the first time it ran) and
+//                                  fable2_func_minutes.log (calls per function
+//                                  in each minute)
 //
 // Deliberately a lightweight dedicated log (same pattern as fps_probe.log),
 // not the SDK spdlog logger: at Fable 2's call rate, per-call spdlog
@@ -49,8 +55,11 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
+
+#include "fable2_func_probe.h"
 
 namespace fable2::functrace {
 
@@ -63,6 +72,7 @@ enum Flags : uint32_t {
   F_SUMMARY = 2u,  // FABLE2_FUNC_TRACE_SUMMARY (default on)
   F_LOG = 4u,      // FABLE2_FUNC_TRACE_LOG (default on)
   F_SUBS = 8u,     // FABLE2_FUNC_TRACE_SUBS_ONLY
+  F_PROBE = 16u,   // FABLE2_FUNC_TRACE_PROBE (first-seen + minutes logs)
 };
 
 // "1" env var (rest of the string ignored; unset/"" = off).
@@ -103,6 +113,8 @@ inline std::atomic<uint32_t> g_flags{[] {
     v |= detail::F_SUMMARY;
   if (detail::env_toggle_on("FABLE2_FUNC_TRACE_LOG")) v |= detail::F_LOG;
   if (detail::env_flag_on("FABLE2_FUNC_TRACE_SUBS_ONLY")) v |= detail::F_SUBS;
+  // The probing logs come from the summary's counts, so they turn it on.
+  if (detail::env_flag_on("FABLE2_FUNC_TRACE_PROBE")) v |= detail::F_PROBE | detail::F_SUMMARY;
   return v;
 }()};
 
@@ -240,6 +252,36 @@ inline std::unordered_map<std::string, uint64_t>& global_counts() {
   return m;
 }
 
+inline bool probe_enabled() {
+  return (g_flags.load(std::memory_order_relaxed) & detail::F_PROBE) != 0;
+}
+
+// Probing state (FABLE2_FUNC_TRACE_PROBE): every name seen so far, and the
+// first-seen lines waiting for the sweeper to write them. Guest threads only
+// add to the buffer; the file work happens on the sweeper thread.
+inline std::mutex& probe_lock() {
+  static std::mutex m;
+  return m;
+}
+
+inline std::unordered_set<std::string>& probe_seen() {
+  static std::unordered_set<std::string> s;
+  return s;
+}
+
+inline std::string& probe_first_seen_buf() {
+  static std::string b;
+  return b;
+}
+
+// Records `name` as first seen now, unless any thread saw it before. Called
+// once per (thread, name), when the name first enters that thread's counts.
+inline void note_first_seen(const std::string& name) {
+  std::lock_guard<std::mutex> l(probe_lock());
+  if (!probe_seen().insert(name).second) return;
+  probe_first_seen_buf() += probe::FirstSeenLine(probe::LocalLogTime(), name);
+}
+
 namespace detail {
 struct Unreg {
   ThreadState* ts;
@@ -292,12 +334,18 @@ inline void flush_buffer(std::string& buf) {
 inline void commit_run(ThreadState& ts, bool want_summary, bool want_log) {
   if (ts.run == 0) return;
   if (want_summary) {
-    std::lock_guard<std::mutex> l(ts.m);
-    auto it = ts.counts.find(ts.last);
-    if (it == ts.counts.end())
-      ts.counts.emplace(ts.last, ts.run);
-    else
-      it->second += ts.run;
+    bool new_here = false;
+    {
+      std::lock_guard<std::mutex> l(ts.m);
+      auto it = ts.counts.find(ts.last);
+      if (it == ts.counts.end()) {
+        ts.counts.emplace(ts.last, ts.run);
+        new_here = true;
+      } else {
+        it->second += ts.run;
+      }
+    }
+    if (new_here && probe_enabled()) note_first_seen(ts.last);
   }
   if (want_log) {
     ts.buf.append(ts.tag);
@@ -324,9 +372,9 @@ inline void commit_run(ThreadState& ts, bool want_summary, bool want_log) {
 // is order-safe unlike a std::atexit handler).
 // ---------------------------------------------------------------------------
 
-// Merges the global counters + every live thread's counters and writes the
-// summary file. Safe to call from any thread.
-inline void write_summary() {
+// The session's call counts so far: the global counters (threads that
+// exited) plus every live thread's counters. Safe to call from any thread.
+inline std::unordered_map<std::string, uint64_t> merged_counts() {
   std::unordered_map<std::string, uint64_t> merged;
   std::vector<ThreadState*> snapshot;
   {
@@ -339,6 +387,13 @@ inline void write_summary() {
     std::lock_guard<std::mutex> tl(t->m);
     for (auto& kv : t->counts) merged[kv.first] += kv.second;
   }
+  return merged;
+}
+
+// Merges the counters and writes the summary file. Safe to call from any
+// thread.
+inline void write_summary() {
+  std::unordered_map<std::string, uint64_t> merged = merged_counts();
   if (merged.empty()) return;
 
   std::vector<std::pair<uint64_t, std::string>> rows;
@@ -370,10 +425,54 @@ inline void write_summary() {
 #endif
 }
 
+// Appends `text` to the file `path` (relative to the working directory, next
+// to the other trace logs).
+inline void append_to(const char* path, const std::string& text) {
+  if (text.empty()) return;
+  std::lock_guard<std::mutex> fl(file_lock());
+#ifdef _WIN32
+  std::FILE* out = nullptr;
+  if (::fopen_s(&out, path, "a") != 0) return;
+#else
+  std::FILE* out = std::fopen(path, "a");
+  if (!out) return;
+#endif
+  std::fwrite(text.data(), 1, text.size(), out);
+  std::fclose(out);
+}
+
+// Writes the first-seen lines gathered since the last call
+// (fable2_func_firstseen.log).
+inline void write_first_seen() {
+  std::string text;
+  {
+    std::lock_guard<std::mutex> l(probe_lock());
+    text.swap(probe_first_seen_buf());
+  }
+  append_to("fable2_func_firstseen.log", text);
+}
+
+// Appends the calls each function made since the last call, all under one
+// timestamp (fable2_func_minutes.log). The sweeper calls it once a minute.
+inline void write_minute() {
+  static probe::Counts last;
+  probe::Counts now = merged_counts();
+  const std::string time = probe::LocalLogTime();
+  std::string text;
+  for (const auto& [name, calls] : probe::MinuteDeltas(last, now)) text += probe::MinuteLine(time, calls, name);
+  last = std::move(now);
+  append_to("fable2_func_minutes.log", text);
+}
+
 inline void sweeper_loop() {
-  for (;;) {
+  constexpr int kTicksPerMinute = 12;  // 12 x 5 s
+  for (int tick = 1;; ++tick) {
     std::this_thread::sleep_for(std::chrono::seconds(5));
     write_summary();
+    if (probe_enabled()) {
+      write_first_seen();
+      if (tick % kTicksPerMinute == 0) write_minute();
+    }
   }
 }
 
@@ -382,8 +481,13 @@ inline void sweeper_loop() {
 // runs BEFORE theirs (reverse construction order). That guarantees the
 // final write_summary() still finds live statics - unlike a std::atexit
 // handler, which can run after the tracing statics are already destroyed.
+// The last part-minute isn't written to the minutes log: a part-minute
+// would look like a quiet full one. First-seen lines are.
 struct final_summary_guard {
-  ~final_summary_guard() { write_summary(); }
+  ~final_summary_guard() {
+    write_summary();
+    if (probe_enabled()) write_first_seen();
+  }
 };
 
 // Starts the sweeper exactly once (on the first traced call). The plain
@@ -400,6 +504,9 @@ inline void ensure_sweeper() {
   (void)registry_lock();
   (void)registry();
   (void)global_counts();
+  (void)probe_lock();
+  (void)probe_seen();
+  (void)probe_first_seen_buf();
   std::thread(sweeper_loop).detach();
   static final_summary_guard guard;  // destructor = final summary write
 }

@@ -32,8 +32,14 @@ Inputs, all stamped with the same wall clock:
                   written). A name repeated within one minute has its calls
                   added up.
 
-The tracer doesn't write the first-seen or minutes logs yet; these are the
-formats it will have to use.
+The tracer writes the first-seen and minutes logs when started with
+`tools/fable2-functrace.cmd probe` (FABLE2_FUNC_TRACE_PROBE=1); the formats
+are in src/core/fable2_func_probe.h.
+
+The compiler's register save and restore helpers (__savegprlr_28,
+__restfpr_22, ...) are left out of both lists: they run with every function
+that uses those registers, so they top the busier lists without saying
+anything about the game.
 
 Functions first seen before the first note go in a segment of their own. A
 function first seen at exactly a note's time belongs to that note. A minute
@@ -72,6 +78,9 @@ FIRST_SEEN_LINE = re.compile(TIMESTAMP + r" (\S+)$")
 MINUTE_LINE = re.compile(TIMESTAMP + r" (\d+) (\S+)$")
 # The same rule as GENERIC in tools/check_manifest_names.py (a test checks they match).
 PLACEHOLDER = re.compile(r"^(sub_|ProcessAndProcessAndProcess[0-9]*_)[0-9A-Fa-f]{8}$")
+# The register save/restore helpers the code calls around function bodies (__savegprlr_28,
+# __restfpr_22, __savevmx_64, ...): never shown.
+REGISTER_HELPER = re.compile(r"^__(save|rest)(gpr|fpr|vmx)")
 BEFORE_FIRST_NOTE = "(before the first note)"
 DEFAULT_FACTOR = 5.0
 DEFAULT_MIN_RATE = 60.0
@@ -151,6 +160,14 @@ def count_by_segment(segments, minutes):
     return minute_count, segment_calls
 
 
+def listed(name: str, unnamed_only: bool) -> bool:
+    """Whether a function goes in the lists: never a register helper, and only placeholders
+    with --unnamed."""
+    if REGISTER_HELPER.match(name):
+        return False
+    return not unnamed_only or bool(PLACEHOLDER.match(name))
+
+
 def find_busier(segments, minutes, first_seen, factor, min_rate, unnamed_only):
     """Fill in each segment's busier list from the minutes log."""
     total = sum(minutes.values(), Counter())
@@ -160,7 +177,7 @@ def find_busier(segments, minutes, first_seen, factor, min_rate, unnamed_only):
         if count == 0 or other_count == 0:
             continue  # no minutes here, or none elsewhere to compare with
         for name, calls in segment_calls[index].items():
-            if unnamed_only and not PLACEHOLDER.match(name):
+            if not listed(name, unnamed_only):
                 continue
             if name in first_seen and owner(segments, first_seen[name]) == index:
                 continue  # already in this segment's first-seen list
@@ -176,7 +193,7 @@ def build_segments(notes, first_seen, unnamed_only=False, minutes=None,
     """One segment per note, plus one before the first note when it has anything to list."""
     segments = [Segment(None, BEFORE_FIRST_NOTE)] + [Segment(time, note) for time, note in notes]
     for name, time in sorted(first_seen.items(), key=lambda item: (item[1], item[0])):
-        if unnamed_only and not PLACEHOLDER.match(name):
+        if not listed(name, unnamed_only):
             continue
         segments[owner(segments, time)].functions.append((time, name))
     if minutes:
@@ -186,6 +203,9 @@ def build_segments(notes, first_seen, unnamed_only=False, minutes=None,
 
 
 def per_minute(rate: float) -> str:
+    """A rate for people: whole calls with thousands separators from 100 up, else one decimal."""
+    if rate >= 100:
+        return f"{rate:,.0f}/min"
     return f"{round(rate, 1):g}/min"
 
 

@@ -19,6 +19,8 @@ rem   fable2-functrace.cmd subs LoadingScreen   naming mode + substring filter
 rem   fable2-functrace.cmd d3d12 82B9 subs  D3D12, address-range naming mode
 rem   fable2-functrace.cmd summary          summary file only, no trace log
 rem   fable2-functrace.cmd trace            trace log only, no summary file
+rem   fable2-functrace.cmd probe            probing: summary + first-seen +
+rem                                         minutes logs, no trace log
 rem
 rem   <backend>  d3d12 (default) | vulkan | prebuilt  (passed to fable2.cmd)
 rem   <filter>   any other argument: sets FABLE2_FUNC_TRACE_FILTER (substring
@@ -29,10 +31,16 @@ rem              __savegprlr_*/__restgprlr_* helpers, xstart)
 rem   trace      keyword: write only fable2_func_trace.log
 rem   summary    keyword: write only fable2_func_summary.log
 rem              (no keyword = both, the default)
+rem   probe      keyword: for tools/probe_timeline.py. Also writes
+rem              fable2_func_firstseen.log (each function, the first time
+rem              it ran) and fable2_func_minutes.log (calls per function in
+rem              each minute), and no trace log, which isn't needed for
+rem              probing. Type notes in the console as you play
+rem              (f2 echo first fight), then run the tool on the game log
+rem              and these two files.
 rem
-rem A previous session's logs are renamed to fable2_func_trace_prev.log /
-rem fable2_func_summary_prev.log first, so each launch starts fresh (the
-rem old ones are kept for reference).
+rem A previous session's logs are renamed to fable2_func_*_prev.log first,
+rem so each launch starts fresh (the old ones are kept for reference).
 rem
 rem WARNING: unfiltered tracing writes FAST (several GB per minute of
 rem gameplay). Use a <filter> for anything longer than a quick check, and
@@ -47,9 +55,12 @@ set "FILTER="
 set "SUBSONLY=0"
 set "WANTLOG=0"
 set "WANTSUMMARY=0"
+set "PROBE=0"
 for %%A in (%*) do (
     if /i "%%A"=="subs" (
         set "SUBSONLY=1"
+    ) else if /i "%%A"=="probe" (
+        set "PROBE=1"
     ) else if /i "%%A"=="trace" (
         set "WANTLOG=1"
     ) else if /i "%%A"=="summary" (
@@ -79,22 +90,29 @@ if "%WANTSUMMARY%"=="1" if not "%WANTLOG%"=="1" (
     set "FABLE2_FUNC_TRACE_LOG=0"
     set "OUTMODE=summary only"
 )
+rem probe: summary + first-seen + minutes, never the trace log.
+if "%PROBE%"=="1" (
+    set "FABLE2_FUNC_TRACE_PROBE=1"
+    set "FABLE2_FUNC_TRACE_LOG=0"
+    set "FABLE2_FUNC_TRACE_SUMMARY=1"
+    set "OUTMODE=probe: summary, first-seen and minutes logs"
+)
 if defined FILTER set "FABLE2_FUNC_TRACE_FILTER=%FILTER%"
 if "%SUBSONLY%"=="1" set "FABLE2_FUNC_TRACE_SUBS_ONLY=1"
 
 rem Keep the previous session's logs, start fresh.
-if exist "fable2_func_trace.log" (
-    del /f /q "fable2_func_trace_prev.log" >nul 2>&1
-    move /y "fable2_func_trace.log" "fable2_func_trace_prev.log" >nul
-)
-if exist "fable2_func_summary.log" (
-    del /f /q "fable2_func_summary_prev.log" >nul 2>&1
-    move /y "fable2_func_summary.log" "fable2_func_summary_prev.log" >nul
+for %%L in (trace summary firstseen minutes) do (
+    if exist "fable2_func_%%L.log" (
+        del /f /q "fable2_func_%%L_prev.log" >nul 2>&1
+        move /y "fable2_func_%%L.log" "fable2_func_%%L_prev.log" >nul
+    )
 )
 
 rem NOTE: no literal parens in these echo strings - a ")" inside a
 rem parenthesized if block makes cmd close the block early.
-if "%SUBSONLY%"=="1" (
+if "%PROBE%"=="1" (
+    echo fable2-functrace: %OUTMODE% 1>&2
+) else if "%SUBSONLY%"=="1" (
     if defined FILTER (
         echo fable2-functrace: tracing sub_* functions only, filter %FILTER%, %OUTMODE% 1>&2
     ) else (

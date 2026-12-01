@@ -157,6 +157,20 @@ def describe_build_segments():
         segments = timeline.build_segments([], {"sub_82100000": at("14:00:00.000")})
         assert [(s.note, len(s.functions)) for s in segments] == [(timeline.BEFORE_FIRST_NOTE, 1)]
 
+    @pytest.mark.parametrize("helper", ["__savegprlr_28", "__restgprlr_28", "__savefpr_22", "__restfpr_22",
+                                        "__savevmx_64", "__restvmx_64"])
+    def test_should_leave_out_the_register_helpers(helper):
+        # They run with every function that saves those registers, so they say nothing about the game.
+        notes = [(at("14:00:00.000"), "start")]
+        first_seen = {helper: at("14:00:01.000"), "sub_82100000": at("14:00:02.000")}
+        segment = timeline.build_segments(notes, first_seen)[0]
+        assert [name for _, name in segment.functions] == ["sub_82100000"]
+
+    def test_should_keep_other_names_that_start_with_underscores():
+        notes = [(at("14:00:00.000"), "start")]
+        segment = timeline.build_segments(notes, {"__imp__Helper_82100000": at("14:00:01.000")})[0]
+        assert [name for _, name in segment.functions] == ["__imp__Helper_82100000"]
+
 
 def describe_read_minutes():
     # --- Happy flow -------------------------------------------------------
@@ -201,6 +215,10 @@ def describe_find_busier():
         minutes = quiet_then({"sub_82100000": 6000, "sub_82300000": 100})
         segment = timeline.build_segments(NOTES, first_seen, minutes=minutes)[1]
         assert busier_names(segment) == ["sub_82300000", "sub_82100000"]
+
+    def test_should_leave_out_the_register_helpers():
+        segment = fight(quiet_then({"sub_82100000": 600, "__restfpr_22": 6000}))
+        assert busier_names(segment) == ["sub_82100000"]
 
     def test_should_not_flag_a_function_under_the_factor():
         assert fight(quiet_then({"sub_82100000": 240})).busier == []
@@ -257,6 +275,11 @@ def describe_find_busier():
 def describe_per_minute():
     def test_should_round_to_one_decimal_and_drop_a_trailing_zero():
         assert [timeline.per_minute(rate) for rate in (600.0, 100 / 3, 0.04)] == ["600/min", "33.3/min", "0/min"]
+
+    def test_should_write_large_rates_in_full_with_separators():
+        # The first real run gave rates such as 2,925,880 a minute, which :g wrote as 2.92588e+06.
+        assert [timeline.per_minute(rate) for rate in (2925880.4, 175458.0, 1733.0, 100.0, 99.96)] == [
+            "2,925,880/min", "175,458/min", "1,733/min", "100/min", "100/min"]
 
 
 def describe_placeholder():
