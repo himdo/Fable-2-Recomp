@@ -35,10 +35,13 @@ events.
     HLSL rewrites and `onDraw`/`clearBeforeDraw` hooks, FH1's graphics-menu hooks, pipeline
     seed, and the window title FPS thread. Fable II starts on ReGPU's console-accurate defaults.
   - Added/kept: `Vsync = launcher's vsync`, `anisotropic_override` (launcher) → `SetAnisotropy`,
-    `resolution_scale` (1–4) → a scene at `1280*s x 720*s` (max with the window size),
-    `frame_limit`/`host_frame_limit` → the frame cap (60 default), `cache_root` → ReGPU's cache
-    root at `<cache_root>/regpu`, and a `RefreshRateLoop` that reads the guest video mode and
-    drives vblank.
+    `window_width`/`window_height` (launcher, read as cvars — the launcher writes them to
+    `fable_2.toml`, not the command line) → the scene's output size (a `--window_width` flag and
+    `REGPU_RES` still override, and a `resolution_scale` above 1 renders at the scale's size —
+    `1280*s x 720*s`, at least the window size), `msaa = 4` (the setup guide's example; the renderer
+    falls back to the highest level the device supports), `frame_limit`/`host_frame_limit` → the
+    frame cap (60 default), `cache_root` → ReGPU's cache root at `<cache_root>/regpu`, and a
+    `RefreshRateLoop` that reads the guest video mode and drives vblank.
   - Allocation: the plugin calls the SDK's own exported PPC wrappers to allocate scratch,
     exactly what the guest does: `ExAllocatePoolTypeWithTag` for virtual memory and
     `MmAllocatePhysicalMemoryEx` for the physical heap — this fork does not export
@@ -59,8 +62,10 @@ events.
 - **Release build (win-amd64-release)**: fable_2 links; `rexgpu-regpu.dll` +
   `d3dcompiler_47.dll` are staged next to the exe with the rest of the plugins.
 - **Runs**: the game starts on ReGPU and renders frames (`gpu: swap #N` and `renderer: frame`
-  lines in `regpu.log`). `REGPU_RES` and the launcher's `window_width`/`window_height`/
-  `resolution_scale` set the scene size.
+  lines in `regpu.log`). The scene renders at the launcher's output size (`window_width`/
+  `window_height` cvars from `fable_2.toml`) with the guest's draw-resolution scale on top, and
+  4x MSAA (`renderer: anti-aliasing 4x (setting 4)` in `regpu.log`); the effective size and scale
+  are logged (`regpu: size 0x...`). `REGPU_RES` and `--window_width` override the size.
 - **Tests**: `python -m pytest` (538 passed, unchanged) and
   `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` (all pass).
 - Unit-ish checks for the plugin: it links against the pinned SDK's exported symbols (no
@@ -75,7 +80,10 @@ events.
   not manage the GPU plugin (advanced flag).
 - **No game-specific shader fixes**: shader issues found on Fable 2 need a `rewriteShader`/
   `onDraw` hook in `gpu_plugin/src/fable2_graphics_system.cpp` (the FH1-specific ones were
-  removed).
+  removed). Note that the `resolution_scale` cvar is `kRequiresRestart` and reads back as empty in
+  the plugin today (it is not applied in this path) — the scale is therefore applied from
+  the command line/`REGPU_RES` only. The scene still renders at the launcher's output size
+  (`window_width`/`window_height`), which is what the launcher sets.
 - **Frame capture and console overlays are not available** with the plugin: ReGPU presents into
   ReXGlue's window and leaves the SDK's presenter/ImGui null (the Glue2GPU design). The SDK's
   F12 capture and console overlay stay out. The **F3 debug overlay works**: pressing F3 toggles

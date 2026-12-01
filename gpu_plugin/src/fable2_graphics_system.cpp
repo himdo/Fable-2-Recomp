@@ -200,9 +200,14 @@ X_STATUS Fable2GraphicsSystem::SetupGuestGpu(rex::runtime::FunctionDispatcher* d
 
     // The launcher's output size and the guest's draw-resolution scale (1-4): the scene renders
     // at the scale's size (1280x720 per scale), like ReXGlue's own renderer.
-    const std::string outW = StartingFlag("window_width"), outH = StartingFlag("window_height");
-    uint32_t width = outW.empty() ? 1280 : std::atoi(outW.c_str());
-    uint32_t height = outH.empty() ? 720 : std::atoi(outH.c_str());
+    // The launcher writes the output size to fable_2.toml (window_width/window_height):
+    // read the cvars, not the command line (which the launcher never sets). A --window_width
+    // command-line flag still overrides, and REGPU_RES wins over both.
+    const std::string flagW = StartingFlag("window_width"), flagH = StartingFlag("window_height");
+    const std::string cvarW = rex::cvar::GetFlagByName("window_width");
+    const std::string cvarH = rex::cvar::GetFlagByName("window_height");
+    uint32_t width = flagW.empty() ? (cvarW.empty() ? 1280 : std::atoi(cvarW.c_str())) : std::atoi(flagW.c_str());
+    uint32_t height = flagH.empty() ? (cvarH.empty() ? 720 : std::atoi(cvarH.c_str())) : std::atoi(flagH.c_str());
     const int scale = std::max(1, std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str()));
     if (scale > 1)
     {
@@ -211,9 +216,15 @@ X_STATUS Fable2GraphicsSystem::SetupGuestGpu(rex::runtime::FunctionDispatcher* d
     }
     config.width = width;
     config.height = height;
+    REXLOG_INFO("regpu: size {:#x}x{:#x} (scale x{:d})", config.width, config.height, scale);
     // REGPU_RES=WxH overrides the size.
     if (const char* res = std::getenv("REGPU_RES"))
         std::sscanf(res, "%ux%u", &config.width, &config.height);
+
+    // Anti-aliasing: the setup guide uses 4x (the renderer supports 1/2/4/8 and falls
+    // back to the highest the device supports). The game's own mode is 2x; 4x edges
+    // still look better on this 1280x720 scene.
+    config.msaa = 4;
 
     // The launcher's vsync setting (false outside windowed with the guest pacing itself).
     config.vsync = rex::cvar::GetFlagByName("vsync") == "true";

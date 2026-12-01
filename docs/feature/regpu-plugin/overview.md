@@ -24,6 +24,10 @@ Nothing — the plugin is optional. To try it: start the game with `--gpu_plugin
 
 - **Not pixel-verified**: the game starts and renders, but it has not been played end-to-end.
   shader or rendering bugs would need a closer look.
+- **Resolution scale doesn't reach the plugin yet**: the launcher writes `resolution_scale` to
+  `fable_2.toml`, but the cvar reads back as empty in the plugin (it is `kRequiresRestart`), so
+  the scene renders at the launcher's output size (`window_width`/`window_height`) with 4x MSAA
+  rather than at the scale's size. A `--window_width` flag or `REGPU_RES` sets the size directly.
 - **The game may crash** (access violation logged in `fable2_crash.log`) — that crash also happens
   with the default renderer and is not caused by the plugin.
 - **Frame capture and console overlays don't work on the plugin** (ReGPU presents into ReXGlue's
