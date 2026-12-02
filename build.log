@@ -1,0 +1,66 @@
+﻿-- The C compiler identification is Clang 23.1.6 with GNU-like command-line
+-- The CXX compiler identification is Clang 23.1.6 with GNU-like command-line
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - failed
+-- Check for working C compiler: C:/Program Files/LLVM/bin/clang.exe
+-- Check for working C compiler: C:/Program Files/LLVM/bin/clang.exe - broken
+.\build.cmd : CMake Error at 
+C:/Users/Karen/scoop/apps/cmake/current/share/cmake-4.4/Modules/CMakeTestCCompiler.cmake:65 (message):
+No linha:6 caractere:1
++ .\build.cmd -release fable_2 2>&1 | Tee-Object -FilePath "build.log"  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (CMake Error at ...e:65 (message)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  The C compiler
+
+    "C:/Program Files/LLVM/bin/clang.exe"
+
+  is not able to compile a simple test program.
+
+  It fails with the following output:
+
+    Change Dir: 
+'C:/Users/Karen/Documents/Fable-2-Recomp/out/build/runtime-sdk/CMakeFiles/CMakeScratch/TryCompile-j27his'
+    
+    Run Build Command(s): C:/Users/Karen/scoop/shims/ninja.exe -v cmTC_46fb6
+    [1/2] "C:\Program Files\LLVM\bin\clang.exe" -D_MBCS  -march=x86-64-v2 -g  -O0 -D_DEBUG -D_DLL -D_MT -Xclang 
+--dependent-lib=msvcrtd -g -Xclang -gcodeview -MD -MT CMakeFiles/cmTC_46fb6.dir/testCCompiler.c.obj -MF 
+CMakeFiles\cmTC_46fb6.dir\testCCompiler.c.obj.d -o CMakeFiles/cmTC_46fb6.dir/testCCompiler.c.obj -c 
+C:/Users/Karen/Documents/Fable-2-Recomp/out/build/runtime-sdk/CMakeFiles/CMakeScratch/TryCompile-j27his/testCCompiler.c
+    [2/2] C:\WINDOWS\system32\cmd.exe /C "cd . && "C:\Program Files\LLVM\bin\clang.exe" -nostartfiles -nostdlib 
+-march=x86-64-v2 -g  -O0 -D_DEBUG -D_DLL -D_MT -Xclang --dependent-lib=msvcrtd -g -Xclang -gcodeview -Xlinker 
+/subsystem:console -fuse-ld=lld CMakeFiles/cmTC_46fb6.dir/testCCompiler.c.obj -o cmTC_46fb6.exe -Xlinker 
+/MANIFEST:EMBED -Xlinker /implib:cmTC_46fb6.lib -Xlinker /pdb:cmTC_46fb6.pdb -Xlinker /version:0.0   -lkernel32 
+-luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 -loldnames  && cd ."
+    FAILED: [code=1] cmTC_46fb6.exe 
+    C:\WINDOWS\system32\cmd.exe /C "cd . && "C:\Program Files\LLVM\bin\clang.exe" -nostartfiles -nostdlib 
+-march=x86-64-v2 -g  -O0 -D_DEBUG -D_DLL -D_MT -Xclang --dependent-lib=msvcrtd -g -Xclang -gcodeview -Xlinker 
+/subsystem:console -fuse-ld=lld CMakeFiles/cmTC_46fb6.dir/testCCompiler.c.obj -o cmTC_46fb6.exe -Xlinker 
+/MANIFEST:EMBED -Xlinker /implib:cmTC_46fb6.lib -Xlinker /pdb:cmTC_46fb6.pdb -Xlinker /version:0.0   -lkernel32 
+-luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 -loldnames  && cd ."
+    lld-link: error: could not open 'kernel32.lib': no such file or directory
+    lld-link: error: could not open 'user32.lib': no such file or directory
+    lld-link: error: could not open 'gdi32.lib': no such file or directory
+    lld-link: error: could not open 'winspool.lib': no such file or directory
+    lld-link: error: could not open 'shell32.lib': no such file or directory
+    lld-link: error: could not open 'ole32.lib': no such file or directory
+    lld-link: error: could not open 'oleaut32.lib': no such file or directory
+    lld-link: error: could not open 'uuid.lib': no such file or directory
+    lld-link: error: could not open 'comdlg32.lib': no such file or directory
+    lld-link: error: could not open 'advapi32.lib': no such file or directory
+    lld-link: error: could not open 'oldnames.lib': no such file or directory
+    lld-link: error: could not open 'msvcrtd.lib': no such file or directory
+    clang: error: linker command failed with exit code 1 (use -v to see invocation)
+    ninja: build stopped: subcommand failed.
+    
+    
+
+
+
+  CMake will not be able to correctly generate this project.
+Call Stack (most recent call first):
+  CMakeLists.txt:10 (project)
+
+
+-- Configuring incomplete, errors occurred!

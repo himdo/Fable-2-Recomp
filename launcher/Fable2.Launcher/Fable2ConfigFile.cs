@@ -20,8 +20,12 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
+    /// <summary>Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).</summary>
+    public const string DefaultKeyboardGamepadMap2 = "";
+
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
+    public string KeyboardGamepadMap2 { get; set; } = DefaultKeyboardGamepadMap2;
     public bool MouseLook { get; set; } = true;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
@@ -158,6 +162,7 @@ public static class Fable2ConfigFile
             {
                 case "input":
                     if (key == "keyboard_gamepad_map") values.KeyboardGamepadMap = Unquote(rawValue);
+                    else if (key == "keyboard_gamepad_map_p2") values.KeyboardGamepadMap2 = Unquote(rawValue);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
@@ -220,6 +225,7 @@ public static class Fable2ConfigFile
             // config_version is the format marker the game requires to load the file.
             ("general", "config_version", "1"),
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
+            ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
