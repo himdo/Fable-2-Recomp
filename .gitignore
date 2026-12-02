@@ -54,6 +54,8 @@ build_*.log
 build_*.status
 rebuild.log
 rebuild2.log
+/build.log
+/VIDEO_TS/
 __pycache__/
 
 # --- Python test tools (see tests/README.md) ---------------------------------
