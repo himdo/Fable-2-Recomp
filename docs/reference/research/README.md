@@ -23,14 +23,14 @@ For Fable II specifically, the best candidates are code- and Lua-level QoL fixes
 | [feature/cut_content](../../feature/cut_content/technical.md) | Cut-content leads ranked by evidence, and what to search first |
 | `feature/difficulty_settings` (on branch `feature/game-difficulty`) | Not split out here: the difficulty work on that branch is further along than this research and issue #214, and already has its own pair |
 | [feature/function_mapping](../../feature/function_mapping/technical.md) | Lessons from PR #238, evidence levels E0–E5, techniques, session template, metrics, mapping priorities |
-| [fix/player_reports](../../fix/player_reports/technical.md) | Open reports: i7-3770/AVX2 crash, slow menus, Android textures, AMD driver, notification black screen |
+| [fix/player_reports](../../fix/player_reports/technical.md) | Open reports: Android textures, AMD driver. Its i7-3770/AVX2 crash, slow menus and notification black screen moved to [new_game_loading_crash](../../fix/new_game_loading_crash/technical.md), [slow_inventory_menus](../../fix/slow_inventory_menus/technical.md) and [title_unlock_black_screen](../../fix/title_unlock_black_screen/technical.md) on 2 Dec 2026 |
 
 ## What to investigate next (prioritised)
 
 1. Land the difficulty work (branch `feature/game-difficulty`) with every hooked function named at E3/E4 and one scenario per multiplier, and bring issue #214 up to date with the branch's multipliers (decision 6), which replace the issue's table.
 2. Map timers and tick scheduling, then fix the 2x side effects per system, keeping the job-meter sampling benefit. ([high_tick_rate_side_effects](../../fix/high_tick_rate_side_effects/technical.md))
 3. Profile the inventory/GUI path behind the menu lag, and name its functions. ([qol_candidates](../../feature/qol_candidates/technical.md), R1)
-4. Find out why the i7-3770 crashes. Master's build turns on no AVX or AVX2, so the research's AVX2 explanation is in doubt; ask for the crash log first. ([player_reports](../../fix/player_reports/technical.md))
+4. Find out why the i7-3770 crashes. Master's build turns on no AVX or AVX2, so the research's AVX2 explanation is in doubt; ask for the crash log first. ([new_game_loading_crash](../../fix/new_game_loading_crash/technical.md))
 5. Check whether the Singing Sword quest can be started: the game's script API list already shows its tables are on the disc. Also try the Pub Games prizes through the console, and report findings without sharing assets. ([cut_content](../../feature/cut_content/technical.md))
 6. Add evidence levels and progress metrics to `/name-functions` and the collision-check tool. ([function_mapping](../../feature/function_mapping/technical.md))
 7. Check that the SDK's achievement tracking (pop-ups, the F7 list) survives a restart; the commented-out overrides are only optional replacements for its overlay. ([qol_candidates](../../feature/qol_candidates/technical.md), R12)
