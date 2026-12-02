@@ -65,6 +65,8 @@
 
 // Declared here, defined in main.cpp (REXCVAR_DEFINE_* must live in a .cpp).
 REXCVAR_DECLARE(std::string, keyboard_gamepad_map);
+REXCVAR_DECLARE(std::string, keyboard_gamepad_map_p2);
+REXCVAR_DECLARE(std::string, device_assignment);
 REXCVAR_DECLARE(bool, mouse_look);
 REXCVAR_DECLARE(bool, mouse_controller_priority);
 REXCVAR_DECLARE(int32_t, mouse_look_scale);
@@ -95,6 +97,42 @@ using rex::input::XINPUT_DEVTYPE_GAMEPAD;
 using rex::input::X_INPUT_CAPS_FFB_SUPPORTED;
 
 namespace input_detail {
+
+// Device assignment: maps players to input sources
+struct DeviceAssignment {
+  int player = 0;      // 0=P1, 1=P2
+  int device = 0;      // 0=keyboard, 1-4=gamepad1-4
+
+  static DeviceAssignment Parse(std::string_view config, int player_idx) {
+    DeviceAssignment result;
+    result.player = player_idx;
+    result.device = 0;  // default: keyboard
+
+    // Format: "P1:keyboard,P2:gamepad1" or similar
+    std::string player_key = std::string("P") + std::to_string(player_idx + 1) + ":";
+    size_t pos = config.find(player_key);
+    if (pos == std::string_view::npos) return result;
+
+    pos += player_key.size();
+    size_t end = config.find(',', pos);
+    if (end == std::string_view::npos) end = config.size();
+
+    std::string_view device_str = config.substr(pos, end - pos);
+    // Trim whitespace
+    while (!device_str.empty() && (device_str.front() == ' ' || device_str.front() == '\t'))
+      device_str.remove_prefix(1);
+    while (!device_str.empty() && (device_str.back() == ' ' || device_str.back() == '\t'))
+      device_str.remove_suffix(1);
+
+    if (device_str == "keyboard") result.device = 0;
+    else if (device_str == "gamepad1") result.device = 1;
+    else if (device_str == "gamepad2") result.device = 2;
+    else if (device_str == "gamepad3") result.device = 3;
+    else if (device_str == "gamepad4") result.device = 4;
+
+    return result;
+  }
+};
 
 // Full thumbstick deflection (XInput range is -32768..32767).
 constexpr int32_t kStickMax = 32767;
