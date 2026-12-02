@@ -966,9 +966,17 @@ public partial class MainWindow : Window
 
     private void LoadDeviceAssignment()
     {
+        if (EnableCoopCheck != null) EnableCoopCheck.IsChecked = _advanced.EnableCoop;
+        if (DeviceAssignmentGrid != null) DeviceAssignmentGrid.IsEnabled = _advanced.EnableCoop;
         // Parse device_assignment: "P1:keyboard,P2:gamepad1"
         ParseDeviceAssignment(_advanced.DeviceAssignment);
         UpdateDeviceComboBoxes();
+    }
+
+    private void EnableCoopChanged(object sender, RoutedEventArgs e)
+    {
+        if (DeviceAssignmentGrid != null)
+            DeviceAssignmentGrid.IsEnabled = EnableCoopCheck.IsChecked == true;
     }
 
     private void ParseDeviceAssignment(string assignment)
@@ -1531,6 +1539,7 @@ public partial class MainWindow : Window
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
         _advanced.KeyboardGamepadMap = CollectKeybinds();
+        _advanced.EnableCoop = EnableCoopCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         CollectPatches();
         CollectPhotoMode();

@@ -103,6 +103,8 @@ def describe_config_template():
         defaults = {name: json.loads(value) for name, value in literals}
         keybinds = re.search(r"DefaultKeyboardGamepadMap =(.*?);", launcher, re.S).group(1)
         defaults["KeyboardGamepadMap"] = "".join(re.findall(r'"([^"]*)"', keybinds))
+        keybinds2 = re.search(r"DefaultKeyboardGamepadMap2 =(.*?);", launcher, re.S).group(1)
+        defaults["KeyboardGamepadMap2"] = "".join(re.findall(r'"([^"]*)"', keybinds2))
 
         # Fable2ConfigFile.Read() pairs each TOML key with the property it fills.
         settings = dict(re.findall(r'key == "(\w+)"\) values\.(\w+) =', launcher))

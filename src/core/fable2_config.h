@@ -39,7 +39,7 @@ struct Values {
   std::string keyboard_gamepad_map{std::string{kDefaultKeyboardGamepadMap}};
   // Player 2 keyboard -> guest gamepad map (co-op only). Same format as
   // keyboard_gamepad_map. Empty string disables keyboard control for player 2.
-  std::string keyboard_gamepad_map_p2{};
+  std::string keyboard_gamepad_map_p2 = "";
   // Device assignment for co-op: "P1:keyboard,P2:gamepad1" or "P1:gamepad1,P2:keyboard"
   // Players can be assigned to: "keyboard" (uses keyboard_gamepad_map_pN),
   // "gamepad1"-"gamepad4" (physical controllers via XInput).

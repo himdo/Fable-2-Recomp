@@ -280,7 +280,12 @@
             <Border Style="{StaticResource Panel}" Margin="0,0,0,18">
               <StackPanel>
                 <TextBlock Text="Co-op Device Assignment" Style="{StaticResource SectionTitle}" />
-                <Grid>
+                <TextBlock Text="Two players, each with their own keyboard or gamepad. May cause the black main-menu bug if a second controller presses a button before the menu loads."
+                           FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0"
+                           TextWrapping="Wrap" />
+                <CheckBox x:Name="EnableCoopCheck" Content="Enable co-op" Checked="EnableCoopChanged" Unchecked="EnableCoopChanged"
+                          Margin="0,10,0,12" Foreground="{StaticResource TextBrush}" />
+                <Grid x:Name="DeviceAssignmentGrid">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />

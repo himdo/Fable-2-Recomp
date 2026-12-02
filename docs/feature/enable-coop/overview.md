@@ -4,27 +4,51 @@
 
 ## What it does
 
-Adds a configuration option to allow multiple Xbox controllers to work as separate players in co-op mode, instead of all controllers being remapped to player 1.
+Lets two players play Fable 2 together: player 1 and player 2 each pick, from
+the launcher, which device (keyboard & mouse, or one of up to four gamepads)
+drives them. Previously every controller was always remapped onto player 1,
+so two-player co-op wasn't possible at all.
 
 ## What caused the limitation
 
-When two controllers are plugged in, the game's input system would remap all controller input to player 1 to work around a bug where pressing a button on the second controller at the main menu would turn the screen black. This workaround prevented co-op gameplay.
+When two controllers were plugged in, the game's input system remapped all
+controller input onto player 1 to work around a bug where pressing a button
+on the second controller at the main menu turned the screen black. That
+workaround blocked co-op outright, and even once it was relaxed there was no
+way to say *which* device should drive *which* player.
 
 ## What's different now
 
-A new config setting `enable_coop` in `fable2_config.toml` lets players choose:
-- **enable_coop = false** (default): all controllers map to player 1 (preserves the current behaviour)
-- **enable_coop = true**: each plugged-in controller works as a separate player, enabling co-op gameplay
+The launcher's Advanced Options page has a new **Co-op Device Assignment**
+panel:
+
+- An **Enable co-op** checkbox. Off (default) keeps the original single-player
+  behaviour unchanged: every controller maps to player 1.
+- **Player 1 Device** / **Player 2 Device** dropdowns: Keyboard & Mouse, or
+  Gamepad 1-4 (in controller connection order). Each player gets exactly the
+  device picked for them — nothing is shared or merged between players.
+- A separate keyboard map for player 2 (`keyboard_gamepad_map_p2` in
+  `fable2_config.toml`), so both players can use the same keyboard with
+  different keys if neither has a gamepad.
 
 ## What players need to do
 
 To play co-op:
-1. Set `enable_coop = true` in `fable2_config.toml` (next to `fable_2.exe`)
-2. Plug in multiple Xbox controllers
-3. Start a co-op game
+1. In the launcher, open **Advanced Options**.
+2. Check **Enable co-op**.
+3. Pick each player's device from the two dropdowns, then save.
+4. Plug in the gamepad(s) you assigned before starting the game.
 
-**Note:** With `enable_coop = true`, the original black menu bug may return if two controllers are plugged in and the second one presses a button at the main menu. This is an acceptable trade-off for co-op support.
+**Note:** with co-op enabled, the original black-menu bug can still appear if
+a second controller presses a button while the main menu is loading. This is
+an accepted trade-off for co-op support; see "Known issues" below.
 
 ## Known issues
 
-- With `enable_coop = true` and two controllers plugged in, pressing a button on the second controller at the main menu may cause it to turn black (the original bug this workaround fixed). This can be worked around by unplugging the second controller before the menu, or using only one controller for menu navigation.
+- With co-op enabled, pressing a button on a second controller at the main
+  menu may still turn it black (the bug the old remap-everything-to-player-1
+  workaround existed to avoid). Wait for the main menu to finish loading
+  before pressing anything on player 2's controller.
+- Assigning the same gamepad to both players, or picking a gamepad that isn't
+  plugged in, isn't blocked by the launcher; that player's input just won't
+  do what you expect until the assignment is fixed.

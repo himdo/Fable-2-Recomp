@@ -51,6 +51,7 @@
 
 #include "fable2_config.h"  // direct_mouse_look toggle
 #include "../core/fable2_keycap_swap.h"  // real-time keycap prompt swap
+#include "device_routing.h"  // kKeyboardDeviceIdP1/P2, co-op device_assignment parsing
 #include "host_pad.h"       // XInput read of real controllers (controller priority)
 #include "mouse_aim.h"      // aim stick swap (mouse -> left stick while aiming)
 #include "mouse_diag.h"     // fable2_mouse.log + `f2 mouse inject` movement
@@ -66,7 +67,6 @@
 // Declared here, defined in main.cpp (REXCVAR_DEFINE_* must live in a .cpp).
 REXCVAR_DECLARE(std::string, keyboard_gamepad_map);
 REXCVAR_DECLARE(std::string, keyboard_gamepad_map_p2);
-REXCVAR_DECLARE(std::string, device_assignment);
 REXCVAR_DECLARE(bool, mouse_look);
 REXCVAR_DECLARE(bool, mouse_controller_priority);
 REXCVAR_DECLARE(int32_t, mouse_look_scale);
@@ -97,42 +97,6 @@ using rex::input::XINPUT_DEVTYPE_GAMEPAD;
 using rex::input::X_INPUT_CAPS_FFB_SUPPORTED;
 
 namespace input_detail {
-
-// Device assignment: maps players to input sources
-struct DeviceAssignment {
-  int player = 0;      // 0=P1, 1=P2
-  int device = 0;      // 0=keyboard, 1-4=gamepad1-4
-
-  static DeviceAssignment Parse(std::string_view config, int player_idx) {
-    DeviceAssignment result;
-    result.player = player_idx;
-    result.device = 0;  // default: keyboard
-
-    // Format: "P1:keyboard,P2:gamepad1" or similar
-    std::string player_key = std::string("P") + std::to_string(player_idx + 1) + ":";
-    size_t pos = config.find(player_key);
-    if (pos == std::string_view::npos) return result;
-
-    pos += player_key.size();
-    size_t end = config.find(',', pos);
-    if (end == std::string_view::npos) end = config.size();
-
-    std::string_view device_str = config.substr(pos, end - pos);
-    // Trim whitespace
-    while (!device_str.empty() && (device_str.front() == ' ' || device_str.front() == '\t'))
-      device_str.remove_prefix(1);
-    while (!device_str.empty() && (device_str.back() == ' ' || device_str.back() == '\t'))
-      device_str.remove_suffix(1);
-
-    if (device_str == "keyboard") result.device = 0;
-    else if (device_str == "gamepad1") result.device = 1;
-    else if (device_str == "gamepad2") result.device = 2;
-    else if (device_str == "gamepad3") result.device = 3;
-    else if (device_str == "gamepad4") result.device = 4;
-
-    return result;
-  }
-};
 
 // Full thumbstick deflection (XInput range is -32768..32767).
 constexpr int32_t kStickMax = 32767;
@@ -306,17 +270,33 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
 
   void EnumerateDevices(std::vector<DeviceInfo>& out) override {
     RefreshBindings();
-    if (bindings_.empty() && !REXCVAR_GET(mouse_look)) return;  // nothing to do
-    DeviceInfo info;
-    info.id = kDeviceId;
-    info.name = "Keyboard/Mouse (gamepad)";
-    info.guid = "fable2-keyboard-gamepad";
-    info.synthetic = true;  // routed to guest user 0 by the default assignment
-    out.push_back(info);
+    if (!bindings_.empty() || REXCVAR_GET(mouse_look)) {
+      DeviceInfo info;
+      info.id = kKeyboardDeviceIdP1;
+      info.name = "Keyboard/Mouse (gamepad)";
+      info.guid = "fable2-keyboard-gamepad";
+      // Routed to guest user 0 by the default assignment (single-player), or
+      // to whichever player `device_assignment` picked (co-op, see
+      // device_routing.h).
+      info.synthetic = true;
+      out.push_back(info);
+    }
+    // P2's keyboard pad only exists in co-op, and only once its own map
+    // (keyboard_gamepad_map_p2) has at least one binding -- an empty map
+    // deliberately disables keyboard control for player 2.
+    if (fable2::config::Get().enable_coop && !bindings_p2_.empty()) {
+      DeviceInfo info2;
+      info2.id = kKeyboardDeviceIdP2;
+      info2.name = "Keyboard (P2 gamepad)";
+      info2.guid = "fable2-keyboard-gamepad-p2";
+      info2.synthetic = true;
+      out.push_back(info2);
+    }
   }
 
   X_RESULT GetDeviceState(DeviceId id, X_INPUT_STATE* out_state) override {
-    if (id != kDeviceId) return X_ERROR_DEVICE_NOT_CONNECTED;
+    if (id == kKeyboardDeviceIdP2) return GetP2DeviceState(out_state);
+    if (id != kKeyboardDeviceIdP1) return X_ERROR_DEVICE_NOT_CONNECTED;
     RefreshBindings();
 
     uint16_t buttons = 0;
@@ -653,7 +633,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   X_RESULT GetDeviceCapabilities(DeviceId id, uint32_t flags,
                                  X_INPUT_CAPABILITIES* out_caps) override {
     (void)flags;
-    if (id != kDeviceId) return X_ERROR_DEVICE_NOT_CONNECTED;
+    if (id != kKeyboardDeviceIdP1 && id != kKeyboardDeviceIdP2) return X_ERROR_DEVICE_NOT_CONNECTED;
     *out_caps = X_INPUT_CAPABILITIES{};
     out_caps->type = XINPUT_DEVTYPE_GAMEPAD;
     out_caps->sub_type = 0x05;  // XINPUT_SUBTYPE_GAMEPAD
@@ -663,7 +643,8 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
 
   X_RESULT SetDeviceVibration(DeviceId id, X_INPUT_VIBRATION* vibration) override {
     (void)vibration;
-    return id == kDeviceId ? X_ERROR_SUCCESS : X_ERROR_DEVICE_NOT_CONNECTED;
+    return (id == kKeyboardDeviceIdP1 || id == kKeyboardDeviceIdP2) ? X_ERROR_SUCCESS
+                                                                     : X_ERROR_DEVICE_NOT_CONNECTED;
   }
 
   X_RESULT GetDeviceKeystroke(DeviceId id, uint32_t flags,
@@ -749,21 +730,68 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   bool photo_rmb_prev_ = false;
 #endif
 
-  // Re-parse the cvar only when its text changed (cheap for a short string),
-  // so the mapping is hot-reloadable from the console without a rebuild.
+  // Re-parse the cvars only when their text changed (cheap for a short
+  // string), so the mappings are hot-reloadable from the console without a
+  // rebuild.
   void RefreshBindings() {
     std::string text = REXCVAR_GET(keyboard_gamepad_map);
-    if (text == cached_text_) return;
-    cached_text_ = std::move(text);
-    bindings_ = input_detail::ParseMap(cached_text_);
+    if (text != cached_text_) {
+      cached_text_ = std::move(text);
+      bindings_ = input_detail::ParseMap(cached_text_);
+    }
+    std::string text2 = REXCVAR_GET(keyboard_gamepad_map_p2);
+    if (text2 != cached_text_p2_) {
+      cached_text_p2_ = std::move(text2);
+      bindings_p2_ = input_detail::ParseMap(cached_text_p2_);
+    }
   }
 
-  // Device id for this synthetic pad. MUST NOT collide with the SDL driver's
-  // sequential ids (they start at 1): InputSystem::DriverForDevice() resolves
-  // an id by first match, so sharing id 1 with the first physical pad
-  // connected silently shadows this driver -- the guest only sees the real
-  // pad and this driver is never polled (dead keyboard, no mouse lock).
-  static constexpr DeviceId kDeviceId{1ull << 60};
+  // Player 2's keyboard pad (co-op only): a plain, mouse-less read of
+  // keyboard_gamepad_map_p2 -- buttons, triggers and the left stick, same as
+  // P1's binding format (src/input/device_routing.h). No mouse look, aim
+  // swap or photo-mode hotkeys here; those stay P1-only, same as the one
+  // mouse on the desk.
+  X_RESULT GetP2DeviceState(X_INPUT_STATE* out_state) {
+    RefreshBindings();
+    uint16_t buttons = 0;
+    uint8_t left_trigger = 0;
+    uint8_t right_trigger = 0;
+    int32_t lx = 0;
+    int32_t ly = 0;
+#ifdef _WIN32
+    rex::ui::Window* win = GameWindow();
+    HWND hwnd = win ? reinterpret_cast<HWND>(win->GetNativeWindowHandle()) : nullptr;
+    const bool focused =
+        hwnd != nullptr && (GetForegroundWindow() == GetAncestor(hwnd, GA_ROOT));
+    if (focused && !console_open_) {
+      for (const auto& m : bindings_p2_) {
+        if ((GetAsyncKeyState(m.vk) & 0x8000) == 0) continue;  // not held
+        if (m.button != 0) {
+          buttons |= m.button;
+        } else if (m.trigger == 'L') {
+          left_trigger = 0xFF;
+        } else if (m.trigger == 'R') {
+          right_trigger = 0xFF;
+        } else if (m.axis == 1) {
+          lx += m.axis_sign * input_detail::kStickMax;
+        } else if (m.axis == 2) {
+          ly += m.axis_sign * input_detail::kStickMax;
+        }
+      }
+    }
+    lx = input_detail::ClampStick(lx);
+    ly = input_detail::ClampStick(ly);
+#endif
+    out_state->packet_number.set(packet_number_p2_++);
+    out_state->gamepad.buttons.set(buttons);
+    out_state->gamepad.left_trigger = left_trigger;
+    out_state->gamepad.right_trigger = right_trigger;
+    out_state->gamepad.thumb_lx.set(static_cast<int16_t>(lx));
+    out_state->gamepad.thumb_ly.set(static_cast<int16_t>(ly));
+    out_state->gamepad.thumb_rx.set(0);
+    out_state->gamepad.thumb_ry.set(0);
+    return X_ERROR_SUCCESS;
+  }
 
   // Velocity window length: mouse_look_window_ms, or one camera update when
   // it's 0 (the camera script runs on the LF tick: 15 Hz, 30 with
@@ -817,6 +845,9 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   std::vector<input_detail::Mapping> bindings_;
   std::string cached_text_;
   uint32_t packet_number_ = 0;
+  std::vector<input_detail::Mapping> bindings_p2_;
+  std::string cached_text_p2_;
+  uint32_t packet_number_p2_ = 0;
   bool mouse_centered_ = false;  // set once the cursor is first pinned
   int32_t centre_x_ = 0, centre_y_ = 0;  // window centre the cursor was last pinned to
   bool cursor_hidden_ = false;   // set while the SDK window cursor is hidden

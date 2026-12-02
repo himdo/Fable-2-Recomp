@@ -43,6 +43,7 @@
 // Re-enable to re-measure the frame pacing:
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
+#include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
 #include "menu_items.h"
 #include "mouse_wheel_listener.h"
 // The console pad (f2 pad) uses the remote-pad driver in every build.
@@ -162,6 +163,15 @@ class Fable2App : public rex::ReXApp {
       system->AddDriver(std::make_unique<fable2::remote::GamepadDriver>(
           system->window(), 0, remote_state_.get(), &remote_pad_enabled_));
 #endif  // FABLE2_REMOTE_CONTROL
+      // Co-op: route guest users 0/1 (P1/P2) to whichever device the
+      // launcher's device_assignment picked for each, instead of the SDK's
+      // default SlotAssignment (every synthetic device -> user 0, physical
+      // ordinal N -> user N). See src/input/device_routing.h. Left alone for
+      // single-player, where SlotAssignment's keyboard+first-pad merge onto
+      // user 0 is exactly what's wanted.
+      if (fable2::config::Get().enable_coop) {
+        system->SetDeviceAssignment(std::make_unique<fable2::CoopDeviceAssignment>());
+      }
       return system;  // C++14 unique_ptr<Derived> -> unique_ptr<Base>
     };
 
