@@ -288,7 +288,7 @@
                     <TextBlock Text="Player:" Foreground="{StaticResource MutedTextBrush}"
                                FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox x:Name="PlayerCombo" Width="80" SelectionChanged="PlayerComboChanged"
-                              VerticalContentAlignment="Center">
+                              VerticalContentAlignment="Center" SelectedIndex="0">
                       <ComboBoxItem>Player 1</ComboBoxItem>
                       <ComboBoxItem>Player 2</ComboBoxItem>
                     </ComboBox>
