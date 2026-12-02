@@ -77,10 +77,18 @@ keyboard_gamepad_map = "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,Q:LT,Tab:RB,R:RT,Z:LB,B:B,
 
 # Player 2 keyboard/mouse -> guest gamepad map (co-op only): same format as
 # keyboard_gamepad_map. Empty string disables keyboard control for player 2.
-# Example for co-op with WASD for player 1 and arrow keys for player 2:
+# Example: arrow keys for player 2
 #   keyboard_gamepad_map_p2 = "Up:StickUp,Down:StickDown,Left:StickLeft,Right:StickRight,NumpadEnter:A,NumpadPlus:B,NumpadMinus:X,NumpadStar:Y"
 # Default: "" (no keyboard control for player 2)
 keyboard_gamepad_map_p2 = ""
+
+# Device assignment for co-op control mapping: "P1:keyboard,P2:gamepad1" or "P1:gamepad1,P2:keyboard"
+# Each player can be assigned to: "keyboard" (uses keyboard_gamepad_map_pN above),
+# or a specific gamepad: "gamepad1"-"gamepad4" (physical controllers via XInput).
+# Example: player 1 on gamepad 1, player 2 on keyboard with arrows
+#   device_assignment = "P1:gamepad1,P2:keyboard"
+# Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
+device_assignment = "P1:keyboard,P2:gamepad1"
 
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
@@ -590,6 +598,9 @@ bool Load(const std::filesystem::path& path) {
     values.keyboard_gamepad_map_p2 = Read<std::string>(
         input_table, "input", "keyboard_gamepad_map_p2", "string",
         values.keyboard_gamepad_map_p2);
+    values.device_assignment = Read<std::string>(
+        input_table, "input", "device_assignment", "string",
+        values.device_assignment);
     // Defaults come from Values itself (single source of truth).
     values.mouse_look =
         Read<bool>(input_table, "input", "mouse_look", "boolean",

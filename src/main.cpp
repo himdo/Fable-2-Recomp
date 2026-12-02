@@ -63,6 +63,17 @@ REXCVAR_DEFINE_STRING(
     "Same format as keyboard_gamepad_map. Empty string disables keyboard control for player 2. "
     "Default comes from fable2_config.toml [input] keyboard_gamepad_map_p2.");
 
+// Device assignment for co-op: maps players to input devices (keyboard or specific gamepad).
+// Format: "P1:keyboard,P2:gamepad1,..." where device is "keyboard" or "gamepad1"-"gamepad4".
+// Fable2App::OnPostInitLogging seeds this cvar from fable2_config.toml [input] at startup.
+REXCVAR_DEFINE_STRING(
+    device_assignment,
+    "P1:keyboard,P2:gamepad1",
+    "Input",
+    "Device assignment for co-op: maps players to input sources. "
+    "Format: 'P1:keyboard,P2:gamepad1,...' where device is 'keyboard' or 'gamepad1'-'gamepad4'. "
+    "Default comes from fable2_config.toml [input] device_assignment.");
+
 // Mouse -> right stick (camera look). See src/input/keyboard_gamepad.h.
 // The defaults below are a fallback only: Fable2App::OnPostInitLogging
 // seeds these cvars from fable2_config.toml [input] at startup (when no

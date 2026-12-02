@@ -38,9 +38,13 @@ struct Values {
   // [input]
   std::string keyboard_gamepad_map{std::string{kDefaultKeyboardGamepadMap}};
   // Player 2 keyboard -> guest gamepad map (co-op only). Same format as
-  // keyboard_gamepad_map. Empty string disables keyboard control for player 2
-  // when enable_coop is true.
+  // keyboard_gamepad_map. Empty string disables keyboard control for player 2.
   std::string keyboard_gamepad_map_p2{};
+  // Device assignment for co-op: "P1:keyboard,P2:gamepad1" or "P1:gamepad1,P2:keyboard"
+  // Players can be assigned to: "keyboard" (uses keyboard_gamepad_map_pN),
+  // "gamepad1"-"gamepad4" (physical controllers via XInput).
+  // Default: "P1:keyboard,P2:gamepad1" (original behavior).
+  std::string device_assignment = "P1:keyboard,P2:gamepad1";
   // Keep in sync with the cvar defaults in main.cpp (mouse_look,
   // mouse_look_scale); the cvar keeps its compiled default as a fallback so
   // an empty/missing config can never wedge input.

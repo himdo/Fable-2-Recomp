@@ -26,6 +26,8 @@ public class Fable2ConfigValues
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
     public string KeyboardGamepadMap2 { get; set; } = DefaultKeyboardGamepadMap2;
+    // Device assignment for co-op: "P1:keyboard,P2:gamepad1" etc.
+    public string DeviceAssignment { get; set; } = "P1:keyboard,P2:gamepad1";
     public bool MouseLook { get; set; } = true;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
@@ -163,6 +165,7 @@ public static class Fable2ConfigFile
                 case "input":
                     if (key == "keyboard_gamepad_map") values.KeyboardGamepadMap = Unquote(rawValue);
                     else if (key == "keyboard_gamepad_map_p2") values.KeyboardGamepadMap2 = Unquote(rawValue);
+                    else if (key == "device_assignment") values.DeviceAssignment = Unquote(rawValue);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
@@ -226,6 +229,7 @@ public static class Fable2ConfigFile
             ("general", "config_version", "1"),
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
             ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
+            ("input", "device_assignment", Quote(values.DeviceAssignment)),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
