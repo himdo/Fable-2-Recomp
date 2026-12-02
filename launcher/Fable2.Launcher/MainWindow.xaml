@@ -276,10 +276,46 @@
 
           <!-- Keybinds -->
           <StackPanel Grid.Column="0">
+            <!-- Co-op Device Assignment -->
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,18">
+              <StackPanel>
+                <TextBlock Text="Co-op Device Assignment" Style="{StaticResource SectionTitle}" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Player 1 Device" Style="{StaticResource FieldLabel}" />
+                    <ComboBox x:Name="Player1DeviceCombo" SelectionChanged="Player1DeviceChanged"
+                              VerticalContentAlignment="Center">
+                      <ComboBoxItem>Keyboard &amp; Mouse</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 1</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 2</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 3</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 4</ComboBoxItem>
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="Player 2 Device" Style="{StaticResource FieldLabel}" />
+                    <ComboBox x:Name="Player2DeviceCombo" SelectionChanged="Player2DeviceChanged"
+                              VerticalContentAlignment="Center">
+                      <ComboBoxItem>Keyboard &amp; Mouse</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 1</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 2</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 3</ComboBoxItem>
+                      <ComboBoxItem>Gamepad 4</ComboBoxItem>
+                    </ComboBox>
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Keybinds -->
             <Border Style="{StaticResource Panel}">
               <StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
-                  <TextBlock Text="Keyboard &amp; Mouse Controls (Player 1)" Style="{StaticResource SectionTitle}" Margin="0" />
+                  <TextBlock x:Name="KeybindsTitle" Text="Keyboard &amp; Mouse Controls" Style="{StaticResource SectionTitle}" Margin="0" />
                 </StackPanel>
                 <TextBlock Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" />
                 <StackPanel x:Name="KeybindList" />

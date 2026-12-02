@@ -35,6 +35,9 @@ public partial class MainWindow : Window
     private readonly List<ComboBox> _buttonCombos = new();
     private readonly List<(string key, CheckBox check)> _patchChecks = new();
     private Border? _activeKeyField;
+    // Co-op device assignment
+    private string _player1Device = "keyboard";
+    private string _player2Device = "gamepad1";
     private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x8A, 0x99, 0x92));
     // Red accent for unstable/experimental patches.
     private static readonly SolidColorBrush UnstableBrush = new(Color.FromRgb(0xE0, 0x66, 0x66));
@@ -953,11 +956,97 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             LoadPhotoMode();
+            LoadDeviceAssignment();
             BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
             BuildPatchRows();
         }
         finally { _loading = false; }
         AdvancedStatusText.Text = "Editing fable2_config.toml (unsaved)";
+    }
+
+    private void LoadDeviceAssignment()
+    {
+        // Parse device_assignment: "P1:keyboard,P2:gamepad1"
+        ParseDeviceAssignment(_advanced.DeviceAssignment);
+        UpdateDeviceComboBoxes();
+    }
+
+    private void ParseDeviceAssignment(string assignment)
+    {
+        _player1Device = "keyboard";
+        _player2Device = "gamepad1";
+
+        if (string.IsNullOrWhiteSpace(assignment)) return;
+
+        foreach (var part in assignment.Split(','))
+        {
+            var trimmed = part.Trim();
+            if (!trimmed.Contains(':')) continue;
+            var split = trimmed.Split(':');
+            if (split.Length != 2) continue;
+
+            var player = split[0].Trim().ToLowerInvariant();
+            var device = split[1].Trim().ToLowerInvariant();
+
+            if (player == "p1") _player1Device = device;
+            else if (player == "p2") _player2Device = device;
+        }
+    }
+
+    private void UpdateDeviceComboBoxes()
+    {
+        if (Player1DeviceCombo != null)
+            Player1DeviceCombo.SelectedIndex = GetDeviceComboIndex(_player1Device);
+        if (Player2DeviceCombo != null)
+            Player2DeviceCombo.SelectedIndex = GetDeviceComboIndex(_player2Device);
+
+        UpdateKeybindsTitle();
+    }
+
+    private int GetDeviceComboIndex(string device)
+    {
+        return device switch
+        {
+            "keyboard" => 0,
+            "gamepad1" => 1,
+            "gamepad2" => 2,
+            "gamepad3" => 3,
+            "gamepad4" => 4,
+            _ => 0
+        };
+    }
+
+    private string GetDeviceFromIndex(int index)
+    {
+        return index switch
+        {
+            1 => "gamepad1",
+            2 => "gamepad2",
+            3 => "gamepad3",
+            4 => "gamepad4",
+            _ => "keyboard"
+        };
+    }
+
+    private void UpdateKeybindsTitle()
+    {
+        if (KeybindsTitle != null)
+            KeybindsTitle.Text = _player1Device == "keyboard"
+                ? "Keyboard &amp; Mouse Controls"
+                : $"Controls ({_player1Device})";
+    }
+
+    private void Player1DeviceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || Player1DeviceCombo == null) return;
+        _player1Device = GetDeviceFromIndex(Player1DeviceCombo.SelectedIndex);
+        UpdateKeybindsTitle();
+    }
+
+    private void Player2DeviceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || Player2DeviceCombo == null) return;
+        _player2Device = GetDeviceFromIndex(Player2DeviceCombo.SelectedIndex);
     }
 
     // Build one "press-to-capture host key -> guest input" row in the KeybindList.
@@ -1442,6 +1531,7 @@ public partial class MainWindow : Window
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
         _advanced.KeyboardGamepadMap = CollectKeybinds();
+        _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         CollectPatches();
         CollectPhotoMode();
 
