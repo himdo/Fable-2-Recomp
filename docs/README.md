@@ -15,6 +15,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | --- | --- | --- | --- |
 | [alt_tab_script_crash](fix/alt_tab_script_crash/overview.md) | merged | c5c80ff (#189), 266f181 (#195) | Crash after alt-tab: the direct mouse camera started a game script from the render thread |
 | [amd_gpu_hang](fix/amd_gpu_hang/overview.md) | merged | SDK 0fe6654 (rexglue-sdk#29), pin in 2df8825 (#158) | RX 7000/9000 GPU hang in Wraithmarsh: negative relative constant index read 4 GB away |
+| [busy_area_fps](fix/busy_area_fps/overview.md) | no commit yet (research only) | — | Low FPS and stutter in big or busy outdoor areas; likely CPU-bound guest work, to be profiled |
 | [fps_cap](fix/fps_cap/overview.md) | merged | 73d89b0, 62b4db2, d28da25 (#143), e0c69c0 (#135) | The game's 30 FPS lock, and vsync presenting at refresh + 30 |
 | [high_tick_rate_side_effects](fix/high_tick_rate_side_effects/overview.md) | no commit yet (research only) | — | Job minigames and other tick-counted timers run fast with High Tick Rate; per-system plan |
 | [integrated_graphics_crash](fix/integrated_graphics_crash/overview.md) | merged for laptops with a graphics card; open for machines with only built-in graphics | 4d58a5f (#55) | Crash after the opening cutscene on integrated graphics |
