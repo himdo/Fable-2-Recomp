@@ -17,6 +17,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [amd_gpu_hang](fix/amd_gpu_hang/overview.md) | merged | SDK 0fe6654 (rexglue-sdk#29), pin in 2df8825 (#158) | RX 7000/9000 GPU hang in Wraithmarsh: negative relative constant index read 4 GB away |
 | [fps_cap](fix/fps_cap/overview.md) | merged | 73d89b0, 62b4db2, d28da25 (#143), e0c69c0 (#135) | The game's 30 FPS lock, and vsync presenting at refresh + 30 |
 | [high_tick_rate_side_effects](fix/high_tick_rate_side_effects/overview.md) | no commit yet (research only) | — | Job minigames and other tick-counted timers run fast with High Tick Rate; per-system plan |
+| [input_lag](fix/input_lag/overview.md) | no commit yet (research only) | — | Reported input lag the maintainer can't see; where latency can come from and how to measure it |
 | [integrated_graphics_crash](fix/integrated_graphics_crash/overview.md) | merged for laptops with a graphics card; open for machines with only built-in graphics | 4d58a5f (#55) | Crash after the opening cutscene on integrated graphics |
 | [loading_quad_save_load_crash](fix/loading_quad_save_load_crash/overview.md) | open PR | — | A language change (after a save load) crashed in the game's language-record search; broken record links are now guarded |
 | [main_menu_crash](fix/main_menu_crash/overview.md) | merged | afebcc5 | Source builds crashed at the main menu; repeated memory reserves must fail |
