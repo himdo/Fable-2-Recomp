@@ -506,6 +506,34 @@ try
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
+    // LauncherConfigFile.RemoveKeys: clears a cvar the ReXGlue SDK pinned into
+    // fable_2.toml (any cvar whose value ever differed from its compiled
+    // default gets persisted there, and reloaded before fable2_config.toml is
+    // seeded into the same cvar -- see Fable2ConfigFile.SeededCvarKeys), so a
+    // launcher save of fable2_config.toml always wins on the next launch.
+    string rexPath = Path.Combine(testDirectory, "fable_2.toml");
+    File.WriteAllText(rexPath,
+        "# Auto-generated cvar configuration\n" +
+        "device_assignment = 'P1:gamepad1,P2:keyboard'\n" +
+        "mouse_look_scale = 512\n" +
+        "resolution_scale = 2\n" +  // not a seeded cvar: must survive
+        "[some_table]\n" +
+        "device_assignment = \"unrelated, inside a table\"\n");
+    LauncherConfigFile.RemoveKeys(rexPath, Fable2ConfigFile.SeededCvarKeys);
+    string rexContent = File.ReadAllText(rexPath);
+    string rexRoot = rexContent.Substring(0, rexContent.IndexOf("[some_table]", StringComparison.Ordinal));
+    Require(!rexRoot.Contains("device_assignment ="), "seeded cvar device_assignment was not removed");
+    Require(!rexRoot.Contains("mouse_look_scale ="), "seeded cvar mouse_look_scale was not removed");
+    Require(rexRoot.Contains("resolution_scale = 2"), "an unrelated cvar was removed");
+    Require(rexContent.Contains("[some_table]") && rexContent.Contains("unrelated, inside a table"),
+        "a same-named key inside a later table was touched");
+    Require(File.Exists(rexPath + ".launcher-backup"), "fable_2.toml backup missing");
+    string beforeNoOp = File.ReadAllText(rexPath);
+    LauncherConfigFile.RemoveKeys(rexPath, Fable2ConfigFile.SeededCvarKeys);
+    Require(File.ReadAllText(rexPath) == beforeNoOp, "a no-op removal rewrote the file");
+    LauncherConfigFile.RemoveKeys(Path.Combine(testDirectory, "no_such_file.toml"), Fable2ConfigFile.SeededCvarKeys);
+    Console.WriteLine("LauncherConfigFile.RemoveKeys (fable_2.toml cvar pin cleanup) passed.");
+
     if (args.Length > 0)
     {
         GameCompatibility compatibility = GameCompatibilityInspector.Inspect(args[0]);

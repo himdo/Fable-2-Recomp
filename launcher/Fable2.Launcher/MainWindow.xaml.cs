@@ -1548,6 +1548,10 @@ public partial class MainWindow : Window
         try
         {
             Fable2ConfigFile.Write(path, _advanced);
+            // A key here may have been pinned into fable_2.toml by an earlier run
+            // (see Fable2ConfigFile.SeededCvarKeys); clear it so this save wins.
+            LauncherConfigFile.RemoveKeys(Path.Combine(_executableDirectory ?? AppContext.BaseDirectory,
+                "fable_2.toml"), Fable2ConfigFile.SeededCvarKeys);
             AdvancedStatusText.Text = $"Saved {Path.GetFileName(path)}.";
         }
         catch (Exception exception)
