@@ -82,9 +82,10 @@ Verified locally by adding one line to `rexruntime.def`
 rebuilding `rexruntime.dll` via `tools/build_runtime_sdk.cmd`: with that one
 line, `fable_2.exe` links and runs. This local edit is **not** committed
 here — it lives in the `thirdparty/rexglue-sdk` git submodule
-(`himdo/rexglue-sdk`), a separate repository this PR can't change. It needs
-its own PR there, and this repo's `rexglue-sdk` submodule pin needs bumping
-to a commit that includes it, before `enable_coop` can actually be turned on
+(`himdo/rexglue-sdk`), a separate repository this PR can't change. Opened as
+its own PR there: himdo/rexglue-sdk#50. This repo's `rexglue-sdk` submodule
+pin needs bumping to a commit that includes it before `enable_coop` can
+actually be turned on
 in a build made from a fresh checkout.
 
 ## What changed
@@ -134,7 +135,6 @@ succeeds end to end and the game starts.
 
 ## Follow-ups
 
-- Open the companion PR against `himdo/rexglue-sdk` adding the
-  `SetDeviceAssignment` export to `src/system/rexruntime.def`, then bump this
-  repo's submodule pin once it's merged.
+- Get himdo/rexglue-sdk#50 (the `SetDeviceAssignment` export) merged, then
+  bump this repo's submodule pin to a commit that includes it.
 - Consider a small UI guard for picking the same device for both players.
