@@ -41,7 +41,9 @@
 
 #include "difficulty.h"
 #include "fable2_patches.h"   // fable2::patches::GuestBase
+#include "game_locales.h"     // the label and choices (locales.txt)
 #include "gui_auto_chunk.h"
+#include "guest_language.h"   // the game's current language
 
 extern "C" void __imp__OptionsGame_CreatePickers_828D7290(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__OptionsGame_Populate_828D7588(PPCContext& ctx, uint8_t* base);
@@ -162,10 +164,12 @@ uint32_t MakePathHandle(PPCContext& ctx, uint8_t* base, const std::string& text)
 
 // A new wide string record with one reference (the way the slot label builds one,
 // Difficulty.cpp), stored in the handle at `handle`. Release it with Release_RefCounted_821C67D8.
-bool MakeWide(PPCContext& ctx, uint8_t* base, uint32_t handle, const std::string& text) {
+// `utf8` is converted to UTF-16, so a translated label keeps its accents.
+bool MakeWide(PPCContext& ctx, uint8_t* base, uint32_t handle, const std::string& utf8) {
+  const std::u16string text = fable2::menu::locales_detail::Utf8ToUtf16(utf8);
   Frame f(ctx, 0x200 + 2 * static_cast<uint32_t>(text.size()));
   const uint32_t chars = f.at(0);
-  for (size_t i = 0; i < text.size(); ++i) W16(chars + 2 * static_cast<uint32_t>(i), static_cast<uint8_t>(text[i]));
+  for (size_t i = 0; i < text.size(); ++i) W16(chars + 2 * static_cast<uint32_t>(i), text[i]);
   W16(chars + 2 * static_cast<uint32_t>(text.size()), 0);
   const uint32_t rec = GuestAlloc(ctx, base, 16);
   if (!Ptr(rec)) return false;
@@ -258,7 +262,9 @@ void SetLabel(PPCContext& ctx, uint8_t* base, uint32_t gui) {
   ctx.r4.u64 = gui;  // r3 = the name handle; Gui_FindElement destroys it
   __imp__Gui_FindElement_823F8C30(ctx, base);
   const uint32_t element = ctx.r3.u32;
-  if (!Ptr(element) || !MakeWide(ctx, base, wide, "Difficulty")) {
+  const std::string label = fable2::menu::ResolveGameTextNarrow(
+      "Game_Difficulty_Title", fable2::menu::CurrentGuestLanguage(base));
+  if (!Ptr(element) || !MakeWide(ctx, base, wide, label)) {
     REXSYS_INFO("[difficulty] Options > Game: the Difficulty label wasn't found");
     return;
   }
@@ -292,9 +298,11 @@ void BindAndFill(PPCContext& ctx, uint8_t* base, uint32_t self) {
   }
   const int now = d::CurrentIndex();
   const bool locked = now == 3;  // Hardcore can't be changed (decision 2)
-  std::array<std::string, 3> choices = {d::Level(0).name, d::Level(1).name, d::Level(2).name};
+  const std::string locale = fable2::menu::CurrentGuestLanguage(base);
+  std::array<std::string, 3> choices = {d::LevelText(0, locale), d::LevelText(1, locale),
+                                        d::LevelText(2, locale)};
   const size_t count = locked ? 1 : choices.size();
-  if (locked) choices[0] = d::CurrentLevelName();
+  if (locked) choices[0] = d::LevelText(d::SavingLocked() ? d::kLevelCount : now, locale);
   {
     Frame f(ctx);
     const uint32_t wide = f.at(0);

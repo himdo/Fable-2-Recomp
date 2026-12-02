@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -36,6 +37,7 @@
 #include <rex/ui/imgui_drawer.h>
 
 #include "fable2_config.h"  // [input] keyboard_gamepad_map, for the key prompts
+#include "game_locales.h"   // every string on the cards (locales.txt, Game_Difficulty_*)
 #include "hotfunc/difficulty/difficulty.h"
 #include "photo_mode_font.h"
 #include "photo_mode_icons.h"
@@ -68,6 +70,13 @@ inline const std::vector<gameicons::PictureSpec>& CardPictures() {
   return v;
 }
 
+// Resolves a Game_Difficulty_* key in the game's live locale (requested -> en -> raw id),
+// falling back to the English text when the key is absent, as photo mode's L() does.
+inline std::string Tr(std::string_view id, const char* fallback) {
+  const std::string t = fable2::menu::ResolveGameTextNarrow(id, fable2::menu::LastGuestLocale());
+  return t == id ? fallback : t;
+}
+
 class DifficultyDialog final : public rex::ui::ImGuiDialog {
  public:
   explicit DifficultyDialog(rex::ui::ImGuiDrawer* drawer) : rex::ui::ImGuiDialog(drawer) {}
@@ -91,8 +100,8 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
         dl_ = ImGui::GetForegroundDrawList();
         float px = io.DisplaySize.x * 0.5f - X(160.0f);
         const float py = io.DisplaySize.y - X(70.0f);
-        Prompt(px, py, "A", "Choose");
-        Prompt(px, py, "B", "Back");
+        Prompt(px, py, "A", Tr("Game_Difficulty_Prompt_Choose", "Choose"));
+        Prompt(px, py, "B", Tr("Game_Difficulty_Prompt_Back", "Back"));
       }
       return;
     }
@@ -235,14 +244,26 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
   }
 
-  // "Prices x1.15", "Enemy damage x2" (no trailing zeros).
-  static std::string Factor(const char* what, double v) {
+  // "Prices x1.15", "Enemy damage x2" (no trailing zeros). `id`'s text carries the number
+  // as {0}, so a translation can put it where its language wants it.
+  static std::string Factor(std::string_view id, const char* fallback, double v) {
     char n[16];
     std::snprintf(n, sizeof(n), "%.2f", v);
     std::string s = n;
     while (!s.empty() && s.back() == '0') s.pop_back();
     if (!s.empty() && s.back() == '.') s.pop_back();
-    return std::string(what) + " x" + s;
+    return fable2::menu::FormatGameText(Tr(id, fallback), {s});
+  }
+
+  // The lines of a multi-line string (the file's \n escapes are already decoded).
+  static std::vector<std::string> Lines(const std::string& text) {
+    std::vector<std::string> out;
+    size_t start = 0;
+    for (size_t nl; (nl = text.find('\n', start)) != std::string::npos; start = nl + 1) {
+      out.push_back(text.substr(start, nl - start));
+    }
+    out.push_back(text.substr(start));
+    return out;
   }
 
   void Card(int i, ImVec2 p0, bool selected, bool dim, bool new_game) {
@@ -258,15 +279,29 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     dl_->AddRectFilled(p0, p1, Alpha(IM_COL32(28, 22, 14, 235), a), round);
 
     // Foot of the card.
-    const char* foot = nullptr;
-    if (!new_game && i == current_) foot = i == 3 && current_lock_ ? "Current: Hardcore+" : "Current";
+    std::string foot;
+    if (!new_game && i == current_) {
+      foot = i == 3 && current_lock_
+                 ? fable2::menu::FormatGameText(Tr("Game_Difficulty_Card_CurrentLevel", "Current: {0}"),
+                                                {LevelText(kLevelCount, fable2::menu::LastGuestLocale())})
+                 : Tr("Game_Difficulty_Card_Current", "Current");
+    }
 
-    // The text: the name and subtitle at the top, the multipliers at the bottom.
+    // The text: the name and subtitle at the top, the multipliers (Easy: what it is) at the
+    // bottom.
+    const std::vector<std::string> body =
+        i == 0 ? Lines(Tr("Game_Difficulty_Card_Original", "The original game\nEvery value as it\nalways was"))
+               : std::vector<std::string>{
+                     Factor("Game_Difficulty_Factor_Gold", "Gold earned x{0}", L.gold),
+                     Factor("Game_Difficulty_Factor_Prices", "Prices x{0}", L.prices),
+                     Factor("Game_Difficulty_Factor_EnemyDamage", "Enemy damage x{0}", L.enemy_damage),
+                     Factor("Game_Difficulty_Factor_EnemyHealth", "Enemy health x{0}", L.enemy_health),
+                     Factor("Game_Difficulty_Factor_Xp", "XP x{0}", L.xp)};
     const float fs = 0.8f;
     const float line = X(kSmall) * fs * 1.15f;
-    const int lines = i == 0 ? 3 : 5;
+    const int lines = static_cast<int>(body.size());
     const float block = X(14.0f) + lines * line + (i == 3 ? X(6.0f) + line : 0.0f);
-    const float block_y = p1.y - (foot ? X(40.0f) : X(20.0f)) - block;
+    const float block_y = p1.y - (!foot.empty() ? X(40.0f) : X(20.0f)) - block;
 
     const int pic = gameicons::FindExtra(PictureKey(i, new_game));
     const bool has_pic = gameicons::ExtraReady(pic);
@@ -293,33 +328,27 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
 
     const float cx = (p0.x + p1.x) * 0.5f;
     float y = p0.y + X(18.0f);
-    TextCentred(cx, y, kLarge, Alpha(selected ? kGold : kCream, a), L.name);
+    const std::string locale = fable2::menu::LastGuestLocale();
+    TextCentred(cx, y, kLarge, Alpha(selected ? kGold : kCream, a), LevelText(i, locale).c_str());
     y += X(36.0f);
-    TextCentred(cx, y, kSmall, Alpha(kCreamDim, a), L.subtitle, 0.9f);
+    TextCentred(cx, y, kSmall, Alpha(kCreamDim, a), SubtitleText(i, locale).c_str(), 0.9f);
     y = has_pic ? block_y : y + X(34.0f);
     Rule(p0.x + X(20), p1.x - X(20), y, a);
     y += X(14.0f);
 
-    if (i == 0) {
-      TextCentred(cx, y, kSmall, Alpha(kCream, a), "The original game", fs);
+    // Easy's first line is brighter, like the multipliers; the rest of its text is dimmer.
+    for (size_t n = 0; n < body.size(); ++n) {
+      const ImU32 col = i == 0 && n > 0 ? kCreamDim : kCream;
+      TextCentred(cx, y, kSmall, Alpha(col, a), body[n].c_str(), fs);
       y += line;
-      TextCentred(cx, y, kSmall, Alpha(kCreamDim, a), "Every value as it", fs);
-      y += line;
-      TextCentred(cx, y, kSmall, Alpha(kCreamDim, a), "always was", fs);
-    } else {
-      for (const std::string& s : {Factor("Gold earned", L.gold), Factor("Prices", L.prices),
-                                   Factor("Enemy damage", L.enemy_damage),
-                                   Factor("Enemy health", L.enemy_health), Factor("XP", L.xp)}) {
-        TextCentred(cx, y, kSmall, Alpha(kCream, a), s.c_str(), fs);
-        y += line;
-      }
-      if (i == 3) {
-        y += X(6.0f);
-        TextCentred(cx, y, kSmall, Alpha(kGold, a), "Chosen once, for good", fs);
-      }
+    }
+    if (i == 3) {
+      y += X(6.0f);
+      TextCentred(cx, y, kSmall, Alpha(kGold, a), Tr("Game_Difficulty_Card_ChosenOnce", "Chosen once, for good").c_str(),
+                  fs);
     }
 
-    if (foot) TextCentred(cx, p1.y - X(34.0f), kSmall, Alpha(kGold, a), foot, 0.85f);
+    if (!foot.empty()) TextCentred(cx, p1.y - X(34.0f), kSmall, Alpha(kGold, a), foot.c_str(), 0.85f);
   }
 
   // The picture key for card i (Easy: the boy or the girl picked on New Game).
@@ -383,7 +412,8 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
 
   // `button` is the pad button's name ("A", "B"): the game's icon on a controller, the
   // bound key's cap after keyboard input.
-  void Prompt(float& x, float y, const char* button, const char* label) {
+  void Prompt(float& x, float y, const char* button, const std::string& text) {
+    const char* label = text.c_str();
     const float h = X(30.0f);
     float w = h;
     const std::string key = KeyboardActive() ? KeyFor(button) : std::string();
@@ -405,11 +435,15 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
 
     const float cx = ds.x * 0.5f;
     float y = ds.y * 0.5f - X(kCardH * 0.5f + 120.0f);
-    TextCentred(cx, y, kLarge, kCream, new_game ? "How hard shall the tale be?" : "Difficulty");
+    const std::string title = new_game ? Tr("Game_Difficulty_NewGameTitle", "How hard shall the tale be?")
+                                       : Tr("Game_Difficulty_Title", "Difficulty");
+    TextCentred(cx, y, kLarge, kCream, title.c_str());
     y += X(42.0f);
-    const char* sub = new_game ? "You can change Easy, Medium and Hard later. Hardcore is for good."
-                               : "Debug (F8): every level can be picked here, Hardcore and Hardcore+ too.";
-    TextCentred(cx, y, kSmall, kCreamDim, sub, 0.9f);
+    const std::string sub =
+        new_game ? Tr("Game_Difficulty_NewGameHint", "You can change Easy, Medium and Hard later. Hardcore is for good.")
+                 : Tr("Game_Difficulty_DebugHint",
+                      "Debug (F8): every level can be picked here, Hardcore and Hardcore+ too.");
+    TextCentred(cx, y, kSmall, kCreamDim, sub.c_str(), 0.9f);
     Rule(cx - X(360), cx + X(360), y + X(36.0f), 1.0f);
 
     const float total = kLevelCount * kCardW + (kLevelCount - 1) * kGap;
@@ -424,19 +458,26 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     const bool lock = Dialog().lock_saving.load();
     if (saving_card) {
       const bool on = lock;
-      TextCentred(cx, cy + X(kCardH + 22.0f), kNormal, on ? kGold : kCream,
-                  on ? "Saving: only on quit" : "Saving: as in the original");
-      TextCentred(cx, cy + X(kCardH + 54.0f), kSmall, kCreamDim,
-                  on ? "No Save and Continue, no Quit without saving, no reloading. Closing the game saves first."
-                     : "Save and Continue, Quit without saving and the reload box all stay.",
-                  0.85f);
+      const std::string state = on ? Tr("Game_Difficulty_Saving_OnQuit", "Saving: only on quit")
+                                   : Tr("Game_Difficulty_Saving_Original", "Saving: as in the original");
+      const std::string hint =
+          on ? Tr("Game_Difficulty_Saving_OnQuitHint",
+                  "No Save and Continue, no Quit without saving, no reloading. Closing the game saves first.")
+             : Tr("Game_Difficulty_Saving_OriginalHint",
+                  "Save and Continue, Quit without saving and the reload box all stay.");
+      TextCentred(cx, cy + X(kCardH + 22.0f), kNormal, on ? kGold : kCream, state.c_str());
+      TextCentred(cx, cy + X(kCardH + 54.0f), kSmall, kCreamDim, hint.c_str(), 0.85f);
     }
 
     float px = cx - X(saving_card ? 250.0f : 160.0f);
     const float py = ds.y - X(70.0f);
-    Prompt(px, py, "A", "Choose");
-    Prompt(px, py, "B", "Back");
-    if (saving_card) Prompt(px, py, "Y", lock ? "Saving: on quit only" : "Saving: normal");
+    Prompt(px, py, "A", Tr("Game_Difficulty_Prompt_Choose", "Choose"));
+    Prompt(px, py, "B", Tr("Game_Difficulty_Prompt_Back", "Back"));
+    if (saving_card) {
+      Prompt(px, py, "Y",
+             lock ? Tr("Game_Difficulty_Prompt_SavingOnQuit", "Saving: on quit only")
+                  : Tr("Game_Difficulty_Prompt_SavingNormal", "Saving: normal"));
+    }
   }
 
   // While a window close waits for the game to save and quit (Hardcore saving).
@@ -446,9 +487,13 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     const ImVec2 p0(ds.x * 0.5f - w * 0.5f, X(40.0f));
     dl_->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + h), IM_COL32(18, 14, 9, 225), X(8.0f));
     dl_->AddRect(p0, ImVec2(p0.x + w, p0.y + h), Alpha(kGold, 0.8f), X(8.0f), 0, std::max(1.0f, X(1.4f)));
-    TextCentred(ds.x * 0.5f, p0.y + X(10.0f), kNormal, kGold, "Hardcore: saving before the game closes");
+    TextCentred(ds.x * 0.5f, p0.y + X(10.0f), kNormal, kGold,
+                Tr("Game_Difficulty_Closing_Title", "Hardcore: saving before the game closes").c_str());
     TextCentred(ds.x * 0.5f, p0.y + X(42.0f), kSmall, kCreamDim,
-                "It waits until the game can save. Close again after 15 s to quit without saving.", 0.8f);
+                Tr("Game_Difficulty_Closing_Hint",
+                   "It waits until the game can save. Close again after 15 s to quit without saving.")
+                    .c_str(),
+                0.8f);
   }
 };
 

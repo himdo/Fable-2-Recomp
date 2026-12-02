@@ -70,6 +70,8 @@
 #include "fable2_config.h"    // [patches] hardcore_saving: the Hardcore card's switch
 #include "fable2_patches.h"   // fable2::patches::GuestBase
 #include "fable2_ui_events.h" // FINISHED_TRANSITIONING_TO_GAME
+#include "game_locales.h"     // the level names the player sees (locales.txt)
+#include "guest_language.h"   // the slot label's locale
 
 extern "C" void __imp__FrontMenu_HandleCardEvent_826C9188(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__CopyAssign_RefCounted_821F0108(PPCContext& ctx, uint8_t* base);
@@ -803,6 +805,32 @@ const LevelInfo& Level(int index) {
   return kLevels[static_cast<size_t>(std::clamp(index, 0, kLevelCount - 1))];
 }
 
+namespace {
+// Resolves `id` through locales.txt (requested locale -> en -> raw id), falling back to
+// the English text from kLevels when the key is absent (the photo mode menu does the same).
+std::string Localized(std::string_view id, std::string_view locale, const char* fallback) {
+  const std::string t = fable2::menu::ResolveGameTextNarrow(id, locale);
+  return t == id ? fallback : t;
+}
+constexpr std::array<const char*, kLevelCount + 1> kLevelKeys = {
+    "Game_Difficulty_Level_Easy", "Game_Difficulty_Level_Medium", "Game_Difficulty_Level_Hard",
+    "Game_Difficulty_Level_Hardcore", "Game_Difficulty_Level_HardcorePlus"};
+constexpr std::array<const char*, kLevelCount> kSubtitleKeys = {
+    "Game_Difficulty_Subtitle_Easy", "Game_Difficulty_Subtitle_Medium", "Game_Difficulty_Subtitle_Hard",
+    "Game_Difficulty_Subtitle_Hardcore"};
+}  // namespace
+
+std::string LevelText(int code, std::string_view locale) {
+  if (code == kLevelCount) return Localized(kLevelKeys[kLevelCount], locale, "Hardcore+");
+  const int i = std::clamp(code, 0, kLevelCount - 1);
+  return Localized(kLevelKeys[static_cast<size_t>(i)], locale, Level(i).name);
+}
+
+std::string SubtitleText(int index, std::string_view locale) {
+  const int i = std::clamp(index, 0, kLevelCount - 1);
+  return Localized(kSubtitleKeys[static_cast<size_t>(i)], locale, Level(i).subtitle);
+}
+
 // The card input (FrontMenu_HandleCardInput_826C72A8) switches on +24 of the front-end
 // object: 0 the main menu, 1 a card flipping, 2 the boy and girl cards arriving (New Game),
 // 3 / 4 boy / girl highlighted (BOY_ACTIVE / GIRL_ACTIVE), 5 the load cards, 6 a dialog
@@ -978,6 +1006,8 @@ constexpr int kSlotHardcorePlus = kLevelCount;
 int SlotCode(int index, bool saving_locked) {
   return index == kLevelCount - 1 && saving_locked ? kSlotHardcorePlus : index;
 }
+// English, never localized: it is also the slot's level file's contents (read back by
+// name below) and the logs' wording. The player sees LevelText().
 const char* SlotLevelName(int code) {
   return code == kSlotHardcorePlus ? "Hardcore+" : Level(code).name;
 }
@@ -1272,8 +1302,12 @@ std::vector<uint16_t> LabelledSlotText(uint32_t handle) {
     if (slot == name) level = lv;
   }
   if (level < 0) return {};
-  const std::string suffix = std::string(" (") + d::SlotLevelName(level) + ")";
-  wide.insert(wide.begin() + static_cast<std::ptrdiff_t>(name_end), suffix.begin(), suffix.end());
+  // The level's name in the game's current language (locales.txt); the brackets aren't prose.
+  uint8_t* base = fable2::patches::GuestBase();
+  const std::string suffix =
+      std::string(" (") + d::LevelText(level, fable2::menu::CurrentGuestLanguage(base)) + ")";
+  const std::u16string suffix16 = fable2::menu::locales_detail::Utf8ToUtf16(suffix);
+  wide.insert(wide.begin() + static_cast<std::ptrdiff_t>(name_end), suffix16.begin(), suffix16.end());
   REXSYS_INFO("[difficulty] slot label: '{}{}' ({} characters)", name, suffix, wide.size());
   return wide;
 }

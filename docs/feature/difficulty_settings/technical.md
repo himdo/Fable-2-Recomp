@@ -1286,6 +1286,7 @@ On `feature/game-difficulty`. Nothing here is meant for master yet.
 - `fable_2_manifest.toml`: a "Difficulty settings" block at the end with:
   - the names below;
   - until 2026-11-27, seven TEMPORARY `fable2_probe_*` midasm hooks (14.4); deleted together with the probe.
+- `locales.txt` (2026-12-02, after #273): every string the player sees is a key, never a literal. On the game side these are `Game_Difficulty_*`: the cards, prompts and closing notice in `difficulty_dialog.h` (live locale, `LastGuestLocale()`), and the Options > Game row and the slot label's level (the game's language table, `CurrentGuestLanguage()`). On the launcher side, the Hardcore Saving row is `Launcher_PatchHardcoreSaving` and `Launcher_DescriptionPatchHardcoreSaving`. `LevelText()` / `SubtitleText()` (`difficulty.h`) resolve the level names. `Level(i).name` and `SlotLevelName()` stay English, because they are the logs' wording and the slot level file's contents, which `ParseLevel` reads back by name. Each multiplier line carries its number as `{0}`, and Easy's text is one key with `\n` breaks: the first line is bright and the rest dim, and the card's text block grows with the line count. The guest-side text (`MakeWide`, the slot suffix) is now converted from UTF-8 to UTF-16, not byte by byte, so translations with accents survive.
 - `docs/feature/difficulty_settings/`: these docs. They moved here on 2026-11-21 from a personal notes folder (decision 4), and there's a row in `docs/README.md`.
 
 Functions named on 2026-11-21. All were generic `sub_` names before:
@@ -1428,6 +1429,7 @@ Run on Windows 11 (the dev machine) on 2026-11-21, before and after the round 2 
   - the label size and test label;
   - New Game → gender.
 - Co-op (player 2 also has a type-33 component).
+- The `locales.txt` move (2026-12-02): written on a Mac. It has been neither built nor seen in game. Only `en` exists so far, so the cards, the Options row and the slot label should look exactly as before.
 - Round 4 (20) left these out: ~~property prices on Hardcore~~ (8,597, done 2026-11-28, section 25) and the Guild's scripted XP (delta4o will do it later). The F8 cards' key caps and F8 with the pause menu open aren't needed: F8 is a debug stand-in for the pause-menu entry.
 
 ## Follow-ups

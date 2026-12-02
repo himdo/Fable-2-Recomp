@@ -1478,9 +1478,8 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchHeroDogTextureReadback", "hero_dog_texture_readback",
             "Launcher_DescriptionPatchHeroDogTextureReadback",
             _advanced.HeroDogTextureReadback);
-        AddPatchRow("Hardcore Saving", "hardcore_saving",
-            "New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.",
-            _advanced.HardcoreSaving);
+        AddPatchRow("Launcher_PatchHardcoreSaving", "hardcore_saving",
+            "Launcher_DescriptionPatchHardcoreSaving", _advanced.HardcoreSaving);
     }
 
     private void CollectPatches()

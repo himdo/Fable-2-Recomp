@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include <rex/ppc/context.h>
 
@@ -29,6 +30,13 @@ struct LevelInfo {
 };
 constexpr int kLevelCount = 4;
 const LevelInfo& Level(int index);  // 0 Easy .. 3 Hardcore
+
+// What the player sees: a level's name and subtitle in `locale`, from locales.txt
+// (Game_Difficulty_Level_*, Game_Difficulty_Subtitle_*). Level(i).name and .subtitle stay
+// English, for the logs and as the fallback. `code` is a card index, or kLevelCount for
+// Hardcore+ (Hardcore with saving locked). In-memory lookups: safe on any thread.
+std::string LevelText(int code, std::string_view locale);
+std::string SubtitleText(int index, std::string_view locale);
 
 // Player 1's level as a card index, or -1 when there is no hero (title screen,
 // loading). Reads guest memory; safe from any thread (word-sized reads).
