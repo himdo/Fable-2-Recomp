@@ -17,5 +17,7 @@
          with tools/x360extract. Consumed as a project reference; produces X360ExtractCore.dll. -->
     <ProjectReference Include="..\..\tools\x360extract\lib\X360Extract.Core.csproj" />
     <Resource Include="..\..\assets\app-icon.png" Link="Assets\app-icon.png" />
+    <!-- Translation strings: one plain-text file, copied next to the exe. -->
+    <Content Include="..\..\locales.txt" Link="locales.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
