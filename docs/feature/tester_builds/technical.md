@@ -2,28 +2,126 @@
 
 **Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 57dfcbf
 
-Claims are labelled **Verified** (checked in this repo), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). Source: the project's Discord (25 Nov 2026), as summarised on 2 Dec 2026. This is process work, not a code fix; the full proposal is in [overview.md](overview.md).
+Claims are labelled **Verified** (checked in this repo, in GitHub's API or in the named public source), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). The request comes from the project's Discord (25 Nov 2026), as summarised on 2 Dec 2026. The deep dive was done on 2 Dec 2026 on a Mac without game files: nothing was built, run or uploaded. GitHub's docs and other recomps' workflows were read the same day.
 
 ## Goal
 
 - **Reported (himdo):** the next patch won't be soon. Several PRs are open and need a lot of testing.
-- **Reported:** community members offered to test, and the plan is to make testing simpler, for master and for single feature branches.
+- **Reported:** community members offered to test. The aim is to make testing simpler, for master and for single feature branches, without testers needing the C++ toolchain.
 
-## Design
+## Summary
 
-Three parts:
+- **Only codegen needs game files**, and only `default.xex`. The SDK DLLs and the launcher build without any.
+- **Releases are built and uploaded by hand** today. CI never builds the game.
+- **Installed launchers never see pre-releases**, so a GitHub pre-release is a safe place for a test build.
+- The big recomps (UnleashedRecomp, Zelda64Recomp) build every PR in CI **by keeping the game files in a private GitHub repo**. That works, but it puts the game on GitHub, which this project has avoided so far.
+- A **self-hosted runner** on this public repo is what GitHub advises against, and anyone with write access could run code on that machine.
+- **Suggested first step** (himdo's call, nothing agreed): hand-built test pre-releases, plus CI-built launcher artifacts per PR, plus a build label in the log and a test-report form. Automate later only if testing becomes frequent.
 
-1. **Getting a build of a PR without a toolchain.**
-   - **Verified:** CI (`.github/workflows/tests.yml`) runs the tests only and never builds the game, and a game build needs the user's own `default.xex` (`CLAUDE.md`).
-   - **Verified:** releases already ship the built `fable_2.exe`, `rexruntime.dll` and `rexgpu-xenos.dll`, chosen from an allowlist by `tools/package_release.py` ([legal_and_distribution](../legal_and_distribution/technical.md#what-a-release-contains)). A PR build would be the same kind of zip.
-   - **Inference:** the obstacle is the build, not the zip. GitHub-hosted CI would need `default.xex` uploaded to GitHub (as a secret or a cached file), which breaks the rule that the project never hands game files to anyone. Options that keep the XEX on a machine whose owner has the disc:
-     - a **self-hosted runner** on a maintainer's Windows PC that builds labelled PRs with `build.cmd package` and attaches the zip as an artifact;
-     - a maintainer or trusted contributor builds PRs by hand and posts the zip;
-     - testers who can build use one command: `git fetch origin pull/<N>/head`, check it out, then `build.cmd -release fable_2`.
-   - Whether PR builds should be public, or only for testers, is for himdo to decide.
-   - The launcher alone has no game data, so CI could publish launcher builds per PR.
-2. **A test checklist per feature.** Each PR description already says what was tested and what wasn't (`CLAUDE.md`, Workflow step 5). Add a short "How to test" list to each docs pair (most fix docs here have one under Verification), so testers know what to try.
-3. **Hardware in every report.** The same fields as the issue template proposed in [player_faq](../player_faq/technical.md).
+## What a build needs
+
+- **Verified:** `fable_2_manifest.toml` `[entrypoint]` has `file_path = "default.xex"` and `out_directory_path = "generated/default"`. Its only include, `fable2_switch_tables.toml`, is tracked in the repo. Codegen reads nothing else from the disc.
+- **Verified:** `build.cmd:139-150` runs `rexglue codegen fable_2_manifest.toml` on a fresh clone, then CMake, which can only list the generated sources after codegen. README:563-564: codegen re-runs when the manifest or `default.xex` change, and a clean build compiles ~291 generated translation units (60,462 guest functions).
+- **Verified:** `CMakeLists.txt:213-217`: the build never copies `data/` (~6.5 GB). It's only needed to run the game.
+- **Verified:** `tools/build_runtime_sdk.cmd` (the SDK fork: runtime, D3D12 plugin, codegen tool) and `launcher/build-launcher.cmd` (a `dotnet publish`) use no game files.
+- **Verified:** `tools/package_release.py:17-19,59-77` packages an allowlist: `fable_2.exe`, `rexruntime.dll`, `rexgpu-xenos.dll`, `fable2_build.json`, the launcher, README, config template, `locales.txt`, licences, the recomp Lua scripts and the keycap font. Symbols go into a second zip, and `SHA256SUMS` covers both. `tests/tools/test_package_release.py` checks the exact list ([legal_and_distribution](../legal_and_distribution/technical.md#what-a-release-contains)).
+- **Verified:** the game reads and hash-checks the player's own `default.xex` at every start (`src/core/fable_2_app.h:635-680`, the `[xex-verify]` lines). A build is useless without the player's disc.
+- **Inference:** `fable_2.exe` holds the recompiled game code, as every public release already does. A test build changes how often that is published, not what is published. `generated/` (the recompiled C++ source) is never distributed.
+- **Verified:** api.github.com lists releases 1.0.0 to 1.6.1, all published by `himdo`, each with one `*_windows.zip` (~100 MB since 1.5.0) and a GitHub SHA-256 digest. 1.1.1 and 1.4.1 were marked pre-release. The repo's only workflow is `tests.yml`, so releases come from `build.cmd package` on the maintainer's PC (README, "Packaging a release").
+- **Inference:** build time isn't documented. A cold build also compiles the SDK fork and its submodules, so expect well over an hour on a 4-vCPU hosted runner without a compiler cache (the job limit is 6 h).
+
+## Build labels today
+
+- **Verified:** `src/core/fable_2_app.h:426` logs `[native-build] configuration=… linked_sdk=…`. It holds no version, branch or commit.
+- **Verified:** `tools/package_release.py:129-132` stamps `git describe --tags` into `fable2_build.json` unless `--version` is given, so a package built off a tag reads like `1.6.1-23-gabc1234`. The game doesn't log it; the launcher shows it (`MainWindow.xaml.cs:281`).
+- **Verified:** `UpdateChecker.ParseVersion` (`launcher/Fable2.Launcher/UpdateChecker.cs:151-158`) keeps only the leading `major.minor[.patch]`: `1.6.1-23-g…` counts as 1.6.1, `1.6.2-test.1` as 1.6.2, and `test-pr272` as no version at all.
+
+## The launcher's updater and pre-releases
+
+- **Verified:** `UpdateChecker.cs:16,88` asks `GET /repos/himdo/Fable-2-Recomp/releases/latest`. **Reported (GitHub REST docs):** "The latest release is the most recent non-prerelease, non-draft release." So pre-releases are never offered as updates.
+- **Verified:** `UpdateChecker.cs:57-73`: the in-place upgrade needs exactly one `Fable_2_recomp_v*_windows.zip` with a GitHub digest, from this repo's release downloads.
+- **Verified:** `UpdateChecker.cs:48-51`: no update is offered when the installed version doesn't parse or isn't lower than the latest release.
+- **Inference, naming hazards** that follow from the three points above:
+  - A test build stamped `1.6.2-test.1` counts as 1.6.2, so the real 1.6.2 would **not** be offered to that folder.
+  - A stamp such as `test-pr272` doesn't parse, so that folder would **never** be offered updates.
+  - `git describe` on a branch (`1.6.1-N-g<sha>`), or a tag like `1.6.1-test.N`, is safe: it counts as the last release.
+- **Inference:** a "test builds" channel in the launcher would need a setting, a call to the release *list* filtered on `prerelease`, a picker, and care that the in-place upgrade would overwrite the stable install's program files. A separate folder is simpler until testing is regular.
+
+## Running a test build next to the normal install
+
+- **Verified:** saves go next to the exe (`src/core/fable_2_app.h:772`, `exe_dir / "saves"`), and so does the shader cache (README:99-100). A test build in its own folder has its own saves and an empty cache.
+- **Verified:** README:82-84: the launcher's game-folder setting can point at game files elsewhere (it passes `--game_data_root`), so a test folder needs no second extraction.
+- **Verified:** README:100: the recomp Lua scripts are copied from next to the exe into the content tree at every start, and the exe's copies win. **Inference:** sharing game files between a stable and a test install is fine, but a test build that adds a new script leaves it, and its `dir.manifest` line, in the shared `data/`.
+- **Inference:** a test build starts with an empty shader cache, so it stutters more at first unless the tester copies `cache/` across ([shader_compile_stutter](../../fix/shader_compile_stutter/technical.md)). Copying (not moving) `saves/` keeps the main saves safe.
+
+## Options compared
+
+| Option | Game files on GitHub? | Who can run code where | Effort | Notes |
+|---|---|---|---|---|
+| a) Self-hosted runner on the maintainer's PC | No | Anyone with write access, on that PC | A few hours | GitHub advises against it for public repos |
+| b) Private asset repo + GitHub-hosted runners | **Yes** (private) | GitHub's VMs only | A day | What UnleashedRecomp and Zelda64Recomp do |
+| c) Bring your own XEX (testers build) | No | Testers' own PCs | None | Keeps the toolchain barrier the feature is meant to remove |
+| d) Hand-built test pre-releases | No | The builder's PC, as today | 1–2 h to script, then a build per test | Uses existing tools; no new trust boundary |
+| e) CI builds of the parts without game files | No | GitHub's VMs only | About an hour for the launcher | Covers launcher-only changes; SDK DLLs need a compatibility check |
+
+### a) Self-hosted runner
+
+- **Reported (GitHub Docs, "Secure use reference"):** "self-hosted runners should almost never be used for public repositories on GitHub, because any user can open pull requests against the repository and compromise the environment". Environments with required reviews don't isolate a run on a self-hosted runner.
+- **Verified:** the repo is public and owned by a user account (api.github.com). **Reported (GitHub Docs):** runner groups, which restrict which workflows may use a runner, are an organization feature.
+- **Verified (CLAUDE.md, Workflow step 5):** contributors push branches to origin directly. **Inference:** any of them could change a workflow on their branch to run on that runner. Fork PRs can be held for approval, but branch pushes by collaborators can't. The runner's machine holds the XEX, and on a personal PC, everything else on it.
+- **If chosen anyway:** a dedicated VM holding only the XEX and the toolchain, triggered only by `workflow_dispatch`, ephemeral (JIT) runners, and the runner offline except while building.
+
+### b) Private asset repo on GitHub-hosted runners
+
+- **Verified (their public workflows):**
+  - `hedge-dev/UnleashedRecomp` `validate.yml` checks out a private repo (`secrets.ASSET_REPO`, `secrets.ASSET_REPO_TOKEN`) and copies it into `UnleashedRecompLib/private`. Its `docs/BUILDING.md` says that folder holds `default.xex`, `default.xexp` and `shader.ar` from the game.
+  - Fork PRs run through `pull_request_target` behind an `external` environment that needs approval (`validate-external.yml`).
+  - `Zelda64Recomp` `validate.yml` clones a private repo the same way (`secrets.ZRE_REPO_WITH_PAT`). Its `update-pr-artifacts.yml` adds download links for each PR's builds to the PR description.
+- **Inference, legal:** this keeps a copy of the game executable on GitHub. **Reported (GitHub Acceptable Use Policies):** users may not post content that "infringes any proprietary right of any party". It's private, it's common in the scene and it has been tolerated, but it goes against this project's clean-distribution stance ([legal_and_distribution](../legal_and_distribution/technical.md)) in the current DMCA climate. It needs an explicit decision by himdo.
+- **Inference:** `pull_request_target` with secrets is a known risk of its own, because the run has the base repo's secrets. Unleashed gates it with an approval environment.
+
+### c) Bring your own XEX
+
+- Testers with the toolchain can already build any branch: `git fetch origin <branch>`, check it out, `build.cmd -release fable_2` (LLVM ≥ 22, Ninja, CMake, VS Build Tools, Python with pefile; CLAUDE.md, "Build and test").
+- Shipping `generated/` instead would publish a translation of the game's code as source, the same legal class as the exe but easier to redistribute. Not recommended.
+
+### d) Hand-built test pre-releases
+
+- `build.cmd package` on a branch, then `gh release create <tag> --prerelease` with the zip, the symbols zip and `SHA256SUMS`.
+- **Verified:** installed launchers ignore pre-releases, and the project has used pre-releases before.
+- Needs a tag per test build that stays below the next release (`1.6.1-test.N` or `1.6.1-pr272.N`; see the naming hazards above), and clean-up after the branch merges.
+
+### e) CI builds of the parts without game files
+
+- **Launcher per PR (Inference: safe and cheap):** `build.cmd launcher` needs only .NET 8, which the tests job already installs. Uploading `Fable2Launcher.exe` with `locales.txt` as an artifact covers launcher-only fixes, such as the vsync fix proposed in [vsync_option_no_effect](../../fix/vsync_option_no_effect/technical.md).
+- **SDK DLLs per PR (Inference: risky):** they build without game files, and a tester could put them next to an existing `fable_2.exe`. But the post-build PE cleaning trims `rexruntime.dll`'s exports to what the exe imports (`CMakeLists.txt:552-560`). A DLL from a different SDK commit can fail to load or misbehave, so this is only safe with a compatibility check between exe and DLLs.
+- **Reported (GitHub Docs):** artifact attestations give signed provenance for CI-built files without a certificate. Artifacts are kept 90 days by default (configurable per upload), and downloading them needs read access to the repo. Pre-release assets stay until they're deleted.
+
+## Distribution and safety
+
+- **Checksums:** `package_release.py` already writes `SHA256SUMS`, and GitHub publishes a digest for every release asset (seen on all releases).
+- **Signing:** `plans/av-clean-builds.md:27` records "no code-signing certificate". Builds are made byte-stable instead (`tools/repro/clean_pe.py`). **Inference:** each test build is a new, unsigned file to antivirus and SmartScreen, so testers should expect warnings.
+- **Symbols:** ship the symbols zip with every test build. Crash-log offsets need the matching `fable_2.pdb` to turn into names ([player_reports](../../fix/player_reports/technical.md)), and the 1.6.1 release has no symbols zip attached.
+- **Build label (proposed):** stamp the branch and PR number into `fable2_build.json` next to the `git describe` version, and log that line at startup next to `[native-build]`, so every log names its build.
+- **Reports (proposed):** an issue form "Test report" asking for the build label, what was tested and the result, hardware (GPU, driver, CPU, memory, OS), graphics mode and display mode, and the `logs` folder. The same fields as the bug template proposed in [player_faq](../player_faq/technical.md).
+
+## Proposed path (for himdo to decide)
+
+1. **Launcher artifacts per PR** (about 1 h): a job that runs `build.cmd launcher` and uploads the launcher with `locales.txt`, kept ~14 days. No game files.
+2. **Hand-built test pre-releases** (1–2 h to script): a small packaging option that stamps branch, commit and PR into `fable2_build.json`, names the zip `Fable_2_recomp_v<last release>-test.<N>_windows.zip`, and prints the `gh release create --prerelease` command. Branches on origin only.
+3. **Build label in the log** (about 30 min plus a test): log the version from `fable2_build.json` at startup.
+4. **Test-report form** in `.github/ISSUE_TEMPLATE/`, and a "How to test" list in each PR or docs pair (most fix docs here already have one under Verification).
+5. **Tester instructions:** unzip into a new folder, point the launcher's game folder at the existing game files, copy (don't move) `saves/` and `cache/`, report with the build label.
+6. **Only if testing becomes frequent:** automate, choosing between an isolated self-hosted VM triggered by himdo only (a) and a private asset repo on hosted runners (b), with the legal question decided explicitly.
+
+### Open decisions
+
+- Who may build and publish test builds.
+- Public pre-releases, or links shared only on Discord.
+- Whether game files may ever sit on GitHub, even privately (option b).
+- Whether a self-hosted runner is acceptable at all (option a).
+- How long test pre-releases stay up, and who deletes them.
+- Whether every test build ships its symbols.
 
 ## What changed
 
@@ -31,4 +129,13 @@ Nothing yet.
 
 ## Not tested
 
-Nothing to test until a process is agreed.
+- Nothing was built, run or uploaded.
+- Build times on a hosted runner, the artifact download experience and swapping SDK DLLs are all untested.
+- The naming hazards were read from the launcher code and GitHub's docs, not tried with a real pre-release.
+
+## Sources
+
+1. GitHub Docs, read 2 Dec 2026: "Secure use reference" (hardening for self-hosted runners); "Approving workflow runs from forks"; "Managing access to self-hosted runners using groups"; "Workflow artifacts"; "Storing and sharing data from a workflow"; "Downloading workflow artifacts"; REST API "Get the latest release"; "GitHub Acceptable Use Policies".
+2. [hedge-dev/UnleashedRecomp](https://github.com/hedge-dev/UnleashedRecomp): `.github/workflows/validate.yml`, `validate-external.yml`, `validate-internal.yml`, `docs/BUILDING.md`.
+3. [Zelda64Recomp/Zelda64Recomp](https://github.com/Zelda64Recomp/Zelda64Recomp): `.github/workflows/validate.yml`, `update-pr-artifacts.yml`.
+4. [Releases · himdo/Fable-2-Recomp](https://github.com/himdo/Fable-2-Recomp/releases), via api.github.com.
