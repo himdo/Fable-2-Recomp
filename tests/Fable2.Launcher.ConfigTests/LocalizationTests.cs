@@ -24,6 +24,9 @@ internal static class LocalizationTests
             "[Launcher_Greeting]\n" +
             "  en = Hello {0}\n" +
             "  de-de = Hallo {0} (credit: Jane, machine)\n\n" +
+            "[Game_Delta]\n" +
+            "  en = Delta Value\n" +
+            "  es-es = Valor Delta (credit: Tester, human)\n\n" +
             "[game-locales]\n" +
             "  en-uk\n" +
             "  de-de\n" +
@@ -39,6 +42,9 @@ internal static class LocalizationTests
             Check(Localization.AvailableLocales.Count >= 2, "not enough locales discovered");
             Check(Localization.AvailableLocales[0] == "en", "en is not first");
             Check(Localization.AvailableLocales.Contains("de-de"), "de-de not discovered");
+            // A locale with only Game_* translations is not offered in the selector.
+            Check(!Localization.AvailableLocales.Contains("es-es"), "game-only locale wrongly offered");
+            Check(!Localization.SetLocale("es-es"), "game-only locale accepted");
             Check(Localization.GetDisplayName("en") == "English", "English display name missing");
             Check(Localization.GetDisplayName("de-de") == "Deutsch (Deutschland)", "de-de display name missing");
             Check(Localization.GetDisplayName("en-uk") == "English (UK)", "game-locale display name missing");
@@ -100,6 +106,19 @@ internal static class LocalizationTests
             Check(Localization.GetText("Launcher_Format", "en", "World") == "Formatted World", "parsed key wrong");
             Check(Localization.GetText("Launcher_TextWithParens", "en") == "Foo Bar (Baz)", "paren text wrongly split");
             Check(Localization.GetText("Launcher_Empty", "en") == "Launcher_Empty", "empty text was not skipped");
+
+            // Any Launcher_* translation makes a locale available.
+            File.WriteAllText(file,
+                "# comment line\n\n" +
+                "[Launcher_Alpha]\n" +
+                "  en = Alpha\n" +
+                "  es-es = Alpha E (credit: Tester, human)\n\n" +
+                "[Game_Gamma]\n" +
+                "  en = Gamma Value\n" +
+                "  en-uk = Wert Gamma (credit: Whoever, human)\n");
+            Localization.ResetCacheForTest();
+            Check(Localization.AvailableLocales.Contains("es-es"), "launcher locale missing");
+            Check(!Localization.AvailableLocales.Contains("en-uk"), "game-only locale listed");
         }
         finally
         {

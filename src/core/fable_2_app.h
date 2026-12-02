@@ -429,12 +429,6 @@ class Fable2App : public rex::ReXApp {
     SyncRecompScripts();
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
-    // The game-side string loader reads and parses locales.txt once here, in
-    // host startup, so the menu rebuilds that call ResolveGameText() on guest
-    // threads never do file I/O. It must come before config::Load(): the
-    // config load shows the parse-failure dialog on failure and needs the
-    // loader ready.
-    fable2::menu::InitializeGameLocales();
     fable2::config::Load(exe_dir / "fable2_config.toml");
     REXSYS_INFO("[photo-mode] {} (enabled={}, toggle key {})", fable2::photomode::kBuildTag,
                 fable2::config::Get().photo_mode_enabled,
@@ -731,6 +725,12 @@ class Fable2App : public rex::ReXApp {
   // the whole build folder is portable as-is: copy it anywhere and it runs.
   // Override the content location with --game_data_root=<path>.
   void OnConfigurePaths(rex::PathConfig& paths) override {
+    // Parse locales.txt once, here, in the earliest host-context hook
+    // (SetupEnvironment runs before OnPreSetup and before the runtime starts,
+    // and before every dialog that can fire at startup). Every
+    // ResolveGameText*() call after this is a pure in-memory lookup, safe on
+    // guest threads.
+    fable2::menu::InitializeGameLocales();
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
 

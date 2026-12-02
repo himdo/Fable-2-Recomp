@@ -59,7 +59,10 @@ internal static class Localization
         public Dictionary<string, Translation> ByLocale = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Locale codes available in the file. "en" is always present and first.</summary>
+    /// <summary>Locale codes that have at least one Launcher_* key translated in
+    /// a non-English locale. "en" is always present and first. A locale that only
+    /// carries Game_* lines has no effect on the launcher's own text, so it is
+    /// not offered.</summary>
     public static IReadOnlyList<string> AvailableLocales
     {
         get
@@ -231,8 +234,16 @@ internal static class Localization
         var parsed = Parse();
         var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { DefaultLocale };
         foreach (Entry entry in parsed.Entries.Values)
-            foreach (string code in entry.ByLocale.Keys)
-                if (LocalePattern.IsMatch(code)) codes.Add(code.ToLowerInvariant());
+        {
+            if (!entry.Id.StartsWith("Launcher_", StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (KeyValuePair<string, Translation> pair in entry.ByLocale)
+            {
+                if (!LocalePattern.IsMatch(pair.Key)) continue;
+                if (string.Equals(pair.Key, DefaultLocale, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.IsNullOrWhiteSpace(pair.Value.Text)) continue;
+                codes.Add(pair.Key.ToLowerInvariant());
+            }
+        }
         var codesList = new List<string> { DefaultLocale };
         foreach (string code in codes.Where(c => !string.Equals(c, DefaultLocale, StringComparison.OrdinalIgnoreCase)).OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
             codesList.Add(code);

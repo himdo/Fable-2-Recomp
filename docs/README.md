@@ -18,6 +18,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [fps_cap](fix/fps_cap/overview.md) | merged | 73d89b0, 62b4db2, d28da25 (#143), e0c69c0 (#135) | The game's 30 FPS lock, and vsync presenting at refresh + 30 |
 | [high_tick_rate_side_effects](fix/high_tick_rate_side_effects/overview.md) | no commit yet (research only) | — | Job minigames and other tick-counted timers run fast with High Tick Rate; per-system plan |
 | [integrated_graphics_crash](fix/integrated_graphics_crash/overview.md) | merged for laptops with a graphics card; open for machines with only built-in graphics | 4d58a5f (#55) | Crash after the opening cutscene on integrated graphics |
+| [loading_quad_save_load_crash](fix/loading_quad_save_load_crash/overview.md) | open PR | — | Save-load followed by a language change crashed on the native-2d quad squeeze; invalid quad pointers are now validated |
 | [main_menu_crash](fix/main_menu_crash/overview.md) | merged | afebcc5 | Source builds crashed at the main menu; repeated memory reserves must fail |
 | [player_reports](fix/player_reports/overview.md) | no commit yet (research only) | — | Open reports: i7-3770 crash (master builds without AVX), slow menus, Android textures, AMD driver, notification black screen |
 | [rendering_and_performance](fix/rendering_and_performance/overview.md) | merged | #143, #148–#151, #158, SDK #25–#28 | 1.6 speed-ups and the tree flicker and logo flash they exposed |

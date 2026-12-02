@@ -18,16 +18,19 @@ inline std::string CurrentGuestLanguage(uint8_t* base) {
   const uint32_t records = REX_LOAD_U32(kLanguageTable);
   const uint32_t count = REX_LOAD_U32(kLanguageTable + 4);
   const uint32_t selected = REX_LOAD_U32(kLanguageTable + 8);
-  if (records && selected < count) {
-    const uint32_t code = records + selected * kLanguageRecordSize;
-    std::string out;
-    for (size_t i = 0; i + 1 < kLanguageRecordSize; ++i) {
-      const char c = static_cast<char>(REX_LOAD_U8(code + i));
-      if (c == 0) break;
-      out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
-    }
-    if (!out.empty()) return out;
+  // The table is rewritten during the language re-init that follows a locale
+  // change; transient garbage (e.g. records = 0x21) must fall back to
+  // English rather than crash on the bad pointer. A valid heap pointer is
+  // never that small.
+  if (records < 0x10000u || !count || selected >= count) return "en";
+  const uint32_t code = records + selected * kLanguageRecordSize;
+  std::string out;
+  for (size_t i = 0; i + 1 < kLanguageRecordSize; ++i) {
+    const char c = static_cast<char>(REX_LOAD_U8(code + i));
+    if (c == 0) break;
+    out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
   }
+  if (!out.empty()) return out;
   return "en";
 }
 

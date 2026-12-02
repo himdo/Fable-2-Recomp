@@ -16,8 +16,8 @@
 // fallback chain the launcher applies.
 //
 // The file is read and parsed ONCE at startup from host context, via
-// InitializeGameLocales() (called from Fable2App::OnPostInitLogging, next to
-// fable2::config::Load). The resolvers then run on the guest thread and are
+// InitializeGameLocales() (called from Fable2App::OnConfigurePaths, in host
+// startup, before any dialog or config load). The resolvers then run on the guest thread and are
 // in-memory lookups: no file I/O, so they are safe to call from the menu
 // rebuild (see the "no file I/O in hooks" rule). Editing locales.txt takes
 // effect on the next launch. SetGameLocaleFileOverrideForTest() points the

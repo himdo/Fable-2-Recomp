@@ -108,7 +108,7 @@ void AddItem(PPCContext& ctx, uint8_t* base, uint32_t menu, const MenuItem& item
 }
 
 const MenuItem* FindChosenItem(uint8_t* base, uint32_t event) {
-  if (event == 0) return nullptr;
+  if (event < 0x10000u) return nullptr;
   // These event types never carry an item name (see the original handler).
   const uint32_t type = REX_LOAD_U32(event + 4);
   if (type == 302 || type == 141 || type == 140) return nullptr;
@@ -146,6 +146,12 @@ extern "C" void FrontMenu_Populate(PPCContext& ctx, uint8_t* base) {
   const uint32_t menu = ctx.r3.u32;
   __imp__FrontMenu_Populate(ctx, base);
   const uint64_t result = ctx.r3.u64;
+  // A menu that is missing or not in guest memory (observed transiently at a
+  // save-load re-entry) must not pull the recomp's items into a bad state.
+  if (menu < 0x10000u) {
+    ctx.r3.u64 = result;
+    return;
+  }
   for (const auto& item : fable2::menu::kMainMenuItems) {
     fable2::menu::AddItem(ctx, base, menu, item);
   }
