@@ -24,6 +24,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [rendering_and_performance](fix/rendering_and_performance/overview.md) | merged | #143, #148–#151, #158, SDK #25–#28 | 1.6 speed-ups and the tree flicker and logo flash they exposed |
 | [runtime_fixes](fix/runtime_fixes/overview.md) | merged | 724495a, 359d3a1 (#148), e0c69c0 (#135) | Audio fallback, frame limits, async pipeline wait, dog fur depth bias, and how the SDK is built |
 | [two_controller_black_menu](fix/two_controller_black_menu/overview.md) | merged | a4b0274 | Black main menu when a second controller pressed A |
+| [vsync_option_no_effect](fix/vsync_option_no_effect/overview.md) | no commit yet (research only) | — | #262: vsync seems to do nothing; it caps presents but still allows tearing. Blocked on reporter info |
 
 ## Features
 
