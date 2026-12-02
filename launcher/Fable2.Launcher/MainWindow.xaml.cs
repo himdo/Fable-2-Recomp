@@ -33,6 +33,9 @@ public partial class MainWindow : Window
     private Fable2ConfigValues _advanced = new();
     private readonly List<Border> _keyFields = new();
     private readonly List<ComboBox> _buttonCombos = new();
+    private readonly List<Border> _keyFields2 = new();  // Player 2
+    private readonly List<ComboBox> _buttonCombos2 = new();  // Player 2
+    private int _currentPlayer = 1;  // 1 or 2
     private readonly List<(string key, CheckBox check)> _patchChecks = new();
     private Border? _activeKeyField;
     private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x8A, 0x99, 0x92));
@@ -937,6 +940,22 @@ public partial class MainWindow : Window
 
     private void BackClicked(object sender, RoutedEventArgs e) => SetPage(false);
 
+    private void PlayerComboChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+
+        // Save current player's keybinds
+        if (_currentPlayer == 1)
+            _advanced.KeyboardGamepadMap = CollectKeybinds();
+        else
+            _advanced.KeyboardGamepadMap2 = CollectKeybinds();
+
+        // Switch to new player
+        _currentPlayer = PlayerCombo.SelectedIndex + 1;
+        string keybinds = _currentPlayer == 1 ? _advanced.KeyboardGamepadMap : _advanced.KeyboardGamepadMap2;
+        BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(keybinds), _currentPlayer == 2);
+    }
+
     private void LoadAdvanced()
     {
         _advanced = Fable2ConfigFile.Read(AdvancedConfigPath());
@@ -952,7 +971,10 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             LoadPhotoMode();
-            BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
+            _currentPlayer = 1;
+            PlayerCombo.SelectedIndex = 0;
+            BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap), false);
+            BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap2), true);
             BuildPatchRows();
         }
         finally { _loading = false; }
@@ -960,7 +982,7 @@ public partial class MainWindow : Window
     }
 
     // Build one "press-to-capture host key -> guest input" row in the KeybindList.
-    private void AddKeybindRow(string key, string button)
+    private void AddKeybindRow(string key, string button, bool isPlayer2 = false)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1029,11 +1051,14 @@ public partial class MainWindow : Window
             ToolTip = "Remove this binding",
             Style = (Style)FindResource("SecondaryButton"),
         };
+        var keyFieldsList = isPlayer2 ? _keyFields2 : _keyFields;
+        var buttonCombosList = isPlayer2 ? _buttonCombos2 : _buttonCombos;
+
         removeButton.Click += (s, e) =>
         {
             KeybindList.Children.Remove(grid);
-            _keyFields.Remove(keyField);
-            _buttonCombos.Remove(buttonCombo);
+            keyFieldsList.Remove(keyField);
+            buttonCombosList.Remove(buttonCombo);
             if (ReferenceEquals(_activeKeyField, keyField)) _activeKeyField = null;
         };
 
@@ -1045,8 +1070,8 @@ public partial class MainWindow : Window
         grid.Children.Add(removeButton);
 
         KeybindList.Children.Add(grid);
-        _keyFields.Add(keyField);
-        _buttonCombos.Add(buttonCombo);
+        keyFieldsList.Add(keyField);
+        buttonCombosList.Add(buttonCombo);
     }
 
     // Enter listening mode on the host key field: the next key or mouse button
@@ -1173,31 +1198,52 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private void BuildKeybindRows(List<KeybindEntry> entries)
+    private void BuildKeybindRows(List<KeybindEntry> entries, bool isPlayer2 = false)
     {
-        KeybindList.Children.Clear();
-        _keyFields.Clear();
-        _buttonCombos.Clear();
+        var keyFieldsList = isPlayer2 ? _keyFields2 : _keyFields;
+        var buttonCombosList = isPlayer2 ? _buttonCombos2 : _buttonCombos;
+
+        if (!isPlayer2)
+        {
+            KeybindList.Children.Clear();
+            _keyFields.Clear();
+            _buttonCombos.Clear();
+        }
+        else
+        {
+            KeybindList.Children.Clear();
+            _keyFields2.Clear();
+            _buttonCombos2.Clear();
+        }
         _activeKeyField = null;
         foreach (KeybindEntry entry in entries)
-            AddKeybindRow(entry.Key, entry.Button);
+            AddKeybindRow(entry.Key, entry.Button, isPlayer2);
     }
 
-    private void AddKeybindClicked(object sender, RoutedEventArgs e) =>
-        AddKeybindRow("", Fable2ConfigFile.ButtonNames[0]);
+    private void AddKeybindClicked(object sender, RoutedEventArgs e)
+    {
+        bool isPlayer2 = _currentPlayer == 2;
+        AddKeybindRow("", Fable2ConfigFile.ButtonNames[0], isPlayer2);
+    }
 
     // Restore the built-in default keyboard -> gamepad map (rebuilds the rows
     // from the C++ default). The user still has to press Save to persist it.
     private void ResetKeybindsClicked(object sender, RoutedEventArgs e)
-        => BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap));
+    {
+        bool isPlayer2 = _currentPlayer == 2;
+        string defaultMap = isPlayer2 ? Fable2ConfigValues.DefaultKeyboardGamepadMap2 : Fable2ConfigValues.DefaultKeyboardGamepadMap;
+        BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(defaultMap), isPlayer2);
+    }
 
     private string CollectKeybinds()
     {
+        var keyFieldsList = _currentPlayer == 1 ? _keyFields : _keyFields2;
+        var buttonCombosList = _currentPlayer == 1 ? _buttonCombos : _buttonCombos2;
         var entries = new List<KeybindEntry>();
-        for (int i = 0; i < _keyFields.Count; i++)
+        for (int i = 0; i < keyFieldsList.Count; i++)
         {
-            string key = ((KeyCaptureField)_keyFields[i].Tag!).Value;
-            string button = (_buttonCombos[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            string key = ((KeyCaptureField)keyFieldsList[i].Tag!).Value;
+            string button = (buttonCombosList[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
             if (!string.IsNullOrWhiteSpace(key) || !string.IsNullOrWhiteSpace(button))
                 entries.Add(new KeybindEntry { Key = key, Button = button });
         }
@@ -1436,7 +1482,11 @@ public partial class MainWindow : Window
         _advanced.HotFuncYieldEvery = int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer,
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
-        _advanced.KeyboardGamepadMap = CollectKeybinds();
+        // Save current player's keybinds before collecting
+        if (_currentPlayer == 1)
+            _advanced.KeyboardGamepadMap = CollectKeybinds();
+        else
+            _advanced.KeyboardGamepadMap2 = CollectKeybinds();
         CollectPatches();
         CollectPhotoMode();
 
