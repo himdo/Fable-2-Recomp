@@ -62,6 +62,7 @@
 #include "host_pad.h"
 #include "mouse_look.h"
 #include "photo_mode_state.h"
+#include "game_locales.h"
 #include "world_thread.h"
 #include "fable2_func_trace.h"
 
@@ -511,12 +512,13 @@ inline void take_screenshot() {
   std::thread([presenter, file]() {
     const auto r = framecapture::CaptureGuestOutputToPng(presenter, file.string());
     if (r.ok) {
-      set_status("Saved " + file.filename().string() + " (" + std::to_string(r.width) + "x" +
-                 std::to_string(r.height) + ")");
+      set_status(fable2::menu::ResolveGameTextNarrow(
+          "Game_PhotoMode_Toast_Saved", fable2::menu::LastGuestLocale()));
       log_line("screenshot saved: " + file.string() + " " + std::to_string(r.width) + "x" +
                std::to_string(r.height) + (r.looked_black ? " (looks black)" : ""));
     } else {
-      set_status("Screenshot failed: " + r.error);
+      set_status(fable2::menu::ResolveGameTextF(
+          "Game_PhotoMode_Toast_Failed", fable2::menu::LastGuestLocale(), {r.error}));
       log_line("screenshot failed: " + r.error);
     }
   }).detach();
@@ -1235,14 +1237,16 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
       g.rebind_peak |= all;
     } else if (g.rebind_peak != 0) {
       set_pad_toggle(g.rebind_peak);
-      set_status("Shortcut set to " + PadComboName(g.rebind_peak));
+      set_status(fable2::menu::ResolveGameTextF(
+          "Game_PhotoMode_Toast_ShortcutSet", fable2::menu::LastGuestLocale(), {PadComboName(g.rebind_peak)}));
       log_line(("shortcut recorded: " + PadComboName(g.rebind_peak)).c_str());
       g.rebind_peak = 0;
       g.rebind_armed = false;
       pad_rebinding().store(false);
     }
     if (pad_rebinding().load() && now_ms() - pad_rebind_started_ms().load() > 10000) {
-      set_status("Shortcut unchanged");
+      set_status(fable2::menu::ResolveGameTextNarrow(
+          "Game_PhotoMode_Toast_ShortcutUnchanged", fable2::menu::LastGuestLocale()));
       g.rebind_peak = 0;
       g.rebind_armed = false;
       pad_rebinding().store(false);
