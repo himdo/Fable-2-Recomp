@@ -63,6 +63,54 @@ least one binding. `GetDeviceState` dispatches `kKeyboardDeviceIdP2` to a new
 same way as player 1's but without the mouse-look, aim-swap or photo-mode
 logic that stays player-1-only (there's one mouse on the desk).
 
+### A setting changed in the launcher can get silently stuck (`fable_2.toml`)
+
+The ReXGlue SDK persists any cvar whose value differs from its compiled
+default into `fable_2.toml` (`rex::cvar::SaveConfig`,
+`thirdparty/rexglue-sdk/src/core/cvar.cpp`), and reloads that file (setting
+the cvar's *source* to `kConfig`) before `Fable2App::OnPostInitLogging` seeds
+the same cvars from `fable2_config.toml` — but that seeding only happens
+while the cvar is still at its compiled-default *source*. So once any of the
+`[input]` keys the launcher manages (`keyboard_gamepad_map`,
+`keyboard_gamepad_map_p2`, `device_assignment`, `mouse_look`,
+`mouse_look_scale`, `mouse_look_mode`, `mouse_aim_mode`, `mouse_aim_sens` —
+`Fable2ConfigFile.SeededCvarKeys`) is ever set away from its default, it gets
+pinned into `fable_2.toml` and permanently outranks `fable2_config.toml` /
+the launcher from then on, however it's changed later. This is how an
+earlier test session reproduced "player 1 is set to keyboard but only the
+gamepad works" — `device_assignment` had been pinned to an old value.
+
+Fixed on the launcher side only (no SDK change needed):
+`LauncherConfigFile.RemoveKeys()` strips those specific keys out of
+`fable_2.toml` whenever Advanced Options is saved
+(`MainWindow.xaml.cs`'s `SaveAdvancedClicked`), so a choice just made there
+can never be shadowed by a stale snapshot from an earlier run. Scoped to the
+keys the launcher actually exposes; the remaining seeded cvars (mouse-look
+smoothing/window/diag, direct-mode sensitivity/invert, the aim keys the
+launcher doesn't show) keep their existing "fable_2.toml / console wins"
+behaviour, since the launcher never offers to set them in the first place.
+
+### Connected-gamepad names in the device dropdowns
+
+`Player1DeviceCombo`/`Player2DeviceCombo`'s "Gamepad 1"-"Gamepad 4" entries
+are relabelled with the actual connected controller's name (e.g. "Gamepad 1
+— Xbox Wireless Controller"), via `ConnectedGamepads.GetNames()`
+(`Windows.Gaming.Input.Gamepad.Gamepads` + `RawGameController.FromGameController(...).DisplayName`).
+Refreshed when the Advanced Options page loads and whenever either dropdown
+opens.
+
+This needed bumping the launcher's `TargetFramework` to
+`net8.0-windows10.0.19041.0` (from the unversioned `net8.0-windows`) so the
+`Windows.Gaming.Input` WinRT APIs are visible.
+
+**Known caveat:** `Gamepad.Gamepads`' order isn't guaranteed to match the
+ordinal order the game's SDL input backend assigns to "gamepad1"-"gamepad4"
+(see `src/input/device_routing.h` in the main project) when several
+different-brand controllers are connected at once — the two subsystems
+enumerate independently. With one controller, or several identical ones,
+they agree in practice. This is a best-effort label for picking the right
+device in the dropdown, not something the game itself reads.
+
 ### SDK dependency — **not yet mergeable without an SDK-side fix**
 
 `InputSystem::SetDeviceAssignment` exists in the pinned `rexglue-sdk`
@@ -98,9 +146,13 @@ in a build made from a fresh checkout.
 | `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop`; installs `CoopDeviceAssignment` on the input system when `enable_coop` |
 | `src/input/device_routing.h` (new) | `PlayerDevice`/`ParsePlayerDevice()`, `kKeyboardDeviceIdP1`/`P2`, `CoopDeviceAssignment` |
 | `src/input/keyboard_gamepad.h` | Second synthetic device for player 2; `GetP2DeviceState()`; capability/vibration checks cover both ids |
-| `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `EnableCoop`, `DeviceAssignment` properties; read/write for all three `[input]` keys |
-| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | **Enable co-op** checkbox, Player 1/2 device dropdowns, load/save wiring |
+| `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `EnableCoop`, `DeviceAssignment` properties; read/write for all three `[input]` keys; `SeededCvarKeys` |
+| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | **Enable co-op** checkbox, Player 1/2 device dropdowns, load/save wiring, gamepad-name refresh |
+| `launcher/Fable2.Launcher/LauncherConfigFile.cs` | `RemoveKeys()` (clears stale `fable_2.toml` cvar pins) |
+| `launcher/Fable2.Launcher/ConnectedGamepads.cs` (new) | `GetNames()` via `Windows.Gaming.Input` |
+| `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` (for `Windows.Gaming.Input`) |
 | `tests/config/test_config_template.py` | Extracts `KeyboardGamepadMap2`'s default from its own constant (the test only handled `KeyboardGamepadMap`'s before) |
+| `tests/Fable2.Launcher.ConfigTests/Program.cs` | Covers `LauncherConfigFile.RemoveKeys()` |
 
 No game functions were named or renamed; this is entirely host-side.
 

@@ -970,8 +970,32 @@ public partial class MainWindow : Window
         if (DeviceAssignmentGrid != null) DeviceAssignmentGrid.IsEnabled = _advanced.EnableCoop;
         // Parse device_assignment: "P1:keyboard,P2:gamepad1"
         ParseDeviceAssignment(_advanced.DeviceAssignment);
+        RefreshGamepadNames();
         UpdateDeviceComboBoxes();
     }
+
+    // Labels each "Gamepad N" item with the connected controller's name, if any
+    // (ConnectedGamepads.cs). Re-run whenever the panel is shown or a dropdown
+    // opens, since controllers can be plugged in after the launcher starts.
+    private void RefreshGamepadNames()
+    {
+        string?[] names = ConnectedGamepads.GetNames();
+        LabelGamepadItems(Player1DeviceCombo, names);
+        LabelGamepadItems(Player2DeviceCombo, names);
+    }
+
+    private static void LabelGamepadItems(ComboBox? combo, string?[] names)
+    {
+        if (combo == null) return;
+        for (int i = 1; i <= names.Length && i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is not ComboBoxItem item) continue;
+            string? name = names[i - 1];
+            item.Content = string.IsNullOrWhiteSpace(name) ? $"Gamepad {i} (not connected)" : $"Gamepad {i} — {name}";
+        }
+    }
+
+    private void GamepadComboDropDownOpened(object sender, EventArgs e) => RefreshGamepadNames();
 
     private void EnableCoopChanged(object sender, RoutedEventArgs e)
     {

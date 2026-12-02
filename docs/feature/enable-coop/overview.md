@@ -25,8 +25,10 @@ panel:
 - An **Enable co-op** checkbox. Off (default) keeps the original single-player
   behaviour unchanged: every controller maps to player 1.
 - **Player 1 Device** / **Player 2 Device** dropdowns: Keyboard & Mouse, or
-  Gamepad 1-4 (in controller connection order). Each player gets exactly the
-  device picked for them — nothing is shared or merged between players.
+  Gamepad 1-4 (in controller connection order, each labelled with its name —
+  "Gamepad 1 — Xbox Wireless Controller" — when the launcher can read one).
+  Each player gets exactly the device picked for them — nothing is shared or
+  merged between players.
 - A separate keyboard map for player 2 (`keyboard_gamepad_map_p2` in
   `fable2_config.toml`), so both players can use the same keyboard with
   different keys if neither has a gamepad.
