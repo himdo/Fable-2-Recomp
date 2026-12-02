@@ -133,8 +133,8 @@ internal static class LocalizationTests
 
         // The game's known locales are listed.
         var known = Localization.KnownGameLocales;
-        Check(known.Count == 14, "shipped file: wrong [game-locales] count");
-        foreach (string code in new[] { "cs-cz", "de-de", "en-uk", "es-es", "fr-fr", "hu-hu", "it-it", "ja-jp", "ko-kr", "pl-pl", "ru-ru", "sk-sk", "zh-cht", "es-la" })
+        Check(known.Count == 15, "shipped file: wrong [game-locales] count");
+        foreach (string code in new[] { "cs-cz", "de-de", "en-uk", "es-es", "fr-fr", "hu-hu", "it-it", "ja-jp", "ko-kr", "pl-pl", "ru-ru", "sk-sk", "zh-cht", "es-la", "pt-br" })
             Check(known.Contains(code), "shipped file: missing game locale " + code);
         Console.WriteLine("Localization tests passed.");
     }
