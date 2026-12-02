@@ -278,22 +278,16 @@
           <StackPanel Grid.Column="0">
             <Border Style="{StaticResource Panel}">
               <StackPanel>
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="Keybinds" Style="{StaticResource SectionTitle}" />
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                    <TextBlock Text="Player:" Foreground="{StaticResource MutedTextBrush}"
-                               FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox x:Name="PlayerCombo" Width="80" SelectionChanged="PlayerComboChanged"
-                              VerticalContentAlignment="Center" SelectedIndex="0">
-                      <ComboBoxItem>Player 1</ComboBoxItem>
-                      <ComboBoxItem>Player 2</ComboBoxItem>
-                    </ComboBox>
-                  </StackPanel>
-                </Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
+                  <TextBlock Text="Keybinds" Style="{StaticResource SectionTitle}" Margin="0" />
+                  <TextBlock Text="Player:" Foreground="{StaticResource MutedTextBrush}"
+                             FontSize="12" VerticalAlignment="Center" Margin="24,0,8,0" />
+                  <ComboBox x:Name="PlayerCombo" Width="100" SelectionChanged="PlayerComboChanged"
+                            VerticalContentAlignment="Center" SelectedIndex="0">
+                    <ComboBoxItem>Player 1</ComboBoxItem>
+                    <ComboBoxItem>Player 2</ComboBoxItem>
+                  </ComboBox>
+                </StackPanel>
                 <TextBlock Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" />
                 <StackPanel x:Name="KeybindList" />
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">

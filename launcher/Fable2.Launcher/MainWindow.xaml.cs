@@ -943,6 +943,7 @@ public partial class MainWindow : Window
     private void PlayerComboChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
+        if (PlayerCombo == null) return;
 
         // Save current player's keybinds
         if (_currentPlayer == 1)
@@ -952,6 +953,7 @@ public partial class MainWindow : Window
 
         // Switch to new player
         _currentPlayer = PlayerCombo.SelectedIndex + 1;
+        if (_currentPlayer < 1 || _currentPlayer > 2) _currentPlayer = 1;
         string keybinds = _currentPlayer == 1 ? _advanced.KeyboardGamepadMap : _advanced.KeyboardGamepadMap2;
         BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(keybinds), _currentPlayer == 2);
     }
