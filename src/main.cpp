@@ -52,6 +52,17 @@ REXCVAR_DEFINE_STRING(
     "StickLeft/StickRight). "
     "Default comes from fable2_config.toml [input] keyboard_gamepad_map.");
 
+// Player 2 keyboard -> guest gamepad map (co-op only). See src/input/keyboard_gamepad.h.
+// Same format as keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+// Fable2App::OnPostInitLogging seeds this cvar from fable2_config.toml [input] at startup.
+REXCVAR_DEFINE_STRING(
+    keyboard_gamepad_map_p2,
+    "",
+    "Input",
+    "Player 2 keyboard -> guest gamepad map (co-op only). "
+    "Same format as keyboard_gamepad_map. Empty string disables keyboard control for player 2. "
+    "Default comes from fable2_config.toml [input] keyboard_gamepad_map_p2.");
+
 // Mouse -> right stick (camera look). See src/input/keyboard_gamepad.h.
 // The defaults below are a fallback only: Fable2App::OnPostInitLogging
 // seeds these cvars from fable2_config.toml [input] at startup (when no

@@ -472,6 +472,7 @@ class Fable2App : public rex::ReXApp {
       REXSYS_INFO("[build-profile] detected {}", version->name);
     }
     seed_cvar("keyboard_gamepad_map", cfg.keyboard_gamepad_map);
+    seed_cvar("keyboard_gamepad_map_p2", cfg.keyboard_gamepad_map_p2);
     seed_cvar("mouse_look", cfg.mouse_look ? "true" : "false");
     seed_cvar("mouse_look_scale", std::to_string(cfg.mouse_look_scale));
     seed_cvar("mouse_look_smoothing", cfg.mouse_look_smoothing ? "true" : "false");

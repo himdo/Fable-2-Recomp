@@ -75,6 +75,13 @@ config_version = 1
 #   Up:Up,Down:Down,Left:Left,Right:Right
 keyboard_gamepad_map = "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,Q:LT,Tab:RB,R:RT,Z:LB,B:B,W:StickUp,S:StickDown,A:StickLeft,D:StickRight,Escape:Pause,M:Select,Up:Up,Down:Down,Left:Left,Right:Right"
 
+# Player 2 keyboard/mouse -> guest gamepad map (co-op only): same format as
+# keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+# Example for co-op with WASD for player 1 and arrow keys for player 2:
+#   keyboard_gamepad_map_p2 = "Up:StickUp,Down:StickDown,Left:StickLeft,Right:StickRight,NumpadEnter:A,NumpadPlus:B,NumpadMinus:X,NumpadStar:Y"
+# Default: "" (no keyboard control for player 2)
+keyboard_gamepad_map_p2 = ""
+
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
 # Default: true
@@ -580,6 +587,9 @@ bool Load(const std::filesystem::path& path) {
     values.keyboard_gamepad_map = Read<std::string>(
         input_table, "input", "keyboard_gamepad_map", "string",
         std::string{kDefaultKeyboardGamepadMap});
+    values.keyboard_gamepad_map_p2 = Read<std::string>(
+        input_table, "input", "keyboard_gamepad_map_p2", "string",
+        values.keyboard_gamepad_map_p2);
     // Defaults come from Values itself (single source of truth).
     values.mouse_look =
         Read<bool>(input_table, "input", "mouse_look", "boolean",

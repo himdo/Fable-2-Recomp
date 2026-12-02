@@ -279,14 +279,7 @@
             <Border Style="{StaticResource Panel}">
               <StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
-                  <TextBlock Text="Keybinds" Style="{StaticResource SectionTitle}" Margin="0" />
-                  <TextBlock Text="Player:" Foreground="{StaticResource MutedTextBrush}"
-                             FontSize="12" VerticalAlignment="Center" Margin="24,0,8,0" />
-                  <ComboBox x:Name="PlayerCombo" Width="100" SelectionChanged="PlayerComboChanged"
-                            VerticalContentAlignment="Center" SelectedIndex="0">
-                    <ComboBoxItem>Player 1</ComboBoxItem>
-                    <ComboBoxItem>Player 2</ComboBoxItem>
-                  </ComboBox>
+                  <TextBlock Text="Keyboard &amp; Mouse Controls (Player 1)" Style="{StaticResource SectionTitle}" Margin="0" />
                 </StackPanel>
                 <TextBlock Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" />
                 <StackPanel x:Name="KeybindList" />

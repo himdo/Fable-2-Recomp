@@ -37,6 +37,10 @@ struct Values {
   int32_t config_version = 1;
   // [input]
   std::string keyboard_gamepad_map{std::string{kDefaultKeyboardGamepadMap}};
+  // Player 2 keyboard -> guest gamepad map (co-op only). Same format as
+  // keyboard_gamepad_map. Empty string disables keyboard control for player 2
+  // when enable_coop is true.
+  std::string keyboard_gamepad_map_p2{};
   // Keep in sync with the cvar defaults in main.cpp (mouse_look,
   // mouse_look_scale); the cvar keeps its compiled default as a fallback so
   // an empty/missing config can never wedge input.
