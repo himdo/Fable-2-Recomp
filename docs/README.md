@@ -49,6 +49,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [recomp_landscape](feature/recomp_landscape/overview.md) | no commit yet (research only) | — | Other Xbox 360 recomps and what Fable 2 Recomp can borrow from them |
 | [shadow_quality](feature/shadow_quality/overview.md) | no commit yet | — | Sun shadow edges: fine grain at higher internal resolutions, and an adjustable filter radius |
 | [test_suite](feature/test_suite/overview.md) | merged | 8957735 (#166), be11165 (#174), ffa15b3 (#196), c764cba (#197), 5cc6513 (#229), #249–#251 | Known bugs (strict xfails), coverage gaps and quirks of the test suite |
+| [text_shadow_option](feature/text_shadow_option/overview.md) | no commit yet (research only) | — | #245: an option to turn off the UI text shadow; the reporter's findings and two approaches |
 
 ## Reference
 
