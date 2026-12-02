@@ -21,6 +21,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [loading_quad_save_load_crash](fix/loading_quad_save_load_crash/overview.md) | open PR | — | A language change (after a save load) crashed in the game's language-record search; broken record links are now guarded |
 | [main_menu_crash](fix/main_menu_crash/overview.md) | merged | afebcc5 | Source builds crashed at the main menu; repeated memory reserves must fail |
 | [player_reports](fix/player_reports/overview.md) | no commit yet (research only) | — | Open reports: i7-3770 crash (master builds without AVX), slow menus, Android textures, AMD driver, notification black screen |
+| [prologue_dialogue_silent](fix/prologue_dialogue_silent/overview.md) | no commit yet (research only) | — | #263: no audio for the balcony dialogue in the prologue; blocked on reporter info |
 | [rendering_and_performance](fix/rendering_and_performance/overview.md) | merged | #143, #148–#151, #158, SDK #25–#28 | 1.6 speed-ups and the tree flicker and logo flash they exposed |
 | [runtime_fixes](fix/runtime_fixes/overview.md) | merged | 724495a, 359d3a1 (#148), e0c69c0 (#135) | Audio fallback, frame limits, async pipeline wait, dog fur depth bias, and how the SDK is built |
 | [two_controller_black_menu](fix/two_controller_black_menu/overview.md) | merged | a4b0274 | Black main menu when a second controller pressed A |
