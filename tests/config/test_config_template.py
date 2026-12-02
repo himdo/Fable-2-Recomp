@@ -225,8 +225,10 @@ def cvar_seeds():
     return re.findall(r'seed_cvar\("(\w+)",[^;]*?\bcfg\.(\w+)', source)
 
 
-# keyboard_gamepad_map's cvar defaults to "" on purpose: the map itself lives in the config.
-STRING_CVARS = {"keyboard_gamepad_map"}  # cvars whose default isn't compared
+# The keyboard map cvars default to "" on purpose: the maps themselves live in the config
+# (fable2_config.h's Values holds the real defaults, and Fable2App seeds them from there), so
+# main.cpp doesn't repeat a long binding string it would only drift from.
+STRING_CVARS = {"keyboard_gamepad_map", "keyboard_gamepad_map_p2"}  # defaults not compared
 
 
 def describe_cvar_defaults():

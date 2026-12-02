@@ -20,8 +20,17 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
-    /// <summary>Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).</summary>
-    public const string DefaultKeyboardGamepadMap2 = "";
+    /// <summary>
+    /// Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).
+    /// Numpad-only on purpose: player 2 may be sharing one keyboard with player 1, whose
+    /// map already uses WASD, the arrows and the letter keys, and a key in both maps would
+    /// drive both players at once. NumpadEnter is Start -- how player 2 joins the game.
+    /// </summary>
+    public const string DefaultKeyboardGamepadMap2 =
+        "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight," +
+        "Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y," +
+        "Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT," +
+        "NumpadEnter:Pause,NumpadStar:Select";
 
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
@@ -31,6 +40,9 @@ public class Fable2ConfigValues
     // When true, player 1 and player 2 each get the device DeviceAssignment picked
     // for them, instead of every controller mapping to player 1.
     public bool EnableCoop { get; set; } = false;
+    // Keep player 2's device disconnected until gameplay is running, so a press on
+    // player 2's pad can never reach the front end (the black main menu).
+    public bool CoopJoinInGameOnly { get; set; } = true;
     public bool MouseLook { get; set; } = true;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
@@ -149,6 +161,9 @@ public static class Fable2ConfigFile
         "A","B","X","Y","LB","RB","LT","RT",
         "Up","Down","Left","Right","Pause","Select","L3","R3",
         "StickUp","StickDown","StickLeft","StickRight",
+        // Right stick (camera). Player 1 normally gets this from the mouse; player 2 in
+        // co-op has no mouse, so keys are the only camera they can have.
+        "RStickUp","RStickDown","RStickLeft","RStickRight",
     };
 
     // Controller shortcuts offered for photo mode (any "A + B" combination of
@@ -188,6 +203,7 @@ public static class Fable2ConfigFile
                     else if (key == "keyboard_gamepad_map_p2") values.KeyboardGamepadMap2 = Unquote(rawValue);
                     else if (key == "device_assignment") values.DeviceAssignment = Unquote(rawValue);
                     else if (key == "enable_coop") values.EnableCoop = ParseBool(rawValue, values.EnableCoop);
+                    else if (key == "coop_join_in_game_only") values.CoopJoinInGameOnly = ParseBool(rawValue, values.CoopJoinInGameOnly);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
@@ -253,6 +269,7 @@ public static class Fable2ConfigFile
             ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
             ("input", "device_assignment", Quote(values.DeviceAssignment)),
             ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
+            ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),

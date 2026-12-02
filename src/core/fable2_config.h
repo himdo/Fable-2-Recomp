@@ -39,7 +39,10 @@ struct Values {
   std::string keyboard_gamepad_map{std::string{kDefaultKeyboardGamepadMap}};
   // Player 2 keyboard -> guest gamepad map (co-op only). Same format as
   // keyboard_gamepad_map. Empty string disables keyboard control for player 2.
-  std::string keyboard_gamepad_map_p2 = "";
+  // The default is numpad-only on purpose: it has to share one keyboard with
+  // player 1's map, which already uses WASD, the arrows and the letter keys.
+  // NumpadEnter is Start, which is the button player 2 presses to join.
+  std::string keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight,Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y,Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT,NumpadEnter:Pause,NumpadStar:Select";
   // Device assignment for co-op: "P1:keyboard,P2:gamepad1" or "P1:gamepad1,P2:keyboard"
   // Players can be assigned to: "keyboard" (uses keyboard_gamepad_map_pN),
   // "gamepad1"-"gamepad4" (physical controllers via XInput).
@@ -75,12 +78,19 @@ struct Values {
   double mouse_aim_y_ratio = 1.0;          // range 0.1..10 (cvar constraint)
   bool mouse_aim_invert_y = false;
   int32_t mouse_aim_scale = 256;  // stick aim; range 1..4096 (cvar constraint)
-  // Enable co-op: when true, all plugged-in controllers are treated as separate
-  // players instead of remapping all controllers to player 1. This allows true
-  // co-op gameplay but may cause the black menu bug if two controllers are
-  // plugged in and the second one presses a button at the main menu. Set to
-  // true to play co-op. false = all controllers map to player 1 (original).
+  // Enable co-op: when true, player 1 and player 2 each get exactly the device
+  // device_assignment picked for them (src/input/device_routing.h), instead of
+  // every controller driving player 1. false = the original single-player
+  // routing, and the rest of the co-op code is inert.
   bool enable_coop = false;
+  // Keep player 2's device disconnected until gameplay is actually running
+  // (src/input/coop_gate.h), so a press on player 2's pad can never reach the
+  // front end -- which is what turns the main menu black. Player 2 connects
+  // within a quarter of a second of the world coming up and disconnects again
+  // on the way back to the menu. false = player 2 is connected everywhere,
+  // the pre-gate behaviour; only useful if the gate ever mis-detects
+  // gameplay, in which case say so in a bug report.
+  bool coop_join_in_game_only = true;
   // Direct mouse-to-camera look (see src/input/mouse_look.h). EXPERIMENTAL.
   // When true, mouse movement bypasses the synthetic pad's right stick and is
   // applied directly to the active camera's orientation by

@@ -88,6 +88,28 @@ class Fable2App : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
 
+  // One line in the log saying exactly what co-op resolved to. The feature has
+  // four moving parts (the master switch, the per-player devices, the gameplay
+  // gate and player 2's keyboard map) spread over a config file the launcher
+  // writes and a cvar file the engine writes, and a bug report is unreadable
+  // without knowing which values actually took effect.
+  void LogCoopState() const {
+    const auto& cfg = fable2::config::Get();
+    if (!cfg.enable_coop) {
+      REXSYS_INFO("[co-op] off (every device drives player 1)");
+      return;
+    }
+    const fable2::Assignment assignment =
+        fable2::ParseAssignment(REXCVAR_GET(device_assignment));
+    REXSYS_INFO(
+        "[co-op] on: P1={} P2={}, player 2 {}, keyboard_gamepad_map_p2 {}",
+        fable2::DescribeDevice(assignment.player[0]),
+        fable2::DescribeDevice(assignment.player[1]),
+        cfg.coop_join_in_game_only ? "connects once gameplay starts"
+                                   : "is connected everywhere (coop_join_in_game_only = false)",
+        cfg.keyboard_gamepad_map_p2.empty() ? "is empty" : "is set");
+  }
+
   static std::unique_ptr<rex::ui::WindowedApp> Create(
       rex::ui::WindowedAppContext& ctx) {
     return std::unique_ptr<Fable2App>(new Fable2App(ctx, "fable_2",
@@ -121,10 +143,22 @@ class Fable2App : public rex::ReXApp {
   //   --gpu_plugin=xenos            D3D12 (default)
   //   --gpu_plugin=xenos-vulkan     Vulkan
   void OnPreSetup(rex::RuntimeConfig& config) override {
-    // Co-op mode: disable primary-slot remap to allow multiple controllers.
-    // This is set before input system init so the SDK picks it up.
+    // Co-op: switch off the SDK's primary-slot remap, which swaps whichever pad
+    // just pressed a button into guest user 0 (xam_input.cpp). That is the right
+    // behaviour for single-player -- it is what keeps the main menu from going
+    // black when a second pad is plugged in -- but in co-op it fights the
+    // per-player routing below, because player 2 pressing a button would steal
+    // player 1's user index. Player 2 is instead kept off the front end
+    // entirely by coop_join_in_game_only (src/input/coop_gate.h).
+    //
+    // Read by the runtime DLL through getenv, so it has to be set in the
+    // process environment before the input system starts.
     if (fable2::config::Get().enable_coop) {
+#ifdef _WIN32
       _putenv("FABLE2_PRIMARY_SLOT_REMAP=0");
+#else
+      setenv("FABLE2_PRIMARY_SLOT_REMAP", "0", 1);
+#endif
     }
     // Before the runtime starts its threads, so they all inherit the mask.
     if (fable2::config::Get().prefer_performance_cores) {
@@ -172,6 +206,7 @@ class Fable2App : public rex::ReXApp {
       if (fable2::config::Get().enable_coop) {
         system->SetDeviceAssignment(std::make_unique<fable2::CoopDeviceAssignment>());
       }
+      LogCoopState();
       return system;  // C++14 unique_ptr<Derived> -> unique_ptr<Base>
     };
 
@@ -484,6 +519,10 @@ class Fable2App : public rex::ReXApp {
     seed_cvar("keyboard_gamepad_map", cfg.keyboard_gamepad_map);
     seed_cvar("keyboard_gamepad_map_p2", cfg.keyboard_gamepad_map_p2);
     seed_cvar("device_assignment", cfg.device_assignment);
+    // Co-op itself is not a cvar: enable_coop is read in OnPreSetup, before the
+    // console exists, and coop_join_in_game_only only means anything alongside
+    // it. A knob that looks live but is not would be worse than none, so they
+    // stay plain config keys and LogCoopState() reports what they resolved to.
     seed_cvar("mouse_look", cfg.mouse_look ? "true" : "false");
     seed_cvar("mouse_look_scale", std::to_string(cfg.mouse_look_scale));
     seed_cvar("mouse_look_smoothing", cfg.mouse_look_smoothing ? "true" : "false");

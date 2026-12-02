@@ -54,7 +54,9 @@ REXCVAR_DEFINE_STRING(
 
 // Player 2 keyboard -> guest gamepad map (co-op only). See src/input/keyboard_gamepad.h.
 // Same format as keyboard_gamepad_map. Empty string disables keyboard control for player 2.
-// Fable2App::OnPostInitLogging seeds this cvar from fable2_config.toml [input] at startup.
+// Fable2App::OnPostInitLogging seeds this cvar from fable2_config.toml [input] at startup, so
+// the compiled default is "" rather than a copy of the real (numpad) default in
+// fable2_config.h -- one long binding string in two places only drifts.
 REXCVAR_DEFINE_STRING(
     keyboard_gamepad_map_p2,
     "",

@@ -6,13 +6,16 @@
 
 Let player 1 and player 2 each use an independently chosen device (keyboard &
 mouse, or any of up to four gamepads), picked from the launcher, instead of
-every controller always driving player 1.
+every controller always driving player 1 — and without reintroducing the
+black main menu the old remap-everything-to-player-1 workaround existed to
+avoid.
 
 ## Design
 
 ### Config and launcher
 
-Four new/changed `[input]` keys in `fable2_config.toml` (`src/core/fable2_config.h`/`.cpp`, `config/fable2_config.toml`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs`):
+Five `[input]` keys in `fable2_config.toml` (`src/core/fable2_config.h`/`.cpp`,
+`config/fable2_config.toml`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs`):
 
 - `enable_coop` (bool, default `false`): master switch. The launcher's
   **Enable co-op** checkbox (`MainWindow.xaml`'s `EnableCoopCheck`) writes
@@ -21,13 +24,21 @@ Four new/changed `[input]` keys in `fable2_config.toml` (`src/core/fable2_config
 - `device_assignment` (string, default `"P1:keyboard,P2:gamepad1"`): which
   device each player uses — `keyboard`, or `gamepad1`-`gamepad4` (1-based,
   in controller connection order). Written by the launcher's
-  `Player1DeviceCombo`/`Player2DeviceCombo` as `P1:<device>,P2:<device>`
-  (`MainWindow.xaml.cs`, `SaveAdvancedClicked`).
-- `keyboard_gamepad_map_p2` (string, default `""`): player 2's keyboard map,
-  same `Key:Button,...` format as `keyboard_gamepad_map`. Empty disables
-  keyboard for player 2.
+  `Player1DeviceCombo`/`Player2DeviceCombo` as `P1:<device>,P2:<device>`.
+- `coop_join_in_game_only` (bool, default `true`): keep player 2's device
+  disconnected until gameplay is running (see the gate below).
+- `keyboard_gamepad_map_p2` (string): player 2's keyboard map, same
+  `Key:Button,...` format as `keyboard_gamepad_map`. Empty disables the
+  keyboard for player 2. The default is **numpad-only** on purpose, because it
+  has to coexist with player 1's map on one keyboard; `NumpadEnter` is Start,
+  which is the button player 2 presses to join.
 
-### Device routing (`src/input/device_routing.h`, new)
+`enable_coop` and `coop_join_in_game_only` deliberately have **no cvar**:
+`enable_coop` is read in `OnPreSetup`, before the console exists, and a knob
+that looks live but is not would be worse than none. `Fable2App::LogCoopState()`
+logs the resolved state instead (see "Diagnosability").
+
+### Device routing (`src/input/device_routing.h`)
 
 The ReXGlue SDK's input system (`rex::input::InputSystem`) assigns physical
 and synthetic devices to guest users through a `rex::input::DeviceAssignment`
@@ -38,155 +49,289 @@ drive the one player), but it can't split the keyboard across two players or
 let a player use a pad other than the one matching their user index.
 
 `fable2::CoopDeviceAssignment` is a second policy, implementing the same
-`DeviceAssignment` interface, that instead routes strictly by the
-`device_assignment` cvar: `DevicesForUser(user_index, ...)` looks up that
-player's `ParsePlayerDevice()` result and returns either the matching
-synthetic keyboard device id or the physical device whose ordinal matches
-`gamepadN`'s 0-based index — exactly one device per player, so nothing needs
-merging. It's installed in place of `SlotAssignment` only when `enable_coop`
-is true (`Fable2App::OnPreSetup`, `fable_2_app.h`):
+interface, that instead routes strictly by the `device_assignment` cvar:
+`DevicesForUser(user_index, ...)` returns either the matching synthetic
+keyboard device id or the physical device whose ordinal matches `gamepadN`'s
+0-based index — exactly one device per player, so nothing needs merging. It's
+installed in place of `SlotAssignment` only when `enable_coop` is true
+(`Fable2App::OnPreSetup`, `fable_2_app.h`).
 
-```cpp
-if (fable2::config::Get().enable_coop) {
-  system->SetDeviceAssignment(std::make_unique<fable2::CoopDeviceAssignment>());
-}
-```
+`"P1:keyboard,P2:keyboard"` is a supported setup, not a clash: the two players
+get different synthetic ids (`kKeyboardDeviceIdP1`/`P2`) driven by different
+maps. Two players on the same *gamepad ordinal* is the only real clash, and
+the launcher swaps the two players' devices rather than allowing it.
+
+`ParseAssignment()` splits entry by entry (`,` then the first `:`) and is
+case- and whitespace-insensitive. It deliberately does **not** search for
+`"P1:"` anywhere in the text, which an earlier version did: `"XP1:gamepad2"`
+was then read as player 1's entry. An unrecognized device token (`gamepad5`,
+`pad1`, empty) keeps that player's default rather than becoming some other
+device silently.
+
+`CurrentAssignment()` caches the parse and re-does it only when the cvar's
+text changes, so the guest input path — which calls it once per poll per
+player — doesn't allocate. It **copies** the cvar's text into the cache
+rather than holding a `string_view` into the cvar's live storage, which the
+console can rewrite from another thread.
+
+### The gameplay gate (`src/input/coop_gate.h`) — what fixes the black menu
+
+The black main menu is Fable 2's front end being driven by a non-primary guest
+user. The SDK's primary-slot remap (`FABLE2_PRIMARY_SLOT_REMAP`,
+`thirdparty/rexglue-sdk/src/kernel/xam/xam_input.cpp`) prevents that by
+swapping whichever pad just pressed a button into guest user 0 — which is
+exactly what per-player routing must not do, so co-op switches it off. That
+left the black menu as a documented hazard with a "don't press anything yet"
+warning.
+
+Instead, player 2 is now simply **not connected outside gameplay**.
+`CoopDeviceAssignment::DevicesForUser(1, ...)` returns empty unless
+`fable2::coop::GameplayActive()`, so the guest sees
+`X_ERROR_DEVICE_NOT_CONNECTED` for user 1 in the front end and a press there
+is impossible. Player 1 is never gated — they drive the menu.
+
+The signal is photo mode's own `detail::world_is_top()` predicate: the world
+state is on top of the game-state stack, i.e. not the front end, not a menu,
+not a loading screen (the same test as `0x821D4430..0x821D4498`). It is
+sampled from the `GameWorldState_Update_821D43D8` override in
+`fable2_photo_mode.h`, every 250 ms, before the hook runs (while `r3` is still
+the `GameWorldState` `this`) with `ctx` saved and restored around it, because
+`world_is_top()` calls two guest virtuals. The published sample decays after
+`kSampleStaleMs` (2 s, 8× the sample interval), so returning to the main menu
+disconnects player 2 without needing a matching "left gameplay" sample, and an
+ordinary frame hitch can't drop player 2 mid-fight.
+
+`coop_join_in_game_only = false` opts out, for the case where the gate ever
+fails to notice gameplay — the one failure mode of this design, and the reason
+the escape hatch and the startup log exist.
+
+### Host keys no longer depend on the device assignment
+
+`KeyboardGamepadDriver::GetDeviceState` was the host's whole per-frame keyboard
+pump: window focus, F5 (`f5lua::poll_f5`), the keycap prompt swap
+(`keycap::UpdateFromActiveDevice`), the debug-console toggle (F4) and the
+photo-mode hotkeys (`PollPhotoModeKeys`) all lived in the player-1 branch.
+
+`InputSystem::GetState` only calls `GetDeviceState` for the ids the assignment
+returned (`src/input/input_system.cpp`), so with co-op on and **both players on
+gamepads** — the most ordinary co-op setup — nothing was ever routed to the
+keyboard pad, that function was never called, and F4, F5, photo mode and the
+keycap swap silently stopped working.
+
+Those pieces moved to `PollHostHotkeys()`, called from `EnumerateDevices()` —
+which the SDK runs on every poll for every guest user, whatever the assignment
+says — as well as from `GetDeviceState`, so single-player ordering is
+unchanged. Everything in it is edge-detected against a stored previous state,
+so a repeat call with the same key state does nothing; a 1 ms latch stops the
+photo-mode menu's time-based auto-repeat from counting one frame twice when the
+SDK polls both guest users back to back. `host_focused_` and `unlock_vk_` are
+published for the pad-assembly path to reuse.
+
+Mouse look and the cursor lock stay in `GetDeviceState`: they are only
+meaningful when a player is actually using the mouse, and that player is
+whoever was assigned `keyboard`.
 
 ### Player 2's keyboard pad (`src/input/keyboard_gamepad.h`)
 
-`KeyboardGamepadDriver` previously enumerated one synthetic device
-(`kKeyboardDeviceIdP1`, unchanged id, so single-player behaviour is
-byte-for-byte the same). It now also enumerates a second
+`KeyboardGamepadDriver` enumerates a second synthetic device
 (`kKeyboardDeviceIdP2`) when co-op is on and `keyboard_gamepad_map_p2` has at
-least one binding. `GetDeviceState` dispatches `kKeyboardDeviceIdP2` to a new
-`GetP2DeviceState()`: buttons, triggers and the left stick only, polled the
-same way as player 1's but without the mouse-look, aim-swap or photo-mode
-logic that stays player-1-only (there's one mouse on the desk).
+least one binding; `kKeyboardDeviceIdP1` keeps the id it always had, so
+single-player resolution is byte-for-byte the same. `GetP2DeviceState()` reads
+buttons, triggers and **both** sticks, sharing `host_focused_` and
+`console_open_` with player 1's path (recomputing them locally meant player 2's
+keys ignored F4 whenever nothing updated `console_open_`).
 
-### A setting changed in the launcher can get silently stuck (`fable_2.toml`)
+The right stick is new to the map format: `axis = 3/4` and the names
+`RStickUp`/`RStickDown`/`RStickLeft`/`RStickRight` (aliases `RU`/`RD`/`RL`/`RR`).
+Player 1 gets the right stick from the mouse, but player 2 has no mouse, so
+keys are the only camera they can have. Player 1 can use them too: they are
+accumulated into `key_rx`/`key_ry` and merged after the mouse path, which
+*assigns* `rx`/`ry` rather than adding to them.
 
-The ReXGlue SDK persists any cvar whose value differs from its compiled
-default into `fable_2.toml` (`rex::cvar::SaveConfig`,
-`thirdparty/rexglue-sdk/src/core/cvar.cpp`), and reloads that file (setting
-the cvar's *source* to `kConfig`) before `Fable2App::OnPostInitLogging` seeds
-the same cvars from `fable2_config.toml` — but that seeding only happens
-while the cvar is still at its compiled-default *source*. So once any of the
-`[input]` keys the launcher manages (`keyboard_gamepad_map`,
-`keyboard_gamepad_map_p2`, `device_assignment`, `mouse_look`,
-`mouse_look_scale`, `mouse_look_mode`, `mouse_aim_mode`, `mouse_aim_sens` —
-`Fable2ConfigFile.SeededCvarKeys`) is ever set away from its default, it gets
-pinned into `fable_2.toml` and permanently outranks `fable2_config.toml` /
-the launcher from then on, however it's changed later. This is how an
-earlier test session reproduced "player 1 is set to keyboard but only the
-gamepad works" — `device_assignment` had been pinned to an old value.
+Choosing the keyboard for player 2 with an empty map leaves that player with
+no device at all, which from the game's side is indistinguishable from an
+unplugged controller. `WarnOnceIfPlayer2KeyboardIsEmpty()` says so in the log
+once; the launcher ships a default map so the UI route can't reach it.
 
-Fixed on the launcher side only (no SDK change needed):
-`LauncherConfigFile.RemoveKeys()` strips those specific keys out of
-`fable_2.toml` whenever Advanced Options is saved
-(`MainWindow.xaml.cs`'s `SaveAdvancedClicked`), so a choice just made there
-can never be shadowed by a stale snapshot from an earlier run. Scoped to the
-keys the launcher actually exposes; the remaining seeded cvars (mouse-look
-smoothing/window/diag, direct-mode sensitivity/invert, the aim keys the
-launcher doesn't show) keep their existing "fable_2.toml / console wins"
-behaviour, since the launcher never offers to set them in the first place.
+### Launcher
 
-### Connected-gamepad names in the device dropdowns
+- **Co-op** panel: the **Enable co-op** checkbox, the two device dropdowns, a
+  **Connect player 2 only once you are in the game** checkbox
+  (`coop_join_in_game_only`), and a live hint line naming both devices and the
+  key player 2 joins with.
+- **Player 2 Keyboard** panel: a second press-a-key editor, shown whenever
+  player 2 is on the keyboard. The row-building code was generalized from
+  fixed fields to a `KeybindEditor` (the panel plus its index-aligned capture
+  fields and button combos), so both lists share one implementation.
+- Picking the other player's gamepad swaps the two players' devices instead of
+  assigning one pad to both — what the click actually meant.
+- A warning lists any key both keyboard maps bind, since both are polled with
+  `GetAsyncKeyState` and a shared key moves both heroes at once.
+- `DeviceLabel()` keeps internal tokens out of the UI; an earlier version
+  printed "Controls (gamepad1)". Another earlier bug put the XAML entity
+  `&amp;` in a C# string, so the panel title rendered literally as
+  "Keyboard &amp;amp; Mouse Controls".
+
+### Connected-gamepad status in the device dropdowns
 
 `Player1DeviceCombo`/`Player2DeviceCombo`'s "Gamepad 1"-"Gamepad 4" entries
-are relabelled with the actual connected controller's name (e.g. "Gamepad 1
-— Xbox Wireless Controller"), via `ConnectedGamepads.GetNames()`
-(`Windows.Gaming.Input.Gamepad.Gamepads` + `RawGameController.FromGameController(...).DisplayName`).
-Refreshed when the Advanced Options page loads and whenever either dropdown
-opens.
+are marked "(connected)" or "(not connected)" from
+`ConnectedGamepads.GetConnectedCount()`
+(`Windows.Gaming.Input.Gamepad.Gamepads.Count`). It returns `int?`: `null`
+means Windows.Gaming.Input could not be reached at all, and the items then keep
+a plain "Gamepad N" rather than asserting "not connected" about pads nothing
+was able to look for. `ConnectedGamepads.TrySubscribe()` follows
+`GamepadAdded`/`GamepadRemoved` (dispatched to the UI thread), so the labels
+stay honest while the page is open.
 
 This needed bumping the launcher's `TargetFramework` to
 `net8.0-windows10.0.19041.0` (from the unversioned `net8.0-windows`) so the
 `Windows.Gaming.Input` WinRT APIs are visible.
 
-**Known caveat:** `Gamepad.Gamepads`' order isn't guaranteed to match the
-ordinal order the game's SDL input backend assigns to "gamepad1"-"gamepad4"
-(see `src/input/device_routing.h` in the main project) when several
-different-brand controllers are connected at once — the two subsystems
-enumerate independently. With one controller, or several identical ones,
-they agree in practice. This is a best-effort label for picking the right
-device in the dropdown, not something the game itself reads.
+An earlier version labelled each slot with the connected controller's actual
+name (e.g. "Gamepad 1 — Xbox Wireless Controller") via
+`RawGameController.FromGameController(...).DisplayName`. Dropped: that requires
+matching `Windows.Gaming.Input`'s per-device enumeration *order* to the game's
+own SDL-backed order for `gamepad1`-`gamepad4`, and the two subsystems
+enumerate independently — with several different-brand controllers connected
+there's no way to guarantee they agree, and a wrong per-slot name would point a
+player at the wrong physical controller. A plain count only needs the two to
+agree on *how many*, so there is nothing to mislabel by identity. The one thing
+it can still get wrong is the total: a non-XInput pad the game's SDL/HIDAPI
+backend sees (e.g. a DualSense over native Bluetooth) is invisible to
+`Windows.Gaming.Input.Gamepad`. Fixing that fully would mean enumerating with
+the game's own SDL3 build — out of scope here.
 
-### SDK dependency — **not yet mergeable without an SDK-side fix**
+### A setting changed in the launcher can get silently stuck (`fable_2.toml`)
 
-`InputSystem::SetDeviceAssignment` exists in the pinned `rexglue-sdk`
-submodule's source (`include/rex/input/input_system.h`,
-`src/input/input_system.cpp`) but was never added to the hand-maintained
-export list `src/system/rexruntime.def`, so `rexruntime.dll` doesn't export
-it. Linking `fable_2.exe` against the SDK as currently pinned fails with an
-unresolved external symbol for that method.
+The ReXGlue SDK persists any cvar whose value differs from its compiled default
+into `fable_2.toml` (`rex::cvar::SaveConfig`,
+`thirdparty/rexglue-sdk/src/core/cvar.cpp`), and reloads that file (setting the
+cvar's *source* to `kConfig`) before `Fable2App::OnPostInitLogging` seeds the
+same cvars from `fable2_config.toml` — but that seeding only happens while the
+cvar is still at its compiled-default *source*. So once any of the `[input]`
+keys the launcher manages is ever set away from its default, it gets pinned into
+`fable_2.toml` and permanently outranks `fable2_config.toml` from then on. This
+is how an earlier test session reproduced "player 1 is set to keyboard but only
+the gamepad works" — `device_assignment` had been pinned to an old value.
 
-Verified locally by adding one line to `rexruntime.def`
+Fixed on the launcher side only: `LauncherConfigFile.RemoveKeys()` strips those
+keys (`Fable2ConfigFile.SeededCvarKeys`) out of `fable_2.toml` whenever Advanced
+Options is saved, so a choice just made there can't be shadowed by a stale
+snapshot. Scoped to the keys the launcher exposes; the rest keep their existing
+"fable_2.toml wins" behaviour. The backup it writes (`.launcher-backup`) is
+created once and then left alone, so it stays a snapshot of the file as the
+launcher first found it.
 
-```
-?SetDeviceAssignment@InputSystem@input@rex@@QEAAXV?$unique_ptr@VDeviceAssignment@input@rex@@U?$default_delete@VDeviceAssignment@input@rex@@@std@@@std@@@Z
-```
+### Diagnosability
 
-(exact mangled name taken from the linker's undefined-symbol list) and
-rebuilding `rexruntime.dll` via `tools/build_runtime_sdk.cmd`: with that one
-line, `fable_2.exe` links and runs. This local edit is **not** committed
-here — it lives in the `thirdparty/rexglue-sdk` git submodule
-(`himdo/rexglue-sdk`), a separate repository this PR can't change. Opened as
-its own PR there: himdo/rexglue-sdk#50. This repo's `rexglue-sdk` submodule
-pin needs bumping to a commit that includes it before `enable_coop` can
-actually be turned on
-in a build made from a fresh checkout.
+`Fable2App::LogCoopState()` logs one line at startup with the resolved state:
+the master switch, both players' devices as parsed from the cvar that actually
+took effect, whether the gate is on, and whether player 2's map is empty. The
+feature has four moving parts spread across a config file the launcher writes
+and a cvar file the engine writes, and a bug report is unreadable without it.
+
+### SDK dependency — needs a submodule pin bump
+
+`InputSystem::SetDeviceAssignment` existed in the `rexglue-sdk` source but was
+never added to the hand-maintained export list `src/system/rexruntime.def`, so
+`rexruntime.dll` didn't export it. The call in `fable_2_app.h` is
+unconditional, so **no** checkout links without the fix, co-op enabled or not.
+
+Fixed upstream: himdo/rexglue-sdk#50 is **merged** (`b8ed2b9` on the SDK's
+`main`). What remains is bumping this repo's `thirdparty/rexglue-sdk` pin,
+which `master` has not done — both `master` and this branch still pin
+`22ef700`.
+
+That bump is deliberately **not** part of this branch. The export only exists
+on the SDK's `main`, and `22ef700..b8ed2b9` is nine commits: besides the
+export it brings the HDR output path (#42), per-shader float constant
+overrides (#41), a per-frame time recorder (#39), the Vulkan colour-grade
+swap (#37), two SPIR-V/vexptefp fixes (#36, #38), a Steam Deck build fix
+(#40) and a lint format (#35) — renderer changes with nothing to do with
+co-op. Rolling them into a co-op PR would make it an SDK upgrade in
+disguise, so the pin bump belongs in its own change.
+
+Locally this was built against `22ef700` plus the export commit alone, which
+is what the verification below covers.
 
 ## What changed
 
 | File | Change |
 | --- | --- |
-| `src/core/fable2_config.h` / `.cpp` | `enable_coop`, `device_assignment`, `keyboard_gamepad_map_p2` members, defaults and `Load()` reads |
-| `config/fable2_config.toml` | Documented the three keys, defaults matching `Values` |
+| `src/core/fable2_config.h` / `.cpp` | `enable_coop`, `coop_join_in_game_only`, `device_assignment`, `keyboard_gamepad_map_p2` members, defaults and `Load()` reads |
+| `config/fable2_config.toml` | Documented the five keys, defaults matching `Values` |
 | `src/main.cpp` | `device_assignment` / `keyboard_gamepad_map_p2` cvars, seeded from config at startup |
-| `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop`; installs `CoopDeviceAssignment` on the input system when `enable_coop` |
-| `src/input/device_routing.h` (new) | `PlayerDevice`/`ParsePlayerDevice()`, `kKeyboardDeviceIdP1`/`P2`, `CoopDeviceAssignment` |
-| `src/input/keyboard_gamepad.h` | Second synthetic device for player 2; `GetP2DeviceState()`; capability/vibration checks cover both ids |
-| `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `EnableCoop`, `DeviceAssignment` properties; read/write for all three `[input]` keys; `SeededCvarKeys` |
-| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | **Enable co-op** checkbox, Player 1/2 device dropdowns, load/save wiring, gamepad-name refresh |
+| `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop` (now `#ifdef _WIN32` + `setenv`, so Linux still builds); installs `CoopDeviceAssignment`; `LogCoopState()` |
+| `src/input/coop_gate.h` (new) | `NoteWorldTop()`/`GameplayActive()`: the "gameplay is running" gate |
+| `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`, `DescribeDevice()`, `CoopDeviceAssignment` with the player-2 gate |
+| `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override |
+| `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
+| `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `CoopJoinInGameOnly`; numpad default for `KeyboardGamepadMap2`; `RStick*` in `ButtonNames`; read/write for all five keys; `SeededCvarKeys` |
+| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel, `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes |
 | `launcher/Fable2.Launcher/LauncherConfigFile.cs` | `RemoveKeys()` (clears stale `fable_2.toml` cvar pins) |
-| `launcher/Fable2.Launcher/ConnectedGamepads.cs` (new) | `GetNames()` via `Windows.Gaming.Input` |
-| `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` (for `Windows.Gaming.Input`) |
-| `tests/config/test_config_template.py` | Extracts `KeyboardGamepadMap2`'s default from its own constant (the test only handled `KeyboardGamepadMap`'s before) |
-| `tests/Fable2.Launcher.ConfigTests/Program.cs` | Covers `LauncherConfigFile.RemoveKeys()` |
+| `launcher/Fable2.Launcher/ConnectedGamepads.cs` | `GetConnectedCount()` returns `int?`; `TrySubscribe()` for add/remove events |
+| `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` |
+| `tests/native/test_coop_routing.cpp` (new) | The parser, the gate and `CoopDeviceAssignment`, including the front-end gating |
+| `tests/run_native_tests.cmd` | Builds and runs the new native test |
+| `tests/config/test_config_template.py` | `keyboard_gamepad_map_p2` added to `STRING_CVARS` (its real default lives in the config, like `keyboard_gamepad_map`'s) |
+| `tests/Fable2.Launcher.ConfigTests/Program.cs` | Covers `RemoveKeys()`, the co-op keys' round trip, and that the shipped player 2 default shares no key with player 1's and binds Start |
 
 No game functions were named or renamed; this is entirely host-side.
+`GameWorldState_Update_821D43D8` and `InputGetPadState_822B2D60`, which this
+work reads and hooks, already carry real names and comments in
+`fable_2_manifest.toml`.
 
 ## Verification
 
-Baseline and after-change runs of every suite listed in `tests/README.md` on
-this Windows machine (clang 23.1.6, VS 2022 Build Tools, .NET 8 SDK):
+On this Windows machine (clang 23.1.6, VS 2022 Build Tools 17.14, Windows SDK
+10.0.26100, .NET 8 SDK), before and after the change:
 
 | Suite | Before | After |
 | --- | --- | --- |
 | `python tools/generate_game_versions.py --check` | up to date | up to date |
 | `python tools/check_manifest_names.py --base origin/master` | OK, 0 new/renamed | OK, 0 new/renamed |
-| `python -m pytest -q` | 531 passed, 1 skipped, 15 xfailed (7 pre-existing config-template failures from earlier commits on this branch) | 538 passed, 1 skipped, 15 xfailed — all failures fixed, no new ones |
-| `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` | all passed | all passed |
-| `tests\run_native_tests.cmd` | all passed | all passed (`test_keyboard_gamepad_map.cpp` covers the unchanged `ParseMap`/`ParseKey`/`FillGuestTarget` helpers `device_routing.h` now also uses) |
-
-Also, with the local SDK export fix described above: a Release build
-(`build.cmd -release fable_2`, `build.cmd launcher`, `build.cmd package`)
-succeeds end to end and the game starts.
+| `python -m pytest -q` | 538 passed, 1 skipped, 15 xfailed | 538 passed, 1 skipped, 15 xfailed |
+| `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` | all passed | all passed (+ the new co-op section) |
+| `tests\run_native_tests.cmd` | all passed | all passed (+ `test_coop_routing.cpp`, 64 assertions) |
+| `build.cmd -release fable_2` | — | succeeds |
 
 ## Not tested
 
-- Actual two-controller (or keyboard + controller) co-op gameplay in a
-  running game session — needs the SDK-side export fix merged and the
-  submodule pin bumped first (see above); not possible from this checkout
-  alone.
-- The black-menu bug's behaviour with `enable_coop` + the new device
-  assignment together (only the pre-existing `enable_coop`-only path was
-  previously noted as carrying this risk).
-- Assigning a gamepad ordinal that isn't currently connected, or the same
-  gamepad to both players.
+- **Actual two-player gameplay in a running game.** Everything below the
+  launcher is covered by unit tests or a compile, but nobody has had two
+  controllers in hand with this build.
+- **Whether Fable II's drop-in co-op join flow completes at all.** This is the
+  biggest open risk and it is not a routing problem. The SDK's
+  `XamUserGetSigninState` (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`)
+  returns 0 — not signed in — for every `user_index` except 0, because the
+  runtime hosts exactly one profile. If Fable II's join path requires a profile
+  or a guest sign-in for the second controller, routing a device to guest user 1
+  is necessary but not sufficient, and the next piece of work is an SDK-side
+  guest-profile stub.
+
+  How to find out: run with `FABLE2_XAM_TRACE=1` (see
+  `thirdparty/rexglue-sdk/src/kernel/xam/xam_diag.h`), get into the world, press
+  Start on player 2's device, and read `fable2_xam_trace.log` for the
+  `XamUser*`/`XamInput*` calls with `user=1` and what they returned.
+- **That `world_is_top()` is true during normal play and false in the front
+  end.** It is photo mode's own long-standing predicate and its comments say
+  exactly that ("a menu, loading screen or anything else on top"), but the gate
+  is the first thing to depend on it *continuously* rather than at the moment a
+  key is pressed. If player 2 never connects, `coop_join_in_game_only = false`
+  is the escape hatch and the startup log says which state was in effect.
+- Photo mode's mouse camera while player 1 is on a gamepad (mouse look is only
+  polled for whoever holds the keyboard device).
 
 ## Follow-ups
 
-- Get himdo/rexglue-sdk#50 (the `SetDeviceAssignment` export) merged, then
-  bump this repo's submodule pin to a commit that includes it.
-- Consider a small UI guard for picking the same device for both players.
+- Bump `thirdparty/rexglue-sdk` to a commit that carries the
+  `SetDeviceAssignment` export (himdo/rexglue-sdk#50, merged as `b8ed2b9`) in
+  its own change, as its own review of the eight unrelated SDK commits that
+  come with it. Until then co-op cannot be built from a clean checkout.
+- Replace the `FABLE2_PRIMARY_SLOT_REMAP` environment variable with a proper
+  SDK entry point (`rex::input::SetPrimarySlotRemapEnabled(bool)`). An env var
+  read through a `static const bool` in another DLL is a fragile way to pass a
+  flag inside one process; the SDK is being patched for this feature anyway.
+- Resolve the player-2 profile question above, which decides whether co-op
+  needs SDK work beyond the export.

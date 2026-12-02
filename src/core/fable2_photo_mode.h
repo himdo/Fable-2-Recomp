@@ -56,6 +56,7 @@
 #include <rex/ui/color_grade.h>
 #include <rex/ui/presenter.h>
 
+#include "coop_gate.h"  // co-op: publish "gameplay is running" for device routing
 #include "fable2_config.h"
 #include "fable2_frame_capture.h"
 #include "host_pad.h"
@@ -1275,6 +1276,30 @@ inline void on_pad_read(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32
 
 // --- Strong overrides of the recompiled functions --------------------------------------------
 extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
+  // Co-op gate (src/input/coop_gate.h): publish whether the world state is on
+  // top of the game-state stack, which is what tells "actual gameplay" apart
+  // from the front end, a menu and a loading screen. Player 2's device stays
+  // disconnected until this says yes, so a press on their pad can never reach
+  // Fable 2's front end (the black main menu).
+  //
+  // Throttled, because world_is_top() calls two guest virtuals; at this
+  // interval the cost is nil and player 2 still connects within a quarter of a
+  // second of the world coming up. world_is_top() clobbers ctx, so it is
+  // sampled before the hook runs, while r3 is still the GameWorldState `this`,
+  // and ctx is restored afterwards.
+  if (fable2::config::Get().enable_coop && fable2::config::Get().coop_join_in_game_only) {
+    constexpr int64_t kSampleIntervalMs = 250;
+    static int64_t last_sample_ms = 0;
+    const int64_t now = fable2::coop::NowMs();
+    if (now - last_sample_ms >= kSampleIntervalMs) {
+      last_sample_ms = now;
+      const uint32_t self = ctx.r3.u32;
+      const PPCContext saved = ctx;
+      const bool top = fable2::photomode::detail::world_is_top(ctx, base, self);
+      ctx = saved;
+      fable2::coop::NoteWorldTop(top, now);
+    }
+  }
   fable2::photomode::on_world_update(ctx, base);
 }
 

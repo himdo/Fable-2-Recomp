@@ -19,38 +19,57 @@ way to say *which* device should drive *which* player.
 
 ## What's different now
 
-The launcher's Advanced Options page has a new **Co-op Device Assignment**
-panel:
+The launcher's Advanced Options page has a new **Co-op** panel:
 
 - An **Enable co-op** checkbox. Off (default) keeps the original single-player
   behaviour unchanged: every controller maps to player 1.
 - **Player 1 Device** / **Player 2 Device** dropdowns: Keyboard & Mouse, or
-  Gamepad 1-4 (in controller connection order, each labelled with its name —
-  "Gamepad 1 — Xbox Wireless Controller" — when the launcher can read one).
-  Each player gets exactly the device picked for them — nothing is shared or
-  merged between players.
-- A separate keyboard map for player 2 (`keyboard_gamepad_map_p2` in
-  `fable2_config.toml`), so both players can use the same keyboard with
-  different keys if neither has a gamepad.
+  Gamepad 1-4 (in controller connection order), each marked "(connected)" or
+  "(not connected)" so a player can tell how many gamepads are plugged in
+  without guessing. The list follows controllers being plugged in and
+  unplugged while the page is open. Each player gets exactly the device
+  picked for them — nothing is shared or merged between players.
+- Picking the gamepad the other player already has swaps the two players'
+  devices rather than giving them both the same pad. Both players on
+  **Keyboard & Mouse** is a real setup, not a clash: they get separate maps.
+- A **Player 2 Keyboard** panel for player 2's own keys, with the same
+  press-a-key editor as player 1's. It appears whenever player 2 is on the
+  keyboard. Player 2 also gets camera bindings (`RStickUp` and friends),
+  because the mouse stays with player 1.
+- A line under the dropdowns saying what the current pick means and which key
+  player 2 joins with, plus a warning if the two keyboard maps share a key
+  (which would move both heroes at once).
+
+## The black main menu is fixed, not traded away
+
+Player 2's device now reports *not connected* until gameplay is actually
+running, so a press on player 2's pad can never reach Fable II's front end —
+which is what used to turn the main menu black. Player 2 connects on its own
+within about a quarter of a second of the world coming up, and disconnects
+again on the way back to the menu. Nobody has to wait or be careful.
 
 ## What players need to do
 
 To play co-op:
 1. In the launcher, open **Advanced Options**.
 2. Check **Enable co-op**.
-3. Pick each player's device from the two dropdowns, then save.
-4. Plug in the gamepad(s) you assigned before starting the game.
-
-**Note:** with co-op enabled, the original black-menu bug can still appear if
-a second controller presses a button while the main menu is loading. This is
-an accepted trade-off for co-op support; see "Known issues" below.
+3. Pick each player's device from the two dropdowns.
+4. If player 2 is on the keyboard, check their keys in the **Player 2
+   Keyboard** panel (the default is the numpad, so it never collides with
+   player 1's WASD).
+5. Save, plug in the gamepad(s) you assigned, and start the game.
+6. Load your save as usual. Once you are in the world, player 2 presses
+   **Start** (NumpadEnter on the default keyboard map) to join.
 
 ## Known issues
 
-- With co-op enabled, pressing a button on a second controller at the main
-  menu may still turn it black (the bug the old remap-everything-to-player-1
-  workaround existed to avoid). Wait for the main menu to finish loading
-  before pressing anything on player 2's controller.
-- Assigning the same gamepad to both players, or picking a gamepad that isn't
-  plugged in, isn't blocked by the launcher; that player's input just won't
-  do what you expect until the assignment is fixed.
+- Picking a gamepad that isn't plugged in isn't blocked: that player simply
+  has no controller until the pad is connected or the assignment is changed.
+- Player 2 on the keyboard has no mouse, so their camera is whatever keys they
+  bind to `RStickUp`/`RStickDown`/`RStickLeft`/`RStickRight`. The shipped
+  numpad default has no spare keys for it.
+- The "(connected)" marks come from Windows' own gamepad list, which can't see
+  a non-XInput pad the game itself can (e.g. a DualSense over native
+  Bluetooth). Such a pad works but isn't counted in the dropdown.
+- Whether Fable II's own drop-in co-op join flow completes with only one
+  signed-in profile is still unverified; see `technical.md`.

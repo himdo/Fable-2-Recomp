@@ -506,6 +506,61 @@ try
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
+    // Co-op keys: enable_coop, coop_join_in_game_only, device_assignment and player 2's
+    // own keyboard map all have to survive a read/write round trip, and a file that
+    // predates them has to keep the defaults the game itself would use (notably
+    // coop_join_in_game_only = true, which is what keeps player 2 off the front end).
+    string coopPath = Path.Combine(testDirectory, "fable2_config_coop.toml");
+    File.WriteAllText(coopPath, "config_version = 1\n[input]\nmouse_look = true\n");
+    var coopDefaults = Fable2ConfigFile.Read(coopPath);
+    Require(!coopDefaults.EnableCoop, "enable_coop did not default to false");
+    Require(coopDefaults.CoopJoinInGameOnly, "coop_join_in_game_only did not default to true");
+    Require(coopDefaults.DeviceAssignment == "P1:keyboard,P2:gamepad1",
+        "device_assignment did not keep its default");
+    Require(coopDefaults.KeyboardGamepadMap2 == Fable2ConfigValues.DefaultKeyboardGamepadMap2,
+        "keyboard_gamepad_map_p2 did not keep its default");
+
+    coopDefaults.EnableCoop = true;
+    coopDefaults.CoopJoinInGameOnly = false;
+    coopDefaults.DeviceAssignment = "P1:gamepad1,P2:keyboard";
+    coopDefaults.KeyboardGamepadMap2 = "Numpad0:A,Numpad8:RStickUp";
+    Fable2ConfigFile.Write(coopPath, coopDefaults);
+    var coopReread = Fable2ConfigFile.Read(coopPath);
+    Require(coopReread.EnableCoop, "enable_coop did not round-trip");
+    Require(!coopReread.CoopJoinInGameOnly, "coop_join_in_game_only did not round-trip");
+    Require(coopReread.DeviceAssignment == "P1:gamepad1,P2:keyboard",
+        "device_assignment did not round-trip");
+    Require(coopReread.KeyboardGamepadMap2 == "Numpad0:A,Numpad8:RStickUp",
+        "keyboard_gamepad_map_p2 did not round-trip");
+
+    // An empty player 2 map is meaningful (it turns the keyboard off for player 2), so it
+    // must survive as an empty string rather than being refilled with the default.
+    coopReread.KeyboardGamepadMap2 = "";
+    Fable2ConfigFile.Write(coopPath, coopReread);
+    Require(Fable2ConfigFile.Read(coopPath).KeyboardGamepadMap2.Length == 0,
+        "an emptied keyboard_gamepad_map_p2 was not preserved");
+
+    // The right-stick targets player 2 needs for a camera (they have no mouse) must be
+    // offered in the dropdown and survive the keybind parse/build round trip.
+    foreach (string name in new[] { "RStickUp", "RStickDown", "RStickLeft", "RStickRight" })
+        Require(Fable2ConfigFile.ButtonNames.Contains(name), $"{name} is not offered as a guest input");
+    Require(Fable2ConfigFile.BuildKeybinds(Fable2ConfigFile.ParseKeybinds("Numpad8:RStickUp"))
+            == "Numpad8:RStickUp", "a right-stick binding did not round-trip");
+
+    // The shipped player 2 default must not collide with player 1's: both maps are polled
+    // with GetAsyncKeyState, so a shared key would move both heroes at once.
+    var p1Keys = Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap)
+        .Select(entry => entry.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var sharedKeys = Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap2)
+        .Select(entry => entry.Key).Where(p1Keys.Contains).ToList();
+    Require(sharedKeys.Count == 0,
+        $"the default player 2 map shares keys with player 1's: {string.Join(", ", sharedKeys)}");
+    // Player 2 joins the game by pressing Start, so the default map has to bind it.
+    Require(Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap2)
+            .Any(entry => entry.Button == "Pause"),
+        "the default player 2 map has no Start binding, so player 2 could not join");
+    Console.WriteLine("Co-op settings (device assignment, player 2 map, gameplay gate) passed.");
+
     // LauncherConfigFile.RemoveKeys: clears a cvar the ReXGlue SDK pinned into
     // fable_2.toml (any cvar whose value ever differed from its compiled
     // default gets persisted there, and reloaded before fable2_config.toml is

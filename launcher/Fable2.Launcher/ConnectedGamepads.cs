@@ -3,35 +3,55 @@ using Windows.Gaming.Input;
 namespace Fable2Launcher;
 
 /// <summary>
-/// Friendly names of the currently connected XInput-class gamepads, in the
-/// order Windows.Gaming.Input.Gamepad.Gamepads reports them. In practice (one
-/// controller, or several identical ones) that order matches the
-/// connection-order ordinal the game's SDL input backend assigns to
-/// "gamepad1"-"gamepad4" (src/input/device_routing.h in the main project),
-/// but with several different-brand controllers connected the two orderings
-/// aren't guaranteed to agree -- this is a best-effort label, not something
-/// the game reads.
+/// How many XInput-class gamepads Windows currently reports connected, via
+/// Windows.Gaming.Input. Used only to mark the "Gamepad N" dropdown entries
+/// as connected/not connected -- a count, not an identity, so unlike a
+/// per-slot name or brand label it can't tie the wrong physical pad to the
+/// wrong slot even though Windows.Gaming.Input's enumeration order isn't
+/// guaranteed to match the game's SDL-backed "gamepad1"-"gamepad4" order
+/// (see docs/feature/enable-coop/technical.md). The one thing a count can
+/// still get wrong is the total itself: a non-XInput pad the game's SDL/
+/// HIDAPI backend sees (e.g. a DualSense over native Bluetooth) is invisible
+/// to Windows.Gaming.Input.Gamepad, so it won't be counted here.
 /// </summary>
 public static class ConnectedGamepads
 {
-    /// <summary>Index 0 = gamepad1, ... index 3 = gamepad4. Null where nothing is
-    /// connected at that index, or no display name could be read.</summary>
-    public static string?[] GetNames()
+    /// <summary>
+    /// The number of connected gamepads, or null when Windows.Gaming.Input can't be
+    /// reached at all (older Windows, a restricted sandbox/VM). Null is distinct from
+    /// 0 on purpose: callers show a plain "Gamepad N" with no claim either way rather
+    /// than asserting "not connected" about pads they simply couldn't look for.
+    /// </summary>
+    public static int? GetConnectedCount()
     {
-        var names = new string?[4];
         try
         {
-            IReadOnlyList<Gamepad> pads = Gamepad.Gamepads;
-            for (int i = 0; i < pads.Count && i < names.Length; i++)
-            {
-                names[i] = RawGameController.FromGameController(pads[i])?.DisplayName;
-            }
+            return Gamepad.Gamepads.Count;
         }
         catch
         {
-            // Windows.Gaming.Input unavailable (older Windows, or a restricted
-            // sandbox/VM) -- callers fall back to the plain "Gamepad N" label.
+            return null;
         }
-        return names;
+    }
+
+    /// <summary>
+    /// Calls <paramref name="onChanged"/> whenever a gamepad is plugged in or unplugged,
+    /// so the dropdowns stay honest while the page is open instead of only refreshing
+    /// when one is dropped down. The WinRT events arrive on a thread-pool thread, so the
+    /// caller is responsible for marshalling to the UI thread. Does nothing (and reports
+    /// false) where Windows.Gaming.Input is unavailable.
+    /// </summary>
+    public static bool TrySubscribe(Action onChanged)
+    {
+        try
+        {
+            Gamepad.GamepadAdded += (s, e) => onChanged();
+            Gamepad.GamepadRemoved += (s, e) => onChanged();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

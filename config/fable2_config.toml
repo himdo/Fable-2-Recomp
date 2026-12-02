@@ -39,18 +39,24 @@ config_version = 1
 #   Up:Up,Down:Down,Left:Left,Right:Right
 keyboard_gamepad_map = "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,Q:LT,Tab:RB,R:RT,Z:LB,B:B,W:StickUp,S:StickDown,A:StickLeft,D:StickRight,Escape:Pause,M:Select,Up:Up,Down:Down,Left:Left,Right:Right"
 
-# Player 2 keyboard/mouse -> guest gamepad map (co-op only): same format as
+# Player 2 keyboard -> guest gamepad map (co-op only): same format as
 # keyboard_gamepad_map. Empty string disables keyboard control for player 2.
-# Example: arrow keys for player 2
-#   keyboard_gamepad_map_p2 = "Up:StickUp,Down:StickDown,Left:StickLeft,Right:StickRight,NumpadEnter:A,NumpadPlus:B,NumpadMinus:X,NumpadStar:Y"
-# Default: "" (no keyboard control for player 2)
-keyboard_gamepad_map_p2 = ""
+# The default is numpad-only on purpose: player 2 may be sharing one keyboard
+# with player 1, whose map already uses WASD, the arrows and the letter keys,
+# and one key in both maps would drive both players at once. The launcher's
+# "Player 2 keyboard" panel flags any key the two maps share.
+# NumpadEnter is Start -- the button player 2 presses to join the game.
+# Default: the numpad layout below
+keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight,Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y,Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT,NumpadEnter:Pause,NumpadStar:Select"
 
-# Device assignment for co-op control mapping: "P1:keyboard,P2:gamepad1" or "P1:gamepad1,P2:keyboard"
-# Each player can be assigned to: "keyboard" (uses keyboard_gamepad_map_pN above),
-# or a specific gamepad: "gamepad1"-"gamepad4" (physical controllers via XInput).
-# Example: player 1 on gamepad 1, player 2 on keyboard with arrows
+# Device assignment for co-op: which device each player uses. "keyboard" uses
+# that player's own map above (keyboard_gamepad_map for player 1,
+# keyboard_gamepad_map_p2 for player 2), so "P1:keyboard,P2:keyboard" is a
+# valid two-players-one-keyboard setup. "gamepad1"-"gamepad4" pick a physical
+# pad by connection order ("gamepad1" = the first pad to connect).
+# Example: player 1 on the first pad, player 2 on the keyboard
 #   device_assignment = "P1:gamepad1,P2:keyboard"
+# Only read when enable_coop is true.
 # Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
 device_assignment = "P1:keyboard,P2:gamepad1"
 
@@ -144,13 +150,22 @@ mouse_aim_invert_y = false
 # Default: 256
 mouse_aim_scale = 256
 
-# Enable co-op: when true, all plugged-in controllers are treated as separate
-# players instead of remapping all controllers to player 1. This allows true
-# co-op gameplay but may cause the black menu bug if two controllers are
-# plugged in and the second one presses a button at the main menu. Set to true
-# to play co-op. false = all controllers map to player 1 (original).
+# Enable co-op: player 1 and player 2 each get exactly the device
+# device_assignment picked for them, instead of every controller driving
+# player 1. false = the original single-player routing, and the rest of the
+# co-op settings are inert.
 # Default: false
 enable_coop = false
+
+# Keep player 2's device disconnected until gameplay is actually running, so a
+# press on player 2's pad can never reach the front end -- which is what turns
+# the main menu black. Player 2 connects within a quarter of a second of the
+# world coming up, and disconnects again on the way back to the menu.
+# false = player 2 is connected everywhere (the behaviour before this gate
+# existed); only worth trying if the gate ever fails to notice gameplay, in
+# which case please say so in a bug report.
+# Default: true
+coop_join_in_game_only = true
 
 # Direct mouse-to-camera look: apply mouse movement straight to the active
 # camera's orientation (desktop-FPS style, no stick rate cap) instead of
