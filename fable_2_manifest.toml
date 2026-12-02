@@ -35396,12 +35396,15 @@ name = "SortAndRecurse_82C2C520"
 [entrypoint.functions."0x82C970B0"]
 name = "ProcessAndVcallAndReturn_82C970B0"
 
-# A processor that searches and returns the data. It takes a structure (a: field at a->4) and a value (b). It reads a->4 (a pointer) and the pointer's +4 field. It then searches a tree: it reads the
-# tree node's +33 field (a flag). When the flag is zero it reads b's +0 field (a key) and walks the tree (comparing the node's +12 field to the key, and following the node's +8 or +0 fields). This is the
-# "search and return this data" routine, part of the 0x822F5 process cluster. 87 lines. 0 callees (leaf function). 12 callers (sub_828919F0, sub_8288E478, sub_826167A0, sub_82892198, sub_82891B48,
-# sub_823754C8, sub_82891E10, sub_8288E310, sub_822F4578, sub_822F4458, sub_828C78B8, and sub_82616458).
+# Language_FindMatchingRecord_822F5BC8 searches the language-record chain. It takes the
+# language object (r4) and a string object (r5). It reads the language object's child record at r4+4 and the chain node's offset 4, and checks the flag byte at +33 of the first node. When the flag is
+# zero it reads the key (the string object's +0 field) and walks the chain, comparing each node's +12 field to the key — following +8 when the node's value is below the key, +0 when it is >= the key —
+# until a node's +33 flag is non-zero, and returns the language object (r3+0) with the matched record (r3+4). That is the record setup step of the language re-init (called from
+# Language_FinishSetup_823753F0): it finds the record that matches the requested locale for the strings it loads. Both fields are what Language_FinishSetup_823753F0 compares against the language
+# object's own +4 field to decide whether the setup needs a completion pass or can skip it. 87 lines. 0 callees (leaf function). 12 callers (sub_828919F0, sub_8288E478, sub_826167A0, sub_82892198,
+# sub_82891B48, sub_823754C8, sub_82891E10, sub_8288E310, sub_822F4578, sub_822F4458, sub_828C78B8, and sub_82616458).
 [entrypoint.functions."0x822F5BC8"]
-name = "ProcessAndSearchAndReturn_822F5BC8"
+name = "Language_FindMatchingRecord_822F5BC8"
 
 # A processor that computes and processes the data (fourth form). It takes a structure (a: fields at a->4, a->8, and a->12) and a value (b). It reads a->4 (a pointer). When the pointer is non-zero it
 # computes (a->8 minus the pointer) shifted right by 2, and (a->12 minus the pointer) shifted right by 2. When the first result is less than the second it processes (sub_822F6A88). This is the "compute and
@@ -36672,7 +36675,7 @@ name = "ProcessAndAccessAndProcess5_822D7F88"
 [entrypoint.functions."0x822F36B8"]
 name = "ProcessAndComputeAndProcess31_822F36B8"
 
-# A processor that searches and processes the data (eighth form). It takes a value (a), a value (b), and a value (c). It loads from source (LazyGetData_822F2088, with b). It then searches and processes the data (ProcessAndSearchAndReturn_822F5BC8, with a and b). This is the "search and process this data" routine (eighth form), part of the 0x822F4 process cluster. 167 lines. 9 callees (Free_SizeBucketed_Thunk, LazyGetData, LoadFrom_Source, ProcessAndInitializeAndProcess2, ProcessAndSearchAndReturn, ProcessAndVcallAndProcess6, sub_822F5608, sub_822F5E78, and sub_8236A530). 3 callers (sub_82374240, sub_822F4260, and sub_822F3B18).
+# A processor that searches and processes the data (eighth form). It takes a value (a), a value (b), and a value (c). It loads from source (LazyGetData_822F2088, with b). It then searches and processes the data (Language_FindMatchingRecord_822F5BC8, with a and b). This is the "search and process this data" routine (eighth form), part of the 0x822F4 process cluster. 167 lines. 9 callees (Free_SizeBucketed_Thunk, LazyGetData, LoadFrom_Source, ProcessAndInitializeAndProcess2, Language_FindMatchingRecord, ProcessAndVcallAndProcess6, sub_822F5608, sub_822F5E78, and sub_8236A530). 3 callers (sub_82374240, sub_822F4260, and sub_822F3B18).
 [entrypoint.functions."0x822F4458"]
 name = "ProcessAndSearchAndProcess8_822F4458"
 
@@ -38045,6 +38048,28 @@ name = "ProcessAndProcessAndProcess259_82374D58"
 name = "ProcessAndProcessAndProcess260_823751A8"
 
 # A processor that processes the data (two hundred and sixty-first form). It takes a structure (a: field at a->0). It processes the data (a). This is the "process this data" routine (two hundred and sixty-first form), part of the 0x82378 process cluster. 236 lines. 7 callees (Allocate_OrDbgBreak, Construct16Byte, Construct16SelfRef, ProcessAndProcessAndProcess226, sub_826C6A80, sub_826CADF0, and sub_82CBC5F0). 2 callers (ProcessAndProcessAndProcess211 and sub_822F4C08).
+# Locale_SetActiveByIndex_82373D60 flips the language-record flag and
+# re-initialises the language. sub_823753F0 is the completion routine run
+# from the language re-init (sub_823735B0) for the strings loaded by
+# sub_82373240: it loads the data record (LazyGetData), searches the
+# record chain via Language_FindMatchingRecord_822F5BC8 and, when the matched
+# record matches the language object, skips the trap and completes the
+# setup (sub_82375D40, sub_82375E20, sub_82375C38 and the v-calls).
+# Discovered when the save-load -> main menu -> locale-change path crashed
+# at the record-chain byte read in Language_FindMatchingRecord_822F5BC8: the
+# function returns the language object as the match (the shape the caller
+# accepts) instead of faulting on the broken chain, and the flow completes.
+[entrypoint.functions."0x823753F0"]
+name = "Language_FinishSetup_823753F0"
+
+# The record completion sibling of Language_FinishSetup_823753F0: walks the
+# same record chain (byte read at offset 0x15) to find the current record,
+# then returns it via the caller's result frame. Same broken-chain pattern:
+# when the language records are not populated (the lang.ini files failed to
+# load) it would fault on a NULL record link.
+[entrypoint.functions."0x82375D40"]
+name = "Language_MatchRecord_82375D40"
+
 [entrypoint.functions."0x82378CD0"]
 name = "ProcessAndProcessAndProcess261_82378CD0"
 

@@ -11,6 +11,7 @@
 // still runs), so a hand edit can never wedge the launch.
 
 #include "fable2_config.h"
+#include "game_locales.h"
 
 #include <array>
 #include <cctype>
@@ -535,13 +536,9 @@ bool Load(const std::filesystem::path& path) {
     REXSYS_ERROR("[fable2-config] {} failed to parse at line {}, column {}: {}",
                  path.string(), err.source().begin.line, err.source().begin.column,
                  err.description());
-    const std::string msg = std::format(
-        "fable2_config.toml could not be parsed\n\n"
-        "{}\n\n"
-        "File: {}\n"
-        "The game will continue with built-in defaults. Fix the file (or "
-        "delete it to recreate the defaults) and start again.",
-        err.description(), path.string());
+    const std::string msg = fable2::menu::ResolveGameTextF(
+        "Game_ErrorDialog_ConfigParseFailed", fable2::menu::LastGuestLocale(),
+        {err.description(), path.string()});
     rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
     return false;
   }

@@ -16,6 +16,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <functional>
+#include <string>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -44,6 +46,7 @@
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
 #include "menu_items.h"
+#include "game_locales.h"
 #include "mouse_wheel_listener.h"
 // The console pad (f2 pad) uses the remote-pad driver in every build.
 #include "remote_gamepad_driver.h"
@@ -169,6 +172,17 @@ class Fable2App : public rex::ReXApp {
 
   void OnPostSetup() override {
     fable2::branding::Apply(window());
+    // Swap the title when the guest language is detected during a menu rebuild.
+    // The guest reports its locale on the guest thread; the window call itself
+    // is marshalled to the UI thread, the same pattern as the quit handler.
+    fable2::branding::SetTitleRefreshCallback([this](const std::string& locale) {
+      app_context().CallInUIThread([this, locale] {
+        if (window()) fable2::branding::ApplyTitle(window(), locale);
+        // The photo mode dialog caches every localized string at construction
+        // (see PhotoModeDialog), so re-resolve it too.
+        if (photo_dialog_) photo_dialog_->RefreshLocales();
+      });
+    });
     fable2::menu::SetQuitHandler([this] {
       app_context().CallInUIThread([this] {
         if (window()) window()->RequestClose();
@@ -664,20 +678,10 @@ class Fable2App : public rex::ReXApp {
         REXSYS_ERROR("[xex-verify] actual SHA-256: {}", r.actual_hash);
         REXSYS_ERROR("[xex-verify] expected SHA-256: {} (MISMATCH)",
                      fable2::xexverify::kExpectedHashes);
-        const std::string msg = std::format(
-            "default.xex hash mismatch\n\n"
-            "This build only supports verified original GOTY executables.\n"
-            "The XEX in the selected game folder is not supported.\n\n"
-            "File:     {}\n"
-            "Actual:   {}\n"
-            "Expected: {}\n\n"
-            "You can check the hash yourself in a Windows terminal:\n"
-            "  certutil -hashfile \"{}\" SHA256\n"
-            "(PowerShell: Get-FileHash \"{}\" -Algorithm SHA256)\n\n"
-            "Select a complete matching GOTY dump and start again.\n"
-            "Do not mix an XEX from another version with these game files.",
-            xex.string(), r.actual_hash, fable2::xexverify::kExpectedHashes,
-            xex.string(), xex.string());
+        const std::string msg = fable2::menu::ResolveGameTextF(
+            "Game_ErrorDialog_HashMismatch", fable2::menu::LastGuestLocale(),
+            {xex.string(), r.actual_hash, fable2::xexverify::kExpectedHashes,
+             xex.string(), xex.string()});
         REXSYS_ERROR("[xex-verify] {}", msg);
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
         std::exit(1);
@@ -692,7 +696,8 @@ class Fable2App : public rex::ReXApp {
         }
         REXSYS_ERROR("[xex-verify] could not hash {}; refusing to load unverified content", xex.string());
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error,
-            "default.xex could not be read. Check the selected game folder and file permissions.");
+            fable2::menu::ResolveGameTextNarrow(
+                "Game_ErrorDialog_HashReadFailed", fable2::menu::LastGuestLocale()));
         std::exit(1);
         break;
     }
@@ -702,7 +707,8 @@ class Fable2App : public rex::ReXApp {
     if (!skip_hash && !fable2::xexverify::HasCompatibleContent(root, r.actual_hash)) {
       REXSYS_ERROR("[build-profile] incomplete or mixed GOTY content: {}", root.string());
       rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error,
-          "Incomplete or mixed GOTY content. Select an original matching GOTY dump; do not replace its XEX with another version.");
+          fable2::menu::ResolveGameTextNarrow(
+              "Game_ErrorDialog_IncompleteContent", fable2::menu::LastGuestLocale()));
       std::exit(1);
     }
   }
@@ -719,6 +725,12 @@ class Fable2App : public rex::ReXApp {
   // the whole build folder is portable as-is: copy it anywhere and it runs.
   // Override the content location with --game_data_root=<path>.
   void OnConfigurePaths(rex::PathConfig& paths) override {
+    // Parse locales.txt once, here, in the earliest host-context hook
+    // (SetupEnvironment runs before OnPreSetup and before the runtime starts,
+    // and before every dialog that can fire at startup). Every
+    // ResolveGameText*() call after this is a pure in-memory lookup, safe on
+    // guest threads.
+    fable2::menu::InitializeGameLocales();
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
 
@@ -731,11 +743,8 @@ class Fable2App : public rex::ReXApp {
         // self-contained layout the real problem is the missing content,
         // so say that and stop before the SDK's dialog can show.
         // (Logging is not initialized yet at this hook, dialog only.)
-        const std::string msg = std::format(
-            "default.xex was not found next to fable_2.exe ({}).\n\n"
-            "Stage the game content there (the build does this "
-            "automatically) or pass --game_data_root=<path>.",
-            exe_dir.string());
+        const std::string msg = fable2::menu::ResolveGameTextF(
+            "Game_ErrorDialog_MissingXex", fable2::menu::LastGuestLocale(), {exe_dir.string()});
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
         std::exit(1);
       }
@@ -747,9 +756,9 @@ class Fable2App : public rex::ReXApp {
     // fast with the real problem.
     if (!paths.game_data_root.empty() &&
         !std::filesystem::is_directory(paths.game_data_root / "data")) {
-      const std::string msg = std::format(
-          "The data folder was not found in {}.",
-          paths.game_data_root.string());
+      const std::string msg = fable2::menu::ResolveGameTextF(
+          "Game_ErrorDialog_MissingDataFolder", fable2::menu::LastGuestLocale(),
+          {paths.game_data_root.string()});
       rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
       std::exit(1);
     }

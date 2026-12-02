@@ -134,6 +134,16 @@ add_custom_command(TARGET fable_2 POST_BUILD
         "$<TARGET_FILE_DIR:fable_2>/fable2_build.json"
     COMMENT "Staging supported game profiles for the launcher"
     VERBATIM)
+# Stage the string translation file next to the exe. Both the launcher (never
+# wired into the game yet) and the future game-side string loader read
+# locales.txt from beside the exe; the checked-in copy at the repo root is the
+# source of truth and the launcher build stages its own copy as well.
+add_custom_command(TARGET fable_2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/locales.txt"
+        "$<TARGET_FILE_DIR:fable_2>/locales.txt"
+    COMMENT "Staging the translation strings next to fable_2"
+    VERBATIM)
 
 # The app's probe/diagnostic headers (src/diagnostics/*.h) use the standard CRT
 # functions (fopen, getenv, strcat, strncat, ...), which the MSVC/UCRT headers
