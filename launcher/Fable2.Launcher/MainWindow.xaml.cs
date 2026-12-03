@@ -181,6 +181,9 @@ public partial class MainWindow : Window
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
         HotFuncYieldDescription.Text = Localization.GetText("Launcher_DescriptionHotFuncYield");
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
+        AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
+        AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
+        AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
         EnablePhotoModeLabel.Text = Localization.GetText("Launcher_LabelEnablePhotoMode");
         EnablePhotoModeDescription.Text = Localization.GetText("Launcher_DescriptionEnablePhotoMode");
         ToggleKeyLabel.Text = Localization.GetText("Launcher_FieldToggleKey");
@@ -213,6 +216,12 @@ public partial class MainWindow : Window
             ["rmb"] = "Launcher_AimModeRmb",
             ["detect"] = "Launcher_AimModeDetect",
             ["off"] = "Launcher_AimModeOff",
+        });
+        SetComboItemTexts(AudioOutputCombo, new Dictionary<string, string>
+        {
+            ["auto"] = "Launcher_AudioOutputAuto",
+            ["stereo"] = "Launcher_AudioOutputStereo",
+            ["surround"] = "Launcher_AudioOutputSurround",
         });
 
         // Patch rows (built by BuildPatchRows): refresh the text in place so the
@@ -1111,6 +1120,7 @@ public partial class MainWindow : Window
             MouseAimSensBox.Text = Fable2ConfigFile.FormatDouble(_advanced.MouseAimSens);
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
+            SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             LoadPhotoMode();
             BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
             BuildPatchRows();
@@ -1616,6 +1626,7 @@ public partial class MainWindow : Window
         _advanced.HotFuncYieldEvery = int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer,
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
+        _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         _advanced.KeyboardGamepadMap = CollectKeybinds();
         CollectPatches();
         CollectPhotoMode();

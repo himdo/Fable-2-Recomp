@@ -273,6 +273,7 @@ start-up screens, so only `smoke.txt` uses it):
 |---|---|---|
 | `widescreen.txt` | game running | `ws aspect` writes the right camera floats, including clamping and the 16:9 snap |
 | `settings.txt` | game running | every setting `fable2_config.toml` hands to a cvar is registered in the build |
+| `audio.txt` | game running | the SDK has the `audio_output_channels` cvar that `[audio] output_channels` sets |
 | `smoke.txt` | start-up screens | `boot slot 1` gets into the save and Lua answers |
 | `gold.txt` | a loaded save | `gold 100` and `gold -100` change the hero's gold by exactly 100 (`lua assert`) |
 | `lua_round_trips.txt` | a loaded save | 100 Lua commands in a row each answer in time (the world-thread script path of #189) |

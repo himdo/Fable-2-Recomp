@@ -291,6 +291,10 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
+  // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
+  // keeps "auto".
+  std::string output_channels = "auto";
 };
 
 // Load the config from `path`.
