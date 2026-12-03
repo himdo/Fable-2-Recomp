@@ -1,6 +1,6 @@
 # Test builds for PRs and features: technical notes
 
-**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 57dfcbf
+**Status:** no commit yet (the playtest scripts; the rest is a proposal) · **Commits:** none · **Last checked against:** 57dfcbf
 
 Claims are labelled **Verified** (checked in this repo, in GitHub's API or in the named public source), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). The request comes from the project's Discord (25 Nov 2026), as summarised on 2 Dec 2026. The deep dive was done on 2 Dec 2026 on a Mac without game files: nothing was built, run or uploaded. GitHub's docs and other recomps' workflows were read the same day.
 
@@ -17,6 +17,7 @@ Claims are labelled **Verified** (checked in this repo, in GitHub's API or in th
 - The big recomps (UnleashedRecomp, Zelda64Recomp) build every PR in CI **by keeping the game files in a private GitHub repo**. That works, but it puts the game on GitHub, which this project has avoided so far.
 - A **self-hosted runner** on this public repo is what GitHub advises against, and anyone with write access could run code on that machine.
 - **Suggested first step** (himdo's call, nothing agreed): hand-built test pre-releases, plus CI-built launcher artifacts per PR, plus a build label in the log and a test-report form. Automate later only if testing becomes frequent.
+- **Done in the meantime:** option (c) is scripted. `tools/playtest/` installs the toolchain and builds any branch on the tester's own PC from their own `.iso`, so testers need no developer knowledge (see "What changed").
 
 ## What a build needs
 
@@ -83,6 +84,7 @@ Claims are labelled **Verified** (checked in this repo, in GitHub's API or in th
 ### c) Bring your own XEX
 
 - Testers with the toolchain can already build any branch: `git fetch origin <branch>`, check it out, `build.cmd -release fable_2` (LLVM ≥ 22, Ninja, CMake, VS Build Tools, Python with pefile; CLAUDE.md, "Build and test").
+- **Now scripted** for testers without the toolchain: `tools/playtest/` installs it and builds a chosen branch (see "What changed"). The barrier left is time (1–2 h for the first build) and disk space (about 25 GB), not knowledge.
 - Shipping `generated/` instead would publish a translation of the game's code as source, the same legal class as the exe but easier to redistribute. Not recommended.
 
 ### d) Hand-built test pre-releases
@@ -125,13 +127,69 @@ Claims are labelled **Verified** (checked in this repo, in GitHub's API or in th
 
 ## What changed
 
-Nothing yet.
+The playtest scripts, kept outside the repo since 21 Nov 2026, are now in `tools/playtest/`, with a guide for testers. The rest of this page is still a proposal.
+
+- `tools/playtest/1_install_prerequisites.cmd` and `.ps1`:
+  - Restarts itself elevated, so Windows asks once.
+  - Installs with winget, skipping what's already listed: Git, CMake, Ninja, LLVM, Python 3.13, the .NET 8 SDK, and VS 2022 Build Tools with the `VCTools` workload.
+  - Checks that `dotnet --list-sdks` really has an SDK 8 or newer (a runtime alone isn't enough) and reinstalls the x64 SDK if not.
+  - Installs `pefile`.
+- `tools/playtest/2_build_and_install_the_game.cmd` and `.ps1`, all under `%USERPROFILE%\Fable2Playtest`:
+  - Checks the tools from step 1.
+  - Clones the repo into `source\`, or fetches if it's already there.
+  - Lists the origin branches with `git for-each-ref --sort=-committerdate` in an `Out-GridView` picker, falling back to a numbered list.
+  - Force-resets `source\` to `origin/<branch>` and updates the SDK submodule.
+  - Asks for the `.iso` once (`iso-path.txt`) and reads `default.xex` from it with `tools/x360extract` (built with `build.cmd dev`, `--files default.xex`).
+  - Writes a small `run-build.cmd` that calls `vcvars64.bat`, puts the found .NET SDK and Python first on PATH and runs `build.cmd package`, logging to `build-log.txt`.
+  - Unzips the newest `out\dist\*_windows.zip` over the play folder `Fable 2\`, which keeps saves, settings and game files, and writes `playtest-build.txt` (branch and commit).
+  - Extracts the whole disc into the play folder once, if `default.xex` or `data\levels.bnk` is missing.
+  - Makes a "Fable 2 playtest" desktop shortcut to the launcher.
+- Fixed while porting (`1_install_prerequisites.ps1`, and the LLVM check in step 2):
+  - **Build Tools without the C++ part.** winget lists Build Tools as installed even when its C++ workload is missing, so step 1 skipped it. Step 2 then said to run step 1 again, which skipped it again. Step 1 now runs the same `vswhere -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64` check as step 2, and if that fails it adds the `VCTools` workload with the Visual Studio Installer's `setup.exe modify`.
+  - **LLVM older than 22.** Step 1 skipped LLVM when any version was installed, but the build needs 22 or newer (older ones fail with STL1000; README, "Building"). Both scripts now read the major version of the clang++ that `build.cmd` would use (the one on PATH first, else `C:\Program Files\LLVM\bin`). Step 1 runs `winget upgrade LLVM.LLVM` when it's too old, and stops with what to do if that doesn't help. Step 2 stops and says to run step 1 again.
+  - **VS 2022 Build Tools on a PC with a newer Visual Studio.** Step 1 now skips the Build Tools package when any Visual Studio already has the C++ tools (`vswhere -products *`), instead of downloading VS 2022 Build Tools again.
+- `tools/playtest/README.md`: the tester's guide (what you need, the four files, both steps, where everything goes, what to report, removing it).
+- `tests/tools/test_playtest_scripts.py`: checks the scripts against the repo, because they never run in CI.
+  - Each `.cmd` starts its own `.ps1`, and the files are ASCII (Windows PowerShell 5.1 reads a BOM-less `.ps1` as ANSI).
+  - The repo URL is right, and the winget list covers the README's prerequisites.
+  - The LLVM minimum matches README's "LLVM 22 or newer".
+  - What step 2 relies on still exists: `build.cmd package`, `x360extract`'s `build.cmd dev`, `--files` and `-o`, `package_release.py`'s `*_windows.zip` in `out/dist` with `Fable2Launcher.exe`, and the disc layout it checks for.
+  - On Windows, both scripts parse in PowerShell.
+- README "Playing the game", CLAUDE.md's layout table and `tests/README.md` point to them.
+- No game functions are involved, so nothing was named in the manifest.
+
+**Disk space**, measured on the PC that ran the checks:
+
+- **Toolchain:** about 10 GB. LLVM 3.0 GB, Build Tools 3.6 GB, Windows Kits 1.8 GB, plus Git, Python, .NET and CMake.
+- **Code and build:** about 5 GB. A clone with the SDK submodule about 2.2 GB, `generated/` 0.3 GB, and `out/` with the SDK and Release builds about 2.2 GB.
+- **Game files:** about 7 GB.
+- The guide therefore asks for about 25 GB.
+
+## Verification
+
+- `python -m pytest`: 539 passed, 1 skipped, 15 xfailed before. After the change, the new `test_playtest_scripts.py` adds 30 tests, all passing on Windows, including the PowerShell parse.
+- The parse check fails on a deliberately broken `.ps1` ("Unexpected token '{'").
+- Launcher tests and `generate_game_versions.py --check` were unchanged before and after.
+- `check_manifest_names.py --base origin/master` reports three placeholder names both before and after. The branch is behind master and doesn't touch the manifest, so these are master's later renames seen in reverse.
+- On the Windows PC used for the port, the new checks were run on their own:
+  - The LLVM check found clang++ 23 in `C:\Program Files\LLVM\bin`.
+  - `vswhere` found the C++ tools in VS 18 Build Tools, so step 1 would now skip VS 2022 Build Tools there.
 
 ## Not tested
 
-- Nothing was built, run or uploaded.
+- The edited scripts weren't run end to end: neither step 1 from start to finish nor a full step 2 build. The originals were in use outside the repo before the port (Reported).
+- The new install paths weren't exercised: adding the C++ workload to an existing Build Tools, and upgrading an old LLVM. A fresh PC or Windows Sandbox would cover them.
+- Nothing was built, run or uploaded for the pre-release and CI options.
 - Build times on a hosted runner, the artifact download experience and swapping SDK DLLs are all untested.
 - The naming hazards were read from the launcher code and GitHub's docs, not tried with a real pre-release.
+
+## Follow-ups
+
+- **Easier delivery of the scripts.** Testers download four files one by one from GitHub today. Better options:
+  - `package_release.py` also writes a small `Fable_2_playtest_scripts.zip` that can go on a release or the Discord.
+  - Step 2 could keep itself up to date from its own clone.
+- **One disc copy per PC.** Each play folder gets a full copy of the game files (about 7 GB). The launcher's game-folder setting could point at an existing extraction instead.
+- **The build label** from "Proposed path" step 3 would let `playtest-build.txt` come from the game's own log instead.
 
 ## Sources
 

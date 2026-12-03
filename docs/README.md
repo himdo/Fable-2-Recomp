@@ -49,7 +49,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [recomp_landscape](feature/recomp_landscape/overview.md) | no commit yet (research only) | — | Other Xbox 360 recomps and what Fable 2 Recomp can borrow from them |
 | [shadow_quality](feature/shadow_quality/overview.md) | no commit yet | — | Sun shadow edges: fine grain at higher internal resolutions, and an adjustable filter radius |
 | [test_suite](feature/test_suite/overview.md) | merged | 8957735 (#166), be11165 (#174), ffa15b3 (#196), c764cba (#197), 5cc6513 (#229), #249–#251 | Known bugs (strict xfails), coverage gaps and quirks of the test suite |
-| [tester_builds](feature/tester_builds/overview.md) | no commit yet (research only) | — | How testers could get PR builds without a toolchain, per-change test checklists and standard reports |
+| [tester_builds](feature/tester_builds/overview.md) | no commit yet (playtest scripts; the rest is a proposal) | — | Playtest scripts that install the tools and build any branch from the tester's own disc image, and how testers could get PR builds without building |
 
 ## Reference
 

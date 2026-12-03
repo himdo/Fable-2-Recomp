@@ -1,10 +1,13 @@
 # Test builds for PRs and features: overview
 
-**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 57dfcbf
+**Status:** no commit yet (the playtest scripts; the rest is a proposal) · **Commits:** none · **Last checked against:** 57dfcbf
 
 ## What it does
 
-A proposal to make it easier for players to help test new changes before they're released.
+Makes it easier for players to help test new changes before they're released.
+
+- **Available now:** two playtest scripts that install the build tools and build any work-in-progress version of the game on your own PC, from your own disc image. You double-click them and answer two questions; no programming needed.
+- **Still a proposal:** ready-made test builds you can download, so you don't have to build at all.
 
 ## Why
 
@@ -25,9 +28,16 @@ Automating game builds fully (on a maintainer's PC, or with the game files kept 
 
 ## What players need to do
 
-Nothing yet. If you'd like to test, say so in the Discord, along with your hardware.
+If you'd like to test, say so in the Discord, along with your hardware.
 
-When test builds exist, this is how a tester would use one safely (not yet tried):
+**To test a version today**, use the playtest scripts. Their guide, [tools/playtest/README.md](../../../tools/playtest/README.md), says what you need (your own `.iso`, about 25 GB of free space, 1 to 2 hours for the first build), which four files to download, how to run them, and what to send back. In short:
+
+1. Download the four files into one folder.
+2. Double-click `1_install_prerequisites.cmd`, then restart the PC.
+3. Double-click `2_build_and_install_the_game.cmd`, pick the version (branch) you were asked to test, and pick your `.iso` the first time.
+4. Play from the **Fable 2 playtest** shortcut on your Desktop. It's a separate copy of the game with its own saves, so your normal game isn't touched.
+
+When downloadable test builds exist, this is how a tester would use one safely (not yet tried):
 
 - unzip the test build into a **new folder**, not over your normal game;
 - in its launcher, point the game folder at the game files you already extracted, so you don't need to extract them again;
