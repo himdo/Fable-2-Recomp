@@ -241,6 +241,13 @@ struct Values {
   // Seed the SDK cvar pixel_shader_constant_overrides in Fable2App.
   bool shadow_fine_grain = true;
   float shadow_filter_radius = 1.0f;
+  // [patches] shadow_{near,far}_{constant,slope}_bias: depth bias of the sun
+  // shadow casters, written to the game's two cascade records in .data
+  // (fable2::patches::ApplySunShadowBias). The game's values: 0.001, 0.005, 2, 5.
+  float shadow_near_constant_bias = 0.0005f;
+  float shadow_far_constant_bias = 0.0005f;
+  float shadow_near_slope_bias = 1.5f;
+  float shadow_far_slope_bias = 4.0f;
   // [patches] terrain_tess_cpu: Terrain tessellation on the CPU (SDK cvar terrain_tess_cpu).
   bool terrain_tess_cpu = true;
   // [patches] skinning_cpu: Memexport skinning on the CPU (SDK cvar skinning_cpu).

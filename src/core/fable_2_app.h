@@ -608,6 +608,8 @@ class Fable2App : public rex::ReXApp {
   // (loaded earlier, in OnPostInitLogging).
   void OnPostLoadXexImage() override {
     fable2::patches::ApplyAll(runtime()->memory(), PPCImageConfig);
+    // [patches] shadow_*_bias (docs/feature/shadow_quality/).
+    fable2::patches::ApplySunShadowBias(runtime()->memory());
     // Lets the address-scan hook (src/core/fable2_address_scan.cpp) read the
     // guest page tables.
     fable2::addressscan::SetMemory(runtime()->memory());
