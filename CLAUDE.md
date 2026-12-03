@@ -67,6 +67,20 @@ Commit subjects are sentence case and imperative, e.g. "Add a Disable MSAA optio
 
 **Adding a setting.** A new key goes in four places that must agree: `config/fable2_config.toml`, the `kTemplate` string in `src/core/fable2_config.cpp` (plus its `Values` member and `Load()` read), `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, and the cvar default in `src/main.cpp`. `tests/config/test_config_template.py` checks they match.
 
+**Strings are localized.** Every user-visible string this project adds — menu labels and descriptions, dialog titles and bodies, toasts, button and prompt labels, key hints, the window title, status and error text — lives in `locales.txt` (repo root; the build stages it next to both `fable_2.exe` and the launcher exe), never in an inline literal. Both projects read that one file; the key prefix picks the surface:
+
+- **Launcher chrome** (`[Launcher_<IDSTRING>]`, e.g. `Launcher_SaveSettings`): resolve with `Localization.GetText(id, ...)` / `GetTranslation(id, ...)` in `launcher/Fable2.Launcher/Texts/Localization.cs`. `Localization.CurrentLocale` is the live locale; `Localization.GetMissing(locale)` reports what is not translated.
+- **Game side** (`[Game_<IDSTRING>]`, e.g. `Game_QuitMenuItem`): resolve with `fable2::menu::ResolveGameText()` (UTF-16, for the guest wide-string slot), `ResolveGameTextNarrow()` (UTF-8) or `ResolveGameTextF()` (UTF-8, with `{0}`-style formatting) in `src/menu/game_locales.h`. The live locale is `fable2::menu::LastGuestLocale()` (updated by the menu-rebuild hook and `OnGuestLocaleSeen()`), never a hardcoded `"en"` after boot; menu labels use `fable2::menu::CurrentGuestLanguage(base)` read straight off the guest's language table. `InitializeGameLocales()` reads and parses the file once at startup in host context (`Fable2App::OnConfigurePaths`); every resolver after that is a pure in-memory lookup, which is what makes the call sites safe on the guest thread — keep resolvers I/O-free.
+
+Rules:
+
+- English is the fallback and always ships: every key gets an `en` line; other locales carry their own lines with an optional `(credit: ..., human)` suffix. A key missing a translation in the active locale resolves to `en`, then to the raw id.
+- Multi-line values carry literal \n escapes (one line per value in the file); the resolvers decode them. Use `{0}`-style placeholders for interpolated values.
+- Keys must match `^(Launcher|Game)_[A-Za-z0-9_]+$`; malformed ids pass through raw, so anything not matching is a bug, not a fallback.
+- Values that are not prose stay English literals: ratios (`1.85 : 1`), controller-button combo names (`Guide`, `L3 + R3`), resource ids, keycap descriptions.
+- Never add a hardcoded string to the launcher or the game — add the key and resolve it. If you only have `en`, add the `en` line and leave the other locales to later translations.
+- After adding or editing a key, run `python tools/locale_coverage.py` to see the coverage move, and run the launcher and game tests (`dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release`, native `tests/native/test_game_locales.cpp`, plus `python -m pytest`).
+
 **Naming functions** (details in the `/name-functions` skill):
 
 - **Format:** `Subsystem_WhatItDoes_ADDRESS`, e.g. `Cloth_Step_8219ADD8`, `TextureMorph_ReleaseJobs_8235E0D8`. For a Lua binding, use its Lua name: `LuaDebug_SetDrawGUI_823AC520`.

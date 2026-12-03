@@ -241,6 +241,13 @@ struct Values {
   // Seed the SDK cvar pixel_shader_constant_overrides in Fable2App.
   bool shadow_fine_grain = true;
   float shadow_filter_radius = 1.0f;
+  // [patches] shadow_{near,far}_{constant,slope}_bias: depth bias of the sun
+  // shadow casters, written to the game's two cascade records in .data
+  // (fable2::patches::ApplySunShadowBias). The game's values: 0.001, 0.005, 2, 5.
+  float shadow_near_constant_bias = 0.0005f;
+  float shadow_far_constant_bias = 0.0005f;
+  float shadow_near_slope_bias = 1.5f;
+  float shadow_far_slope_bias = 4.0f;
   // [patches] terrain_tess_cpu: Terrain tessellation on the CPU (SDK cvar terrain_tess_cpu).
   bool terrain_tess_cpu = true;
   // [patches] skinning_cpu: Memexport skinning on the CPU (SDK cvar skinning_cpu).
@@ -249,6 +256,10 @@ struct Values {
   bool faster_render_targets = true;
   // [patches] gpu_frame_sync: Keep the GPU at most one frame behind (SDK cvar gpu_sync_at_frame_start).
   bool gpu_frame_sync = true;
+  // [patches] hardcore_saving: the New Game Hardcore card's saving switch starts on (save on
+  // quit only; src/core/hotfunc/difficulty/Difficulty.cpp). Only new heroes; the choice is
+  // kept in the save as game level 5.
+  bool hardcore_saving = false;
   // [perf] - hot-function override tuning.
   // hotfunc_yield_every: NtYieldExecution batching factor for the hotfunc
   // overrides (see src/core/hotfunc/hotfunc_yield.h). Every Nth call does
@@ -277,6 +288,9 @@ struct Values {
   // -1 = the platform default (see IdleYieldSleepUs() in
   // src/core/hotfunc/hotfunc_idle_sleep.h).
   int32_t idle_yield_sleep_us = -1;
+  // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
+  // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
+  bool prefer_performance_cores = false;
 };
 
 // Load the config from `path`.
