@@ -1478,6 +1478,8 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchHeroDogTextureReadback", "hero_dog_texture_readback",
             "Launcher_DescriptionPatchHeroDogTextureReadback",
             _advanced.HeroDogTextureReadback);
+        AddPatchRow("Launcher_PatchHardcoreSaving", "hardcore_saving",
+            "Launcher_DescriptionPatchHardcoreSaving", _advanced.HardcoreSaving);
     }
 
     private void CollectPatches()
@@ -1498,6 +1500,7 @@ public partial class MainWindow : Window
                 case "disable_msaa": _advanced.DisableMsaa = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
+                case "hardcore_saving": _advanced.HardcoreSaving = value; break;
             }
         }
     }
