@@ -127,6 +127,9 @@
 [Launcher_DescriptionPatchGuiEveryHfTick]
   en = Update subtitles and HUD text every HF tick instead of every LF tick.
 
+[Launcher_DescriptionPatchHardcoreSaving]
+  en = New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.
+
 [Launcher_DescriptionPatchHeroDogTextureReadback]
   en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
 
@@ -280,6 +283,9 @@
 
 [Launcher_PatchGuiEveryHfTick]
   en = GUI Every HF Tick
+
+[Launcher_PatchHardcoreSaving]
+  en = Hardcore Saving
 
 [Launcher_PatchHeroDogTextureReadback]
   en = Hero/Dog Texture Readback
@@ -784,6 +790,72 @@
   en = Single
 [Game_PhotoMode_Title]
   en = Photo Mode
+
+# Difficulty settings: the cards, the Options > Game row and the save slot label.
+[Game_Difficulty_Title]
+  en = Difficulty
+[Game_Difficulty_NewGameTitle]
+  en = How hard shall the tale be?
+[Game_Difficulty_NewGameHint]
+  en = You can change Easy, Medium and Hard later. Hardcore is for good.
+[Game_Difficulty_DebugHint]
+  en = Debug (F8): every level can be picked here, Hardcore and Hardcore+ too.
+[Game_Difficulty_Level_Easy]
+  en = Easy
+[Game_Difficulty_Level_Medium]
+  en = Medium
+[Game_Difficulty_Level_Hard]
+  en = Hard
+[Game_Difficulty_Level_Hardcore]
+  en = Hardcore
+[Game_Difficulty_Level_HardcorePlus]
+  en = Hardcore+
+[Game_Difficulty_Subtitle_Easy]
+  en = Little Sparrow
+[Game_Difficulty_Subtitle_Medium]
+  en = Hero of Albion
+[Game_Difficulty_Subtitle_Hard]
+  en = GuildMaster
+[Game_Difficulty_Subtitle_Hardcore]
+  en = Archon's Heir
+[Game_Difficulty_Card_Original]
+  en = The original game\nEvery value as it\nalways was
+[Game_Difficulty_Factor_Gold]
+  en = Gold earned x{0}
+[Game_Difficulty_Factor_Prices]
+  en = Prices x{0}
+[Game_Difficulty_Factor_EnemyDamage]
+  en = Enemy damage x{0}
+[Game_Difficulty_Factor_EnemyHealth]
+  en = Enemy health x{0}
+[Game_Difficulty_Factor_Xp]
+  en = XP x{0}
+[Game_Difficulty_Card_ChosenOnce]
+  en = Chosen once, for good
+[Game_Difficulty_Card_Current]
+  en = Current
+[Game_Difficulty_Card_CurrentLevel]
+  en = Current: {0}
+[Game_Difficulty_Saving_OnQuit]
+  en = Saving: only on quit
+[Game_Difficulty_Saving_OnQuitHint]
+  en = No Save and Continue, no Quit without saving, no reloading. Closing the game saves first.
+[Game_Difficulty_Saving_Original]
+  en = Saving: as in the original
+[Game_Difficulty_Saving_OriginalHint]
+  en = Save and Continue, Quit without saving and the reload box all stay.
+[Game_Difficulty_Prompt_Choose]
+  en = Choose
+[Game_Difficulty_Prompt_Back]
+  en = Back
+[Game_Difficulty_Prompt_SavingOnQuit]
+  en = Saving: on quit only
+[Game_Difficulty_Prompt_SavingNormal]
+  en = Saving: normal
+[Game_Difficulty_Closing_Title]
+  en = Hardcore: saving before the game closes
+[Game_Difficulty_Closing_Hint]
+  en = It waits until the game can save. Close again after 15 s to quit without saving.
 
 [game-locales]
   cs-cz

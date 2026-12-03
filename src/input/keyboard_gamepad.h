@@ -62,6 +62,7 @@
 #include "mouse_look.h"     // fable2::mouselook (accumulates the mouse delta)
 #include "mouse_stick.h"    // velocity window + deadzone compensation
 #include "photo_mode_state.h"  // fable2::photomode (hotkeys, RMB-drag look)
+#include "../core/hotfunc/difficulty/difficulty.h"  // F8: the difficulty cards
 
 #ifdef _WIN32
 #include <windows.h>
@@ -342,11 +343,12 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
 #ifdef _WIN32
     rex::ui::Window* win = GameWindow();
     HWND hwnd = win ? reinterpret_cast<HWND>(win->GetNativeWindowHandle()) : nullptr;
-    // The host-side keys (F4/F5, the keycap swap, the photo-mode hotkeys) and
-    // the window-focus read live in PollHostHotkeys, which EnumerateDevices has
-    // already run this poll -- so they also work when player 1 is on a pad and
-    // this function is never called. Calling it again here is a no-op within the
-    // same poll and keeps single-player behaviour identical.
+    // The host-side keys (F4/F5, the keycap swap, the photo-mode and difficulty
+    // hotkeys) and the window-focus read live in PollHostHotkeys, which
+    // EnumerateDevices has already run this poll -- so they also work when
+    // player 1 is on a pad and this function is never called. Calling it again
+    // here is a no-op within the same poll and keeps single-player behaviour
+    // identical.
     PollHostHotkeys();
     const bool focused = host_focused_;
     const uint16_t unlock_vk = unlock_vk_;
@@ -674,9 +676,9 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
  private:
   // Host-side keyboard work that must happen whether or not a guest user is
   // routed to this driver's player-1 pad: window focus, F5, the keycap prompt
-  // swap, the debug-console toggle (F4) and the photo-mode hotkeys. None of it
-  // is gamepad input -- it is the host's own keys -- so it must not depend on
-  // the device assignment.
+  // swap, the debug-console toggle (F4), the photo-mode hotkeys and the
+  // in-game difficulty cards (F8). None of it is gamepad input -- it is the
+  // host's own keys -- so it must not depend on the device assignment.
   //
   // Called from EnumerateDevices, which the SDK runs on every poll for every
   // guest user, and again from GetDeviceState so single-player ordering is
@@ -728,6 +730,14 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // the right button is held (the cursor is free for the settings panel).
     fable2::photomode::window_focused().store(focused, std::memory_order_relaxed);
     PollPhotoModeKeys(focused);
+
+    // The difficulty cards in game (src/core/difficulty_dialog.h). They are driven
+    // through the pad state, so the keyboard map keeps feeding it while they are open.
+    {
+      const bool down = focused && (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
+      if (down && !difficulty_key_prev_ && !console_open_) fable2::difficulty::RequestInGameDialog();
+      difficulty_key_prev_ = down;
+    }
 #endif  // _WIN32
   }
 
@@ -814,6 +824,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     if (dx) pm::nav_x().fetch_add(dx);
     if (scrub && pm::pose_grid_open().load()) pm::nav_scrub().fetch_add(scrub);
   }
+  bool difficulty_key_prev_ = false;  // F8, the in-game difficulty cards (F7 is the SDK achievements overlay)
   fable2::photomode::Repeater photo_rep_[6];  // up, down, left, right, [, ]
   std::string photo_toggle_name_;
   std::string photo_shot_name_;
