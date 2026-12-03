@@ -40925,9 +40925,15 @@ name = "ProcessAndProcessAndProcess907_8226B038"
 [entrypoint.functions."0x82CDAAE0"]
 name = "ProcessAndProcessAndProcess908_82CDAAE0"
 
-# Process a structure by driving sub-operations (seven hundred and one hundred and ninety-ninth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess580, ProcessAndProcessAndProcess581, ProcessAndProcessAndProcess813) based on the result. Part of the 0x82CDA DPC atomic cluster. 183 lines. 3 callees. 3 callers (including sub_82CDB3C0).
+# One pass of the audio render client (r3 = the client). When r4's low byte is set it
+# reads XAudioGetVoiceCategoryVolumeChangeMask into +140 and, for categories 0 and 1
+# whose bit is set, XAudioGetVoiceCategoryVolume into +132 / +136. It then releases the
+# semaphore at 0x833370D0 and runs the client's sub-mix passes (sub_82CDA840 /
+# sub_82CDA0F8 over the +128 count, 44-byte stride). The SDK always reports mask 0, so
+# the category volumes are never read. Verified in the generated code; the purpose of
+# the sub-mix passes is Inference (docs/fix/prologue_dialogue_silent/).
 [entrypoint.functions."0x82CDABC8"]
-name = "ProcessAndProcessAndProcess909_82CDABC8"
+name = "AudioRender_UpdateAndRun_82CDABC8"
 
 # Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundredth form). It takes a structure and drives a sub-operation (sub_82CDB3C0). Part of the 0x82CE4 process cluster. 11 lines. 1 callee. 0 callers.
 [entrypoint.functions."0x82CE4540"]
@@ -40941,9 +40947,14 @@ name = "ProcessAndProcessAndProcess911_82CFFB48"
 [entrypoint.functions."0x82CD8168"]
 name = "ProcessAndProcessAndProcess912_82CD8168"
 
-# Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundred and third form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess741). Part of the 0x82CD8 process cluster. 59 lines. 1 callee. 0 callers.
+# Fills and submits one audio frame (r3 = the render client). Calls the client's
+# vtable +32 to mix into a frame, then XAudioSubmitRenderDriverFrame with the client
+# handle at +24 (from AudioRender_RegisterClient_82CD8100). The frame is the game's
+# finished 5.1 mix (256 samples x 6 channels); the host never sees single voices.
+# Reached only through vtables. Verified in the generated code
+# (docs/fix/prologue_dialogue_silent/).
 [entrypoint.functions."0x82CD82E8"]
-name = "ProcessAndProcessAndProcess913_82CD82E8"
+name = "AudioRender_SubmitFrame_82CD82E8"
 
 # Process a DPC atomic structure (seven hundred and one hundred and one hundred and fourth form). It takes a structure, adjusts an atomic counter (AddAtomic), clears memory (MemSet), returns a stub (Stub_ReturnZero), and drives sub-operations (ProcessAndProcessAndProcess908, ProcessAndProcessAndProcess909, ProcessAndProcessAndProcess915) based on the result. Part of the 0x82CDB DPC atomic cluster. 163 lines. 6 callees. 1 caller (ProcessAndProcessAndProcess910).
 [entrypoint.functions."0x82CDB3C0"]
@@ -44276,7 +44287,7 @@ name = "ProcessAndProcessAndProcess1721_82C559B8"
 [entrypoint.functions."0x82A83338"]
 name = "ProcessAndProcessAndProcess1722_82A83338"
 
-# Process a very large data structure by allocating fresh memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and twenty-third form). It takes a structure, allocates fresh memory (Allocate_OrDbgBreak), frees size-bucketed memory (Free_SizeBucketed), dispatches and processes (ProcessAndDispatchAndProcess25), processes a hash lookup (ProcessHashLookup), and drives sub-operations (ProcessAndProcessAndProcess1100, ProcessAndProcessAndProcess1623, ProcessAndProcessAndProcess1635, sub_822F9408, sub_82368C30, sub_8236CBB8, sub_8236CD68, sub_82379A68, sub_82379B28, sub_82379F28, sub_82379FE0, sub_824E6A88, sub_824E6C78, sub_824E6D28, sub_82583608, sub_826C67F8, sub_829F88B0, sub_829F8948, sub_829F8AC0, sub_829F8B58, sub_82A3B848, sub_82B68F60, sub_82CBD008) based on the result. This is a dispatcher in the 0x826C6 process cluster. 610 lines. 27 callees. 0 callers.
+# Process a very large data structure by allocating fresh memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and twenty-third form). It takes a structure, allocates fresh memory (Allocate_OrDbgBreak), frees size-bucketed memory (Free_SizeBucketed), dispatches and processes (ProcessAndDispatchAndProcess25), processes a hash lookup (ProcessHashLookup), and drives sub-operations (ProcessAndProcessAndProcess1100, ProcessAndProcessAndProcess1623, ProcessAndProcessAndProcess1635, sub_822F9408, sub_82368C30, sub_8236CBB8, sub_8236CD68, sub_82379A68, sub_82379B28, sub_82379F28, sub_82379FE0, sub_824E6A88, sub_824E6C78, sub_824E6D28, sub_82583608, sub_826C67F8, sub_829F88B0, sub_829F8948, sub_829F8AC0, SoundManager_SetSpeakerMode_829F8B58, sub_82A3B848, sub_82B68F60, sub_82CBD008) based on the result. This is a dispatcher in the 0x826C6 process cluster. 610 lines. 27 callees. 0 callers.
 [entrypoint.functions."0x826C63D8"]
 name = "ProcessAndProcessAndProcess1723_826C63D8"
 
@@ -50692,3 +50703,41 @@ name = "LuaExperience_Modify_8251C8E0"
 # the exact meaning of r8 is Inference.
 [entrypoint.functions."0x8251C0A8"]
 name = "Experience_Add_8251C0A8"
+
+# ---------------------------------------------------------------------------
+# Audio output (#263, docs/fix/prologue_dialogue_silent/)
+# ---------------------------------------------------------------------------
+
+# Registers the game's audio render client with the kernel. r3 = the client, r4 = the
+# render callback. Unregisters any old handle at +24 first
+# (XAudioUnregisterRenderDriverClient), then calls XAudioRegisterRenderDriverClient
+# with {callback = r4, context = the word at +12}, storing the new handle at +24.
+# Frames go out through AudioRender_SubmitFrame_82CD82E8. Verified in the generated code.
+[entrypoint.functions."0x82CD8100"]
+name = "AudioRender_RegisterClient_82CD8100"
+
+# Sets the speaker mode from the audio options. r3 = the sound manager (the callers
+# load it from 0x83496BCC), r4 = 0 TV, 1 HiFi, 2 Surround, 3 or more ignored. Under a
+# lock it builds the hashed profile name (SPEAKERMODE_TV / _HIFI / _SURROUND, strings at
+# 0x820F13D4 / 0x820F13E4 / 0x820F13F8) and calls NoOp_Stub_829CE870, so in this build
+# it has no lasting effect; data/audio/profiles.amp only gives each mode a limiter
+# threshold. It never changes the channel layout: the game always mixes 5.1. Verified
+# in the generated code; the profile contents were read from the game data.
+[entrypoint.functions."0x829F8B58"]
+name = "SoundManager_SetSpeakerMode_829F8B58"
+
+# Builds the speaker-mode picker on the audio options screen: three items from the text
+# ids at 0x820E46E0 / 0x820E46FC / 0x820E471C (GUI_SCREEN_OPTIONS_AUDIO_TV / HIFI /
+# SURROUND). Verified that it loads those three ids and builds three items; the id names
+# come from the strings in the image (Inference here, not re-read).
+[entrypoint.functions."0x828DA800"]
+name = "OptionsAudio_BuildSpeakerModePicker_828DA800"
+
+# Native body of the debug Lua function SetSubtitleCutoffDistance: stores f1 to the
+# float at 0x83319314 (default 25.0, in metres). Its only reader, sub_82449448 at
+# 0x8244A198, compares a squared distance with its square to gate part of the
+# speech-line handling. Store Verified in the generated code; the Lua name comes from
+# the registration in sub_823ADF80 (string at 0x820AA2C0, read from the image by the
+# #263 research, not re-checked).
+[entrypoint.functions."0x823A6DE0"]
+name = "LuaDebug_SetSubtitleCutoffDistance_823A6DE0"

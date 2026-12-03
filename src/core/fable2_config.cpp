@@ -470,6 +470,19 @@ idle_yield_sleep_us = -1
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
 
+[audio]
+# Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
+# surround. "auto" folds it to stereo when the sound device reports 2 channels
+# or fewer, and sends 5.1 otherwise. "stereo" always folds it to stereo, which
+# keeps the centre and rear channels in the left and right ears. Use it when
+# voices or sounds behind the camera go missing on a device that reports
+# surround but only plays front left and right: a "7.1" gaming headset with
+# its virtual surround off, or a TV or monitor's own speakers over HDMI (#263,
+# docs/fix/prologue_dialogue_silent/). "surround" always sends 5.1. Read at
+# start-up.
+# Default: "auto"
+output_channels = "auto"
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour
@@ -572,8 +585,8 @@ bool Load(const std::filesystem::path& path) {
 
   // Warn about unknown top-level sections (usually a typo or a file written
   // for a newer build).
-  static constexpr std::array<std::string_view, 5> kKnownSections = {
-      "general", "input", "patches", "perf", "photo_mode"};
+  static constexpr std::array<std::string_view, 6> kKnownSections = {
+      "general", "input", "patches", "perf", "audio", "photo_mode"};
   for (const auto& [key, value] : root) {
     const bool known =
         std::ranges::find(kKnownSections, key.str()) != kKnownSections.end();
@@ -797,6 +810,20 @@ bool Load(const std::filesystem::path& path) {
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+  }
+  const toml::path audio_path{"audio"};
+  const auto audio = root[audio_path];
+  if (audio.is_table()) {
+    std::string mode = Read<std::string>(*audio.as_table(), "audio", "output_channels", "string",
+                                         values.output_channels);
+    for (auto& c : mode) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (mode == "auto" || mode == "stereo" || mode == "surround") {
+      values.output_channels = mode;
+    } else {
+      REXSYS_WARN("[fable2-config] [audio] output_channels = \"{}\" is not auto, stereo or "
+                  "surround; using auto",
+                  mode);
+    }
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];
