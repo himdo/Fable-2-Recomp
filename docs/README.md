@@ -33,7 +33,9 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [ai_assisted_naming](feature/ai_assisted_naming/overview.md) | no commit yet (research only) | — | What 2026 research says about AI agents naming functions, and the project's AI disclosure |
 | [brazilian_portuguese](feature/brazilian_portuguese/overview.md) | open PR #242 | bf3eb48, b53cbb8, c5d3c15 | Install or remove a Brazilian Portuguese text pack from the Windows launcher and select it in the game |
 | [console_commands](feature/console_commands/overview.md) | merged | 4f0afe5 (#127) | The `f2` developer console and its command reference |
+| [console_screenshot](feature/console_screenshot/overview.md) | no commit yet | — | A console `shot` command that saves the game's frame as a PNG, in Release builds and in scenarios; all screenshots (photo mode too) now have the window's shape instead of a squeezed 16:9 |
 | [cut_content](feature/cut_content/overview.md) | no commit yet (research only) | — | Cut-content leads ranked by evidence: the Singing Sword's scripts are on the disc; website and CE unlocks already ship |
+| [difficulty_settings](feature/difficulty_settings/overview.md) | #257 (open) | branch `feature/game-difficulty` (latest 9215604) | Pick Easy, Medium, Hard or Hardcore on New Game (Hardcore+ saves on quit only), change it in Pause > Options > Game; gold, prices, enemy damage and health, and XP follow the level, shown on the Continue screen |
 | [fit_window](feature/fit_window/overview.md) | merged | 4f0afe5 (#127) | Render at the window's aspect ratio, with the HUD and menus following |
 | [function_mapping](feature/function_mapping/overview.md) | no commit yet (research only) | — | Proposed evidence levels E0–E5, session template, metrics and mapping priorities |
 | [function_naming](feature/function_naming/overview.md) | merged | f451b72 (#238) | Manifest names for the 22 functions recent PRs relied on |
@@ -48,6 +50,8 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [prefer_performance_cores](feature/prefer_performance_cores/overview.md) | open PR | — | Keep the game on the performance cores of hybrid Intel CPUs (Windows 10 has no Thread Director) |
 | [qol_candidates](feature/qol_candidates/overview.md) | no commit yet (research only) | — | Reasonable (R1–R19) and out-of-scope (U1–U10) fixes and features, with what each builds on; achievements and website items already work |
 | [recomp_landscape](feature/recomp_landscape/overview.md) | no commit yet (research only) | — | Other Xbox 360 recomps and what Fable 2 Recomp can borrow from them |
+| [scenario_runner](feature/scenario_runner/overview.md) | no commit yet | — | Plays a list of console commands in the running game through `console\in.txt` and reports pass or fail |
+| [shadow_bias](feature/shadow_bias/overview.md) | no commit yet | — | Sun shadow caster bias: four adjustable `[patches]` keys |
 | [shadow_quality](feature/shadow_quality/overview.md) | no commit yet | — | Sun shadow edges: fine grain at higher internal resolutions, and an adjustable filter radius |
 | [test_suite](feature/test_suite/overview.md) | merged | 8957735 (#166), be11165 (#174), ffa15b3 (#196), c764cba (#197), 5cc6513 (#229), #249–#251 | Known bugs (strict xfails), coverage gaps and quirks of the test suite |
 
