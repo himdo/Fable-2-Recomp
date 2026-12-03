@@ -109,14 +109,15 @@ the escape hatch and the startup log exist.
 
 `KeyboardGamepadDriver::GetDeviceState` was the host's whole per-frame keyboard
 pump: window focus, F5 (`f5lua::poll_f5`), the keycap prompt swap
-(`keycap::UpdateFromActiveDevice`), the debug-console toggle (F4) and the
-photo-mode hotkeys (`PollPhotoModeKeys`) all lived in the player-1 branch.
+(`keycap::UpdateFromActiveDevice`), the debug-console toggle (F4), the
+photo-mode hotkeys (`PollPhotoModeKeys`) and the in-game difficulty cards (F8,
+`difficulty::RequestInGameDialog`) all lived in the player-1 branch.
 
 `InputSystem::GetState` only calls `GetDeviceState` for the ids the assignment
 returned (`src/input/input_system.cpp`), so with co-op on and **both players on
 gamepads** — the most ordinary co-op setup — nothing was ever routed to the
-keyboard pad, that function was never called, and F4, F5, photo mode and the
-keycap swap silently stopped working.
+keyboard pad, that function was never called, and F4, F5, photo mode, the
+difficulty cards and the keycap swap silently stopped working.
 
 Those pieces moved to `PollHostHotkeys()`, called from `EnumerateDevices()` —
 which the SDK runs on every poll for every guest user, whatever the assignment
