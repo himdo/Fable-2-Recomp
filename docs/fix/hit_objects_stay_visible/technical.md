@@ -11,14 +11,14 @@ The first pass (2 Dec) was done on a Mac without game files. The second pass (3 
 - **Reported (#270, roguestick, 1 Dec 2026):** in the Westcliff shooting-range minigame, targets that have been shot stay standing. Shooting one again scores nothing, so the game has registered the hit. The player can't tell which targets are still live.
 - **Reported (same author, a later comment):** in the *Costume Party* quest, a rock blown up with a Hobbe stays visible, but the player can walk through it.
 - **Reported environment:** Windows 11 26H2 (build 26300.10075), Ryzen 9 7950X, 64 GB RAM, **NVIDIA RTX 4070** with driver 621.47. The game version, graphics backend and `[patches]`/`[perf]` settings weren't given.
-- **Not reproduced (delta4o, 3 Dec):** on an AMD Radeon RX 9070 XT (driver 32.0.32029.2010), D3D12, current master (0c0593a) Release build, shot targets fall as they should. This was checked twice: once with `high_tick_rate = true` and `higher_hf_tick_rate = true` (both off by default), and again after a restart with both off (the log shows both patches skipped). The other options were at their defaults both times.
+- **Not reproduced (delta4o, 3 Dec):** on an AMD Radeon RX 9070 XT (driver 32.0.32029.2010), D3D12, current master (0c0593a) Release build, shot targets fall as they should. This was checked twice: once with `high_tick_rate = true` and `higher_hf_tick_rate = true` (both off by default), and again after a restart with both off (the log shows both patches skipped). The other options were at their defaults both times. Release 1.6.1 (SDK c26d8b6), built on the same machine and run with both tick-rate options off, behaves the same: the targets fall.
 
 ## Summary
 
 - In both reports the game's state changed (the hit counted, the collision went away) but the picture didn't.
 - **The game scripts rule out a script-side failure for the targets.** The fall animation is requested *before* the hit is scored, so a counted hit means the fall was requested (see "How the minigame works").
 - **The two reports don't share a mechanism.** A target falls by playing an animation. The rock disappears because its layer is switched off, with no animation. A cause that fits both has to sit between the game's world state and what the GPU draws, not in animation or skinning.
-- **It doesn't reproduce on an AMD GPU, with the tick-rate options on or off.** That leaves the GPU vendor or driver, or the build version, as the likely difference.
+- **It doesn't reproduce on an AMD GPU, on master or on release 1.6.1, with the tick-rate options on or off.** That leaves the GPU vendor or driver as the likely difference.
 - **Suspects, in order:** (1) the SDK's real host occlusion queries, a GPU-dependent path; (2) a stale GPU copy of guest memory; (3) CPU skinning, which fits the targets only. All three are SDK cvars that a player can set in `fable_2.toml`, and the renderer reads them every frame.
 
 ## How the minigame works (from the game's scripts)
@@ -78,15 +78,15 @@ Unknown. Suspects and what each one predicts:
 - **Against:** the rock disappears without any animation, so this can explain the targets only, and it works on this machine.
 - **Predicts:** `skinning_cpu = false` fixes the targets but not the rock.
 
-### Suspect 4: build version
+### Ruled out: tick rate and build version
 
-- **Verified:** the tick rate isn't the difference. The targets fall on the AMD machine with the tick-rate options on and off.
-- **Inference:** the AMD machine runs current master, and the reporter probably runs a published release. If that release shows the bug on AMD too, the GPU isn't the difference.
-- **Predicts:** this machine shows the bug with the reporter's release build.
+- **Verified:** the targets fall on the AMD machine with the tick-rate options on and off.
+- **Verified:** they also fall on release 1.6.1. Its defaults for the three suspect options match master's, and its SDK (c26d8b6) is one commit behind master's pin (22ef700, which only changes Linux and Vulkan code), so on D3D12 the GPU side is the same.
+- **Inference:** unless the reporter runs a release older than 1.6.1 or non-default options, the difference is the GPU or its driver.
 
 ## Proposed fixes
 
-1. **Here:** the tick rate is ruled out (done). Next, repeat the range with the reporter's release build once they've given its version. If it breaks, A/B the cvars live with the console's `cvar <name> <value>` (all three are read every frame) and trace a shot with `FABLE2_FUNC_TRACE`.
+1. **Here:** the tick rate and release 1.6.1 are ruled out (done). Nothing more can be checked on this machine unless the reporter is on an older release. If it ever breaks here, A/B the cvars live with the console's `cvar <name> <value>` (all three are read every frame) and trace a shot with `FABLE2_FUNC_TRACE`.
 2. **Reporter:** ask for the version, backend and settings, and for these, one at a time with a restart each: `refresh_gpu_memory_each_frame = true` under `[perf]`; `occlusion_query_enable = false` in `fable_2.toml` (the SDK cvar file next to the exe); `skinning_cpu = false` under `[patches]`.
 3. **If occlusion queries:** find why the counts are wrong in `D3D12CommandProcessor::BeginGuestOcclusionQuery`/`EndGuestOcclusionQuery` and fix that in the SDK fork. If that can't be done quickly, turn host queries off for Fable II through a `[patches]` key (config in four places, plus a launcher string in `locales.txt`).
 4. **If stale memory:** find the guest write the page watch misses, as was done for the logo flash. Turning the refresh back on by default is the fallback.
@@ -109,12 +109,13 @@ Nothing yet (research only).
 
 - 3 Dec, AMD RX 9070 XT, D3D12, master 0c0593a Release, `high_tick_rate` and `higher_hf_tick_rate` on: shot targets fall. The bug doesn't reproduce.
 - Same machine and build, after a restart with both tick-rate options off (the log shows both patches skipped): shot targets still fall.
+- Same machine, release 1.6.1 built from its tag with its pinned SDK, both tick-rate options off, D3D12: shot targets fall.
 
 How to test a fix: shoot every target in all three rounds and check each one falls; shoot a fallen target and check it still scores nothing; blow up the *Costume Party* rock and check it disappears. Repeat on NVIDIA and AMD, on D3D12 and Vulkan, and with the tick-rate options on and off.
 
 ## Not tested
 
-- The Vulkan backend, a published release build, and any NVIDIA GPU.
+- The Vulkan backend, releases older than 1.6.1, and any NVIDIA GPU.
 - The *Costume Party* rock on any machine.
 - Whether any of the cvars changes the result on the reporter's machine.
 

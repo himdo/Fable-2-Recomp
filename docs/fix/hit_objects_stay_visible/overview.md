@@ -21,7 +21,7 @@ Not known yet. What we do know:
   - **Visibility checks on the graphics card.** The game asks the graphics card which objects are visible. The recomp answers with real measurements, and those can differ between graphics card makers. A wrong answer could make the game stop updating an object's picture.
   - **An old copy of the game's data on the graphics card.** To run faster, the recomp only refreshes the data it sees change. If it misses a change, the old picture stays.
   - **A speed-up for moving objects.** It could only explain the targets, not the rock.
-- The **High Tick Rate** options make no difference: the targets fall on the tester's machine with them on and with them off.
+- The **High Tick Rate** options and the recomp version make no difference: on the tester's AMD machine the targets fall with the options on or off, on both the latest version and 1.6.1. So it most likely depends on the graphics card or its driver.
 
 ## What's different now
 
