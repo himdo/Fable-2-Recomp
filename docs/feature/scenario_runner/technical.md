@@ -1,6 +1,6 @@
 # Scenario runner: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** a1ebb93
+**Status:** merged · **Commits:** 75b4475 (#264) · **Last checked against:** 0c0593a
 
 Labels: **Verified** means read in the repo or measured with the tool and its tests. **Inference** means reasoned, not tested.
 

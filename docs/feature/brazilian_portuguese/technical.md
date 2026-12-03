@@ -1,6 +1,6 @@
 # Brazilian Portuguese language pack implementation
 
-**Status:** open PR #242 · **Commits:** bf3eb48, b53cbb8, c5d3c15 (#242) · **Last checked against:** 7863041
+**Status:** merged · **Commits:** 449a9f0 (#242) · **Last checked against:** 0c0593a
 
 ## Goal
 
