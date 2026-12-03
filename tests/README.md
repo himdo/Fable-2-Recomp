@@ -1,7 +1,9 @@
 # Tests
 
 These tests check the launcher, the build tools and some runtime code. None of
-them need game files, a GPU or an audio device.
+them need game files, a GPU or an audio device. Checks in the running game
+are scenarios, described in
+[Testing in the running game](#testing-in-the-running-game-scenarios).
 
 The known bugs behind the strict xfails, the coverage gaps and the quirks of
 each suite are written up in
@@ -86,6 +88,7 @@ that don't follow the rules yet. See
 | `tools/test_package_release.py` | The release zip holds only the listed files, its build info is stamped with the version while the build folder's copy stays unstamped, and lists every other file with its checksum, the settings file as the player's own and the package layout the launcher accepts. Symbols stay separate, checksums match, files from an earlier package are removed, the XenosTiling, SDK and toml++ licences ship under `licenses/`, and a missing file, symbol file, launcher, repo config, licence, recomp Lua script or keycap font stops packaging before anything is written (the build folder's own config never stands in). `main()` passes the given version, or the one from `git describe --tags`, with the standard build, launcher and output folders |
 | `tools/test_prepare_renderer_mspack.py` | The libmspack fallback replaces symlinks that Windows checked out as text files with their targets' contents, and reports how many it replaced. It leaves ordinary files and real symlinks alone, and also works on a second run, a deleted file or a trailing newline. It stops when the checkout isn't at the public pin, a target is missing or outside the checkout, or a file has local edits. Uses small throwaway git repos |
 | `tools/test_prepare_runtime_sdk.py` | The SDK prepare step rejects a missing or non-git folder and a checkout without libmspack, skips setup with `--skip-dependencies`, marks libmspack stored as plain files as set up (also on a second run), repins libmspack stored as a submodule, and says a failed submodule update needs network access. Uses small throwaway git repos. Two known issues are marked as expected failures |
+| `tools/test_run_scenario.py` | The scenario runner, against a fake game: it sends the scenario with an end marker through `console\in.txt` (written to a temporary file and renamed, none left behind), waits for an earlier `in.txt` to be taken, counts only the `out.txt` replies after it started (from the start if the file got shorter, with Windows line endings and bytes that aren't UTF-8), ignores an earlier run's marker or one only half written, drops a byte order mark from the scenario, and reports PASS, or FAIL with the `ERR`, Lua error, unknown-command and failed-call lines (`… failed`, `… not available`, `… not found`, `no hero`, `usage:`; not values that only contain those words, nor replies that just mention ERR), listing any screenshots. It fails at once when a `waitui` timeout drops the rest of the console's queue, end marker included. The scenarios in `tools/scenarios` use only command names found in `fable2_console.h` and `console_cmds.lua`, keep comments on their own lines (raw `lua` lines may use `#`), give `expect`/`poke`/`freeze` values `strtoll(..., 0)` can read (hex with `0x`), keep `;` out of `gui` lines, and have a header comment and no byte order mark. Only `smoke.txt` boots, and `settings.txt` lists exactly the `seed_cvar` names in `src/core/fable_2_app.h`. It exits 2 without a console folder or scenario, when `in.txt` isn't taken (taking back its own, leaving anyone else's), when the scenario doesn't finish in time (showing the replies so far), and for a timeout that isn't positive |
 | `tools/test_runtime_staging.py` | Debug and Release builds stage the SDK files, and staging fails before copying if an input is missing |
 
 To run one file:
@@ -230,6 +233,55 @@ and branch coverage per file. It also writes an HTML report with each line's
 count to `coverage-html\index.html` in that folder; CI shows the printed report
 only. A file shows up only when a test includes it, so a header no test touches
 isn't listed at 0%.
+
+## Testing in the running game: scenarios
+
+The suites above never start the game. To check a change in the game itself,
+`tools/run_scenario.py` plays a **scenario** (a text file of developer-console
+commands) in the running game and reports PASS or FAIL. It needs a build, the
+game files and the console's file transport (on by default), so it runs on
+your own machine, never in CI.
+
+```sh
+python tools/run_scenario.py --root <game root> tools/scenarios/smoke.txt
+```
+
+`<game root>` is the folder with `default.xex`. Exit code 0 is a pass, 1 a
+failure, 2 a scenario that couldn't run or didn't finish (for example the game
+isn't running, or it crashed). How it works and what counts as a failure:
+[docs/feature/scenario_runner](../docs/feature/scenario_runner/technical.md).
+
+**Consider a scenario for every new feature or fix.** If the change can be
+seen in the running game (a value in memory, something a console command can
+read, a crash that a sequence of commands can bring on), add a scenario to
+`tools/scenarios` that fails without the change and passes with it, run it,
+and say in the PR whether it passed. If a scenario can't check it, say why in
+the PR. Two ways to check a result:
+
+- `expect <addr> <value> [size]` compares guest memory (hex values need `0x`).
+- `lua assert(<condition>, "<message>")` checks anything the game's Lua can
+  read. A failed assert fails the run. Compare changes rather than exact
+  amounts when the game can change a value by itself (gold, time).
+
+The ready-made scenarios. Start the game, leave it on the start-up screens,
+and run them in this order in one session (`boot` only works from the
+start-up screens, so only `smoke.txt` uses it):
+
+| Scenario | Needs | Checks |
+|---|---|---|
+| `widescreen.txt` | game running | `ws aspect` writes the right camera floats, including clamping and the 16:9 snap |
+| `settings.txt` | game running | every setting `fable2_config.toml` hands to a cvar is registered in the build |
+| `smoke.txt` | start-up screens | `boot slot 1` gets into the save and Lua answers |
+| `gold.txt` | a loaded save | `gold 100` and `gold -100` change the hero's gold by exactly 100 (`lua assert`) |
+| `lua_round_trips.txt` | a loaded save | 100 Lua commands in a row each answer in time (the world-thread script path of #189) |
+| `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
+| `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
+| `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
+
+`tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
+without the game: known command names, comments on their own lines, readable
+`expect` values, no `;` in `gui` lines, and `settings.txt` matching the
+`seed_cvar` calls in `src/core/fable_2_app.h`.
 
 ## Optional: checking your own game files
 

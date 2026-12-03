@@ -7,11 +7,11 @@ Build: **console-v9**. Source: `src/core/fable2_console.h` (host commands) and `
 ## How the console works
 
 - Every command is typed in the SDK's `~` console behind the word `f2`, for example `f2 warp 1 2 3` or `f2 god on`. Chain commands with `;` inside one line: `f2 warp save a; wait 60; warp a`.
-- Commands also come from a file: lines written to `<game root>\console\in.txt` are queued, host replies are appended to `console\out.txt`, and `console\state.txt` is rewritten about once a second. This file transport is on by default (`console_enabled = true`); `console_enabled false` or `FABLE2_CONSOLE=0` turns it off. The game root is the folder with the game data, which can be the build folder itself. `console\autoexec.txt` (if present) runs before the first command.
+- Commands also come from a file: lines written to `<game root>\console\in.txt` are queued, host replies are appended to `console\out.txt`, and `console\state.txt` is rewritten about once a second. This file transport is on by default (`console_enabled = true`); `console_enabled false` or `FABLE2_CONSOLE=0` turns it off. The game root is the folder with the game data, which can be the build folder itself. `console\autoexec.txt` (if present) runs before the first command. `tools/run_scenario.py` plays a file of commands through this transport and reports pass or fail ([scenario_runner](../scenario_runner/technical.md)).
 - The queue runs one command per frame on the game thread (from the `MainRenderLoop` hook). Host commands (memory, files, cvars, timers) are handled in C++; every other line goes to Lua.
-- Host replies go to the `~` console (`REXLOG_INFO`) and to `<game root>\console\out.txt`. Lua replies go through `cprint` as `[console] ...` lines; whether `cprint` reaches the `~` console is unconfirmed, so check `logs\` if they do not show.
+- Host replies go to the `~` console (`REXLOG_INFO`) and to `<game root>\console\out.txt`. Lua replies go through `cprint` as `[console] ...` lines; whether `cprint` reaches the `~` console is unconfirmed, so check `logs\` if they do not show. While the file transport is on, the host's `cprint` hook also appends them to `console\out.txt` as `[lua] ...` lines (read in the code, `src/core/fable2_console.h`, not yet checked in a log).
 - A leading `!` (for example `f2 !info`) also shows the Lua reply in a message box.
-- If the first word is a command, that command runs. Anything else runs as Lua. Lua results print as `= <value>` and errors as `error: ...`.
+- If the first word is a command, that command runs. Anything else runs as Lua. Lua results print as `= <value>` and errors as `error: ...`. A lone word that is neither a command nor a Lua value (a typo such as `mony`) prints `unknown command: mony  -- try help` rather than `= (nothing)`, so `tools/run_scenario.py` counts it as a failure. A line that isn't valid Lua prints `unknown command (and not valid Lua): ...`.
 - Command names are case-insensitive. Arguments are split on spaces.
 - Engine calls print `<label>: ok -> <values>` on success, `<label> failed: <error>` on error, or `<label>: not available in this game build` if the function is missing.
 - Typed values are converted as follows: numbers become numbers, `true`/`on`/`yes` become `true`, `false`/`off`/`no` become `false`, `nil` becomes nil, and anything else stays a string.
@@ -131,7 +131,7 @@ For `[on|off]` toggles, no argument or any value other than `off`/`false`/`no` t
 
 | Command | Usage | What it does | Notes |
 |---|---|---|---|
-| `time` | `time [hour]` | With no argument, prints the time of day. With an hour, sets it. | No argument calls `Timing.GetTimeOfDay` with none. Setting calls `Timing.SetTimeOfDay(hour)`, Same shape as the scripts. The usage text assumes hour 0-24. |
+| `time` | `time [hh.mm]` | With no argument, prints the time of day. With a time, sets it. | No argument calls `Timing.GetTimeOfDay` with none; it returns the fraction of a day (`time 12` reads 0.5). Setting calls `Timing.SetTimeOfDay(value)`, same shape as the scripts. The value is the clock as hours.minutes, not decimal hours: `19.30` is 19:30, `19.5` is 19:50 and `19.77` is 20:17; minutes are truncated (measured in the game, [scenario_runner](../scenario_runner/technical.md), `tools/scenarios/time.txt`). |
 | `ffwd` | `ffwd <hour>` | Fast-forwards the time of day to an hour. | Same shape as the scripts (`Timing.FastForwardTimeOfDayTo`). Needs an hour. |
 
 ## Spawning and cleanup

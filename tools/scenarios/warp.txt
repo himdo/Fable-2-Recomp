@@ -1,0 +1,21 @@
+# Warp: does the hero move up by `warp rel`, and back to a saved place?
+#
+# Needs a loaded save, outdoors with room above the hero: run smoke.txt first
+# (it boots), or load one by hand.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/warp.txt
+#
+# __f2_z reads the hero's height from the position the game prints
+# ("CVector3(x, y, z)"). Fails when the hero doesn't go up by at least 15 m or
+# doesn't come back within 1 m, or a warp fails. The hero ends where it
+# started. A few seconds.
+
+lua __f2_z = function() return tonumber(tostring(QuestManager.HeroEntity:GetPosition()):match(",%s*(%-?[%d%.]+)%)")) end
+lua __f2_z0 = __f2_z()
+lua assert(__f2_z0, "could not read the hero's height")
+warp save f2start
+warp rel 0 0 20
+lua assert(__f2_z() > __f2_z0 + 15, "warp rel 0 0 20 did not lift the hero")
+warp f2start
+lua assert(math.abs(__f2_z() - __f2_z0) < 1, "warp f2start did not bring the hero back")
+lua __f2_z = nil
+lua __f2_z0 = nil

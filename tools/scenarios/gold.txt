@@ -1,0 +1,17 @@
+# Gold: does `gold <n>` change the hero's gold by exactly n?
+#
+# Needs a loaded save: run smoke.txt first (it boots), or load one by hand.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/gold.txt
+#
+# Checks Lua values with `lua assert(...)`: a failed assert replies
+# "[lua] error: ...", which fails the run. It compares changes, not amounts,
+# because the game pays out rent some time after a load.
+# Fails when gold doesn't move by 100 and back, or Money isn't readable.
+# Changes nothing in the save (+100, then -100). A few seconds.
+
+lua __f2_gold = Money.Get(QuestManager.HeroEntity)
+gold 100
+lua assert(Money.Get(QuestManager.HeroEntity) == __f2_gold + 100, "gold did not go up by 100")
+gold -100
+lua assert(Money.Get(QuestManager.HeroEntity) == __f2_gold, "gold did not go back down by 100")
+lua __f2_gold = nil
