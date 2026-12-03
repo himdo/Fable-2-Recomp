@@ -11,6 +11,7 @@
 // still runs), so a hand edit can never wedge the launch.
 
 #include "fable2_config.h"
+#include "game_locales.h"
 
 #include <array>
 #include <cctype>
@@ -369,6 +370,24 @@ shadow_fine_grain = true
 # Default: 1.0
 shadow_filter_radius = 1.0
 
+# Sun Shadow Bias: how far the sun shadow maps push each shadow caster away
+# from the surfaces it shades, for the near map (up to about 20 m) and the far
+# map (beyond that, to about 45 m). The constant part is a fixed depth distance;
+# the slope part adds more on surfaces at an angle to the sun. Less bias keeps
+# more contact shadow (under eaves, railings and fence posts), but too little
+# shows as shadow acne: speckle that crawls over lit ground. Each value can be
+# set on its own. The best values depend on the renderer's depth offset mode:
+# these defaults were tuned with the SDK cvar
+# depth_float24_absolute_polygon_offset on. With it off (the default host
+# render target path), shadow_near_constant_bias = 0.002 with the game's other
+# values stops the midday road flicker.
+# The game's own values: 0.001, 0.005, 2, 5 (in the order below).
+# Default: 0.0005, 0.0005, 1.5, 4.0
+shadow_near_constant_bias = 0.0005
+shadow_far_constant_bias = 0.0005
+shadow_near_slope_bias = 1.5
+shadow_far_slope_bias = 4.0
+
 # Terrain Tessellation on CPU (SDK cvar terrain_tess_cpu): compute the terrain's
 # tessellation factors on the CPU so the game does not wait every frame for the
 # GPU to read them back. The draw still runs on the GPU. D3D12 only.
@@ -399,6 +418,15 @@ faster_render_targets = true
 # D3D12 only. false = let the GPU run up to three frames behind.
 # Default: true
 gpu_frame_sync = true
+
+# Hardcore Saving (docs/feature/difficulty_settings/): where the Hardcore card's saving
+# switch starts on the New Game difficulty cards (Y changes it there). With it on, a
+# Hardcore hero saves on quit only: the pause Save box keeps only Save and Quit, the
+# leave-area reload box is gone, and closing the window saves and quits first. It is
+# chosen once per hero and kept in the save; this key only changes new heroes.
+# false = the switch starts off (Hardcore saves as in the original).
+# Default: false
+hardcore_saving = false
 
 [perf]
 # NtYieldExecution batching for the hot-function overrides (see
@@ -535,13 +563,9 @@ bool Load(const std::filesystem::path& path) {
     REXSYS_ERROR("[fable2-config] {} failed to parse at line {}, column {}: {}",
                  path.string(), err.source().begin.line, err.source().begin.column,
                  err.description());
-    const std::string msg = std::format(
-        "fable2_config.toml could not be parsed\n\n"
-        "{}\n\n"
-        "File: {}\n"
-        "The game will continue with built-in defaults. Fix the file (or "
-        "delete it to recreate the defaults) and start again.",
-        err.description(), path.string());
+    const std::string msg = fable2::menu::ResolveGameTextF(
+        "Game_ErrorDialog_ConfigParseFailed", fable2::menu::LastGuestLocale(),
+        {err.description(), path.string()});
     rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
     return false;
   }
@@ -729,6 +753,18 @@ bool Load(const std::filesystem::path& path) {
                   values.shadow_filter_radius);
       values.shadow_filter_radius = 1.0f;
     }
+    values.shadow_near_constant_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_near_constant_bias", "number",
+                     values.shadow_near_constant_bias));
+    values.shadow_far_constant_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_far_constant_bias", "number",
+                     values.shadow_far_constant_bias));
+    values.shadow_near_slope_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_near_slope_bias", "number",
+                     values.shadow_near_slope_bias));
+    values.shadow_far_slope_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_far_slope_bias", "number",
+                     values.shadow_far_slope_bias));
     values.terrain_tess_cpu =
         Read<bool>(patches_table, "patches", "terrain_tess_cpu", "boolean",
                    values.terrain_tess_cpu);
@@ -738,6 +774,9 @@ bool Load(const std::filesystem::path& path) {
     values.gpu_frame_sync =
         Read<bool>(patches_table, "patches", "gpu_frame_sync", "boolean",
                    values.gpu_frame_sync);
+    values.hardcore_saving =
+        Read<bool>(patches_table, "patches", "hardcore_saving", "boolean",
+                   values.hardcore_saving);
     values.faster_render_targets =
         Read<bool>(patches_table, "patches", "faster_render_targets", "boolean",
                    values.faster_render_targets);

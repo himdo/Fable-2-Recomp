@@ -45,7 +45,12 @@
     </Grid.RowDefinitions>
 
     <Border Background="#FF131D1C" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,0,0,1">
-      <Menu Background="Transparent" Padding="26,2">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Menu Background="Transparent" Grid.Column="0" Padding="26,2">
         <Menu.Style>
           <Style TargetType="Menu">
             <Style.Triggers>
@@ -58,14 +63,18 @@
             </Style.Triggers>
           </Style>
         </Menu.Style>
-        <MenuItem Header="_Merge Locales" SubmenuOpened="MergeLocalesOpened"
+        <MenuItem x:Name="MergeLocalesMenuItem" Header="Merge Locales" SubmenuOpened="MergeLocalesOpened"
                   Foreground="{StaticResource TextBrush}" Padding="8,4">
-          <MenuItem x:Name="MergePortugueseItem" Header="Merge _Brazilian Portuguese"
+          <MenuItem x:Name="MergePortugueseItem" Header="Merge Brazilian Portuguese"
                     Foreground="{DynamicResource {x:Static SystemColors.MenuTextBrushKey}}" Click="PortuguesePackClicked" />
-          <MenuItem x:Name="RemovePortugueseItem" Header="_Remove Brazilian Portuguese" Visibility="Collapsed"
+          <MenuItem x:Name="RemovePortugueseItem" Header="Remove Brazilian Portuguese" Visibility="Collapsed"
                     Foreground="{DynamicResource {x:Static SystemColors.MenuTextBrushKey}}" Click="PortuguesePackClicked" />
         </MenuItem>
-      </Menu>
+        </Menu>
+        <ComboBox x:Name="LocaleSelector" Grid.Column="1" HorizontalAlignment="Right"
+                  Margin="0,2,26,2" VerticalAlignment="Center" Width="176"
+                  SelectionChanged="LocaleSelectorChanged" />
+      </Grid>
     </Border>
 
     <Grid Grid.Row="1" Margin="34,20,34,22">
@@ -76,7 +85,7 @@
       <StackPanel>
         <TextBlock Text="F A B L E  I I" FontFamily="Georgia" FontSize="36" FontWeight="Bold"
                    Foreground="#FFFFD888" />
-        <TextBlock Text="RECOMP LAUNCHER" FontSize="13" FontWeight="SemiBold"
+        <TextBlock x:Name="BrandSubtitle" Text="RECOMP LAUNCHER" FontSize="13" FontWeight="SemiBold"
                    Foreground="#FFC69A46" Margin="2,3,0,0" />
         <TextBlock x:Name="VersionText" FontSize="11" Foreground="#99C69A46" Margin="2,2,0,0" />
       </StackPanel>
@@ -108,7 +117,7 @@
         <StackPanel Grid.Column="0">
           <Border Style="{StaticResource Panel}">
             <StackPanel>
-              <TextBlock Text="Graphics" Style="{StaticResource SectionTitle}" />
+              <TextBlock x:Name="GraphicsTitle" Text="Graphics" Style="{StaticResource SectionTitle}" />
 
               <Grid>
                 <Grid.ColumnDefinitions>
@@ -118,7 +127,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel>
-                  <TextBlock Text="OUTPUT RESOLUTION" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="OutputResolutionLabel" Text="OUTPUT RESOLUTION" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="ResolutionCombo" SelectionChanged="SettingChanged">
                     <ComboBoxItem Tag="720p">1280 × 720</ComboBoxItem>
                     <ComboBoxItem Tag="1080p">1920 × 1080</ComboBoxItem>
@@ -128,7 +137,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                  <TextBlock Text="INTERNAL RENDER SCALE" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="InternalRenderScaleLabel" Text="INTERNAL RENDER SCALE" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="RenderScaleCombo" SelectionChanged="SettingChanged">
                     <ComboBoxItem Tag="1">1× — Native 720p</ComboBoxItem>
                     <ComboBoxItem Tag="2">2× — Native 1440p</ComboBoxItem>
@@ -145,7 +154,7 @@
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                  <TextBlock Text="TEXTURE FILTERING" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="TextureFilteringLabel" Text="TEXTURE FILTERING" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="AnisotropicCombo" SelectionChanged="SettingChanged">
                     <ComboBoxItem Tag="-1">Game default</ComboBoxItem>
                     <ComboBoxItem Tag="1">1× anisotropic</ComboBoxItem>
@@ -156,7 +165,7 @@
                   </ComboBox>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                  <TextBlock Text="DISPLAY MODE" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="DisplayModeLabel" Text="DISPLAY MODE" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="DisplayModeCombo" SelectionChanged="SettingChanged">
                     <ComboBoxItem Tag="windowed">Windowed</ComboBoxItem>
                     <ComboBoxItem Tag="borderless">Borderless fullscreen</ComboBoxItem>
@@ -166,27 +175,27 @@
               </Grid>
 
               <StackPanel Margin="0,18,0,0">
-                <TextBlock Text="ANTI-ALIASING (POST-PROCESS)" Style="{StaticResource FieldLabel}" />
+                <TextBlock x:Name="AntiAliasingLabel" Text="ANTI-ALIASING (POST-PROCESS)" Style="{StaticResource FieldLabel}" />
                 <ComboBox x:Name="AntiAliasingCombo" SelectionChanged="SettingChanged">
                   <ComboBoxItem Tag="none">Off — game-controlled AA</ComboBoxItem>
                   <ComboBoxItem Tag="fxaa">FXAA</ComboBoxItem>
                   <ComboBoxItem Tag="fxaa_extreme">FXAA Extreme</ComboBoxItem>
                 </ComboBox>
-                <TextBlock Text="Optional edge smoothing. Higher internal scales also provide supersampling."
+                <TextBlock x:Name="AntiAliasingDescription" Text="Optional edge smoothing. Higher internal scales also provide supersampling."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
               </StackPanel>
 
               <StackPanel Margin="0,18,0,0">
-                <TextBlock Text="GUEST FPS LIMIT" Style="{StaticResource FieldLabel}" />
+                <TextBlock x:Name="GuestFpsLimitLabel" Text="GUEST FPS LIMIT" Style="{StaticResource FieldLabel}" />
                 <ComboBox x:Name="FrameLimitCombo" SelectionChanged="SettingChanged" />
-                <TextBlock Text="Requires the matching runtime. VSync may impose a lower limit; gameplay timing above 60 FPS is not fully verified."
+                <TextBlock x:Name="GuestFpsLimitDescription" Text="Requires the matching runtime. VSync may impose a lower limit; gameplay timing above 60 FPS is not fully verified."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
               </StackPanel>
 
               <StackPanel Margin="0,18,0,0">
-                <TextBlock Text="HOST FPS LIMIT" Style="{StaticResource FieldLabel}" />
+                <TextBlock x:Name="HostFpsLimitLabel" Text="HOST FPS LIMIT" Style="{StaticResource FieldLabel}" />
                 <ComboBox x:Name="HostFrameLimitCombo" SelectionChanged="SettingChanged" />
-                <TextBlock Text="Caps how often frames reach your display, without slowing the game. Requires the matching runtime."
+                <TextBlock x:Name="HostFpsLimitDescription" Text="Caps how often frames reach your display, without slowing the game. Requires the matching runtime."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
               </StackPanel>
 
@@ -197,8 +206,8 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="Vertical synchronization" FontWeight="SemiBold" />
-                    <TextBlock Text="Synchronizes display pacing; may limit FPS below the selected cap."
+                    <TextBlock x:Name="VerticalSyncLabel" Text="Vertical synchronization" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VerticalSyncDescription" Text="Synchronizes display pacing; may limit FPS below the selected cap."
                                FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" />
                   </StackPanel>
                   <CheckBox x:Name="VsyncCheck" Grid.Column="1" IsChecked="True"
@@ -210,12 +219,12 @@
 
           <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
             <StackPanel>
-              <TextBlock Text="Quick presets" Style="{StaticResource SectionTitle}" />
+              <TextBlock x:Name="QuickPresetsTitle" Text="Quick presets" Style="{StaticResource SectionTitle}" />
               <WrapPanel>
-                <Button Content="Original" Tag="original" Click="PresetClicked" Style="{StaticResource PresetButton}" />
-                <Button Content="Balanced" Tag="balanced" Click="PresetClicked" Style="{StaticResource PresetButton}" />
-                <Button Content="Enhanced" Tag="enhanced" Click="PresetClicked" Style="{StaticResource PresetButton}" />
-                <Button Content="Ultra" Tag="ultra" Click="PresetClicked" Style="{StaticResource PresetButton}" />
+                <Button x:Name="OriginalPresetButton" Content="Original" Tag="original" Click="PresetClicked" Style="{StaticResource PresetButton}" />
+                <Button x:Name="BalancedPresetButton" Content="Balanced" Tag="balanced" Click="PresetClicked" Style="{StaticResource PresetButton}" />
+                <Button x:Name="EnhancedPresetButton" Content="Enhanced" Tag="enhanced" Click="PresetClicked" Style="{StaticResource PresetButton}" />
+                <Button x:Name="UltraPresetButton" Content="Ultra" Tag="ultra" Click="PresetClicked" Style="{StaticResource PresetButton}" />
               </WrapPanel>
               <TextBlock x:Name="PresetDescription" Text="Choose a preset or tune every option above."
                          FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,14,0,0"
@@ -227,8 +236,8 @@
         <StackPanel Grid.Column="2">
           <Border Style="{StaticResource Panel}">
             <StackPanel>
-              <TextBlock Text="Game location" Style="{StaticResource SectionTitle}" />
-              <TextBlock Text="ORIGINAL GAME FILES" Style="{StaticResource FieldLabel}" />
+              <TextBlock x:Name="GameLocationTitle" Text="Game location" Style="{StaticResource SectionTitle}" />
+              <TextBlock x:Name="OriginalGameFilesLabel" Text="ORIGINAL GAME FILES" Style="{StaticResource FieldLabel}" />
               <Border Background="#99101819" BorderBrush="#445E706A" BorderThickness="1"
                       CornerRadius="7" Padding="10,8">
                 <TextBlock x:Name="GamePathText" Text="Not selected" FontSize="12"
@@ -237,7 +246,7 @@
               <!-- Hidden (the launcher defaults to its own folder and the user
                    can still edit the saved path in launcher-game-path.txt).
                    The BrowseClicked code is kept in case it is re-enabled. -->
-              <Button Content="Choose game folder…" Click="BrowseClicked"
+              <Button x:Name="ChooseGameFolderButton" Content="Choose game folder…" Click="BrowseClicked"
                       Style="{StaticResource SecondaryButton}" Margin="0,12,0,0"
                       Visibility="Collapsed" />
               <Button x:Name="ExtractButton" Content="Extract from ISO" Click="ExtractClicked"
@@ -250,13 +259,13 @@
 
           <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
             <StackPanel>
-              <TextBlock Text="Effective quality" Style="{StaticResource SectionTitle}" />
+              <TextBlock x:Name="EffectiveQualityTitle" Text="Effective quality" Style="{StaticResource SectionTitle}" />
               <TextBlock x:Name="InternalResolutionText" Text="Internal: 1280 × 720"
                          FontSize="16" FontWeight="SemiBold" />
               <TextBlock x:Name="OutputResolutionText" Text="Output: 1280 × 720"
                          FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="0,5,0,0" />
               <Separator Margin="0,14" Background="#445E706A" />
-              <TextBlock Text="Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory."
+              <TextBlock x:Name="InternalScaleDescription" Text="Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory."
                          FontSize="12" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
@@ -278,16 +287,16 @@
           <StackPanel Grid.Column="0">
             <Border Style="{StaticResource Panel}">
               <StackPanel>
-                <TextBlock Text="Keybinds" Style="{StaticResource SectionTitle}" />
-                <TextBlock Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" />
+                <TextBlock x:Name="KeybindsTitle" Text="Keybinds" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="HostKeyToGuestInputLabel" Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" />
                 <StackPanel x:Name="KeybindList" />
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                  <Button Content="+ Add binding" Click="AddKeybindClicked"
+                  <Button x:Name="AddBindingButton" Content="+ Add binding" Click="AddKeybindClicked"
                           Style="{StaticResource SecondaryButton}" MinWidth="120" />
-                  <Button Content="Reset to defaults" Click="ResetKeybindsClicked"
+                  <Button x:Name="ResetKeybindsButton" Content="Reset to defaults" Click="ResetKeybindsClicked"
                           Style="{StaticResource SecondaryButton}" MinWidth="150" Margin="8,0,0,0" />
                 </StackPanel>
-                <TextBlock Text="Click a host-key box, then press the key or mouse button you want to bind (Esc cancels). Changes are saved to fable2_config.toml and take effect the next time the game is launched."
+                <TextBlock x:Name="HostKeyHintDescription" Text="Click a host-key box, then press the key or mouse button you want to bind (Esc cancels). Changes are saved to fable2_config.toml and take effect the next time the game is launched."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,12,0,0"
                            TextWrapping="Wrap" />
               </StackPanel>
@@ -295,9 +304,9 @@
 
             <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
               <StackPanel>
-                <TextBlock Text="Mouse" Style="{StaticResource SectionTitle}" />
-                <TextBlock Text="Mouse look (camera)" FontWeight="SemiBold" />
-                <TextBlock Text="Turn the camera with the mouse. Disable to keep the cursor free."
+                <TextBlock x:Name="MouseTitle" Text="Mouse" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="MouseLookLabel" Text="Mouse look (camera)" FontWeight="SemiBold" />
+                <TextBlock x:Name="MouseLookDescription" Text="Turn the camera with the mouse. Disable to keep the cursor free."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0"
                            TextWrapping="Wrap" />
                 <CheckBox x:Name="MouseLookCheck" IsChecked="True" Margin="0,10,0,0"
@@ -309,7 +318,7 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="MOUSE SENSITIVITY" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="MouseSensitivityLabel" Text="MOUSE SENSITIVITY" Style="{StaticResource FieldLabel}" />
                     <Slider x:Name="MouseSensitivitySlider" Minimum="1" Maximum="4096" Value="256"
                             SmallChange="1" LargeChange="64"
                             ValueChanged="MouseSensitivitySliderChanged" />
@@ -319,32 +328,32 @@
                            LostFocus="MouseSensitivityBoxLostFocus" />
                 </Grid>
                 <StackPanel Margin="0,16,0,0">
-                  <TextBlock Text="CAMERA MODE" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="CameraModeLabel" Text="CAMERA MODE" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="MouseLookModeCombo">
                     <ComboBoxItem Tag="direct">Direct: a fixed turn per mouse movement</ComboBoxItem>
                     <ComboBoxItem Tag="stick">Stick: the mouse acts as the right stick</ComboBoxItem>
                   </ComboBox>
-                  <TextBlock Text="Direct has no top speed and stops when the mouse stops. Target lock and cutscenes still use the stick. Stick turns like a controller, with its top speed."
+                  <TextBlock x:Name="CameraModeDescription" Text="Direct has no top speed and stops when the mouse stops. Target lock and cutscenes still use the stick. Stick turns like a controller, with its top speed."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel Margin="0,16,0,0">
-                  <TextBlock Text="AIM (RANGED WEAPONS)" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="AimLabel" Text="AIM (RANGED WEAPONS)" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="MouseAimModeCombo">
                     <ComboBoxItem Tag="both">Aim button held and aiming</ComboBoxItem>
                     <ComboBoxItem Tag="rmb">Aim button held</ComboBoxItem>
                     <ComboBoxItem Tag="detect">Whenever the game is aiming</ComboBoxItem>
                     <ComboBoxItem Tag="off">Off: the mouse never moves the reticle</ComboBoxItem>
                   </ComboBox>
-                  <TextBlock Text="When the mouse moves the aim reticle instead of the camera. A controller aims as before."
+                  <TextBlock x:Name="AimDescription" Text="When the mouse moves the aim reticle instead of the camera. A controller aims as before."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <StackPanel Margin="0,16,0,0">
-                  <TextBlock Text="AIM SENSITIVITY" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="AimSensitivityLabel" Text="AIM SENSITIVITY" Style="{StaticResource FieldLabel}" />
                   <TextBox x:Name="MouseAimSensBox" Width="96" HorizontalAlignment="Left" Text="0.0007"
                            VerticalContentAlignment="Center" />
-                  <TextBlock Text="Sideways reticle movement per mouse count. Up/down follows the screen shape."
+                  <TextBlock x:Name="AimSensitivityDescription" Text="Sideways reticle movement per mouse count. Up/down follows the screen shape."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
@@ -356,8 +365,8 @@
           <StackPanel Grid.Column="2">
             <Border Style="{StaticResource Panel}">
               <StackPanel>
-                <TextBlock Text="Patches" Style="{StaticResource SectionTitle}" />
-                <TextBlock Text="Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched."
+                <TextBlock x:Name="PatchesTitle" Text="Patches" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="PatchesDescription" Text="Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,14"
                            TextWrapping="Wrap" />
                 <StackPanel x:Name="PatchList" />
@@ -366,8 +375,8 @@
 
             <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
               <StackPanel>
-                <TextBlock Text="Performance" Style="{StaticResource SectionTitle}" />
-                <TextBlock Text="Hot-function yield batching. 1 = original (yield every call); larger = fewer context switches; 0 = never yield."
+                <TextBlock x:Name="PerformanceTitle" Text="Performance" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="HotFuncYieldDescription" Text="Hot-function yield batching. 1 = original (yield every call); larger = fewer context switches; 0 = never yield."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,10"
                            TextWrapping="Wrap" />
                 <Grid>
@@ -377,7 +386,7 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="HOTFUNC YIELD EVERY" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="HotFuncYieldLabel" Text="HOTFUNC YIELD EVERY" Style="{StaticResource FieldLabel}" />
                     <Slider x:Name="HotFuncYieldSlider" Minimum="0" Maximum="16" Value="1"
                             SmallChange="1" LargeChange="1" IsSnapToTickEnabled="True" TickFrequency="1"
                             ValueChanged="HotFuncYieldSliderChanged" />
@@ -391,15 +400,15 @@
 
             <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
               <StackPanel>
-                <TextBlock Text="Photo Mode" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="PhotoModeTitle" Text="Photo Mode" Style="{StaticResource SectionTitle}" />
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="Enable photo mode" FontWeight="SemiBold" />
-                    <TextBlock Text="Freeze the world, fly a free camera, add filters and take screenshots. Off = its keys and controller shortcut do nothing."
+                    <TextBlock x:Name="EnablePhotoModeLabel" Text="Enable photo mode" FontWeight="SemiBold" />
+                    <TextBlock x:Name="EnablePhotoModeDescription" Text="Freeze the world, fly a free camera, add filters and take screenshots. Off = its keys and controller shortcut do nothing."
                                FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
                                TextWrapping="Wrap" />
                   </StackPanel>
@@ -414,18 +423,18 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="TOGGLE KEY" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="ToggleKeyLabel" Text="TOGGLE KEY" Style="{StaticResource FieldLabel}" />
                     <ComboBox x:Name="PhotoModeToggleKeyCombo" />
                   </StackPanel>
                   <StackPanel Grid.Column="2">
-                    <TextBlock Text="SCREENSHOT KEY" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="ScreenshotKeyLabel" Text="SCREENSHOT KEY" Style="{StaticResource FieldLabel}" />
                     <ComboBox x:Name="PhotoModeScreenshotKeyCombo" />
                   </StackPanel>
                 </Grid>
                 <StackPanel Margin="0,12,0,0">
-                  <TextBlock Text="CONTROLLER SHORTCUT" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="ControllerShortcutLabel" Text="CONTROLLER SHORTCUT" Style="{StaticResource FieldLabel}" />
                   <ComboBox x:Name="PhotoModeGamepadCombo" IsEditable="True" />
-                  <TextBlock Text="Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture &gt; Record Shortcut)."
+                  <TextBlock x:Name="ControllerShortcutDescription" Text="Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture &gt; Record Shortcut)."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
@@ -438,25 +447,25 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="MOVE SPEED (M/S)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="PhotoModeMoveSpeedLabel" Text="MOVE SPEED (M/S)" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="PhotoModeMoveSpeedBox" Text="4.0" VerticalContentAlignment="Center" />
                   </StackPanel>
                   <StackPanel Grid.Column="2">
-                    <TextBlock Text="MOUSE SENSITIVITY" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="PhotoModeMouseSensitivityLabel" Text="MOUSE SENSITIVITY" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="PhotoModeMouseSensitivityBox" Text="0.0025" VerticalContentAlignment="Center" />
                   </StackPanel>
                   <StackPanel Grid.Column="4">
-                    <TextBlock Text="MAX DISTANCE (M)" Style="{StaticResource FieldLabel}" />
+                    <TextBlock x:Name="PhotoModeMaxDistanceLabel" Text="MAX DISTANCE (M)" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="PhotoModeMaxDistanceBox" Text="0.0" VerticalContentAlignment="Center" />
                   </StackPanel>
                 </Grid>
-                <TextBlock Text="Max distance limits how far the camera can fly from where photo mode started; 0 = no limit."
+                <TextBlock x:Name="MaxDistanceDescription" Text="Max distance limits how far the camera can fly from where photo mode started; 0 = no limit."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0"
                            TextWrapping="Wrap" />
                 <StackPanel Margin="0,12,0,0">
-                  <TextBlock Text="SCREENSHOT FOLDER" Style="{StaticResource FieldLabel}" />
+                  <TextBlock x:Name="ScreenshotFolderLabel" Text="SCREENSHOT FOLDER" Style="{StaticResource FieldLabel}" />
                   <TextBox x:Name="PhotoModeScreenshotFolderBox" Text="screenshots" VerticalContentAlignment="Center" />
-                  <TextBlock Text="Relative to fable_2.exe, or a full path."
+                  <TextBlock x:Name="ScreenshotFolderDescription" Text="Relative to fable_2.exe, or a full path."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
@@ -478,7 +487,7 @@
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="StatusText" Text="Select the original game folder containing default.xex and data."
                      Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <Button Grid.Column="1" Content="Save settings" Click="SaveClicked"
+          <Button Grid.Column="1" x:Name="SaveButton" Content="Save settings" Click="SaveClicked"
                   Style="{StaticResource SecondaryButton}" MinWidth="125" />
           <Button Grid.Column="3" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
                   Style="{StaticResource PrimaryButton}" MinWidth="175" />
@@ -492,9 +501,9 @@
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="AdvancedStatusText" Text=""
                      Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <Button Grid.Column="1" Content="Save advanced settings" Click="SaveAdvancedClicked"
+          <Button Grid.Column="1" x:Name="SaveAdvancedButton" Content="Save advanced settings" Click="SaveAdvancedClicked"
                   Style="{StaticResource SecondaryButton}" MinWidth="175" />
-          <Button Grid.Column="3" Content="Back to launcher" Click="BackClicked"
+          <Button Grid.Column="3" x:Name="BackButton" Content="Back to launcher" Click="BackClicked"
                   Style="{StaticResource PrimaryButton}" MinWidth="155" />
         </Grid>
       </Grid>
@@ -514,7 +523,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" HorizontalAlignment="Center">
-          <TextBlock Text="Extracting from ISO" FontFamily="Georgia" FontSize="30" FontWeight="Bold"
+          <TextBlock x:Name="ExtractionTitleText" Text="Extracting from ISO" FontFamily="Georgia" FontSize="30" FontWeight="Bold"
                      Foreground="#FFFFD888" HorizontalAlignment="Center" />
           <TextBlock x:Name="ExtractionPhaseText" Text="Starting…" FontSize="14"
                      Foreground="#FFC69A46" Margin="0,8,0,0" HorizontalAlignment="Center" />

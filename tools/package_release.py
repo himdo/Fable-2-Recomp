@@ -64,6 +64,9 @@ def release_files(root, build, launcher):
         files[name] = require(root / source)
     # From the repo: the build folder's copy may hold a developer's own settings.
     files["fable2_config.toml"] = require(root / "config/fable2_config.toml")
+    # Same rationale for the string file: the repo copy is the source of truth,
+    # and the game build stages its own copy next to fable_2.exe.
+    files["locales.txt"] = require(root / "locales.txt")
     # dir.manifest stays out: the real one comes from the disc, and the game lists these scripts itself.
     scripts = sorted((build / "data/scripts/recomp").glob("*.lua"))
     if not scripts:
