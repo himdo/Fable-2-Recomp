@@ -1,6 +1,6 @@
 # Silent dialogue in the prologue: overview
 
-**Status:** no commit yet (not reproduced; opt-in option in progress) · **Commits:** 99e90d3, d96d8f1 (research notes) · **Last checked against:** 0c0593a (SDK 22ef700, fix on SDK branch `fix/audio-output-channels`)
+**Status:** open PR #276 (not reproduced; opt-in option; needs SDK [himdo/rexglue-sdk#51](https://github.com/himdo/rexglue-sdk/pull/51)) · **Commits:** 99e90d3, d96d8f1 (research notes), dcf8751 · **Last checked against:** 0c0593a (SDK 22ef700 + 29bd67e from SDK #51)
 
 ## What players saw
 

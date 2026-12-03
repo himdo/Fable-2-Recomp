@@ -1,6 +1,6 @@
 # Silent dialogue in the prologue: technical notes
 
-**Status:** no commit yet (not reproduced; opt-in option in progress) · **Commits:** 99e90d3, d96d8f1 (research notes) · **Last checked against:** 0c0593a (SDK 22ef700, fix on SDK branch `fix/audio-output-channels`)
+**Status:** open PR #276 (not reproduced; opt-in option; needs SDK [himdo/rexglue-sdk#51](https://github.com/himdo/rexglue-sdk/pull/51)) · **Commits:** 99e90d3, d96d8f1 (research notes), dcf8751 · **Last checked against:** 0c0593a (SDK 22ef700 + 29bd67e from SDK #51)
 
 Claims are labelled **Verified** (read in this repo, in the generated code, in the SDK or SDL source, or in local logs), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). SDK paths are relative to `thirdparty/rexglue-sdk/`. The first two revisions were researched on a Mac without game files. This one was done on Windows with the game files, the generated code and a Release build.
 
@@ -72,7 +72,7 @@ Start a new game; the scene is a few minutes into the prologue, at the LT prompt
 
 ## What changed
 
-**SDK** (`himdo/rexglue-sdk`, branch `fix/audio-output-channels`, to be opened as a separate PR):
+**SDK** ([himdo/rexglue-sdk#51](https://github.com/himdo/rexglue-sdk/pull/51), branch `fix/audio-output-channels`, commit 29bd67e):
 
 - `src/audio/sdl/sdl_audio_driver.cpp`:
   - **New string cvar `audio_output_channels`:** `auto` (default, unchanged behaviour), `stereo` or `surround`. It's restricted to those values (`.allowed`) and needs a restart (`kRequiresRestart`).
