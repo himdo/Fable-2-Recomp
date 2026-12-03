@@ -1,6 +1,6 @@
 # Brazilian Portuguese language pack
 
-**Status:** open PR #242 · **Commits:** bf3eb48, b53cbb8, c5d3c15 (#242) · **Last checked against:** 7863041
+**Status:** merged · **Commits:** 449a9f0 (#242) · **Last checked against:** 0c0593a
 
 The Windows launcher can add Brazilian Portuguese to the game's language menu. The community pack translates menus, subtitles and Pub Games text. Dialogue uses the original English voices. The game remembers the language in your player profile.
 
