@@ -1,6 +1,6 @@
 # Test builds for PRs and features: overview
 
-**Status:** no commit yet (the playtest scripts; the rest is a proposal) · **Commits:** none · **Last checked against:** 57dfcbf
+**Status:** open PR #275 (the playtest scripts; the rest is a proposal) · **Commits:** 2a5723a, 6801b58, c01d29b (#275) · **Last checked against:** 0c0593a
 
 ## What it does
 

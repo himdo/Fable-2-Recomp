@@ -1,6 +1,6 @@
 # Test builds for PRs and features: technical notes
 
-**Status:** no commit yet (the playtest scripts; the rest is a proposal) · **Commits:** none · **Last checked against:** 57dfcbf
+**Status:** open PR #275 (the playtest scripts; the rest is a proposal) · **Commits:** 2a5723a, 6801b58, c01d29b (#275) · **Last checked against:** 0c0593a
 
 Claims are labelled **Verified** (checked in this repo, in GitHub's API or in the named public source), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). The request comes from the project's Discord (25 Nov 2026), as summarised on 2 Dec 2026. The deep dive was done on 2 Dec 2026 on a Mac without game files: nothing was built, run or uploaded. GitHub's docs and other recomps' workflows were read the same day.
 
