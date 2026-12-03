@@ -26,6 +26,7 @@ def inputs(tmp_path):
         folders.root / "thirdparty/rexglue-sdk/LICENSE": "sdk licence",
         folders.root / "thirdparty/tomlplusplus/LICENSE": "toml++ licence",
         folders.root / "config/fable2_config.toml": "repo config",
+        folders.root / "locales.txt": "repo locales",
         folders.root / "assets/fonts/Google Sans/GoogleSans.ttf": "keycap font",
         folders.root / "assets/fonts/Google Sans/OFL.txt": "font licence",
         folders.launcher: "launcher",
@@ -80,13 +81,16 @@ def describe_package():
             names = set(archive.namelist())
             config = archive.read("Fable 2 1.6.0/fable2_config.toml").decode()
             build_info = json.loads(archive.read("Fable 2 1.6.0/fable2_build.json"))
+            locales = archive.read("Fable 2 1.6.0/locales.txt").decode()
 
         assert names == {f"Fable 2 1.6.0/{name}" for name in (
             "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "fable2_build.json", "Fable2Launcher.exe",
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
-            "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "data/scripts/recomp/F5.lua",
+            "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
+            "data/scripts/recomp/F5.lua",
             "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt")}
         assert config == "repo config"
+        assert locales == "repo locales"
         assert build_info["profiles"] == ["goty"]
         assert build_info["version"] == "1.6.0"
 
@@ -211,6 +215,16 @@ def describe_package():
         (inputs.root / "config/fable2_config.toml").unlink()
 
         with pytest.raises(SystemExit, match="fable2_config.toml"):
+            package(inputs)
+
+        assert not inputs.dist.exists()
+
+    def test_should_stop_when_the_translations_are_missing(inputs):
+        # locales.txt is the checked-in source of truth; without it neither the
+        # launcher nor the game can find its strings.
+        (inputs.root / "locales.txt").unlink()
+
+        with pytest.raises(SystemExit, match="locales.txt"):
             package(inputs)
 
         assert not inputs.dist.exists()

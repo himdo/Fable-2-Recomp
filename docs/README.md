@@ -18,6 +18,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [fps_cap](fix/fps_cap/overview.md) | merged | 73d89b0, 62b4db2, d28da25 (#143), e0c69c0 (#135) | The game's 30 FPS lock, and vsync presenting at refresh + 30 |
 | [high_tick_rate_side_effects](fix/high_tick_rate_side_effects/overview.md) | no commit yet (research only) | — | Job minigames and other tick-counted timers run fast with High Tick Rate; per-system plan |
 | [integrated_graphics_crash](fix/integrated_graphics_crash/overview.md) | merged for laptops with a graphics card; open for machines with only built-in graphics | 4d58a5f (#55) | Crash after the opening cutscene on integrated graphics |
+| [loading_quad_save_load_crash](fix/loading_quad_save_load_crash/overview.md) | open PR | — | A language change (after a save load) crashed in the game's language-record search; broken record links are now guarded |
 | [main_menu_crash](fix/main_menu_crash/overview.md) | merged | afebcc5 | Source builds crashed at the main menu; repeated memory reserves must fail |
 | [player_reports](fix/player_reports/overview.md) | no commit yet (research only) | — | Open reports: i7-3770 crash (master builds without AVX), slow menus, Android textures, AMD driver, notification black screen |
 | [rendering_and_performance](fix/rendering_and_performance/overview.md) | merged | #143, #148–#151, #158, SDK #25–#28 | 1.6 speed-ups and the tree flicker and logo flash they exposed |
@@ -31,20 +32,26 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [ai_assisted_naming](feature/ai_assisted_naming/overview.md) | no commit yet (research only) | — | What 2026 research says about AI agents naming functions, and the project's AI disclosure |
 | [brazilian_portuguese](feature/brazilian_portuguese/overview.md) | open PR #242 | bf3eb48, b53cbb8, c5d3c15 | Install or remove a Brazilian Portuguese text pack from the Windows launcher and select it in the game |
 | [console_commands](feature/console_commands/overview.md) | merged | 4f0afe5 (#127) | The `f2` developer console and its command reference |
+| [console_screenshot](feature/console_screenshot/overview.md) | no commit yet | — | A console `shot` command that saves the game's frame as a PNG, in Release builds and in scenarios; all screenshots (photo mode too) now have the window's shape instead of a squeezed 16:9 |
 | [cut_content](feature/cut_content/overview.md) | no commit yet (research only) | — | Cut-content leads ranked by evidence: the Singing Sword's scripts are on the disc; website and CE unlocks already ship |
+| [difficulty_settings](feature/difficulty_settings/overview.md) | #257 (open) | branch `feature/game-difficulty` (latest 9215604) | Pick Easy, Medium, Hard or Hardcore on New Game (Hardcore+ saves on quit only), change it in Pause > Options > Game; gold, prices, enemy damage and health, and XP follow the level, shown on the Continue screen |
 | [fit_window](feature/fit_window/overview.md) | merged | 4f0afe5 (#127) | Render at the window's aspect ratio, with the HUD and menus following |
 | [function_mapping](feature/function_mapping/overview.md) | no commit yet (research only) | — | Proposed evidence levels E0–E5, session template, metrics and mapping priorities |
 | [function_naming](feature/function_naming/overview.md) | merged | f451b72 (#238) | Manifest names for the 22 functions recent PRs relied on |
 | [german_goty_support](feature/german_goty_support/overview.md) | merged | bfcc5d6, 77059af | Accept the German GOTY XEX alongside USA/Europe |
 | [guest_patches](feature/guest_patches/overview.md) | merged | cab738b, #208, #210, #226, #228 | Xenia-style guest patches, mid-asm hook patches and their `[patches]` switches |
 | [legal_and_distribution](feature/legal_and_distribution/overview.md) | research; its proposed test merged | 1a5bc57 (#250) | Late-2026 recomp takedowns, the no-game-data distribution rules, and the test that git tracks no game files |
+| [localization](feature/localization/overview.md) | open PR | — | Key-id based strings in a single `locales.txt`, with an English fallback, per-string credit/human tracking and a launcher top-bar selector |
 | [manifest_naming_check](feature/manifest_naming_check/overview.md) | merged | 2f46d83 (#249) | A CI check that new and renamed manifest names follow the naming rules and have a comment |
 | [mouse_aim](feature/mouse_aim/overview.md) | merged | 49c70ab (#183) | The mouse moves the ranged aim reticle; highlight release |
 | [mouse_camera](feature/mouse_camera/overview.md) | merged | 80e8361 (#177); follow-ups c5c80ff (#189), aae1116 (#227) | Direct mouse camera: a fixed angle per count, no stick top speed or coast |
 | [player_complaints](feature/player_complaints/overview.md) | no commit yet (research only) | — | What players complained about in 2008–2009, and what the recomp already covers |
+| [prefer_performance_cores](feature/prefer_performance_cores/overview.md) | open PR | — | Keep the game on the performance cores of hybrid Intel CPUs (Windows 10 has no Thread Director) |
 | [qol_candidates](feature/qol_candidates/overview.md) | no commit yet (research only) | — | Reasonable (R1–R19) and out-of-scope (U1–U10) fixes and features, with what each builds on; achievements and website items already work |
 | [recomp_landscape](feature/recomp_landscape/overview.md) | no commit yet (research only) | — | Other Xbox 360 recomps and what Fable 2 Recomp can borrow from them |
 | [remote_console](feature/remote_console/overview.md) | no commit yet | — | A `console` command on the Debug remote-control server that runs f2 commands and returns their replies; tried in the game |
+| [scenario_runner](feature/scenario_runner/overview.md) | no commit yet | — | Plays a list of console commands in the running game through `console\in.txt` and reports pass or fail |
+| [shadow_bias](feature/shadow_bias/overview.md) | no commit yet | — | Sun shadow caster bias: four adjustable `[patches]` keys |
 | [shadow_quality](feature/shadow_quality/overview.md) | no commit yet | — | Sun shadow edges: fine grain at higher internal resolutions, and an adjustable filter radius |
 | [test_suite](feature/test_suite/overview.md) | merged | 8957735 (#166), be11165 (#174), ffa15b3 (#196), c764cba (#197), 5cc6513 (#229), #249–#251 | Known bugs (strict xfails), coverage gaps and quirks of the test suite |
 

@@ -838,9 +838,32 @@ inline void StoreBEFloat(uint8_t* p, float f) {
   v = __builtin_bswap32(v);
   std::memcpy(p, &v, 4);
 }
+// Is `address` readable guest memory (page readable and within a known heap)?
+// Quads are read through `base`: the quad pointer is the caller's raw r5/r6,
+// which can be garbage in a loading screen drawn with a stale state (observed:
+// verts = 0x21 at a menu re-entry after a save load). Validate before reading.
+inline bool QuadReadable(uint32_t address, uint32_t bytes) {
+  rex::memory::Memory* memory = g_memory.load();
+  if (!memory || address < 0x10000) return false;
+  auto* heap = memory->LookupHeap(address);
+  if (!heap) return false;
+  return heap->QueryRangeAccess(address, address + bytes - 1) != rex::memory::PageAccess::kNoAccess;
+}
+
+inline bool QuadWritable(uint32_t address, uint32_t bytes) {
+  rex::memory::Memory* memory = g_memory.load();
+  if (!memory || address < 0x10000) return false;
+  auto* heap = memory->LookupHeap(address);
+  if (!heap) return false;
+  const auto access = heap->QueryRangeAccess(address, address + bytes - 1);
+  return access == rex::memory::PageAccess::kReadWrite ||
+         access == rex::memory::PageAccess::kExecuteReadWrite;
+}
+
 inline void SqueezeQuad(uint8_t* base, uint32_t rect, uint32_t verts,
                         uint32_t caller) {
   if (!verts) return;
+  if (!QuadReadable(verts, 4 * 64)) return;  // quad not in readable guest memory: skip
   const float aspect = fable2::fitwindow::CurrentAspect();
   const float kWide = 16.0f / 9.0f;
   uint8_t* v = base + verts;
@@ -853,13 +876,15 @@ inline void SqueezeQuad(uint8_t* base, uint32_t rect, uint32_t verts,
   // text inside (build 36, 32:9 screenshots). Build 15's square made the
   // banners too small and the text spilled out. fit_window_quad_power
   // changes the exponent live.
-  const bool squeeze = REXCVAR_GET(fit_window_native_16x9) && aspect > kWide + 0.01f;
+  const bool squeeze = QuadWritable(verts, 4 * 64) && REXCVAR_GET(fit_window_native_16x9) && aspect > kWide + 0.01f;
   if (squeeze) {
     const float s = float(std::pow(double(kWide / aspect), REXCVAR_GET(fit_window_quad_power)));
     for (int i = 0; i < 4; ++i) StoreBEFloat(v + i * 64, x[i] * s);
   }
   float r[4] = {0, 0, 0, 0};
-  if (rect) for (int i = 0; i < 4; ++i) r[i] = LoadBEFloat(base + rect + i * 4);
+  if (rect && QuadReadable(rect, 4 * 4)) {
+    for (int i = 0; i < 4; ++i) r[i] = LoadBEFloat(base + rect + i * 4);
+  }
   // Each new caller + rect once (a count limit only ever showed the first
   // loading screen): tells which builder draws a screen's pieces.
   bool fresh = false;
@@ -913,6 +938,14 @@ extern "C" void sub_8235B350(PPCContext& ctx, uint8_t* base) {
   const uint32_t rect = ctx.r4.u32;
   const uint32_t verts = ctx.r6.u32;
   const uint32_t caller = fable2::fitwindow::ui::detail::g_quad_caller;
+  // The original builder reads the rect (and writes the verts) unconditionally;
+  // a stale/garbage pointer after a save-load re-entry crashes it before the
+  // host hook runs. Skip the whole quad when either pointer is not readable —
+  // the banner is cosmetic, the game must not die for it.
+  if (!fable2::fitwindow::ui::detail::QuadReadable(rect, 16) ||
+      !fable2::fitwindow::ui::detail::QuadReadable(verts, 4 * 64)) {
+    return;
+  }
   __imp__sub_8235B350(ctx, base);
   fable2::fitwindow::ui::detail::SqueezeQuad(base, rect, verts, caller);
 }
@@ -926,6 +959,11 @@ extern "C" void sub_8235B110(PPCContext& ctx, uint8_t* base) {
   const uint32_t rect = ctx.r4.u32;
   const uint32_t verts = ctx.r5.u32;
   const uint32_t caller = fable2::fitwindow::ui::detail::g_quad_caller;
+  // See sub_8235B350: skip the whole quad on an unreadable rect/verts.
+  if (!fable2::fitwindow::ui::detail::QuadReadable(rect, 16) ||
+      !fable2::fitwindow::ui::detail::QuadReadable(verts, 4 * 64)) {
+    return;
+  }
   __imp__sub_8235B110(ctx, base);
   fable2::fitwindow::ui::detail::SqueezeQuad(base, rect, verts, caller);
 }
