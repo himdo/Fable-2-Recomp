@@ -74,12 +74,18 @@ rem GUI bank files on disk: a write replaces a file in full or leaves it alone.
 rem The function tracer probing logs: the line formats tools/probe_timeline.py reads.
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_func_probe.cpp" %CATCH_MAIN% -o "%OUT%\func-probe.exe" || exit /b 1
 "%OUT%\func-probe.exe" %RUN% || exit /b 1
+rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
+%CXX% -I"%ROOT%\src\diagnostics" "%~dp0native\test_frame_aspect.cpp" %CATCH_MAIN% -o "%OUT%\frame-aspect.exe" || exit /b 1
+"%OUT%\frame-aspect.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1
 rem Recomp Lua scripts copied into a separate game folder.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_recomp_scripts.cpp" %CATCH_MAIN% -o "%OUT%\recomp-scripts.exe" || exit /b 1
 "%OUT%\recomp-scripts.exe" %RUN% || exit /b 1
+rem The game-side locales loader (src/menu/game_locales.h).
+%CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
+"%OUT%\game-locales.exe" %RUN% || exit /b 1
 rem The version check, once per build profile. It has its own main (--xex).
 for %%P in (goty-compatible goty-us-eu goty-german) do (
   %CXX% -DFABLE2_BUILD_PROFILE=\"%%P\" "%~dp0native\test_xex_verify.cpp" %CATCH_OBJS% -o "%OUT%\xex-%%P.exe" || exit /b 1
