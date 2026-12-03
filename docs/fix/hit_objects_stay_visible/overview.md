@@ -1,6 +1,6 @@
 # Hit objects stay visible: overview
 
-**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 57dfcbf (SDK 22ef700)
+**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 0c0593a (SDK 22ef700)
 
 ## What players saw
 
@@ -9,30 +9,32 @@
 
 **How much it hurts:** annoying. The minigame still works, but it's hard to play well. The rock is only cosmetic.
 
+**Not everyone sees it.** On one tester's machine with an AMD graphics card, the targets fall as they should. The report came from a player with an NVIDIA card.
+
 ## What caused it
 
-Not known yet. In both cases the game knows the object was hit or destroyed, but the picture doesn't change. So the game itself is probably right, and the problem is in what gets drawn.
+Not known yet. What we do know:
 
-There are two likely explanations, and a quick test can tell them apart:
-
-- **The graphics card keeps an old copy of something.** The recomp keeps a copy of the game's data on your graphics card and only updates the parts it sees change. To run faster, it no longer refreshes everything every frame. If it misses a change, the graphics card keeps drawing the object as it was. This kind of problem has happened once before (a flashing logo at start-up), and players of the Xbox 360 emulator the recomp's graphics code comes from have long turned this refresh back on for Fable II.
-- **A speed-up for moving objects.** The recomp works out how some objects bend and move on the processor instead of the graphics card. A target falling over or a rock breaking apart might go through that path. This seems less likely, because that code was checked carefully, but it's easy to rule out.
-
-A mistake in the recomp's version of the game's own code is the third possibility.
+- **The game itself does the right thing.** It tells a target to fall over before it adds the points, so a counted hit means the fall was asked for. The rock is removed from the world, which is why you can walk through it. In both cases the problem is in what gets drawn.
+- **The two cases work differently.** The target falls by playing an animation, while the rock is simply removed. So whatever goes wrong isn't specific to animations.
+- **Likely explanations,** each of which can be switched off to test it:
+  - **Visibility checks on the graphics card.** The game asks the graphics card which objects are visible. The recomp answers with real measurements, and those can differ between graphics card makers. A wrong answer could make the game stop updating an object's picture.
+  - **An old copy of the game's data on the graphics card.** To run faster, the recomp only refreshes the data it sees change. If it misses a change, the old picture stays.
+  - **A speed-up for moving objects.** It could only explain the targets, not the rock.
+- The tester's machine also had the **High Tick Rate** options on, which most players don't use. That's another difference still to check.
 
 ## What's different now
 
-Nothing yet. The research found which settings to test. Nothing has been changed or agreed.
+Nothing yet. The research found what to test.
 
 ## What players need to do
 
 - **Workaround:** none confirmed. In the shooting range, keep track of which targets you've hit.
-- **Things to try** (not yet tested; please report what happens). Open `fable2_config.toml` in the game folder, change one line, and restart the game:
-  - under `[perf]`, set `refresh_gpu_memory_each_frame = true`. This may cost a few frames per second;
-  - or, under `[patches]`, set `skinning_cpu = false`;
-  - or switch to the Vulkan graphics mode in the launcher.
+- **Things to try** (not yet confirmed; please report what happens). Change one thing at a time and restart the game each time:
+  - in `fable2_config.toml`, under `[perf]`, set `refresh_gpu_memory_each_frame = true`. This may cost a few frames per second;
+  - in `fable_2.toml` (next to the game's exe), add the line `occlusion_query_enable = false`;
+  - in `fable2_config.toml`, under `[patches]`, set `skinning_cpu = false`.
 - **You can help by:**
-  - sharing a save close to the shooting range or the *Costume Party* quest;
   - saying which of the things to try made the targets fall;
-  - saying whether other things that should break or fall (doors, barrels, crates) also stay put;
-  - giving your game version, graphics card, driver, and whether you use the default graphics mode or Vulkan.
+  - giving your game version, graphics card and driver, and whether you use the default graphics mode or Vulkan;
+  - saying whether you have AMD or NVIDIA, and whether you see the bug.

@@ -1,105 +1,126 @@
 # Hit objects stay visible: technical notes
 
-**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 57dfcbf (SDK 22ef700)
+**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 0c0593a (SDK 22ef700)
 
-Claims are labelled **Verified** (checked in this repo, in the SDK at the pinned commit, or in the named public source), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). Issue #270 and its comments were re-read through the public GitHub API on 2 Dec 2026.
+Claims are labelled **Verified** (checked in this repo, in the SDK at the pinned commit, in the game's compiled scripts, or in the named public source), **Reported** (a source says so, not checked here) or **Inference** (reasoned, not tested). Issue #270 and its comments were re-read through the public GitHub API on 2 Dec 2026.
 
-The code was read on a Mac without game files or `generated/`, so nothing was built, run or reproduced, and no guest code was read. SDK paths are relative to `thirdparty/rexglue-sdk/`.
+The first pass (2 Dec) was done on a Mac without game files. The second pass (3 Dec) was done on a Windows machine with the game files, `generated/` and a Release build. On that machine the game's compiled Lua was read with `tools/bnk.lua` and a throwaway disassembler built on `tools/lua_callshapes.py`. The scripts are only paraphrased here. SDK paths are relative to `thirdparty/rexglue-sdk/`.
 
 ## Symptom
 
 - **Reported (#270, roguestick, 1 Dec 2026):** in the Westcliff shooting-range minigame, targets that have been shot stay standing. Shooting one again scores nothing, so the game has registered the hit. The player can't tell which targets are still live.
 - **Reported (same author, a later comment):** in the *Costume Party* quest, a rock blown up with a Hobbe stays visible, but the player can walk through it.
-- **Reported environment:** Windows 11 26H2 (build 26300.10075), Ryzen 9 7950X, 64 GB RAM, RTX 4070 with driver 621.47. The game version, graphics backend and `[patches]`/`[perf]` settings weren't given.
-- **Reported (delta4o, 2 Dec):** has a Wraithmarsh save that should reach the shooting range.
+- **Reported environment:** Windows 11 26H2 (build 26300.10075), Ryzen 9 7950X, 64 GB RAM, **NVIDIA RTX 4070** with driver 621.47. The game version, graphics backend and `[patches]`/`[perf]` settings weren't given.
+- **Not reproduced (delta4o, 3 Dec):** on an AMD Radeon RX 9070 XT (driver 32.0.32029.2010), D3D12, current master (0c0593a) Release build, with `high_tick_rate = true` and `higher_hf_tick_rate = true` (both off by default) and the other options at their defaults, shot targets fall as they should.
 
 ## Summary
 
-- In both reports the game's state changed (the hit counted, the collision went away) but the picture didn't. Something between the game deciding and the GPU drawing is stale or skipped.
-- **The leading suspect is the GPU's copy of guest memory going stale.** The recomp turns off the SDK's per-frame "forget what was uploaded" safety net by default (`[perf] refresh_gpu_memory_each_frame = false`, which sets `clear_memory_page_state = false`). The last time that was turned off, it exposed a stale-memory bug (the logo flash, SDK #28). Xenia players have been told to turn the same setting **on** for Fable II for over a year.
-- **Second suspect: the CPU skinning path** (`[patches] skinning_cpu`, on by default, D3D12 only). A target tipping over and a rock breaking apart could both be bone-driven meshes. The CPU code reads fresh data and has no cache, so this is less likely, but it's a one-line switch to rule out.
-- Ruled out by reading the code: the `interpolation` patch (cloth only) and the native `memcpy`/`memset` override (same addressing as ordinary guest stores).
-- Each suspect predicts a different A/B result, so a single save and a few config switches should settle which one it is.
+- In both reports the game's state changed (the hit counted, the collision went away) but the picture didn't.
+- **The game scripts rule out a script-side failure for the targets.** The fall animation is requested *before* the hit is scored, so a counted hit means the fall was requested (see "How the minigame works").
+- **The two reports don't share a mechanism.** A target falls by playing an animation. The rock disappears because its layer is switched off, with no animation. A cause that fits both has to sit between the game's world state and what the GPU draws, not in animation or skinning.
+- **It doesn't reproduce on an AMD GPU with the tick-rate options on.** That makes the GPU vendor or driver, the tick-rate options, or the build version the likely difference.
+- **Suspects, in order:** (1) the SDK's real host occlusion queries, a GPU-dependent path; (2) a stale GPU copy of guest memory; (3) CPU skinning, which fits the targets only. All three are SDK cvars that a player can set in `fable_2.toml`, and the renderer reads them every frame.
+
+## How the minigame works (from the game's scripts)
+
+**Verified** by reading the compiled bytecode of the `QO540_WestcliffShootingRange` quest and `utils` (miscellaneous) scripts:
+
+- At the start of the minigame the quest builds a table of the targets: bandit targets `QO540_R<round>BanditTarget_<n>`, villager targets `QO540_R<round>VillagerTarget_<n>` and two hollow-man targets. It starts an entity thread on each: `QO540_BanditTarget` or `QO540_VillagerTarget`.
+- `TurnAllTargetsOn` and `TurnAllTargetsOff` call `GraphicAppearance.SetAsAlwaysInView(target, true/false)` on every target. **Inference:** the engine normally stops updating props it considers out of view, and the minigame turns that off for its targets.
+- Each target thread loops:
+  1. it waits until the round has picked it and `Action.IsPerformingAnyAction` is false;
+  2. it plays `Action.SetCurrentAction(target, ActionPlayAnim("PopUp"))` and starts a pop-up timer;
+  3. it waits for a `MESSAGE_EVENT_CREATURE_SHOT` sent to the target, or for the timer to run out. It tells a head hit from a body hit by comparing the hit's height with the target's `Prop.Focal.RangedWeaponTarget` dummy objects;
+  4. it waits until `Action.IsPerformingAnyAction` is false, then plays `ActionPlayAnim("GoodHit")`: the fall;
+  5. **only then** does it change the score (+1/+3 for bandits, −1/−3 for villagers), the on-screen counter and the floating score icon;
+  6. it waits for the animation to end and marks the target `Down` in the quest's table. A target marked `Down` ignores further shots until a new round, which is why a second shot scores nothing.
+- `ActionPlayAnim` (defined in the `utils` script) only builds a table `{Anim, Priority, OverrideLooking, CanBeOverridenBySamePriority}`. The native `Action.SetCurrentAction` binding does the work.
+- **Inference:** because step 5 comes after step 4, the reporter's counted hits show that `SetCurrentAction(GoodHit)` was called. Either the animation didn't play, or it played and the drawn picture didn't follow.
+
+## How the rock is removed (from the game's scripts)
+
+**Verified** in `QO870_CostumeQuests` (`QD070_CostumeQuests` is the DLC copy with the same logic): when the bomber Hobbe reaches the rock, the script spawns an `FX_Explosion_Rock` effect at the rock with `Debug.CreateEntityAtEntitysPosition`, shakes the camera and calls `Layers.DeactivateLayer("QD070_RockBlockage")` (or `QD070_RockBlockage2` for the second rock). No animation is involved: the rock and its collision are removed with the layer. In the report the collision went and the mesh stayed.
 
 ## Root cause
 
-Unknown. What the code shows about each part of the path:
+Unknown. Suspects and what each one predicts:
 
 ### The recomp's options and overrides on this path
 
 | Option or override | Default | Could it cause this? | Evidence |
-|---|---|---|---|
-| `[perf] refresh_gpu_memory_each_frame` → SDK `clear_memory_page_state` | `false` (SDK default `true`) | **Yes, leading suspect.** See below. | **Verified:** `src/core/fable_2_app.h:259-263`, `config/fable2_config.toml:377-383`; the cvar is read by both backends (`src/graphics/d3d12/command_processor.cpp:3659`, `src/graphics/vulkan/command_processor.cpp:5513`) |
-| `[patches] skinning_cpu` → SDK `skinning_cpu` | `true` | Possible, less likely. See below. | **Verified:** `src/core/fable_2_app.h:264-275`; SDK `src/graphics/fable2_skinning.cpp`, `src/graphics/d3d12/command_processor.cpp:2457-2470` |
-| `[patches] terrain_tess_cpu` | `true` | Unlikely: it only matches the terrain tessellation shader by hash. | **Verified:** `src/graphics/d3d12/command_processor.cpp:2465-2467` |
-| `[patches] faster_render_targets` (`execute_unclipped_draw_vs_on_cpu`, `skip_depth_clear_transfers`) | `true` | Unlikely: it narrows render-target copies; it doesn't drop draws of individual objects. | **Inference** from [rendering_and_performance](../rendering_and_performance/technical.md) |
-| `[patches] interpolation` | `true` | **No.** It only blends cloth colliders between poses. | **Verified:** `src/core/fable2_hooks.cpp:593-602`, `config/fable2_config.toml:262-265` |
-| `MemCpy_SdkRuntime_82CA2C60`, `MemSet_SdkRuntime_82CA3190` and friends (native `memcpy`/`memset`, since 1.6.0) | always on | **No.** They write through `REX_RAW_ADDR`, the same host address an ordinary recompiled store uses, so page protection sees them the same way. | **Verified:** `src/core/hotfunc/memory/NativeMemory.cpp:30-60`; SDK `resources/templates/codegen/pch_h.inja:128-133` |
-| `[patches] high_tick_rate` | `false` | Only if the reporter turned it on (not stated). | [high_tick_rate_side_effects](../high_tick_rate_side_effects/technical.md) |
-| The other hot-function overrides (`src/core/hotfunc/`) | always on | No sign of it from their names: camera aim, entity init, frame dispatch, OS notifications, ref counting, subsystem lookups, vblank, yield, zlib. None is in a physics, destruction or animation path by name. | **Inference** (names only; generated code not read) |
+| --- | --- | --- | --- |
+| SDK cvar `occlusion_query_enable` (real host occlusion queries, D3D12) | `true` | **Yes, new lead.** See suspect 1. | **Verified:** SDK `src/graphics/command_processor.cpp:54`, `src/graphics/d3d12/command_processor.cpp:170-238` |
+| `[perf] refresh_gpu_memory_each_frame` → SDK `clear_memory_page_state` | `false` (SDK default `true`) | **Yes.** See suspect 2. | **Verified:** `src/core/fable_2_app.h:259-263`, `config/fable2_config.toml:377-383`; read every frame by both backends (SDK `src/graphics/d3d12/command_processor.cpp:3659`, `src/graphics/vulkan/command_processor.cpp:5513`) |
+| `[patches] skinning_cpu` → SDK `skinning_cpu` | `true` | Targets only; it can't explain the rock. See suspect 3. | **Verified:** `src/core/fable_2_app.h:264-275`; SDK `src/graphics/fable2_skinning.cpp`, `src/graphics/d3d12/command_processor.cpp:2457-2470` |
+| `[patches] high_tick_rate`, `higher_hf_tick_rate` | `false` | Possible. The setup where it works has both on; the reporter's probably has both off. | **Verified** (local config); [high_tick_rate_side_effects](../high_tick_rate_side_effects/technical.md) |
+| `[patches] terrain_tess_cpu` | `true` | Unlikely: it only matches the terrain tessellation shader by hash. | **Verified:** SDK `src/graphics/d3d12/command_processor.cpp:2465-2467` |
+| `[patches] faster_render_targets` | `true` | Unlikely: it narrows render-target copies and doesn't drop draws of individual objects. | **Inference** from [rendering_and_performance](../rendering_and_performance/technical.md) |
+| `[patches] interpolation` | `true` | **No.** It only blends cloth colliders between poses. | **Verified:** `src/core/fable2_hooks.cpp:593-602` |
+| `MemCpy_SdkRuntime_82CA2C60`, `MemSet_SdkRuntime_82CA3190` and friends | always on | **No.** They write through `REX_RAW_ADDR`, the same host address as an ordinary recompiled store. | **Verified:** `src/core/hotfunc/memory/NativeMemory.cpp:30-60` |
 
-### Suspect 1: a stale GPU copy of guest memory
+### Suspect 1: host occlusion queries
 
-- **Verified:** with `clear_memory_page_state = false`, the SDK keeps its GPU copy of each guest page until the page's write watch fires. The fable_2 config comment calls the per-frame refresh "a safety net for CPU writes the page protection cannot see" (`config/fable2_config.toml:377-381`).
-- **Verified (history):** turning the refresh off (#151) exposed the Lionhead logo flash: pages freed and reallocated weren't watched, so the GPU drew old frames. SDK #28 fixed that class, and the refresh stayed off ([rendering_and_performance](../rendering_and_performance/technical.md), "Bug 2").
-- **Reported (xenia-canary/game-compatibility#74, Fable II):** players turn `clear_memory_page_state = true` on to fix flicker and stale textures in Fable II (comments of 8 Aug 2025, 25 Nov 2025 and 9 Feb 2026). None of them mentions the shooting range or the rock.
-- **Inference:** if the game hides a hit target or swaps the intact rock for nothing by changing data the GPU reads from memory (a draw list, instance data, a vertex or index buffer), and that write isn't seen, the GPU keeps drawing the old object while the game, which reads guest memory directly, behaves correctly. That matches both reports.
-- **Predicts:** `refresh_gpu_memory_each_frame = true` makes the targets fall and the rock vanish; both D3D12 and Vulkan show the bug with it off.
+- **Verified:** the SDK runs the guest's occlusion queries (`PM4_EVENT_WRITE_ZPD`) as real D3D12 queries and writes the measured sample counts back to guest memory. It falls back to a fake count (`query_occlusion_fake_sample_count`, 1000) only when queries are off or unavailable. This came with the rexglue backend port (SDK commits 0bd3521, e6407f3).
+- **Inference:** the minigame forcing its targets "always in view" shows that the engine decides per prop whether to keep it up to date. If that decision, or the decision to keep or drop a draw, reads occlusion results, a wrong count could freeze or keep a prop's drawn state. Query results depend on the GPU and driver, which fits a bug seen on NVIDIA and not on AMD.
+- **Predicts:** `occlusion_query_enable = false` fixes it on the affected machine; Vulkan behaves differently; AMD doesn't show it.
 
-### Suspect 2: the CPU skinning path
+### Suspect 2: a stale GPU copy of guest memory
 
-- **Verified:** for the vertex shader with hash `F6C546D6C2645541`, `ComputeFable2Skinning` computes the skinned vertices on the CPU from guest memory and writes them where the game expects the memexport output. The GPU draw still runs (`src/graphics/d3d12/command_processor.cpp:2457-2470`).
-- **Verified:** the CPU code reads the vertices and bones fresh on every draw and keeps no cache (`src/graphics/fable2_skinning.cpp:84-200`). It gives up (falls back to the GPU path) on any unexpected stream format, binding layout or bone index.
-- **Verified (side note):** `written_start` and `written_length` are filled in and then dropped at the end of that block. That's harmless today, because the GPU draw writes the same output into its own copy, but it would matter if the draw were ever skipped.
-- **Reported:** a CPU-vs-GPU comparison matched 1180 of 1180 skinning draws after SDK #27 ([rendering_and_performance](../rendering_and_performance/technical.md), "Bug 1").
-- **Inference:** a shot target tipping over and a rock breaking apart may be bone-driven meshes. If one of them uses this shader in a way the comparison didn't cover, the drawn pose could be wrong.
-- **Predicts:** `skinning_cpu = false` fixes it; Vulkan doesn't show it (the CPU path is D3D12 only).
+- **Verified:** with `clear_memory_page_state = false`, the SDK keeps its GPU copy of each guest page until the page's write watch fires. The fable_2 config comment calls the per-frame refresh "a safety net for CPU writes the page protection cannot see".
+- **Verified (history):** turning the refresh off (#151) exposed the Lionhead logo flash; SDK #28 fixed that class ([rendering_and_performance](../rendering_and_performance/technical.md), "Bug 2").
+- **Reported (xenia-canary/game-compatibility#74):** xenia-canary players turn `clear_memory_page_state = true` on for flicker and stale textures in Fable II. Nobody there mentions the shooting range or the rock.
+- **Against:** the same defaults work on this AMD machine. Whether a page watch fires shouldn't depend on the GPU, though a timing difference could matter.
+- **Predicts:** `refresh_gpu_memory_each_frame = true` fixes it.
 
-### Suspect 3: the game or the recompiled code
+### Suspect 3: CPU skinning
 
-- **Inference:** the state change that should start the fall animation or remove the rock's mesh may not run at all (a recompilation error, a hook that changes timing, or a scripted event that doesn't fire). Because the hit still counts and the collision goes away, the failure would have to be limited to the visual part.
-- **Predicts:** no setting changes it; Vulkan, 1.5.1 and every option combination show it. xenia-canary would then be the comparison: if canary draws the targets falling, the difference is in the recomp.
+- **Verified:** for the vertex shader with hash `F6C546D6C2645541`, `ComputeFable2Skinning` skins on the CPU from fresh guest data and keeps no cache (SDK `src/graphics/fable2_skinning.cpp:84-200`). A CPU-vs-GPU comparison matched 1180 of 1180 draws after SDK #27.
+- **Against:** the rock disappears without any animation, so this can explain the targets only, and it works on this machine.
+- **Predicts:** `skinning_cpu = false` fixes the targets but not the rock.
+
+### Suspect 4: tick rate or build version
+
+- **Inference:** the setup where it works runs the doubled tick rates and current master, and the reporter probably runs the defaults on a published release. If the defaults or the release show the bug on AMD too, the GPU isn't the difference.
+- **Predicts:** this machine shows the bug with `high_tick_rate = false` and `higher_hf_tick_rate = false`, or with the release build.
 
 ## Proposed fixes
 
-1. **Reproduce and A/B with one save.** Use delta4o's Wraithmarsh save or any save near Westcliff. Change one setting at a time in `fable2_config.toml` and restart:
-   1. `[perf] refresh_gpu_memory_each_frame = true` (suspect 1);
-   2. `[patches] skinning_cpu = false` (suspect 2);
-   3. the Vulkan backend in the launcher (D3D12-only paths);
-   4. `high_tick_rate = false` if it was on;
-   5. if all four still show it, release 1.5.1 (`origin/1.5.1`), then bisect with `git bisect start --first-parent` between it and master.
-2. **If suspect 1 is confirmed:** find the write that isn't seen rather than turning the refresh back on for everyone (removing it took one indoor scene from 34 to 38 FPS at 2x). A debug build that compares the GPU copy with guest memory at the end of a frame, as was done for the logo flash, would name the page and the guest function that wrote it. Turning the refresh back on by default is the fallback if that takes too long.
-3. **If suspect 2 is confirmed:** run the CPU-vs-GPU skinning comparison at the shooting range and fix the mismatch in `fable2_skinning.cpp`, or add the case to the fallback conditions.
-4. **If suspect 3:** trace the hit with `FABLE2_FUNC_TRACE` and `FABLE2_TRACE_FILTER` around the shot, and compare with xenia-canary.
-5. **Either way:** check other objects that change on an event (doors, barrels, breakable crates), which tells us how wide the bug is.
+1. **Here:** repeat the range with `high_tick_rate = false` and `higher_hf_tick_rate = false` (a restart), then with the reporter's release build. If it breaks, A/B the cvars live with the console's `cvar <name> <value>` (all three are read every frame) and trace a shot with `FABLE2_FUNC_TRACE`.
+2. **Reporter:** ask for the version, backend and settings, and for these, one at a time with a restart each: `refresh_gpu_memory_each_frame = true` under `[perf]`; `occlusion_query_enable = false` in `fable_2.toml` (the SDK cvar file next to the exe); `skinning_cpu = false` under `[patches]`.
+3. **If occlusion queries:** find why the counts are wrong in `D3D12CommandProcessor::BeginGuestOcclusionQuery`/`EndGuestOcclusionQuery` and fix that in the SDK fork. If that can't be done quickly, turn host queries off for Fable II through a `[patches]` key (config in four places, plus a launcher string in `locales.txt`).
+4. **If stale memory:** find the guest write the page watch misses, as was done for the logo flash. Turning the refresh back on by default is the fallback.
+5. **If skinning:** run the CPU-vs-GPU comparison at the range and fix `fable2_skinning.cpp`.
+6. **If none of these:** find the native bodies of `Action.SetCurrentAction`, `GraphicAppearance.SetAsAlwaysInView` and `Layers.DeactivateLayer` through their registration tables (method in [difficulty_settings](../../feature/difficulty_settings/technical.md)), name them and trace them around a shot.
 
-### Reaching the spots without a full playthrough
+### Reaching the spots
 
-- **Verified:** the developer console has `f2 warp level <region> [marker] [world]`, which calls the game's `Debug.LoadLevel`, and `f2 gotoent <name>`, which moves the hero to a named entity (`src/lua/console_cmds.lua:304-332`). **Not tested:** whether a Westcliff region path and the shooting-range targets can be reached this way, or whether the minigame starts without its quest state.
+- **Verified:** the console's `ent <name>` prints a named entity and its position, and `gotoent <name>` moves the hero there (`src/lua/console_cmds.lua:290-312`). The target names are listed above. **Not tested:** whether a target can be animated directly from the console with `Action.SetCurrentAction` outside the minigame.
 
 ## Names needed
 
-None yet. Every function mentioned above already has a name. Once the failing path is found, the guest functions for the target's hit reaction and for the rock's destruction will need names in `fable_2_manifest.toml`.
+None yet. Lua bindings are named here by their Lua names only. Once the failing path is found, the native bodies of `Action.SetCurrentAction`, `GraphicAppearance.SetAsAlwaysInView` and `Layers.DeactivateLayer` (as `LuaAction_SetCurrentAction_<ADDR>` and so on) and any guest function the fix touches need names in `fable_2_manifest.toml`.
 
 ## What changed
 
-Nothing yet.
+Nothing yet (research only).
 
 ## Verification
 
-How to test a fix: shoot every target and check each one falls; shoot a fallen target and check it still scores nothing; blow up the *Costume Party* rock and check it disappears. Repeat on D3D12 and Vulkan, and with `refresh_gpu_memory_each_frame` both on and off.
+- 3 Dec, AMD RX 9070 XT, D3D12, master 0c0593a Release, `high_tick_rate` and `higher_hf_tick_rate` on: shot targets fall. The bug doesn't reproduce.
+
+How to test a fix: shoot every target in all three rounds and check each one falls; shoot a fallen target and check it still scores nothing; blow up the *Costume Party* rock and check it disappears. Repeat on NVIDIA and AMD, on D3D12 and Vulkan, and with the tick-rate options on and off.
 
 ## Not tested
 
-- Neither report was reproduced, and nothing was built or run.
-- No guest code was read (no `generated/` on this machine), so which data the game changes when a target falls or a rock breaks is unknown.
-- Whether the bug also happens on Vulkan, on 1.5.1, on other GPUs, or on xenia-canary is unknown.
+- The default tick rates, the Vulkan backend, a published release build, and any NVIDIA GPU.
+- The *Costume Party* rock on any machine.
+- Whether any of the cvars changes the result on the reporter's machine.
 
 ## Missing info to request
 
 - The game version, the graphics backend (default or Vulkan) and the `[patches]` and `[perf]` sections of `fable2_config.toml`.
-- Whether `refresh_gpu_memory_each_frame = true` changes anything.
-- A save close to the shooting range or the *Costume Party* rock.
+- Which of the three settings above makes the targets fall.
+- Whether other NVIDIA players see it.
 
 ## Sources
 
