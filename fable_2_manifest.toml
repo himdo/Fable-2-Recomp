@@ -67,6 +67,15 @@ name = "fable2_hook_website_g1b"
 registers = ["r8"]
 after_instruction = true
 
+# Pub games: right after PubGameHost_LoadMovie_82EE6530 formats "<folder>\game.swf" into
+# r1+176 (the StringPrintf_82EE4808 call), switch it to the recomp's keys.swf or
+# pads.swf (src/gui/pubgame_movies.h).
+[[entrypoint.midasm_hook]]
+address = 0x82EE65BC
+name = "fable2_hook_pubgame_movie_path"
+registers = ["r1"]
+after_instruction = true
+
 # Unlock Collectors Edition Content (Xenia "Unlock Collectors Edition Content"
 # by Guy). Same shape: GuildChest_GetCEContent_824B3528 is the "is CE-chest content available"
 # check, gated by GATE 1 = bit6 of *(r4+0x90) and GATE 1b = a bit of
@@ -50334,6 +50343,65 @@ name = "PubPlayer_GetGold_82EE1DF0"
 # generated code.
 [entrypoint.functions."0x82EE1E00"]
 name = "PubPlayer_SetGold_82EE1E00"
+
+# Pub games: once per frame while a table is open. Reads the pad with
+# PubGame_ReadPad_830EB810 into the pad struct at game+1176 (unless the pad index at
+# game+1172 is 254), hands it to the movie with PubGame_SendPadToMovie_82EEAF60, then
+# advances the movie. Verified in the generated code (fable_2_recomp.274.cpp).
+[entrypoint.functions."0x82EEC088"]
+name = "PubGame_Update_82EEC088"
+
+# Pub games: r3 = the pad struct (game+1176), r4 = the pad index. Calls
+# InputGetPadState_822B2D60 and fills +0 buttons, +2/+3 triggers, +12/+16 left stick
+# and +20/+24 right stick (floats, after a dead zone), +36 newly pressed buttons.
+# Verified in the generated code (fable_2_recomp.291.cpp).
+[entrypoint.functions."0x830EB810"]
+name = "PubGame_ReadPad_830EB810"
+
+# Pub games: r3 = the game, r4 = the pad struct. Builds eight GFx values (a constant,
+# LT, RT, LX, LY, RX, RY, buttons) and calls PubGameMovie_Invoke_82EEEFE0 with
+# "pubGame.SetPadValue"; on a new START press it invokes pubGame.ActivateShimPause
+# first. Overridden in src/core/hotfunc/pubgame/ to also pass the mouse cursor to the
+# recomp script in the movie (src/gui/pubgame_swf.h). Verified in the generated code.
+[entrypoint.functions."0x82EEAF60"]
+name = "PubGame_SendPadToMovie_82EEAF60"
+
+# Pub games: r3 = the game; returns the Scaleform movie view (the smart pointer at
+# game+44). Verified in the generated code.
+[entrypoint.functions."0x82EEF0E0"]
+name = "PubGame_GetMovieView_82EEF0E0"
+
+# Pub games: r3 = the movie view, r4 = the method path ("pubGame.SetPadValue"),
+# r5 = an array of 16-byte GFx values, r6 = their count. Calls the view's Invoke
+# (vtable +72) with a result value on its stack and returns the result. Verified in
+# the generated code.
+[entrypoint.functions."0x82EEEFE0"]
+name = "PubGameMovie_Invoke_82EEEFE0"
+
+# Scaleform GFx value: r3 = the value; sets its type word to 0 (undefined). Used as the
+# element constructor of ProcessLoopVcall_8221FC28 when the pub games build their
+# argument arrays. Verified in the generated code.
+[entrypoint.functions."0x82EED730"]
+name = "GFxValue_Init_82EED730"
+
+# Scaleform GFx value: r3 = the value, f1 = the number; type word 3 (number), the
+# double at +8. Verified in the generated code.
+[entrypoint.functions."0x82EEEF90"]
+name = "GFxValue_SetNumber_82EEEF90"
+
+# Pub games: loads a table's movie. r3 = the host, r4 = the game folder
+# ("GAME:\data\PubGames\<game>"). Formats "%s\game.swf" with StringPrintf_82EE4808 into
+# a 260-byte buffer at r1+176 (the call at 0x82EE65BC, hooked by
+# fable2_hook_pubgame_movie_path to load the recomp's patched movie), then opens it.
+# Verified in the generated code (fable_2_recomp.239.cpp).
+[entrypoint.functions."0x82EE6530"]
+name = "PubGameHost_LoadMovie_82EE6530"
+
+# snprintf: r3 = the buffer, r4 = its size, r5 = the format, r6.. = the arguments
+# (asserts on a null buffer or format). Read in the generated code at the
+# PubGameHost_LoadMovie_82EE6530 call site.
+[entrypoint.functions."0x82EE4808"]
+name = "StringPrintf_82EE4808"
 
 # Marriage: reads "RenownBoostForMarrying" and "DowryForMarrying" from the spouse's
 # data and pays the dowry with r6 = 1. Its caller sub_82824C38 holds the marriage

@@ -29,4 +29,6 @@ cvar mouse_look_sens_x
 cvar mouse_look_sens_y
 cvar mouse_look_smoothing
 cvar mouse_look_window_ms
+cvar pubgame_key_map
+cvar pubgame_mouse_cursor
 cvar user_language

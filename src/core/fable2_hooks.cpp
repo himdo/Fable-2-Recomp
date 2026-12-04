@@ -26,6 +26,18 @@
 #include "fable2_patches.h"  // fable2::patches::GuestBase
 #include "mouse_look.h"  // fable2::mouselook (shared host/guest mouse-delta state)
 #include "photo_mode_state.h"  // fable2::photomode::active (photo mode owns the camera)
+#include "pubgame_cursor.h"    // fable2::pubgame::SetMovie (the movie a table plays)
+#include "pubgame_movies.h"    // fable2::pubgame::FindGame, the patched movie names
+
+#include <cctype>
+#include <string_view>
+
+#include <rex/cvar.h>
+#include <rex/input/input_system.h>
+#include <rex/logging.h>
+#include <rex/runtime.h>
+
+REXCVAR_DECLARE(std::string, pubgame_movie);  // src/main.cpp (debug: which movie a table loads)
 
 // ---------------------------------------------------------------------------
 // Guild chest unlock (fable2.com website items + Collectors Edition content).
@@ -734,4 +746,53 @@ void fable2_hook_cloth_world_transform(PPCRegister& r4, PPCRegister& r30) {
   const uint32_t owner = LoadU32(r30.u32);
   if (owner == 0) return;
   r4.u64 = owner + 208;
+}
+
+// ---------------------------------------------------------------------------
+// Pub games: load the recomp's patched movie (src/gui/pubgame_movies.h).
+//
+// PubGameHost_LoadMovie_82EE6530 formats "<folder>\game.swf" into the 260-byte
+// buffer at r1+176 with StringPrintf_82EE4808; this runs right after that call
+// (0x82EE65BC) and rewrites the file name in place: keys.swf (keycap prompts) while
+// the keyboard and mouse are the active device and it was written, else pads.swf
+// (controller art). Both carry the mouse cursor script and the 16:9 fit. The names
+// are the same length as game.swf, so nothing else in the buffer moves. A game whose
+// patched movies weren't written keeps game.swf.
+// ---------------------------------------------------------------------------
+void fable2_hook_pubgame_movie_path(PPCRegister& r1) {
+  uint8_t* base = fable2::patches::GuestBase();
+  if (base == nullptr) return;
+  char* path = reinterpret_cast<char*>(base + r1.u32 + 176);
+  const size_t len = strnlen(path, 260);
+  const std::string_view name = fable2::pubgame::kOriginalName;
+  const auto* game = fable2::pubgame::FindGame(std::string_view(path, len));
+  if (game == nullptr || len < name.size() + 1 || path[len - name.size() - 1] != '\\') {
+    fable2::pubgame::SetMovie(false, 1800, 1300);
+    return;
+  }
+  for (size_t i = 0; i < name.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(path[len - name.size() + i])) != name[i]) {
+      fable2::pubgame::SetMovie(false, 1800, 1300);
+      return;
+    }
+  }
+  // keys.swf holds both the keycaps and the Xbox art and follows the active device
+  // each frame (PubGame_SendPadToMovie_82EEAF60's kFlagKeys); pads.swf is the
+  // fallback when no keycaps were made.
+  const char* pick = game->keys   ? fable2::pubgame::kKeysName
+                     : game->pads ? fable2::pubgame::kPadsName
+                                  : nullptr;
+  // Debug override (cvar pubgame_movie): game / pads / keys, for checking whether a
+  // problem is in the recomp's movies or the original.
+  const std::string forced = REXCVAR_GET(pubgame_movie);
+  if (forced == "game") {
+    pick = nullptr;
+  } else if (forced == "pads") {
+    pick = game->pads ? fable2::pubgame::kPadsName : nullptr;
+  } else if (forced == "keys") {
+    pick = game->keys ? fable2::pubgame::kKeysName : nullptr;
+  }
+  if (pick != nullptr) std::memcpy(path + len - name.size(), pick, name.size());
+  fable2::pubgame::SetMovie(pick != nullptr, game->stage_width, game->stage_height);
+  REXSYS_INFO("[pubgame] table opened: {}", std::string_view(path, len));
 }

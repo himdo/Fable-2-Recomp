@@ -19,6 +19,11 @@ namespace fable2::gui {
 // followed by the tiled straight-alpha RGBA surface.
 std::vector<uint8_t> RenderKeycap(const std::string& label, int size);
 
+// The same keycap as plain row-major straight-alpha R,G,B,A (size*size*4 bytes,
+// no prefix, no tiling), for art that is not a Xenos texture: the pub games'
+// Flash movies (src/gui/pubgame_movies.cpp). `size` must divide 256.
+std::vector<uint8_t> RenderKeycapRgba(const std::string& label, int size);
+
 }  // namespace fable2::gui
 
 #endif  // FABLE2_GUI_KEYCAP_RENDER_H
