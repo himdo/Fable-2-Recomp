@@ -189,8 +189,9 @@ completes and refuses the join instead of hanging).
 
 `KeyboardGamepadDriver::GetDeviceState` was the host's whole per-frame keyboard
 pump: window focus, F5 (`f5lua::poll_f5`), the keycap prompt swap
-(`keycap::UpdateFromActiveDevice`), the debug-console toggle (F4), the
-photo-mode hotkeys (`PollPhotoModeKeys`) and the in-game difficulty cards (F8,
+(`keycap::UpdatePromptMode`, `UpdateFromActiveDevice` at the time), the
+debug-console toggle (F4), the photo-mode hotkeys (`PollPhotoModeKeys`) and
+the in-game difficulty cards (F8,
 `difficulty::RequestInGameDialog`) all lived in the player-1 branch.
 
 `InputSystem::GetState` only calls `GetDeviceState` for the ids the assignment
@@ -289,6 +290,97 @@ does not push player 2 back to a pad. Two players on one keyboard is a
 supported setup (that is what the second map is for), so there is nothing to
 resolve; the swap only exists for the one case that cannot work, both players
 on the *same pad ordinal*.
+
+### Button prompts when the two players are on different devices
+
+With one player on the keyboard and the other on a pad, the prompts were
+whatever player 1 had: the swap read guest user 0's last device
+(`ActiveDeviceIsSynthetic(0)` in `src/core/fable2_keycap_swap.h`) and patched
+the one copy of each prompt texture in guest memory. Player 1 on the keyboard
+meant the pad player read "Space" and "Tab"; player 1 on a pad meant the
+keyboard player got no keycaps at all.
+
+There is nothing per-player to patch here: Fable 2's co-op shares one screen
+and the game draws both players' prompts from the same texture, which is why
+the answer is a third *version* of each texture rather than a second mode.
+
+`gui::PromptMode` (`src/gui/prompt_texture.h`) now has three entries, and
+`PromptTexture` carries a payload and a live surface for each:
+
+| Mode | Shows | Chosen when |
+| --- | --- | --- |
+| `kPromptController` | the game's own art | nobody is on the keyboard |
+| `kPromptKeycap` | the key that drives that button | nobody is on a pad |
+| `kPromptDual` | the keycap with the art as a corner badge | one player on each |
+
+`gui::PromptModeForPlayers(p1_keyboard, p2_keyboard)` is that table, and
+`KeycapSwap::TargetMode()` feeds it the launcher's assignment
+(`fable2::CurrentAssignment()`) whenever `enable_coop` is set. It deliberately
+does **not** follow whoever pressed something last: each change of mode
+rewrites every prompt in guest memory and rescans the 512 MB physical view for
+any texture whose address isn't cached (`ApplyModeChange`), so two players
+with different devices would have flipped the whole HUD back and forth, and
+paid for it, every time control passed between them. Outside co-op nothing
+changes: the mode still follows the keyboard player's last device.
+
+#### Drawing the dual version (`src/gui/prompt_textures.h`)
+
+`DrawPromptImages` builds `rgba[kPromptDual]` the same way it builds the
+keycap version, then `DrawDualBadge` shrinks the game's own art for that
+button into the region's bottom-right corner (`DualBadgeRect`: 7/16 of the
+region's smaller side, so 28x28 on a 64x64 icon and 14x14 on a 32x32 one).
+
+Three details make the badge readable at that size:
+
+- **The art is cropped to what it draws.** The icons leave a wide transparent
+  margin and a soft glow around the button, so `OpaqueBoundsTiled` takes the
+  bounding box of the pixels above alpha 24 and `FitSquare` fits that into the
+  badge without stretching it. Without the crop the button would be about half
+  the badge.
+- **The shrink is a box filter** (`ShrinkTiledRegionLinear`), not the bilinear
+  sampling `RenderKeycapLinear` uses, because it averages the whole footprint:
+  a 52 px crop into the 14 px badge of a 32x32 icon is a 3.7x shrink, where
+  bilinear reads 4 of the ~14 source pixels behind each output one and the
+  badge aliases into noise.
+- **A crowded cap gets out of the way.** A label with two rows (the d-pad and
+  stick grids) or more than two characters ("Tab", "RMB") reaches the corner
+  the badge wants, so `DrawDualKeycap` draws that cap inset and pushed up and
+  to the left (`RenderKeycapInset`, which now takes a vertical offset and a
+  size so it can do this for the 32x32 icons too). A whole smaller label beats
+  a bigger one with its last character behind a badge.
+
+The badge stays strictly inside its region, which is not a free choice: a cap's
+rounded corner is transparent, so letting the badge overhang it looks tempting,
+but on an atlas that lands in the *neighbouring cell* (`abyx.tex` packs A, B, Y
+and X 64 px apart) and on a lone icon the tile edge simply clips it.
+
+What a pad player reads off a 28 px badge is mostly colour and shape: the face
+buttons are the green A, red B, yellow Y and blue X of the game's own art, and
+those stay apart from each other long after the letter inside them stops being
+legible.
+
+#### A latent bug in the blend this uncovered
+
+`CompositeLinearRegion` (`src/gui/keycap_compose.h`) composited a partly
+transparent pixel as `orp * 255 / oa`, where `orp` is already colour x alpha
+and `oa` that same alpha: the quotient is the straight-alpha result and the
+extra factor of 255 overflowed the `uint8_t` cast, turning every soft edge
+into random colours. Nothing had hit it, because the only thing composited
+until now was a keycap whose every pixel is fully opaque or fully transparent
+— the comment above `RenderKeycapLinear`'s "solid opaque ring" describes this
+fringe and works around it. The badge's edges are soft, so it showed at once.
+Fixed to `orp / oa`, with a regression test.
+
+#### The in-game cards follow the keyboard player too
+
+`fable2::PromptPlayerIndex()` (`src/input/device_routing.h`) is the guest user
+whose last-used device the host's own prompts ask about: the keyboard player,
+which is player 2 when player 1 took the pad, and player 1 otherwise. The
+difficulty cards (`difficulty_dialog.h` `KeyboardActive()`) used user 0, so
+with player 2 on the keyboard they showed a pad prompt to the person holding
+the keys. The key they *name* still comes from `keyboard_gamepad_map`, which
+is correct: a single keyboard player always drives that map (see "One keyboard
+player is *the* keyboard player" above).
 
 ### The console's own pad has to keep working
 
@@ -426,7 +518,13 @@ is what the verification below covers.
 | `src/core/coop_signin.h` (new) | `Player2SignedIn()` and the one-shot sign-in-overlay pulse |
 | `src/core/hotfunc/coop/CoopSignIn.cpp` (new) | Four wrapper overrides: player 2's sign-in state, the overlay wait that can now finish, and player 2's gamertag |
 | `src/core/hotfunc/entity/Game_QuitToFrontEnd_8233CAC8.cpp` | One host-side line: `coop::NoteLeftGameplay()` |
-| `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`/`KeyboardP2IsRouted()`/`KeyboardIsShared()`, `DescribeDevice()`, `CoopDeviceAssignment` with the player-2 gate and the console pad |
+| `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`/`KeyboardP2IsRouted()`/`KeyboardIsShared()`, `DescribeDevice()`, `PromptPlayerIndex()`, `CoopDeviceAssignment` with the player-2 gate and the console pad |
+| `src/gui/prompt_texture.h` | `PromptMode` (controller / keycap / dual), `PromptModeForPlayers()`, a payload and live surface per mode |
+| `src/gui/prompt_textures.h` | Builds the dual version: `DrawDualKeycap` (inset cap for a crowded label), `DrawDualBadge`, `GlyphCount` |
+| `src/gui/keycap_compose.h` | `OpaqueBoundsTiled`, `ShrinkTiledRegionLinear`, `DualBadgeRect`, `FitSquare`; `RenderKeycapInset` takes `dy` and a cap size; fixed the overflow in `CompositeLinearRegion`'s partly transparent blend |
+| `src/core/fable2_keycap_swap.h` | `UpdatePromptMode()` (was `UpdateFromActiveDevice`) and `TargetMode()`: the assignment picks the mode in co-op |
+| `src/core/difficulty_dialog.h` | `KeyboardActive()` asks `PromptPlayerIndex()` instead of user 0 |
+| `tools/texture_export/main.cpp` | Writes a `_dual.png` beside the original and edited ones |
 | `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override, whenever co-op is on |
 | `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; a single keyboard player takes player 1's full path, mouse included; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `CoopJoinInGameOnly`; numpad default for `KeyboardGamepadMap2`; `RStick*` in `ButtonNames`; read/write for all five keys; `SeededCvarKeys` |
@@ -436,6 +534,7 @@ is what the verification below covers.
 | `launcher/Fable2.Launcher/ConnectedGamepads.cs` | `GetConnectedCount()` returns `int?`; `TrySubscribe()` for add/remove events |
 | `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` |
 | `tests/native/test_coop_routing.cpp` (new) | The parser, the gate (latching, the quit signal, the stale backstop), the sign-in helpers and `CoopDeviceAssignment`, including the front-end gating |
+| `tests/native/test_keycap_textures.cpp` | The dual badge's crop, shrink, placement and fit, the blend regression, and `PromptModeForPlayers` |
 | `tests/run_native_tests.cmd` | Builds and runs the new native test |
 | `tests/config/test_config_template.py` | `keyboard_gamepad_map_p2` added to `STRING_CVARS` (its real default lives in the config, like `keyboard_gamepad_map`'s) |
 | `tests/Fable2.Launcher.ConfigTests/Program.cs` | Covers `RemoveKeys()`, the co-op keys' round trip, and that the shipped player 2 default shares no key with player 1's and binds Start |

@@ -40,6 +40,23 @@ The launcher's Advanced Options page has a new **Co-op** panel:
   player 2 joins with, plus a warning if the two keyboard maps share a key
   (which would move both heroes at once).
 
+## The button prompts speak to both players
+
+The prompts the game draws — the A on the menu medallion, the B on a Back
+button, the icons on every "press this" hint — used to be whatever player 1
+had. With player 1 on the keyboard, the player holding a pad read "Space" and
+"Tab"; with player 1 on a pad, the player at the keyboard got button icons and
+had to remember which key each one was.
+
+There is one screen and one copy of each of those pictures, so neither answer
+can be right for both. When the two players are on different kinds of device,
+the prompts now carry **both**: the key, at full size, with the button it
+stands for as a small badge in the corner — a green A, a red B, the left
+bumper. Each player reads the half that is theirs.
+
+Nothing changes when both players are on pads (the game's own icons) or both
+on the keyboard (keycaps), and nothing changes in single-player.
+
 ## The black main menu is fixed, not traded away
 
 Player 2's device reports *not connected* until a game is actually running, so
@@ -91,6 +108,10 @@ To play co-op:
 
 ## Known issues
 
+- The corner badge is small: on a face button it is the colour that tells the
+  two apart (green A, red B, yellow Y, blue X), not the letter, and on the
+  shoulder and trigger icons it is the shape. A label too long to leave the
+  corner free ("Tab", "RMB", the WASD grid) shrinks a little to make room.
 - **Don't use "Select Save" on player 2's side of the join screen.** There is
   no second Xbox profile here, so it opens a list with no usable save in it
   ("this saved game is corrupted") that no button closes — the game keeps

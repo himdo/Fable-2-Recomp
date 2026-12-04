@@ -486,3 +486,32 @@ TEST_CASE("the assignment cache follows the cvar") {
     CHECK(fable2::KeyboardP1IsRouted());
   }
 }
+
+TEST_CASE("the guest user the prompts follow") {
+  // A keycap names a key, so it is the keyboard player's device that decides
+  // whether the prompts show keys at all (and which device the in-game cards
+  // read). Player 1 on a pad with player 2 on the keyboard is the case that
+  // used to ask player 1 and show a pad prompt to the person holding keys.
+  SECTION("is player 1 outside co-op, whatever the assignment says") {
+    ResetState("P1:gamepad1,P2:keyboard");
+    fable2::config::TestValues().enable_coop = false;
+    CHECK(fable2::PromptPlayerIndex() == 0u);
+  }
+
+  SECTION("is player 2 when player 2 is the only one on the keyboard") {
+    ResetState("P1:gamepad1,P2:keyboard");
+    CHECK(fable2::PromptPlayerIndex() == 1u);
+  }
+
+  SECTION("is player 1 whenever player 1 has the keyboard, shared or not") {
+    ResetState("P1:keyboard,P2:gamepad1");
+    CHECK(fable2::PromptPlayerIndex() == 0u);
+    FLAGS_device_assignment_storage_() = "P1:keyboard,P2:keyboard";
+    CHECK(fable2::PromptPlayerIndex() == 0u);
+  }
+
+  SECTION("is player 1 when neither player is on the keyboard") {
+    ResetState("P1:gamepad1,P2:gamepad2");
+    CHECK(fable2::PromptPlayerIndex() == 0u);
+  }
+}

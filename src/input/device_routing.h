@@ -190,6 +190,19 @@ inline bool KeyboardP2IsRouted() {
   return CurrentAssignment().player[1].keyboard;
 }
 
+// The guest user whose most recently used device decides what the host's own
+// prompts say -- the keycap swap outside co-op (src/core/fable2_keycap_swap.h)
+// and the in-game dialogs (src/core/difficulty_dialog.h). That is the keyboard
+// player, because a keycap only ever names a key: with co-op off, or with both
+// players sharing the keyboard, that is player 1; when player 2 is the only
+// one on the keyboard it is player 2, and asking player 1's pad instead would
+// leave the one person reading keys looking at buttons.
+inline uint32_t PromptPlayerIndex() {
+  if (!fable2::config::Get().enable_coop) return 0;
+  const Assignment assignment = CurrentAssignment();
+  return (!assignment.player[0].keyboard && assignment.player[1].keyboard) ? 1u : 0u;
+}
+
 // Both players picked the keyboard, so the one keyboard has to carry two
 // players. This is the ONLY setup in which player 2 has a map of their own
 // (keyboard_gamepad_map_p2, the numpad layout) and no mouse.
