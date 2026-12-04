@@ -288,8 +288,8 @@
             <!-- Co-op -->
             <Border Style="{StaticResource Panel}" Margin="0,0,0,18">
               <StackPanel>
-                <TextBlock Text="Co-op" Style="{StaticResource SectionTitle}" />
-                <TextBlock Text="Two players on one screen, each with their own keyboard or gamepad. Player 2 stays disconnected until you are in the game, so a stray press can never reach the main menu."
+                <TextBlock x:Name="CoopTitle" Text="Co-op" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="CoopDescription" Text="Two players on one screen, each with their own keyboard or gamepad. Player 2 stays disconnected until you are in the game, so a stray press can never reach the main menu."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0"
                            TextWrapping="Wrap" />
                 <CheckBox x:Name="EnableCoopCheck" Content="Enable co-op" Checked="EnableCoopChanged" Unchecked="EnableCoopChanged"
@@ -301,7 +301,7 @@
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,12,0">
-                      <TextBlock Text="Player 1 Device" Style="{StaticResource FieldLabel}" />
+                      <TextBlock x:Name="Player1DeviceLabel" Text="Player 1 Device" Style="{StaticResource FieldLabel}" />
                       <ComboBox x:Name="Player1DeviceCombo" SelectionChanged="Player1DeviceChanged"
                                 DropDownOpened="GamepadComboDropDownOpened" VerticalContentAlignment="Center">
                         <ComboBoxItem>Keyboard &amp; Mouse</ComboBoxItem>
@@ -312,7 +312,7 @@
                       </ComboBox>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                      <TextBlock Text="Player 2 Device" Style="{StaticResource FieldLabel}" />
+                      <TextBlock x:Name="Player2DeviceLabel" Text="Player 2 Device" Style="{StaticResource FieldLabel}" />
                       <ComboBox x:Name="Player2DeviceCombo" SelectionChanged="Player2DeviceChanged"
                                 DropDownOpened="GamepadComboDropDownOpened" VerticalContentAlignment="Center">
                         <ComboBoxItem>Keyboard &amp; Mouse</ComboBoxItem>
@@ -327,7 +327,7 @@
                              Margin="0,10,0,0" TextWrapping="Wrap" />
                   <CheckBox x:Name="CoopJoinInGameCheck" Content="Connect player 2 only once you are in the game"
                             Margin="0,12,0,0" Foreground="{StaticResource TextBrush}" />
-                  <TextBlock Text="Recommended. Turning this off lets player 2&apos;s device drive the front end, which Fable II cannot handle — the main menu goes black."
+                  <TextBlock x:Name="CoopJoinInGameDescription" Text="Recommended. Turning this off lets player 2&apos;s device drive the front end, which Fable II cannot handle — the main menu goes black."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
@@ -357,20 +357,20 @@
             <!-- Player 2 keybinds (shown while a player is on the keyboard in co-op) -->
             <Border x:Name="Player2KeybindPanel" Style="{StaticResource Panel}" Margin="0,18,0,0" Visibility="Collapsed">
               <StackPanel>
-                <TextBlock Text="Player 2 Keyboard" Style="{StaticResource SectionTitle}" />
-                <TextBlock Text="Player 2&apos;s own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game."
+                <TextBlock x:Name="Player2KeybindsTitle" Text="Player 2 Keyboard" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="Player2KeybindsDescription" Text="Player 2&apos;s own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0"
                            TextWrapping="Wrap" />
                 <TextBlock x:Name="KeybindConflictText" FontSize="12" Foreground="{StaticResource AccentBrush}"
                            Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
-                <TextBlock Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" Margin="0,12,0,0" />
+                <TextBlock x:Name="HostKeyToGuestInputLabel2" Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" Margin="0,12,0,0" />
                 <StackPanel x:Name="KeybindList2" />
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                  <Button Content="+ Add binding" Click="AddKeybind2Clicked"
+                  <Button x:Name="AddBinding2Button" Content="+ Add binding" Click="AddKeybind2Clicked"
                           Style="{StaticResource SecondaryButton}" MinWidth="120" />
-                  <Button Content="Reset to defaults" Click="ResetKeybinds2Clicked"
+                  <Button x:Name="ResetKeybinds2Button" Content="Reset to defaults" Click="ResetKeybinds2Clicked"
                           Style="{StaticResource SecondaryButton}" MinWidth="150" Margin="8,0,0,0" />
-                  <Button Content="Clear" Click="ClearKeybinds2Clicked" ToolTip="Remove every player 2 binding (turns the keyboard off for player 2)"
+                  <Button x:Name="ClearKeybinds2Button" Content="Clear" Click="ClearKeybinds2Clicked" ToolTip="Remove every player 2 binding (turns the keyboard off for player 2)"
                           Style="{StaticResource SecondaryButton}" MinWidth="80" Margin="8,0,0,0" />
                 </StackPanel>
               </StackPanel>

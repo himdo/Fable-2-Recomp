@@ -191,6 +191,26 @@ public partial class MainWindow : Window
         AddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
         ResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
         HostKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionHostKeyHint");
+
+        // The co-op panel and player 2's keybind panel. The XAML keeps the English text so the
+        // designer shows something; these assignments are what the launcher actually displays.
+        CoopTitle.Text = Localization.GetText("Launcher_Coop");
+        CoopDescription.Text = Localization.GetText("Launcher_DescriptionCoop");
+        EnableCoopCheck.Content = Localization.GetText("Launcher_LabelEnableCoop");
+        Player1DeviceLabel.Text = Localization.GetText("Launcher_FieldPlayer1Device");
+        Player2DeviceLabel.Text = Localization.GetText("Launcher_FieldPlayer2Device");
+        CoopJoinInGameCheck.Content = Localization.GetText("Launcher_LabelCoopJoinInGame");
+        CoopJoinInGameDescription.Text = Localization.GetText("Launcher_DescriptionCoopJoinInGame");
+        Player2KeybindsTitle.Text = Localization.GetText("Launcher_KeybindsPlayer2Keyboard");
+        Player2KeybindsDescription.Text = Localization.GetText("Launcher_DescriptionPlayer2Keybinds");
+        HostKeyToGuestInputLabel2.Text = Localization.GetText("Launcher_FieldHostKeyToGuestInput");
+        AddBinding2Button.Content = Localization.GetText("Launcher_ButtonAddBinding");
+        ResetKeybinds2Button.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
+        ClearKeybinds2Button.Content = Localization.GetText("Launcher_ButtonClearBindings");
+        ClearKeybinds2Button.ToolTip = Localization.GetText("Launcher_TooltipClearPlayer2Bindings");
+        // The device dropdown items and the hint line under them are built in code.
+        RefreshGamepadConnectionLabels();
+
         MouseLookLabel.Text = Localization.GetText("Launcher_LabelMouseLook");
         MouseLookDescription.Text = Localization.GetText("Launcher_DescriptionMouseLook");
         MouseSensitivityLabel.Text = Localization.GetText("Launcher_FieldMouseSensitivity");
@@ -1185,12 +1205,16 @@ public partial class MainWindow : Window
     private static void LabelGamepadItems(ComboBox? combo, int? connectedCount)
     {
         if (combo == null) return;
+        if (combo.Items.Count > 0 && combo.Items[0] is ComboBoxItem keyboardItem)
+            keyboardItem.Content = Localization.GetText("Launcher_DeviceKeyboardMouse");
         for (int i = 1; i <= 4 && i < combo.Items.Count; i++)
         {
             if (combo.Items[i] is not ComboBoxItem item) continue;
-            item.Content = connectedCount == null
-                ? $"Gamepad {i}"
-                : i <= connectedCount ? $"Gamepad {i} (connected)" : $"Gamepad {i} (not connected)";
+            string key = connectedCount == null
+                ? "Launcher_DeviceGamepad"
+                : i <= connectedCount ? "Launcher_DeviceGamepadConnected"
+                                      : "Launcher_DeviceGamepadNotConnected";
+            item.Content = Localization.GetText(key, null, i.ToString());
         }
     }
 
@@ -1269,11 +1293,9 @@ public partial class MainWindow : Window
     // reaches the UI.
     private static string DeviceLabel(string device) => device switch
     {
-        "gamepad1" => "Gamepad 1",
-        "gamepad2" => "Gamepad 2",
-        "gamepad3" => "Gamepad 3",
-        "gamepad4" => "Gamepad 4",
-        _ => "Keyboard & Mouse",
+        "gamepad1" or "gamepad2" or "gamepad3" or "gamepad4" =>
+            Localization.GetText("Launcher_DeviceGamepad", null, device[^1..]),
+        _ => Localization.GetText("Launcher_DeviceKeyboardMouse"),
     };
 
     private void Player1DeviceChanged(object sender, SelectionChangedEventArgs e)
@@ -1350,16 +1372,17 @@ public partial class MainWindow : Window
 
     private string CoopHint(bool coop, bool p1Keyboard, bool p2Keyboard)
     {
-        if (!coop) return "Off: every controller and the keyboard drive player 1, as before.";
+        if (!coop) return Localization.GetText("Launcher_HintCoopOff");
 
+        // "Start" is a controller button name, so it stays an English literal.
         string joinKey = p2Keyboard
-            ? StartKeyFor(_binds2) ?? "a key bound to Pause/Start"
+            ? StartKeyFor(_binds2) ?? Localization.GetText("Launcher_HintCoopJoinKeyUnbound")
             : "Start";
-        string shared = p1Keyboard && p2Keyboard
-            ? " Both players share the keyboard, so their maps must not use the same key."
-            : "";
-        return $"Player 1 on {DeviceLabel(_player1Device)}, player 2 on {DeviceLabel(_player2Device)}. " +
-               $"Once you are in the game, player 2 joins by pressing {joinKey}.{shared}";
+        string hint = Localization.GetText("Launcher_HintCoopDevices", null,
+            DeviceLabel(_player1Device), DeviceLabel(_player2Device), joinKey);
+        if (p1Keyboard && p2Keyboard)
+            hint += " " + Localization.GetText("Launcher_HintCoopSharedKeyboard");
+        return hint;
     }
 
     // The host key player 2's map binds to Start, which is how they join the game.
@@ -1402,8 +1425,8 @@ public partial class MainWindow : Window
 
         KeybindConflictText.Foreground = UnstableBrush;
         KeybindConflictText.Text = shared.Count == 1
-            ? $"{shared[0]} is bound for both players, so it will move both heroes at once."
-            : $"These keys are bound for both players and will move both heroes at once: {string.Join(", ", shared)}.";
+            ? Localization.GetText("Launcher_WarningSharedKey", null, shared[0])
+            : Localization.GetText("Launcher_WarningSharedKeys", null, string.Join(", ", shared));
         KeybindConflictText.Visibility = Visibility.Visible;
     }
 

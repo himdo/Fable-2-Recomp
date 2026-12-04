@@ -64,6 +64,9 @@
 [Launcher_ButtonChooseGameFolder]
   en = Choose game folder…
 
+[Launcher_ButtonClearBindings]
+  en = Clear
+
 [Launcher_ButtonResetKeybinds]
   en = Reset to defaults
 
@@ -79,6 +82,9 @@
   en = Choose Dio Carvalho's Fable II PT-BR pack
 [Launcher_ConfigurationReady]
   en = Configuration ready
+[Launcher_Coop]
+  en = Co-op
+
 [Launcher_DescriptionAim]
   en = When the mouse moves the aim reticle instead of the camera. A controller aims as before.
 
@@ -93,6 +99,12 @@
 
 [Launcher_DescriptionControllerShortcut]
   en = Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture > Record Shortcut).
+
+[Launcher_DescriptionCoop]
+  en = Two players on one screen, each with their own keyboard or gamepad. Player 2 stays disconnected until you are in the game, so a stray press can never reach the main menu.
+
+[Launcher_DescriptionCoopJoinInGame]
+  en = Recommended. Turning this off lets player 2's device drive the front end, which Fable II cannot handle — the main menu goes black.
 
 [Launcher_DescriptionEnablePhotoMode]
   en = Freeze the world, fly a free camera, add filters and take screenshots. Off = its keys and controller shortcut do nothing.
@@ -160,11 +172,26 @@
 [Launcher_DescriptionPlayer1BindingsUnused]
   en = Player 1 is on {0}, so these bindings are not in use. The mouse and the F4/F5 and photo-mode keys keep working.
 
+[Launcher_DescriptionPlayer2Keybinds]
+  en = Player 2's own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game.
+
 [Launcher_DescriptionScreenshotFolder]
   en = Relative to fable_2.exe, or a full path.
 
 [Launcher_DescriptionVerticalSync]
   en = Synchronizes display pacing; may limit FPS below the selected cap.
+
+[Launcher_DeviceGamepad]
+  en = Gamepad {0}
+
+[Launcher_DeviceGamepadConnected]
+  en = Gamepad {0} (connected)
+
+[Launcher_DeviceGamepadNotConnected]
+  en = Gamepad {0} (not connected)
+
+[Launcher_DeviceKeyboardMouse]
+  en = Keyboard & Mouse
 
 [Launcher_DisplayModeBorderless]
   en = Borderless fullscreen
@@ -228,6 +255,12 @@
 [Launcher_FieldPhotoModeMoveSpeed]
   en = MOVE SPEED (M/S)
 
+[Launcher_FieldPlayer1Device]
+  en = Player 1 Device
+
+[Launcher_FieldPlayer2Device]
+  en = Player 2 Device
+
 [Launcher_FieldScreenshotFolder]
   en = SCREENSHOT FOLDER
 
@@ -248,10 +281,31 @@
   en = Game running
 [Launcher_Graphics]
   en = Graphics
+[Launcher_HintCoopDevices]
+  en = Player 1 on {0}, player 2 on {1}. Once you are in the game, player 2 joins by pressing {2}.
+
+[Launcher_HintCoopJoinKeyUnbound]
+  en = a key bound to Pause/Start
+
+[Launcher_HintCoopOff]
+  en = Off: every controller and the keyboard drive player 1, as before.
+
+[Launcher_HintCoopSharedKeyboard]
+  en = Both players share the keyboard, so their maps must not use the same key.
+
 [Launcher_KeybindsKeyboardMouse]
   en = Keyboard & Mouse Controls
 [Launcher_KeybindsPlayer1KeyboardMouse]
   en = Player 1 Keyboard & Mouse
+[Launcher_KeybindsPlayer2Keyboard]
+  en = Player 2 Keyboard
+
+[Launcher_LabelCoopJoinInGame]
+  en = Connect player 2 only once you are in the game
+
+[Launcher_LabelEnableCoop]
+  en = Enable co-op
+
 [Launcher_LabelEnablePhotoMode]
   en = Enable photo mode
 
@@ -362,11 +416,20 @@
   en = RECOMP LAUNCHER
 [Launcher_Title]
   en = Fable 2 Recompiled — Launcher
+[Launcher_TooltipClearPlayer2Bindings]
+  en = Remove every player 2 binding (turns the keyboard off for player 2)
+
 [Launcher_UnsavedChanges]
   en = Unsaved changes
 [Launcher_UpdateNow]
   en = Update now
 [Launcher_Version]
+[Launcher_WarningSharedKey]
+  en = {0} is bound for both players, so it will move both heroes at once.
+
+[Launcher_WarningSharedKeys]
+  en = These keys are bound for both players and will move both heroes at once: {0}.
+
   en = Version {0}
 [Game_WindowTitle]
   en = Fable 2 Recompiled

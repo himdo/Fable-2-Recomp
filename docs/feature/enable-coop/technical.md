@@ -253,6 +253,27 @@ once; the launcher ships a default map so the UI route can't reach it.
   `&amp;` in a C# string, so the panel title rendered literally as
   "Keyboard &amp;amp; Mouse Controls".
 
+### Localization
+
+Every user-visible string the co-op and Player 2 Keyboard panels add goes
+through `locales.txt` and `Localization.GetText` (`launcher/Fable2.Launcher/Texts/Localization.cs`),
+like the rest of the launcher: 21 new `Launcher_*` keys, assigned in
+`RefreshLocalizedText()` so a locale change re-applies them. The XAML keeps
+the English text as the designer's placeholder, which is what the existing
+panels do.
+
+Three of them carry placeholders rather than being glued together in C#, so a
+translation can reorder them: `Launcher_HintCoopDevices` (`{0}`/`{1}` the two
+devices, `{2}` the key player 2 joins with), `Launcher_WarningSharedKey` and
+`Launcher_WarningSharedKeys`. The shared-keyboard sentence is its own key
+(`Launcher_HintCoopSharedKeyboard`) appended to the hint, rather than a
+trailing placeholder that would be empty most of the time. "Start" and
+"Gamepad N"'s number stay literals: a controller button name is not prose.
+
+English only for now, which is the file's current state for the launcher (one
+locale has a single translated key); `python tools/locale_coverage.py` reports
+381 keys, English complete.
+
 ### Connected-gamepad status in the device dropdowns
 
 `Player1DeviceCombo`/`Player2DeviceCombo`'s "Gamepad 1"-"Gamepad 4" entries
@@ -352,7 +373,8 @@ is what the verification below covers.
 | `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override, whenever co-op is on |
 | `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `CoopJoinInGameOnly`; numpad default for `KeyboardGamepadMap2`; `RStick*` in `ButtonNames`; read/write for all five keys; `SeededCvarKeys` |
-| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel, `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes |
+| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel, `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes; every string resolved through `Localization.GetText` |
+| `locales.txt` | 21 `Launcher_*` keys for the co-op and Player 2 Keyboard panels (English; other locales follow later) |
 | `launcher/Fable2.Launcher/LauncherConfigFile.cs` | `RemoveKeys()` (clears stale `fable_2.toml` cvar pins) |
 | `launcher/Fable2.Launcher/ConnectedGamepads.cs` | `GetConnectedCount()` returns `int?`; `TrySubscribe()` for add/remove events |
 | `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` |
