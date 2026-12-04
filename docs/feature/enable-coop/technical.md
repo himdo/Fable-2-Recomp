@@ -1,6 +1,6 @@
 # Enable co-op: technical notes
 
-**Status:** open PR #272 · **Commits:** 0e66663, 7f204a0, d6941be, f2e3c65, 692ace9, cd6f344, bf8abbb, 3aee3d3, 5efa5b7, cfc0a1d, 9046ce4, c68058f, 36c3d66, 89266e4, 43d609e, c9634ff, e651d13 · **Last checked against:** 431d23c
+**Status:** open PR #272 · **Commits:** 0e66663, 7f204a0, d6941be, f2e3c65, 692ace9, cd6f344, bf8abbb, 3aee3d3, 5efa5b7, cfc0a1d, 9046ce4, c68058f, 36c3d66, 89266e4, 43d609e, c9634ff, e651d13, 71006e7 · **Last checked against:** 431d23c
 
 ## Goal
 
@@ -324,9 +324,12 @@ devices, `{2}` the key player 2 joins with), `Launcher_WarningSharedKey` and
 trailing placeholder that would be empty most of the time. "Start" and
 "Gamepad N"'s number stay literals: a controller button name is not prose.
 
-English only for now, which is the file's current state for the launcher (one
-locale has a single translated key); `python tools/locale_coverage.py` reports
-381 keys, English complete.
+Brazilian Portuguese came with it: every `Launcher_*` key now carries a
+`pt-br` line (146 of them), marked `(credit: Claude Code, human: false)` --
+model-translated, which the file's suffix syntax exists to say. Only the
+product name and the "RECOMP LAUNCHER" subtitle stay English. The game-side
+`Game_*` keys are untouched. `python tools/locale_coverage.py` reports 383
+keys, English complete and pt-br at 146.
 
 ### Connected-gamepad status in the device dropdowns
 
