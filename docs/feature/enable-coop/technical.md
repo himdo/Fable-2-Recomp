@@ -346,7 +346,7 @@ is what the verification below covers.
 | `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop` (now `#ifdef _WIN32` + `setenv`, so Linux still builds); installs `CoopDeviceAssignment`; `LogCoopState()` |
 | `src/input/coop_gate.h` (new) | `NoteWorldSample()`/`NoteLeftGameplay()`/`GameplayActive()`: the latched "a game is running" gate |
 | `src/core/coop_signin.h` (new) | `Player2SignedIn()` and the one-shot sign-in-overlay pulse |
-| `src/core/hotfunc/coop/CoopSignIn.cpp` (new) | The three wrapper overrides: player 2's sign-in state, and the overlay wait that can now finish |
+| `src/core/hotfunc/coop/CoopSignIn.cpp` (new) | Four wrapper overrides: player 2's sign-in state, the overlay wait that can now finish, and player 2's gamertag |
 | `src/core/hotfunc/entity/Game_QuitToFrontEnd_8233CAC8.cpp` | One host-side line: `coop::NoteLeftGameplay()` |
 | `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`, `DescribeDevice()`, `CoopDeviceAssignment` with the player-2 gate |
 | `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override, whenever co-op is on |
@@ -371,6 +371,7 @@ what each does and how it is known):
 | `0x828867C0` | `Xam_EnsureUserSignedIn_828867C0` | (unnamed) |
 | `0x82378CA0` | `System_UiIsUp_82378CA0` | (unnamed) |
 | `0x82CBC150` | `Xam_GetSigninState_82CBC150` | `ProcessAndProcessAndProcess479_82CBC150` |
+| `0x82CBC148` | `Xam_GetUserName_82CBC148` | (unnamed) |
 | `0x82CBC5F8` | `Xam_ShowSigninUI_82CBC5F8` | (unnamed) |
 | `0x82184968` | `System_PumpXamNotifications_82184968` | `ProcessAndProcessAndProcess1284_82184968` |
 | `0x82184D38` | `System_XamFrameTick_82184D38` | `ProcessAndProcessAndProcess1286_82184D38` |
@@ -421,39 +422,74 @@ time, so it was verified by linking the same objects to a scratch
 the image). Re-running `build.cmd -release fable_2` with the game closed is
 what produces the real exe.
 
+### Played through, in the game
+
+The co-op join was then driven end to end in a real session on this machine.
+A script cannot press a gamepad button, so the test ran with
+`device_assignment = "P1:keyboard,P2:keyboard"` (both players on the one
+keyboard, player 2 on the shipped numpad map) and `coop_join_in_game_only =
+true`, with synthetic key presses (`keybd_event`, which is what the driver's
+`GetAsyncKeyState` polling reads) and a screenshot after each step. The user's
+`fable2_config.toml`, `fable_2.toml` and `saves/` were backed up first and
+restored afterwards, byte for byte.
+
+| Step | Result |
+| --- | --- |
+| Boot, front end, load the save (Bower Lake, straight after the castle) | reached the world |
+| Player 2 presses Start (NumpadEnter) | the co-op join screen opens |
+| Player 2 presses right (Numpad6) twice | the henchman preset changes (Good Female -> Neutral Male): **player 2 can operate the screen** |
+| Player 2 picks the profile/save row (Numpad3) | **no freeze**: the save picker opens, the process keeps responding and the log keeps flowing. `XamShowSigninUI` was never called -- the log line the thunk override prints on its first answer for user 1 is there, the one the sign-in thunk prints is not |
+| Player 2 accepts (Numpad0) | "pick a save or continue without one?" -> continue -> a storage warning -> player 2's side locks in |
+| Player 1 accepts (E) | **the join completes**: the henchman spawns next to the hero |
+| Player 2 walks (Numpad8 / Numpad5) | the henchman walks away and back: **player 2 controls their character** |
+
+Two things the run found that are not fixed here, both on the "use my own
+profile" side (see "Known issues" in `overview.md`):
+
+- the save picker player 2 reaches from that row lists no usable save ("this
+  saved game is corrupted"), and **nothing exits it** -- not player 2's A/B,
+  not player 1's A/B, not Start. The session has to be restarted. It is no
+  longer a freeze (the game renders and responds), but it is still a trap, and
+  the row should simply do nothing for player 2 while the runtime has one
+  profile. Doing that means finding which action code the row sends in
+  `CoopProfile_HandleInput_82479F18`'s 28-39 jump table and swallowing it when
+  `coop::Player2SignedIn()`;
+- the storage warning on the way through names player 2's gamertag as garbage,
+  because `XamUserGetName` answers `X_E_NO_SUCH_USER` for user 1 and the game
+  prints its uninitialised buffer. `Xam_GetUserName_82CBC148` now answers that
+  one out of player 1's profile.
+
 ## Not tested
 
-- **Two-player gameplay past the join screen.** The freeze and the dead
-  controller both have an identified mechanism and a fix built from the guest
-  code, but nobody has yet had two controllers in hand with this build: what
-  the screen looks like once player 2 counts as signed in, whether the join
-  completes, and whether the second hero is then playable, are all still
-  unverified.
-- **What the game asks about player 2 beyond the sign-in state.** With player 2
-  reported as signed in, Fable II may go on to ask for that user's gamertag
-  (`XamUserGetName`), XUID or profile settings, and the runtime answers
-  `X_E_NO_SUCH_USER` for user 1 to all of them. Nothing in the code read so far
-  waits on those, so the expected worst case is a blank name, not a hang — but
-  it has not been seen.
-
-  How to find out: run with `FABLE2_XAM_TRACE=1` (see
-  `thirdparty/rexglue-sdk/src/kernel/xam/xam_diag.h`), get into the world, press
-  Start on player 2's device, and read `fable2_xam_trace.log` for the
-  `XamUser*`/`XamInput*` calls with `user=1` and what they returned. If one of
-  them matters, the same thunk-override pattern can answer it from player 1's
-  profile (the game's own thunks are `sub_82CBC148` for the name and
-  `sub_82CBD0D0` for the sign-in info).
-- **That the latch closes on every route back to the front end.** It closes on
+- **Two real gamepads.** The in-game run above drove both players from one
+  keyboard, because synthetic input cannot press a physical pad. The routing
+  for `gamepadN` is covered by the native tests but was not exercised in game
+  in this round (earlier rounds of this feature were).
+- **A whole co-op session.** The run ends a minute after the join: combat, a
+  region change, the pause menu, a quit to the main menu and the gold/XP share
+  on the way out were not played through.
+- **`Xam_GetUserName_82CBC148`'s effect on the warning dialog.** The override
+  was added after the in-game run, from what the run found, and the front end
+  stopped accepting synthetic menu navigation afterwards (the menu's remembered
+  selection is what the earlier runs rode in on), so the dialog was not seen
+  again with a sane gamertag in it. The change itself is one register rewrite
+  on the one call that was failing.
+- **What else the game asks about player 2.** It may also ask for that user's
+  XUID or profile settings, which still answer `X_E_NO_SUCH_USER` for user 1.
+  Nothing seen so far waits on those. To check: run with `FABLE2_XAM_TRACE=1`
+  (see `thirdparty/rexglue-sdk/src/kernel/xam/xam_diag.h`) and read
+  `fable2_xam_trace.log` for the `XamUser*` calls with `user=1`. The same
+  thunk-override pattern can answer any of them from player 1's profile
+  (`sub_82CBD0D0` is the sign-in-info wrapper).
+- **That the latch closes on every route back to the front end.** The opening
+  half was watched in game (player 2's Start did nothing in the front end and
+  worked in the world). The closing half was not: it closes on
   `Game_QuitToFrontEnd_8233CAC8`, which is the only entry into the front-end
   transition in the generated code, and otherwise after 60 s without a world
   update. If some path misses both, player 2 would stay connected in the main
   menu, which is the old black-menu hazard; `coop_join_in_game_only = false`
   and `enable_coop = false` are the escape hatches and the startup log says
   which state was in effect.
-- **That `world_is_top()` is true during normal play.** It is photo mode's own
-  long-standing predicate, but the gate is the first thing to depend on it
-  continuously rather than at the moment a key is pressed. If player 2 never
-  connects at all, that is the thing to doubt first.
 - Photo mode's mouse camera while player 1 is on a gamepad (mouse look is only
   polled for whoever holds the keyboard device).
 

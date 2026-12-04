@@ -71,6 +71,11 @@ runtime can offer, since it hosts a single Xbox profile. The screen no longer
 asks for a sign-in it can't get, and nothing is left waiting for a window that
 never opens.
 
+This was played through on a real save: second player presses Start, picks
+their henchman on the screen (it responds to them now), both players accept,
+and the second character appears beside the hero and walks around under player
+2's control.
+
 ## What players need to do
 
 To play co-op:
@@ -86,6 +91,15 @@ To play co-op:
 
 ## Known issues
 
+- **Don't use "Select Save" on player 2's side of the join screen.** There is
+  no second Xbox profile here, so it opens a list with no usable save in it
+  ("this saved game is corrupted") that no button closes — the game keeps
+  running, but that screen has to be escaped by restarting it. Player 2 should
+  just press **Accept**: their gold and experience are shared with player 1 as
+  the sliders say, they simply have no save file of their own.
+- The warning that comes up while joining ("the player profile ... was
+  removed") is this runtime having one profile, not a problem with the save.
+  Continue past it.
 - Picking a gamepad that isn't plugged in isn't blocked: that player simply
   has no controller until the pad is connected or the assignment is changed.
 - Player 2 on the keyboard has no mouse, so their camera is whatever keys they
@@ -98,6 +112,6 @@ To play co-op:
   way for a second player to bring their own hero or keep their own
   achievements and saves. That is a limit of the runtime (one Xbox profile),
   not of this feature.
-- How far the join goes after the profile screen — the second hero appearing
-  and being playable to the end of a session — has not been tested on two
-  controllers yet; see `technical.md`.
+- The join was played through on one keyboard driving both players, not on two
+  physical gamepads, and only for the first minute of co-op; see
+  `technical.md`.

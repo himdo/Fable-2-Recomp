@@ -18,6 +18,7 @@
 extern "C" void __imp__Xam_GetSigninState_82CBC150(PPCContext& ctx, uint8_t* base);  // original
 extern "C" void __imp__Xam_ShowSigninUI_82CBC5F8(PPCContext& ctx, uint8_t* base);    // original
 extern "C" void __imp__System_UiIsUp_82378CA0(PPCContext& ctx, uint8_t* base);       // original
+extern "C" void __imp__Xam_GetUserName_82CBC148(PPCContext& ctx, uint8_t* base);     // original
 
 // The game's XamUserGetSigninState thunk: r3 = guest user index, returns the
 // sign-in state in r3 (0 = not signed in, 1 = signed in locally, 2 = signed in
@@ -69,4 +70,14 @@ extern "C" void System_UiIsUp_82378CA0(PPCContext& __restrict ctx, uint8_t* base
     return;
   }
   __imp__System_UiIsUp_82378CA0(ctx, base);
+}
+
+// The game's XamUserGetName thunk: r3 = guest user index, r4 = buffer, r5 = its
+// length. The import answers X_E_NO_SUCH_USER for user 1 and leaves the buffer
+// alone, and the game prints whatever was in it -- an in-game co-op join warning
+// came up naming a garbage gamertag for player 2. Since player 2 is playing on
+// player 1's profile anyway, ask for player 1's name.
+extern "C" void Xam_GetUserName_82CBC148(PPCContext& __restrict ctx, uint8_t* base) {
+  if (ctx.r3.u32 == 1 && fable2::coop::Player2SignedIn()) ctx.r3.u64 = 0;
+  __imp__Xam_GetUserName_82CBC148(ctx, base);
 }

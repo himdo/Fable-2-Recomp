@@ -50727,6 +50727,17 @@ name = "Experience_Add_8251C0A8"
 [entrypoint.functions."0x82378CA0"]
 name = "System_UiIsUp_82378CA0"
 
+# The game's XamUserGetName thunk (a plain b to the import): r3 = the guest user
+# index, r4 = a buffer, r5 = its length; it fills in that user's gamertag. Called
+# from System_XamFrameTick_82184D38 and the co-op profile screen. Read in the
+# generated code (Verified). In co-op it is overridden
+# (src/core/hotfunc/coop/CoopSignIn.cpp) to answer for player 2 out of player 1's
+# profile, the one this runtime has: the import fails with X_E_NO_SUCH_USER for
+# user 1 and the game then shows whatever its uninitialised buffer held, which is
+# how a co-op join warning came up naming a garbage gamertag.
+[entrypoint.functions."0x82CBC148"]
+name = "Xam_GetUserName_82CBC148"
+
 # The game's XamShowSigninUI thunk (a plain b to the import): r3 = how many panes
 # the overlay should show (co-op passes 2), r4 = flags. Read in the generated code
 # (Verified). The runtime's XamShowSigninUI only broadcasts XN_SYS_SIGNINCHANGED
