@@ -44,541 +44,541 @@
 
 [Launcher_AdvancedOptions]
   en = Advanced Options
-  pt-br = Opções avançadas
+  pt-br = Opções avançadas (credit: Matheus Lima)
 [Launcher_AimModeBoth]
   en = Aim button held and aiming
-  pt-br = Botão de mira pressionado e o jogo mirando
+  pt-br = Botão de mira pressionado e o jogo mirando (credit: Matheus Lima)
 
 [Launcher_AimModeDetect]
   en = Whenever the game is aiming
-  pt-br = Sempre que o jogo estiver mirando
+  pt-br = Sempre que o jogo estiver mirando (credit: Matheus Lima)
 
 [Launcher_AimModeOff]
   en = Off: the mouse never moves the reticle
-  pt-br = Desligado: o mouse nunca move a mira
+  pt-br = Desligado: o mouse nunca move a mira (credit: Matheus Lima)
 
 [Launcher_AimModeRmb]
   en = Aim button held
-  pt-br = Botão de mira pressionado
+  pt-br = Botão de mira pressionado (credit: Matheus Lima)
 
 [Launcher_BackToLauncher]
   en = Back to launcher
-  pt-br = Voltar ao launcher
+  pt-br = Voltar ao launcher (credit: Matheus Lima)
 [Launcher_ButtonAddBinding]
   en = + Add binding
-  pt-br = + Adicionar tecla
+  pt-br = + Adicionar tecla (credit: Matheus Lima)
 
 [Launcher_ButtonChooseGameFolder]
   en = Choose game folder…
-  pt-br = Escolher pasta do jogo…
+  pt-br = Escolher pasta do jogo… (credit: Matheus Lima)
 
 [Launcher_ButtonClearBindings]
   en = Clear
-  pt-br = Limpar
+  pt-br = Limpar (credit: Matheus Lima)
 
 [Launcher_ButtonResetKeybinds]
   en = Reset to defaults
-  pt-br = Restaurar padrões
+  pt-br = Restaurar padrões (credit: Matheus Lima)
 
 [Launcher_CameraModeDirect]
   en = Direct: a fixed turn per mouse movement
-  pt-br = Direto: um giro fixo por movimento do mouse
+  pt-br = Direto: um giro fixo por movimento do mouse (credit: Matheus Lima)
 
 [Launcher_CameraModeStick]
   en = Stick: the mouse acts as the right stick
-  pt-br = Analógico: o mouse age como o analógico direito
+  pt-br = Analógico: o mouse age como o analógico direito (credit: Matheus Lima)
 
 [Launcher_Cancel]
   en = Cancel
-  pt-br = Cancelar
+  pt-br = Cancelar (credit: Matheus Lima)
 [Launcher_ChoosePack]
   en = Choose Dio Carvalho's Fable II PT-BR pack
-  pt-br = Escolher o pacote PT-BR de Fable II do Dio Carvalho
+  pt-br = Escolher o pacote PT-BR de Fable II do Dio Carvalho (credit: Matheus Lima)
 [Launcher_ConfigurationReady]
   en = Configuration ready
-  pt-br = Configuração pronta
+  pt-br = Configuração pronta (credit: Matheus Lima)
 [Launcher_Coop]
   en = Co-op
-  pt-br = Cooperativo
+  pt-br = Cooperativo (credit: Matheus Lima)
 
 [Launcher_DescriptionAim]
   en = When the mouse moves the aim reticle instead of the camera. A controller aims as before.
-  pt-br = Quando o mouse move a mira em vez da câmera. Com um controle, a mira funciona como antes.
+  pt-br = Quando o mouse move a mira em vez da câmera. Com um controle, a mira funciona como antes. (credit: Matheus Lima)
 
 [Launcher_DescriptionAimSensitivity]
   en = Sideways reticle movement per mouse count. Up/down follows the screen shape.
-  pt-br = Movimento lateral da mira por unidade de movimento do mouse. O vertical acompanha o formato da tela.
+  pt-br = Movimento lateral da mira por unidade de movimento do mouse. O vertical acompanha o formato da tela. (credit: Matheus Lima)
 
 [Launcher_DescriptionAntiAliasing]
   en = Optional edge smoothing. Higher internal scales also provide supersampling.
-  pt-br = Suavização de bordas opcional. Resoluções internas maiores também fazem supersampling.
+  pt-br = Suavização de bordas opcional. Resoluções internas maiores também fazem supersampling. (credit: Matheus Lima)
 
 [Launcher_DescriptionCameraMode]
   en = Direct has no top speed and stops when the mouse stops. Target lock and cutscenes still use the stick. Stick turns like a controller, with its top speed.
-  pt-br = O modo direto não tem velocidade máxima e para quando o mouse para. A trava de alvo e as cutscenes continuam usando o analógico. O modo analógico gira como um controle, com a velocidade máxima dele.
+  pt-br = O modo direto não tem velocidade máxima e para quando o mouse para. A trava de alvo e as cutscenes continuam usando o analógico. O modo analógico gira como um controle, com a velocidade máxima dele. (credit: Matheus Lima)
 
 [Launcher_DescriptionControllerShortcut]
   en = Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture > Record Shortcut).
-  pt-br = Escolha um, ou digite botões unidos por + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). O modo foto também pode gravar um (Captura > Gravar atalho).
+  pt-br = Escolha um, ou digite botões unidos por + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). O modo foto também pode gravar um (Captura > Gravar atalho). (credit: Matheus Lima)
 
 [Launcher_DescriptionCoop]
   en = Two players on one screen, each with their own keyboard or gamepad. Player 2 stays disconnected until you are in the game, so a stray press can never reach the main menu.
-  pt-br = Dois jogadores na mesma tela, cada um com seu teclado ou controle. O jogador 2 fica desconectado até você estar no jogo, então um aperto acidental nunca chega ao menu principal.
+  pt-br = Dois jogadores na mesma tela, cada um com seu teclado ou controle. O jogador 2 fica desconectado até você estar no jogo, então um aperto acidental nunca chega ao menu principal. (credit: Matheus Lima)
 
 [Launcher_DescriptionCoopJoinInGame]
   en = Recommended. Turning this off lets player 2's device drive the front end, which Fable II cannot handle — the main menu goes black.
-  pt-br = Recomendado. Desligar isto deixa o dispositivo do jogador 2 comandar o menu inicial, o que o Fable II não suporta — o menu principal fica preto.
+  pt-br = Recomendado. Desligar isto deixa o dispositivo do jogador 2 comandar o menu inicial, o que o Fable II não suporta — o menu principal fica preto. (credit: Matheus Lima)
 
 [Launcher_DescriptionEnablePhotoMode]
   en = Freeze the world, fly a free camera, add filters and take screenshots. Off = its keys and controller shortcut do nothing.
-  pt-br = Congela o mundo, libera uma câmera livre, adiciona filtros e tira capturas de tela. Desligado = as teclas e o atalho no controle não fazem nada.
+  pt-br = Congela o mundo, libera uma câmera livre, adiciona filtros e tira capturas de tela. Desligado = as teclas e o atalho no controle não fazem nada. (credit: Matheus Lima)
 
 [Launcher_DescriptionGuestFpsLimit]
   en = Requires the matching runtime. VSync may impose a lower limit; gameplay timing above 60 FPS is not fully verified.
-  pt-br = Exige o runtime correspondente. O VSync pode impor um limite menor; o ritmo do jogo acima de 60 FPS não foi totalmente verificado.
+  pt-br = Exige o runtime correspondente. O VSync pode impor um limite menor; o ritmo do jogo acima de 60 FPS não foi totalmente verificado. (credit: Matheus Lima)
 
 [Launcher_DescriptionHostFpsLimit]
   en = Caps how often frames reach your display, without slowing the game. Requires the matching runtime.
-  pt-br = Limita com que frequência os quadros chegam à sua tela, sem deixar o jogo mais lento. Exige o runtime correspondente.
+  pt-br = Limita com que frequência os quadros chegam à sua tela, sem deixar o jogo mais lento. Exige o runtime correspondente. (credit: Matheus Lima)
 
 [Launcher_DescriptionHostKeyHint]
   en = Click a host-key box, then press the key or mouse button you want to bind (Esc cancels). Changes are saved to fable2_config.toml and take effect the next time the game is launched.
-  pt-br = Clique numa caixa de tecla e aperte a tecla ou o botão do mouse que quer mapear (Esc cancela). As mudanças são salvas em fable2_config.toml e valem na próxima vez que o jogo for iniciado.
+  pt-br = Clique numa caixa de tecla e aperte a tecla ou o botão do mouse que quer mapear (Esc cancela). As mudanças são salvas em fable2_config.toml e valem na próxima vez que o jogo for iniciado. (credit: Matheus Lima)
 
 [Launcher_DescriptionHotFuncYield]
   en = Hot-function yield batching. 1 = original (yield every call); larger = fewer context switches; 0 = never yield.
-  pt-br = Agrupamento de cessões nas funções quentes. 1 = original (cede a cada chamada); maior = menos trocas de contexto; 0 = nunca cede.
+  pt-br = Agrupamento de cessões nas funções quentes. 1 = original (cede a cada chamada); maior = menos trocas de contexto; 0 = nunca cede. (credit: Matheus Lima)
 
 [Launcher_DescriptionInternalScale]
   en = Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory.
-  pt-br = Resoluções internas maiores melhoram as bordas da geometria e os alvos de renderização. Usam bem mais memória de GPU.
+  pt-br = Resoluções internas maiores melhoram as bordas da geometria e os alvos de renderização. Usam bem mais memória de GPU. (credit: Matheus Lima)
 
 [Launcher_DescriptionMaxDistance]
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
-  pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite.
+  pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
 
 [Launcher_DescriptionMouseLook]
   en = Turn the camera with the mouse. Disable to keep the cursor free.
-  pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre.
+  pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchDisableMotionBlur]
   en = Zero the camera's full-screen motion blur amount each frame.
-  pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera.
+  pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchDisableMsaa]
   en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
-  pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização.
+  pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchGuiEveryHfTick]
   en = Update subtitles and HUD text every HF tick instead of every LF tick.
-  pt-br = Atualiza legendas e textos do HUD a cada tick HF em vez de a cada tick LF.
+  pt-br = Atualiza legendas e textos do HUD a cada tick HF em vez de a cada tick LF. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchHardcoreSaving]
   en = New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.
-  pt-br = Novo jogo: a carta Hardcore começa com o salvamento travado (salva só ao sair, sem recarregar). Y na carta muda isso.
+  pt-br = Novo jogo: a carta Hardcore começa com o salvamento travado (salva só ao sair, sem recarregar). Y na carta muda isso. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchHeroDogTextureReadback]
   en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
-  pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real.
+  pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchHighTickRate]
   en = Double the LF tick from 15 to 30 Hz (Xenia "High Tick Rate").
-  pt-br = Dobra o tick LF de 15 para 30 Hz (o "High Tick Rate" do Xenia).
+  pt-br = Dobra o tick LF de 15 para 30 Hz (o "High Tick Rate" do Xenia). (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchHigherHfTickRate]
   en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
-  pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta.
+  pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchInterpolation]
   en = Keep cloth (capes, coats) in step with the drawn body.
-  pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado.
+  pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchRealtimeTextureMorphing]
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
-  pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto).
+  pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto). (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchSkipIntroVideos]
   en = Skip the Microsoft and Lionhead logo videos at boot.
-  pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início.
+  pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchUnlockCe]
   en = Force-grant the Collectors Edition chest content at save load.
-  pt-br = Concede à força o conteúdo do baú da Collectors Edition ao carregar o save.
+  pt-br = Concede à força o conteúdo do baú da Collectors Edition ao carregar o save. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchUnlockWebsite]
   en = Force-grant the Fable 2 website items at save load.
-  pt-br = Concede à força os itens do site do Fable 2 ao carregar o save.
+  pt-br = Concede à força os itens do site do Fable 2 ao carregar o save. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatches]
   en = Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched.
-  pt-br = Patches no nível do recomp (hooks mid-asm). Valem na próxima vez que o jogo for iniciado.
+  pt-br = Patches no nível do recomp (hooks mid-asm). Valem na próxima vez que o jogo for iniciado. (credit: Matheus Lima)
 
 [Launcher_DescriptionPlayer1BindingsUnused]
   en = Player 1 is on {0}, so these bindings are not in use. The mouse and the F4/F5 and photo-mode keys keep working.
-  pt-br = O jogador 1 está usando {0}, então estas teclas não estão em uso. O mouse e as teclas F4/F5 e do modo foto continuam funcionando.
+  pt-br = O jogador 1 está usando {0}, então estas teclas não estão em uso. O mouse e as teclas F4/F5 e do modo foto continuam funcionando. (credit: Matheus Lima)
 
 [Launcher_DescriptionPlayer2UsesTheseBindings]
   en = Player 2 is the only one on the keyboard, so these are player 2's keys and mouse. Player 2 joins by pressing the key bound to Pause/Start.
-  pt-br = O jogador 2 é o único no teclado, então estas são as teclas e o mouse dele. Ele entra no jogo apertando a tecla mapeada em Pause/Start.
+  pt-br = O jogador 2 é o único no teclado, então estas são as teclas e o mouse dele. Ele entra no jogo apertando a tecla mapeada em Pause/Start. (credit: Matheus Lima)
 
 [Launcher_DescriptionPlayer2Keybinds]
   en = Player 2's own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game.
-  pt-br = As teclas do próprio jogador 2. O mouse fica com o jogador 1, então mapeie a câmera em teclas se o jogador 2 precisar de uma. NumpadEnter é o Start — o botão que o jogador 2 aperta para entrar quando você já está no jogo.
+  pt-br = As teclas do próprio jogador 2. O mouse fica com o jogador 1, então mapeie a câmera em teclas se o jogador 2 precisar de uma. NumpadEnter é o Start — o botão que o jogador 2 aperta para entrar quando você já está no jogo. (credit: Matheus Lima)
 
 [Launcher_DescriptionScreenshotFolder]
   en = Relative to fable_2.exe, or a full path.
-  pt-br = Relativa ao fable_2.exe, ou um caminho completo.
+  pt-br = Relativa ao fable_2.exe, ou um caminho completo. (credit: Matheus Lima)
 
 [Launcher_DescriptionVerticalSync]
   en = Synchronizes display pacing; may limit FPS below the selected cap.
-  pt-br = Sincroniza o ritmo de exibição; pode limitar o FPS abaixo do teto escolhido.
+  pt-br = Sincroniza o ritmo de exibição; pode limitar o FPS abaixo do teto escolhido. (credit: Matheus Lima)
 
 [Launcher_DeviceGamepad]
   en = Gamepad {0}
-  pt-br = Controle {0}
+  pt-br = Controle {0} (credit: Matheus Lima)
 
 [Launcher_DeviceGamepadConnected]
   en = Gamepad {0} (connected)
-  pt-br = Controle {0} (conectado)
+  pt-br = Controle {0} (conectado) (credit: Matheus Lima)
 
 [Launcher_DeviceGamepadNotConnected]
   en = Gamepad {0} (not connected)
-  pt-br = Controle {0} (não conectado)
+  pt-br = Controle {0} (não conectado) (credit: Matheus Lima)
 
 [Launcher_DeviceKeyboardMouse]
   en = Keyboard & Mouse
-  pt-br = Teclado e Mouse
+  pt-br = Teclado e Mouse (credit: Matheus Lima)
 
 [Launcher_DisplayModeBorderless]
   en = Borderless fullscreen
-  pt-br = Tela cheia sem bordas
+  pt-br = Tela cheia sem bordas (credit: Matheus Lima)
 
 [Launcher_DisplayModeExclusive]
   en = Exclusive fullscreen
-  pt-br = Tela cheia exclusiva
+  pt-br = Tela cheia exclusiva (credit: Matheus Lima)
 
 [Launcher_DisplayModeWindowed]
   en = Windowed
-  pt-br = Em janela
+  pt-br = Em janela (credit: Matheus Lima)
 
 [Launcher_EffectiveQuality]
   en = Effective quality
-  pt-br = Qualidade efetiva
+  pt-br = Qualidade efetiva (credit: Matheus Lima)
 [Launcher_ExtractAnyways]
   en = Extract Anyways
-  pt-br = Extrair mesmo assim
+  pt-br = Extrair mesmo assim (credit: Matheus Lima)
 [Launcher_ExtractFromISO]
   en = Extract from ISO
-  pt-br = Extrair do ISO
+  pt-br = Extrair do ISO (credit: Matheus Lima)
 [Launcher_ExtractingFromISO]
   en = Extracting from ISO
-  pt-br = Extraindo do ISO
+  pt-br = Extraindo do ISO (credit: Matheus Lima)
 [Launcher_FieldAim]
   en = AIM (RANGED WEAPONS)
-  pt-br = MIRA (ARMAS DE LONGO ALCANCE)
+  pt-br = MIRA (ARMAS DE LONGO ALCANCE) (credit: Matheus Lima)
 
 [Launcher_FieldAimSensitivity]
   en = AIM SENSITIVITY
-  pt-br = SENSIBILIDADE DA MIRA
+  pt-br = SENSIBILIDADE DA MIRA (credit: Matheus Lima)
 
 [Launcher_FieldAntiAliasing]
   en = ANTI-ALIASING (POST-PROCESS)
-  pt-br = ANTI-SERRILHADO (PÓS-PROCESSAMENTO)
+  pt-br = ANTI-SERRILHADO (PÓS-PROCESSAMENTO) (credit: Matheus Lima)
 
 [Launcher_FieldCameraMode]
   en = CAMERA MODE
-  pt-br = MODO DA CÂMERA
+  pt-br = MODO DA CÂMERA (credit: Matheus Lima)
 
 [Launcher_FieldControllerShortcut]
   en = CONTROLLER SHORTCUT
-  pt-br = ATALHO NO CONTROLE
+  pt-br = ATALHO NO CONTROLE (credit: Matheus Lima)
 
 [Launcher_FieldDisplayMode]
   en = DISPLAY MODE
-  pt-br = MODO DE EXIBIÇÃO
+  pt-br = MODO DE EXIBIÇÃO (credit: Matheus Lima)
 
 [Launcher_FieldGuestFpsLimit]
   en = GUEST FPS LIMIT
-  pt-br = LIMITE DE FPS DO JOGO
+  pt-br = LIMITE DE FPS DO JOGO (credit: Matheus Lima)
 
 [Launcher_FieldHostFpsLimit]
   en = HOST FPS LIMIT
-  pt-br = LIMITE DE FPS DO PC
+  pt-br = LIMITE DE FPS DO PC (credit: Matheus Lima)
 
 [Launcher_FieldHostKeyToGuestInput]
   en = HOST KEY  →  GUEST INPUT
-  pt-br = TECLA DO PC  →  BOTÃO DO JOGO
+  pt-br = TECLA DO PC  →  BOTÃO DO JOGO (credit: Matheus Lima)
 
 [Launcher_FieldHotFuncYieldEvery]
   en = HOTFUNC YIELD EVERY
-  pt-br = CEDER A CADA (HOTFUNC)
+  pt-br = CEDER A CADA (HOTFUNC) (credit: Matheus Lima)
 
 [Launcher_FieldInternalRenderScale]
   en = INTERNAL RENDER SCALE
-  pt-br = RESOLUÇÃO INTERNA DE RENDERIZAÇÃO
+  pt-br = RESOLUÇÃO INTERNA DE RENDERIZAÇÃO (credit: Matheus Lima)
 
 [Launcher_FieldMouseSensitivity]
   en = MOUSE SENSITIVITY
-  pt-br = SENSIBILIDADE DO MOUSE
+  pt-br = SENSIBILIDADE DO MOUSE (credit: Matheus Lima)
 
 [Launcher_FieldOutputResolution]
   en = OUTPUT RESOLUTION
-  pt-br = RESOLUÇÃO DE SAÍDA
+  pt-br = RESOLUÇÃO DE SAÍDA (credit: Matheus Lima)
 
 [Launcher_FieldPhotoModeMaxDistance]
   en = MAX DISTANCE (M)
-  pt-br = DISTÂNCIA MÁXIMA (M)
+  pt-br = DISTÂNCIA MÁXIMA (M) (credit: Matheus Lima)
 
 [Launcher_FieldPhotoModeMoveSpeed]
   en = MOVE SPEED (M/S)
-  pt-br = VELOCIDADE DE MOVIMENTO (M/S)
+  pt-br = VELOCIDADE DE MOVIMENTO (M/S) (credit: Matheus Lima)
 
 [Launcher_FieldPlayer1Device]
   en = Player 1 Device
-  pt-br = Dispositivo do jogador 1
+  pt-br = Dispositivo do jogador 1 (credit: Matheus Lima)
 
 [Launcher_FieldPlayer2Device]
   en = Player 2 Device
-  pt-br = Dispositivo do jogador 2
+  pt-br = Dispositivo do jogador 2 (credit: Matheus Lima)
 
 [Launcher_FieldScreenshotFolder]
   en = SCREENSHOT FOLDER
-  pt-br = PASTA DAS CAPTURAS
+  pt-br = PASTA DAS CAPTURAS (credit: Matheus Lima)
 
 [Launcher_FieldScreenshotKey]
   en = SCREENSHOT KEY
-  pt-br = TECLA DE CAPTURA
+  pt-br = TECLA DE CAPTURA (credit: Matheus Lima)
 
 [Launcher_FieldTextureFiltering]
   en = TEXTURE FILTERING
-  pt-br = FILTRAGEM DE TEXTURAS
+  pt-br = FILTRAGEM DE TEXTURAS (credit: Matheus Lima)
 
 [Launcher_FieldToggleKey]
   en = TOGGLE KEY
-  pt-br = TECLA DE ATIVAÇÃO
+  pt-br = TECLA DE ATIVAÇÃO (credit: Matheus Lima)
 
 [Launcher_GameLaunched]
   en = Fable II launched.
-  pt-br = Fable II iniciado.
+  pt-br = Fable II iniciado. (credit: Matheus Lima)
 [Launcher_GameLocation]
   en = Game location
-  pt-br = Local do jogo
+  pt-br = Local do jogo (credit: Matheus Lima)
 [Launcher_GameRunning]
   en = Game running
-  pt-br = Jogo em execução
+  pt-br = Jogo em execução (credit: Matheus Lima)
 [Launcher_Graphics]
   en = Graphics
-  pt-br = Gráficos
+  pt-br = Gráficos (credit: Matheus Lima)
 [Launcher_HintCoopDevices]
   en = Player 1 on {0}, player 2 on {1}. Once you are in the game, player 2 joins by pressing {2}.
-  pt-br = Jogador 1: {0}. Jogador 2: {1}. Quando você estiver no jogo, o jogador 2 entra apertando {2}.
+  pt-br = Jogador 1: {0}. Jogador 2: {1}. Quando você estiver no jogo, o jogador 2 entra apertando {2}. (credit: Matheus Lima)
 
 [Launcher_HintCoopJoinKeyUnbound]
   en = a key bound to Pause/Start
-  pt-br = uma tecla mapeada em Pause/Start
+  pt-br = uma tecla mapeada em Pause/Start (credit: Matheus Lima)
 
 [Launcher_HintCoopOff]
   en = Off: every controller and the keyboard drive player 1, as before.
-  pt-br = Desligado: todos os controles e o teclado comandam o jogador 1, como antes.
+  pt-br = Desligado: todos os controles e o teclado comandam o jogador 1, como antes. (credit: Matheus Lima)
 
 [Launcher_HintCoopSharedKeyboard]
   en = Both players share the keyboard, so their maps must not use the same key.
-  pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla.
+  pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla. (credit: Matheus Lima)
 
 [Launcher_KeybindsKeyboardMouse]
   en = Keyboard & Mouse Controls
-  pt-br = Controles de Teclado e Mouse
+  pt-br = Controles de Teclado e Mouse (credit: Matheus Lima)
 [Launcher_KeybindsPlayer1KeyboardMouse]
   en = Player 1 Keyboard & Mouse
-  pt-br = Teclado e Mouse do jogador 1
+  pt-br = Teclado e Mouse do jogador 1 (credit: Matheus Lima)
 [Launcher_KeybindsPlayer2Keyboard]
   en = Player 2 Keyboard
-  pt-br = Teclado do jogador 2
+  pt-br = Teclado do jogador 2 (credit: Matheus Lima)
 
 [Launcher_LabelCoopJoinInGame]
   en = Connect player 2 only once you are in the game
-  pt-br = Conectar o jogador 2 só quando você estiver no jogo
+  pt-br = Conectar o jogador 2 só quando você estiver no jogo (credit: Matheus Lima)
 
 [Launcher_LabelEnableCoop]
   en = Enable co-op
-  pt-br = Ativar cooperativo
+  pt-br = Ativar cooperativo (credit: Matheus Lima)
 
 [Launcher_LabelEnablePhotoMode]
   en = Enable photo mode
-  pt-br = Ativar modo foto
+  pt-br = Ativar modo foto (credit: Matheus Lima)
 
 [Launcher_LabelMouseLook]
   en = Mouse look (camera)
-  pt-br = Câmera no mouse
+  pt-br = Câmera no mouse (credit: Matheus Lima)
 
 [Launcher_LabelVerticalSync]
   en = Vertical synchronization
-  pt-br = Sincronização vertical
+  pt-br = Sincronização vertical (credit: Matheus Lima)
 
 [Launcher_MergeLocales]
   en = Merge Locales
-  pt-br = Mesclar idiomas
+  pt-br = Mesclar idiomas (credit: Matheus Lima)
 [Launcher_MergePortuguesePack]
   en = Merge Brazilian Portuguese
-  pt-br = Mesclar português do Brasil
+  pt-br = Mesclar português do Brasil (credit: Matheus Lima)
 [Launcher_Mouse]
   en = Mouse
-  pt-br = Mouse
+  pt-br = Mouse (credit: Matheus Lima)
 [Launcher_NotNow]
   en = Not now
-  pt-br = Agora não
+  pt-br = Agora não (credit: Matheus Lima)
 [Launcher_NotReadyToLaunch]
   en = Not ready to launch
-  pt-br = Ainda não dá para iniciar
+  pt-br = Ainda não dá para iniciar (credit: Matheus Lima)
 [Launcher_NotSelected]
   en = Not selected
-  pt-br = Não selecionado
+  pt-br = Não selecionado (credit: Matheus Lima)
 [Launcher_OriginalGameFiles]
   en = ORIGINAL GAME FILES
-  pt-br = ARQUIVOS ORIGINAIS DO JOGO
+  pt-br = ARQUIVOS ORIGINAIS DO JOGO (credit: Matheus Lima)
 [Launcher_PatchDisableMotionBlur]
   en = Disable Motion Blur
-  pt-br = Desativar desfoque de movimento
+  pt-br = Desativar desfoque de movimento (credit: Matheus Lima)
 
 [Launcher_PatchDisableMsaa]
   en = Disable MSAA
-  pt-br = Desativar MSAA
+  pt-br = Desativar MSAA (credit: Matheus Lima)
 
 [Launcher_PatchGuiEveryHfTick]
   en = GUI Every HF Tick
-  pt-br = GUI a cada tick HF
+  pt-br = GUI a cada tick HF (credit: Matheus Lima)
 
 [Launcher_PatchHardcoreSaving]
   en = Hardcore Saving
-  pt-br = Salvamento hardcore
+  pt-br = Salvamento hardcore (credit: Matheus Lima)
 
 [Launcher_PatchHeroDogTextureReadback]
   en = Hero/Dog Texture Readback
-  pt-br = Leitura das texturas do herói/cão
+  pt-br = Leitura das texturas do herói/cão (credit: Matheus Lima)
 
 [Launcher_PatchHighTickRate]
   en = High Tick Rate
-  pt-br = Taxa de tick alta
+  pt-br = Taxa de tick alta (credit: Matheus Lima)
 
 [Launcher_PatchHigherHfTickRate]
   en = Higher HF Tick Rate
-  pt-br = Taxa de tick HF mais alta
+  pt-br = Taxa de tick HF mais alta (credit: Matheus Lima)
 
 [Launcher_PatchInterpolation]
   en = Interpolation
-  pt-br = Interpolação
+  pt-br = Interpolação (credit: Matheus Lima)
 
 [Launcher_PatchRealtimeTextureMorphing]
   en = Realtime Texture Morphing
-  pt-br = Morphing de texturas em tempo real
+  pt-br = Morphing de texturas em tempo real (credit: Matheus Lima)
 
 [Launcher_PatchSkipIntroVideos]
   en = Skip Intro Videos
-  pt-br = Pular vídeos de abertura
+  pt-br = Pular vídeos de abertura (credit: Matheus Lima)
 
 [Launcher_PatchUnlockCe]
   en = Unlock Collectors Edition
-  pt-br = Liberar conteúdo da Collectors Edition
+  pt-br = Liberar conteúdo da Collectors Edition (credit: Matheus Lima)
 
 [Launcher_PatchUnlockWebsite]
   en = Unlock Website Items
-  pt-br = Liberar itens do site
+  pt-br = Liberar itens do site (credit: Matheus Lima)
 
 [Launcher_PatchUnstable]
   en = (unstable)
-  pt-br = (instável)
+  pt-br = (instável) (credit: Matheus Lima)
 
 [Launcher_Patches]
   en = Patches
-  pt-br = Patches
+  pt-br = Patches (credit: Matheus Lima)
 [Launcher_Performance]
   en = Performance
-  pt-br = Desempenho
+  pt-br = Desempenho (credit: Matheus Lima)
 [Launcher_PhotoMode]
   en = Photo Mode
-  pt-br = Modo foto
+  pt-br = Modo foto (credit: Matheus Lima)
 [Launcher_PlayFableII]
   en = Play Fable II
-  pt-br = Jogar Fable II
+  pt-br = Jogar Fable II (credit: Matheus Lima)
 [Launcher_PresetBalanced]
   en = Balanced
-  pt-br = Equilibrado
+  pt-br = Equilibrado (credit: Matheus Lima)
 [Launcher_PresetDescriptionBalanced]
   en = 1440p internal rendering with 8× anisotropic filtering, presented at 1080p.
-  pt-br = Renderização interna em 1440p com filtragem anisotrópica 8×, exibida em 1080p.
+  pt-br = Renderização interna em 1440p com filtragem anisotrópica 8×, exibida em 1080p. (credit: Matheus Lima)
 [Launcher_PresetDescriptionDefault]
   en = Choose a preset or tune every option above.
-  pt-br = Escolha uma predefinição ou ajuste cada opção acima.
+  pt-br = Escolha uma predefinição ou ajuste cada opção acima. (credit: Matheus Lima)
 [Launcher_PresetDescriptionEnhanced]
   en = True 4K internal rendering with 16× anisotropic filtering. Recommended for modern GPUs.
-  pt-br = Renderização interna em 4K real com filtragem anisotrópica 16×. Recomendado para GPUs modernas.
+  pt-br = Renderização interna em 4K real com filtragem anisotrópica 16×. Recomendado para GPUs modernas. (credit: Matheus Lima)
 [Launcher_PresetDescriptionOriginal]
   en = Original Xbox 360 rendering: 720p internal and game-controlled texture filtering.
-  pt-br = Renderização original do Xbox 360: 720p internos e filtragem de texturas controlada pelo jogo.
+  pt-br = Renderização original do Xbox 360: 720p internos e filtragem de texturas controlada pelo jogo. (credit: Matheus Lima)
 [Launcher_PresetDescriptionUltra]
   en = 5K internal supersampling down to 4K. Experimental and very GPU-memory intensive.
-  pt-br = Supersampling interno em 5K reduzido para 4K. Experimental e muito pesado para a memória da GPU.
+  pt-br = Supersampling interno em 5K reduzido para 4K. Experimental e muito pesado para a memória da GPU. (credit: Matheus Lima)
 [Launcher_PresetEnhanced]
   en = Enhanced
-  pt-br = Aprimorado
+  pt-br = Aprimorado (credit: Matheus Lima)
 [Launcher_PresetOriginal]
   en = Original
-  pt-br = Original
+  pt-br = Original (credit: Matheus Lima)
 [Launcher_PresetUltra]
   en = Ultra
-  pt-br = Ultra
+  pt-br = Ultra (credit: Matheus Lima)
 [Launcher_QuickPresets]
   en = Quick presets
-  pt-br = Predefinições rápidas
+  pt-br = Predefinições rápidas (credit: Matheus Lima)
 [Launcher_ReleaseNotes]
   en = Release notes
-  pt-br = Notas da versão
+  pt-br = Notas da versão (credit: Matheus Lima)
 [Launcher_RemovePortuguesePack]
   en = Remove Brazilian Portuguese
-  pt-br = Remover português do Brasil
+  pt-br = Remover português do Brasil (credit: Matheus Lima)
 [Launcher_SaveAdvancedSettings]
   en = Save advanced settings
-  pt-br = Salvar opções avançadas
+  pt-br = Salvar opções avançadas (credit: Matheus Lima)
 [Launcher_SaveSettings]
   en = Save settings
-  pt-br = Salvar configurações
+  pt-br = Salvar configurações (credit: Matheus Lima)
 [Launcher_Saved]
   en = Saved {0}.
-  pt-br = {0} salvo.
+  pt-br = {0} salvo. (credit: Matheus Lima)
 [Launcher_SettingsLoaded]
   en = Settings loaded
-  pt-br = Configurações carregadas
+  pt-br = Configurações carregadas (credit: Matheus Lima)
 [Launcher_SettingsSaved]
   en = Settings saved
-  pt-br = Configurações salvas
+  pt-br = Configurações salvas (credit: Matheus Lima)
 [Launcher_Stop]
   en = Stop
-  pt-br = Parar
+  pt-br = Parar (credit: Matheus Lima)
 [Launcher_Subtitle]
   en = RECOMP LAUNCHER
 [Launcher_Title]
   en = Fable 2 Recompiled — Launcher
 [Launcher_TooltipClearPlayer2Bindings]
   en = Remove every player 2 binding (turns the keyboard off for player 2)
-  pt-br = Remove todas as teclas do jogador 2 (desliga o teclado para ele)
+  pt-br = Remove todas as teclas do jogador 2 (desliga o teclado para ele) (credit: Matheus Lima)
 
 [Launcher_UnsavedChanges]
   en = Unsaved changes
-  pt-br = Alterações não salvas
+  pt-br = Alterações não salvas (credit: Matheus Lima)
 [Launcher_UpdateNow]
   en = Update now
-  pt-br = Atualizar agora
+  pt-br = Atualizar agora (credit: Matheus Lima)
 [Launcher_Version]
   en = Version {0}
-  pt-br = Versão {0}
+  pt-br = Versão {0} (credit: Matheus Lima)
 
 [Launcher_WarningSharedKey]
   en = {0} is bound for both players, so it will move both heroes at once.
-  pt-br = {0} está mapeada para os dois jogadores, então vai mover os dois heróis ao mesmo tempo.
+  pt-br = {0} está mapeada para os dois jogadores, então vai mover os dois heróis ao mesmo tempo. (credit: Matheus Lima)
 
 [Launcher_WarningSharedKeys]
   en = These keys are bound for both players and will move both heroes at once: {0}.
-  pt-br = Estas teclas estão mapeadas para os dois jogadores e vão mover os dois heróis ao mesmo tempo: {0}.
+  pt-br = Estas teclas estão mapeadas para os dois jogadores e vão mover os dois heróis ao mesmo tempo: {0}. (credit: Matheus Lima)
 
 [Game_WindowTitle]
   en = Fable 2 Recompiled

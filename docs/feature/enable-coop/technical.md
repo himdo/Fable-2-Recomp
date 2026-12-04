@@ -417,11 +417,29 @@ trailing placeholder that would be empty most of the time. "Start" and
 "Gamepad N"'s number stay literals: a controller button name is not prose.
 
 Brazilian Portuguese came with it: every `Launcher_*` key now carries a
-`pt-br` line (146 of them), plain, so they take the file's default credit the
-way the English lines do. Only the product name and the "RECOMP LAUNCHER"
-subtitle stay English, and the game-side `Game_*` keys are untouched.
-`python tools/locale_coverage.py` reports 383 keys, English complete and
-pt-br at 146.
+`pt-br` line (145 of them), each crediting its translator
+(`(credit: Matheus Lima)`). Only the product name and the "RECOMP LAUNCHER"
+subtitle stay English. The two `pt-br` lines that came from master -- the
+`display-names` entry and `Game_QuitMenuItem`, which credits lguscouto -- are
+left exactly as they are: they are someone else's work.
+`python tools/locale_coverage.py` reports 383 keys, English complete, pt-br
+at 146 and both makers named.
+
+#### A credit with brackets of its own used to leak onto the screen
+
+`Game_QuitMenuItem`'s `pt-br` line is `Sair (credit: lguscouto (github),
+human)`, and the main menu drew it as **"Sair (credit: lguscouto"**.
+`StripMetaSuffix` (`src/menu/game_locales.h`) took `rfind('(')` -- the *last*
+opening bracket -- so on a credit that contains brackets it cut at the inner
+one, saw "human" in what was left and stripped from there. It now finds the
+bracket that matches the closing one by counting depth from the right, which
+is the rule the launcher's `MetaSuffixPattern` already followed (it allows one
+nested pair), and the native test's fixture carries the nested form so the
+shape that shipped is the shape under test.
+
+`tools/locale_coverage.py` had the same gap in its own `SUFFIX_RE`
+(`[^)]*` cannot hold a nested pair): it read that whole suffix as part of the
+text and reported the line's maker as "unknown". Same fix, same rule.
 
 ### Connected-gamepad status in the device dropdowns
 
@@ -529,7 +547,10 @@ is what the verification below covers.
 | `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; a single keyboard player takes player 1's full path, mouse included; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `CoopJoinInGameOnly`; numpad default for `KeyboardGamepadMap2`; `RStick*` in `ButtonNames`; read/write for all five keys; `SeededCvarKeys` |
 | `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel (shown only when both players are on the keyboard), `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes; every string resolved through `Localization.GetText` |
-| `locales.txt` | 21 `Launcher_*` keys for the co-op and Player 2 Keyboard panels (English; other locales follow later) |
+| `locales.txt` | 21 `Launcher_*` keys for the co-op and Player 2 Keyboard panels, plus a `pt-br` line per `Launcher_*` key, each crediting its translator |
+| `src/menu/game_locales.h` | `StripMetaSuffix` finds the suffix by its matching bracket, so a credit that contains brackets no longer leaks onto the screen |
+| `tools/locale_coverage.py` | `SUFFIX_RE` allows one nested pair, so such a credit is read as a credit and not as text |
+| `tests/native/test_game_locales.cpp` | The fixture carries the nested credit that ships |
 | `launcher/Fable2.Launcher/LauncherConfigFile.cs` | `RemoveKeys()` (clears stale `fable_2.toml` cvar pins) |
 | `launcher/Fable2.Launcher/ConnectedGamepads.cs` | `GetConnectedCount()` returns `int?`; `TrySubscribe()` for add/remove events |
 | `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` |
