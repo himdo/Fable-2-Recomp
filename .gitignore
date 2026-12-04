@@ -8,6 +8,7 @@ default.xex
 # Local language-pack originals and installation state, next to default.xex.
 /.fable2-pt-br.json
 /.fable2-pt-br.lock
+/launcher-locale.txt
 /.fable2-pt-br-*.tmp
 
 # --- Build artifacts --------------------------------------------------------
@@ -77,3 +78,4 @@ XenonRecomp
 TODO.md
 tools/texture_export/texture_export.exe
 keyboard_prompts.bin
+locales.test.txt

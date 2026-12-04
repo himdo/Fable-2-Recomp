@@ -76,7 +76,15 @@ local function apply_amount(amount)
     pcall(GUI.DisplayMessageBox, "F5: could not get the hero")
     return
   end
-  pcall(Money.Modify, hero, amount)
+  -- Money.Set, not Money.Modify: the difficulty setting scales gold gains that go
+  -- through Money.Modify (docs/feature/difficulty_settings/), and this debug menu must
+  -- add exactly the amount it shows.
+  local ok, have = pcall(Money.Get, hero)
+  if not ok or type(have) ~= "number" then
+    pcall(GUI.DisplayMessageBox, "F5: could not read the hero's gold")
+    return
+  end
+  pcall(Money.Set, hero, math.max(0, have + amount))
 end
 
 -- Let a just-closed menu box fully settle before re-opening it. The game

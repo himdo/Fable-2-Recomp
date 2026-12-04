@@ -485,12 +485,16 @@ add("skill", "skill <0-1>  Debug.SetHeroSkill (the game's scripts pass 0 to 1, e
   try("skill", dbgf("SetHeroSkill"), n)
 end)
 
-add("gold", "gold <n>  add (or subtract) gold", function(W)
+-- Money.Set, not Money.Modify: the difficulty setting scales gold gains that go through
+-- Money.Modify (docs/feature/difficulty_settings/), and a debug amount must arrive as typed.
+add("gold", "gold <n>  add (or subtract) gold; not scaled by the difficulty", function(W)
   local n = tonumber(W[2])
   local hero = get_hero()
   if not n then return out("usage: gold <amount>") end
   if not hero then return out("no hero (load a save first)") end
-  try("gold " .. n, Money and Money.Modify, hero, n)
+  local ok, have = pcall(Money.Get, hero)
+  if not ok or type(have) ~= "number" then return out("gold: Money.Get failed: " .. tostring(have)) end
+  try("gold " .. n, Money.Set, hero, math.max(0, have + n))
 end)
 
 local ALL = {
@@ -539,7 +543,7 @@ end)
 
 -- Time ----------------------------------------------------------------------
 section("time")
-add("time", "time [hour]  print or set time of day (Timing.SetTimeOfDay, hour 0-24 assumed)", function(W)
+add("time", "time [hh.mm]  print the time of day (fraction of a day) or set it (Timing.SetTimeOfDay takes hours.minutes: 19.30 = 19:30)", function(W)
   if type(Timing) ~= "table" then return out("Timing table not available") end
   if not W[2] then return try("timeofday", Timing.GetTimeOfDay) end
   local h = tonumber(W[2])
@@ -1222,6 +1226,31 @@ add("give", "give <itemtype> [count]  Inventory.AddItemOfType (item type = objec
     if not ok then return out("give " .. W[2] .. " failed at " .. i .. ": " .. tostring(err)) end
   end
   out("give " .. W[2] .. " x" .. n .. ": ok")
+end)
+
+-- testchest: puts a gold bag in a chest, for checking that the
+-- pickup cards show the gold the hero actually gets on each difficulty
+-- (docs/feature/difficulty_settings/). The chest is the hero's target (look at an unopened
+-- chest) or a named entity. Spawning a chest doesn't work: Debug.CreateEntityAt returns a
+-- handle even for a record it can't create, and native calls on such a handle crash. The bag
+-- sizes are the game's ObjectInventoryGoldBag_* records.
+local GOLD_BAGS = { 50, 100, 200, 250, 300, 500, 1000, 1500, 2000, 5000, 10000, 1000000 }
+-- The chest's own coins are not offered: a chest record without money takes no Money.Modify
+-- (tested 2026-12-01), and a chest's coins card uses the same "N Gold" text as the bag card.
+add("testchest", "testchest [bag] [who]  put a gold bag (default 1000) in the targeted (or named) unopened chest", function(W)
+  local bag = tonumber(W[2]) or 1000
+  local known = false
+  for _, v in ipairs(GOLD_BAGS) do known = known or v == bag end
+  if not known then return out("testchest: bag sizes are " .. table.concat(GOLD_BAGS, ", ")) end
+  local chest, label = need_ent(W[3] or "target")
+  if not chest then return out("testchest: look at an unopened chest first (or give its name)") end
+  local is_open = get_shapes(member("Chest", "IsOpen"), { pack(chest) })
+  if is_open == nil then return out("testchest: " .. label .. " is not a chest") end
+  if is_open then return out("testchest: " .. label .. " is already open") end
+  local item = "ObjectInventoryGoldBag_" .. bag
+  local ok, err = pcall(member("Inventory", "AddItemOfType"), chest, item)
+  if not ok then return out("testchest: " .. item .. " not added: " .. tostring(err)) end
+  out(("testchest: %s now holds %s"):format(label, item))
 end)
 
 add("have", "have <itemtype>  count items of a type in the hero's inventory", function(W)
@@ -2062,6 +2091,12 @@ local function run_line(l, depth)
   local f = loadstring and (loadstring("return " .. l) or loadstring(l))
   if not f then return out("unknown command (and not valid Lua): " .. name .. "  -- try help") end
   local r = { pcall(f) }
+  -- A lone word that is nil in Lua is almost always a misspelt command (not a
+  -- call that returned nothing). Say so, so scripted runs count it as a failure
+  -- (tools/run_scenario.py).
+  if r[1] and r[2] == nil and l:match("^[%a_][%w_]*$") then
+    return out("unknown command: " .. name .. "  -- try help")
+  end
   if r[1] then out("= " .. (#r > 1 and describe(unpack(r, 2, #r)):gsub("^ok %-> ", "") or "(nothing)"))
   else out("error: " .. tostring(r[2])) end
 end

@@ -65,7 +65,7 @@ None of the game-only types is tracked on master. Checked against every file on 
 
 - the build's `fable_2.exe`, `rexruntime.dll`, `rexgpu-xenos.dll` and `fable2_build.json` (with the version stamped in);
 - `Fable2Launcher.exe`;
-- the repo's `README.md` and `config/fable2_config.toml` (the repo copy, not the build folder's, which may hold a developer's own settings);
+- the repo's `README.md`, `config/fable2_config.toml` and `locales.txt` (the repo copies, not the build folder's, which may hold a developer's own settings);
 - the third-party licences in `licenses/`: `XenosTiling-LICENSE.txt`, `rexglue-sdk-LICENSE.txt` (from the SDK submodule) and `tomlplusplus-LICENSE.txt`, listed in `LICENSES` in the tool (the last two added in #252);
 - the recomp's own Lua scripts from `data/scripts/recomp/*.lua` (written in `src/lua/`), but not `dir.manifest`, which comes from the disc;
 - the bundled keycap font under `assets/fonts/`, with its OFL licence next to it.
