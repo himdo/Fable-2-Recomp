@@ -503,6 +503,16 @@ profile" side (see "Known issues" in `overview.md`):
   SDK entry point (`rex::input::SetPrimarySlotRemapEnabled(bool)`). An env var
   read through a `static const bool` in another DLL is a fragile way to pass a
   flag inside one process; the SDK is being patched for this feature anyway.
+- **Route the console's own pad in co-op.** `tools/run_scenario.py` and the
+  developer console drive the game with `pad <button>`, which arrives as the
+  synthetic remote device (`kDefaultDeviceId`, `1 << 61`,
+  `src/input/remote_gamepad_driver.h`). `CoopDeviceAssignment` only hands out
+  the device each player picked, so with `enable_coop = true` that pad is
+  routed to nobody and the console command silently does nothing. Routing it
+  to player 1 when co-op is on would bring the console and the scenario runner
+  back, and would let a scenario cover part of this feature (still not the
+  join itself, which needs a press as guest user 1).
+
 - **SDK: `XamShowSigninUI` should broadcast `XN_SYS_UI(on)` before
   `XN_SYS_UI(off)`** (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`),
   the way `xeXamDispatchDialog` already does for every other overlay
