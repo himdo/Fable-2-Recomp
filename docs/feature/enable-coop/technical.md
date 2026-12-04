@@ -253,6 +253,60 @@ once; the launcher ships a default map so the UI route can't reach it.
   `&amp;` in a C# string, so the panel title rendered literally as
   "Keyboard &amp;amp; Mouse Controls".
 
+### One keyboard player is *the* keyboard player
+
+Review feedback: with player 1 on a pad and player 2 on the keyboard, the
+mouse never hid when you clicked into the window, the launcher opened a second
+"Player 2 Keyboard" editor, and that player was stuck on the numpad map.
+
+The rule now is `fable2::KeyboardIsShared()` (`src/input/device_routing.h`):
+player 2 has a map of their own **only when both players picked the
+keyboard**. With a single keyboard player, whichever of the two it is, there
+is nothing to share, so that player gets the ordinary
+`keyboard_gamepad_map`, the mouse look, the cursor hiding and the aim swap,
+exactly as in single-player.
+
+In the driver (`src/input/keyboard_gamepad.h`) that is one branch:
+`GetDeviceState(kKeyboardDeviceIdP2)` falls through into player 1's path
+instead of `GetP2DeviceState` unless the keyboard is shared, and the
+enumeration of that device follows the same rule (the map that has to carry a
+binding is `keyboard_gamepad_map` or `keyboard_gamepad_map_p2` accordingly).
+The empty-map warning is likewise only about the shared case.
+
+The mouse was the visible half of this: the whole mouse path (cursor
+recentering, hiding, the right-stick mapping) lives in that player 1 branch,
+so a keyboard player routed to guest user 1 never reached it.
+
+In the launcher, the "Player 2 Keyboard" panel now appears only when both
+players are on the keyboard; with player 2 alone on it, the ordinary keyboard
+panel says so (`Launcher_DescriptionPlayer2UsesTheseBindings`), and the join
+hint names the key from the map that player actually drives. When both are on
+the keyboard the first panel is titled "Player 1 Keyboard & Mouse", so the two
+editors can be told apart.
+
+**Not changed:** picking the keyboard for player 1 while player 2 is on it
+does not push player 2 back to a pad. Two players on one keyboard is a
+supported setup (that is what the second map is for), so there is nothing to
+resolve; the swap only exists for the one case that cannot work, both players
+on the *same pad ordinal*.
+
+### The console's own pad has to keep working
+
+`CoopDeviceAssignment` hands each player exactly the device they picked, which
+left nothing for the synthetic pad the developer console injects through
+(`pad`, `boot`, and so `tools/run_scenario.py`). With `enable_coop = true` the
+console silently stopped driving the game: `boot slot 1` reported "the main
+menu did not take Down".
+
+Guest user 0 now also gets every synthetic device that is not one of the two
+keyboard pads -- the console's pad (`1 << 62`, registered in
+`Fable2App::OnPreSetup`) and, in debug builds, the remote-control pad
+(`1 << 61`). Matching on "synthetic and not a keyboard pad" rather than on an
+id keeps that true if another is added. They report nothing unless a command
+is injecting, so they cannot fight the player's own device, and
+`InputSystem::GetState` merges them into player 1 the same way the keyboard
+and a pad merge in single-player.
+
 ### Localization
 
 Every user-visible string the co-op and Player 2 Keyboard panels add goes
@@ -369,11 +423,11 @@ is what the verification below covers.
 | `src/core/coop_signin.h` (new) | `Player2SignedIn()` and the one-shot sign-in-overlay pulse |
 | `src/core/hotfunc/coop/CoopSignIn.cpp` (new) | Four wrapper overrides: player 2's sign-in state, the overlay wait that can now finish, and player 2's gamertag |
 | `src/core/hotfunc/entity/Game_QuitToFrontEnd_8233CAC8.cpp` | One host-side line: `coop::NoteLeftGameplay()` |
-| `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`, `DescribeDevice()`, `CoopDeviceAssignment` with the player-2 gate |
+| `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`/`KeyboardP2IsRouted()`/`KeyboardIsShared()`, `DescribeDevice()`, `CoopDeviceAssignment` with the player-2 gate and the console pad |
 | `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override, whenever co-op is on |
-| `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
+| `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; a single keyboard player takes player 1's full path, mouse included; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `CoopJoinInGameOnly`; numpad default for `KeyboardGamepadMap2`; `RStick*` in `ButtonNames`; read/write for all five keys; `SeededCvarKeys` |
-| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel, `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes; every string resolved through `Localization.GetText` |
+| `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel (shown only when both players are on the keyboard), `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes; every string resolved through `Localization.GetText` |
 | `locales.txt` | 21 `Launcher_*` keys for the co-op and Player 2 Keyboard panels (English; other locales follow later) |
 | `launcher/Fable2.Launcher/LauncherConfigFile.cs` | `RemoveKeys()` (clears stale `fable_2.toml` cvar pins) |
 | `launcher/Fable2.Launcher/ConnectedGamepads.cs` | `GetConnectedCount()` returns `int?`; `TrySubscribe()` for add/remove events |
@@ -525,16 +579,6 @@ profile" side (see "Known issues" in `overview.md`):
   SDK entry point (`rex::input::SetPrimarySlotRemapEnabled(bool)`). An env var
   read through a `static const bool` in another DLL is a fragile way to pass a
   flag inside one process; the SDK is being patched for this feature anyway.
-- **Route the console's own pad in co-op.** `tools/run_scenario.py` and the
-  developer console drive the game with `pad <button>`, which arrives as the
-  synthetic remote device (`kDefaultDeviceId`, `1 << 61`,
-  `src/input/remote_gamepad_driver.h`). `CoopDeviceAssignment` only hands out
-  the device each player picked, so with `enable_coop = true` that pad is
-  routed to nobody and the console command silently does nothing. Routing it
-  to player 1 when co-op is on would bring the console and the scenario runner
-  back, and would let a scenario cover part of this feature (still not the
-  join itself, which needs a press as guest user 1).
-
 - **SDK: `XamShowSigninUI` should broadcast `XN_SYS_UI(on)` before
   `XN_SYS_UI(off)`** (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`),
   the way `xeXamDispatchDialog` already does for every other overlay

@@ -102,9 +102,12 @@ To play co-op:
   Continue past it.
 - Picking a gamepad that isn't plugged in isn't blocked: that player simply
   has no controller until the pad is connected or the assignment is changed.
-- Player 2 on the keyboard has no mouse, so their camera is whatever keys they
-  bind to `RStickUp`/`RStickDown`/`RStickLeft`/`RStickRight`. The shipped
-  numpad default has no spare keys for it.
+- Only when **both** players are on the keyboard does player 2 get the numpad
+  map, and then they have no mouse: their camera is whatever keys they bind to
+  `RStickUp`/`RStickDown`/`RStickLeft`/`RStickRight`, and the shipped numpad
+  default has no spare keys for it. A player 2 who is the only one on the
+  keyboard uses the ordinary keyboard & mouse controls instead, mouse camera
+  included.
 - The "(connected)" marks come from Windows' own gamepad list, which can't see
   a non-XInput pad the game itself can (e.g. a DualSense over native
   Bluetooth). Such a pad works but isn't counted in the dropdown.

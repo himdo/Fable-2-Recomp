@@ -309,13 +309,19 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
       info.synthetic = true;
       out.push_back(info);
     }
-    // P2's keyboard pad only exists in co-op, and only once its own map
-    // (keyboard_gamepad_map_p2) has at least one binding -- an empty map
-    // deliberately disables keyboard control for player 2.
-    if (fable2::config::Get().enable_coop && !bindings_p2_.empty()) {
+    // P2's keyboard pad only exists in co-op, for a player 2 who picked the
+    // keyboard. Which map has to carry a binding depends on whether the
+    // keyboard is shared: with both players on it, player 2 drives their own
+    // keyboard_gamepad_map_p2 (an empty one deliberately disables keyboard
+    // control for player 2); as the only keyboard player they drive the
+    // ordinary map, mouse included, so that is the one that has to exist.
+    const bool shared_keyboard = fable2::KeyboardIsShared();
+    if (fable2::KeyboardP2IsRouted() &&
+        (shared_keyboard ? !bindings_p2_.empty()
+                         : (!bindings_.empty() || REXCVAR_GET(mouse_look)))) {
       DeviceInfo info2;
       info2.id = kKeyboardDeviceIdP2;
-      info2.name = "Keyboard (P2 gamepad)";
+      info2.name = shared_keyboard ? "Keyboard (P2 gamepad)" : "Keyboard/Mouse (gamepad)";
       info2.guid = "fable2-keyboard-gamepad-p2";
       info2.synthetic = true;
       out.push_back(info2);
@@ -323,8 +329,14 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   }
 
   X_RESULT GetDeviceState(DeviceId id, X_INPUT_STATE* out_state) override {
-    if (id == kKeyboardDeviceIdP2) return GetP2DeviceState(out_state);
-    if (id != kKeyboardDeviceIdP1) return X_ERROR_DEVICE_NOT_CONNECTED;
+    // Player 2's own map (and no mouse) is for the shared keyboard only. When
+    // player 2 is the ONLY keyboard player they are the keyboard player: same
+    // map, same mouse look, same cursor hiding, same aim swap -- which is why
+    // this falls through into the path below instead of GetP2DeviceState.
+    if (id == kKeyboardDeviceIdP2 && fable2::KeyboardIsShared())
+      return GetP2DeviceState(out_state);
+    if (id != kKeyboardDeviceIdP1 && id != kKeyboardDeviceIdP2)
+      return X_ERROR_DEVICE_NOT_CONNECTED;
     RefreshBindings();
 
     uint16_t buttons = 0;
@@ -741,17 +753,18 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
 #endif  // _WIN32
   }
 
-  // Picking "Keyboard & Mouse" for player 2 with an empty keyboard_gamepad_map_p2
-  // leaves that player with no device at all (the second synthetic pad is only
+  // Both players on the one keyboard with an empty keyboard_gamepad_map_p2
+  // leaves player 2 with no device at all (their synthetic pad is only
   // enumerated once the map has a binding), which from the game's side looks
   // exactly like an unplugged controller. The launcher ships a default map and
   // warns, but a hand-edited config can still reach this, so say it out loud
-  // once instead of leaving someone to guess.
+  // once instead of leaving someone to guess. A player 2 who is the only one
+  // on the keyboard never needs that map, so this stays quiet for them.
   void WarnOnceIfPlayer2KeyboardIsEmpty() {
     if (player2_empty_map_warned_) return;
     if (!fable2::config::Get().enable_coop) return;
     if (!bindings_p2_.empty()) return;
-    if (!fable2::CurrentAssignment().player[1].keyboard) return;
+    if (!fable2::KeyboardIsShared()) return;  // a lone player 2 drives the main map
     player2_empty_map_warned_ = true;
     REXSYS_WARN(
         "[co-op] player 2 is set to the keyboard but keyboard_gamepad_map_p2 is empty, "

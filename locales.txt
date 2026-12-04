@@ -172,6 +172,9 @@
 [Launcher_DescriptionPlayer1BindingsUnused]
   en = Player 1 is on {0}, so these bindings are not in use. The mouse and the F4/F5 and photo-mode keys keep working.
 
+[Launcher_DescriptionPlayer2UsesTheseBindings]
+  en = Player 2 is the only one on the keyboard, so these are player 2's keys and mouse. Player 2 joins by pressing the key bound to Pause/Start.
+
 [Launcher_DescriptionPlayer2Keybinds]
   en = Player 2's own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game.
 

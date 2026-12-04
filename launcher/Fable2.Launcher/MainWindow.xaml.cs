@@ -1326,27 +1326,29 @@ public partial class MainWindow : Window
     {
         bool coop = EnableCoopCheck?.IsChecked == true;
         bool p1Keyboard = _player1Device == "keyboard";
+        bool p2Keyboard = coop && _player2Device == "keyboard";
 
+        // Only say "Player 1" when there is a player 2 panel under it to tell apart.
         if (KeybindsTitle != null)
-            KeybindsTitle.Text = coop && !p1Keyboard
+            KeybindsTitle.Text = coop && p1Keyboard && p2Keyboard
                 ? Localization.GetText("Launcher_KeybindsPlayer1KeyboardMouse")
                 : Localization.GetText("Launcher_KeybindsKeyboardMouse");
 
-        // Player 1 on a pad means these bindings drive nobody: in co-op each player gets
-        // exactly one device, so the keyboard pad isn't merged into player 1 any more.
-        // Say so rather than letting someone edit a map that does nothing.
         if (KeybindsSubtitle != null)
         {
-            if (coop && !p1Keyboard)
-            {
-                KeybindsSubtitle.Text = Localization.GetText(
+            // Who, if anyone, these bindings drive. With player 1 on a pad they are
+            // either player 2's keys (player 2 is the only keyboard player, so they
+            // use this map) or nobody's: in co-op each player gets exactly one
+            // device, so the keyboard pad isn't merged into player 1 any more.
+            string? subtitle = null;
+            if (coop && !p1Keyboard && p2Keyboard)
+                subtitle = Localization.GetText("Launcher_DescriptionPlayer2UsesTheseBindings");
+            else if (coop && !p1Keyboard)
+                subtitle = Localization.GetText(
                     "Launcher_DescriptionPlayer1BindingsUnused", null, DeviceLabel(_player1Device));
-                KeybindsSubtitle.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                KeybindsSubtitle.Visibility = Visibility.Collapsed;
-            }
+
+            KeybindsSubtitle.Text = subtitle ?? "";
+            KeybindsSubtitle.Visibility = subtitle == null ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 
@@ -1361,8 +1363,14 @@ public partial class MainWindow : Window
 
         UpdateKeybindsSectionText();
 
+        // Player 2 only has a map of their own when the two players share the one
+        // keyboard. A player 2 who is the only keyboard player drives the ordinary
+        // keyboard & mouse map above (src/input/keyboard_gamepad.h), so a second
+        // editor there would be a list of keys nothing reads.
         if (Player2KeybindPanel != null)
-            Player2KeybindPanel.Visibility = p2Keyboard ? Visibility.Visible : Visibility.Collapsed;
+            Player2KeybindPanel.Visibility = coop && p1Keyboard && p2Keyboard
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
         if (CoopHintText != null)
             CoopHintText.Text = CoopHint(coop, p1Keyboard, p2Keyboard);
@@ -1375,8 +1383,11 @@ public partial class MainWindow : Window
         if (!coop) return Localization.GetText("Launcher_HintCoopOff");
 
         // "Start" is a controller button name, so it stays an English literal.
+        // Player 2 presses it on their own map only when the keyboard is shared;
+        // as the only keyboard player they use player 1's map.
         string joinKey = p2Keyboard
-            ? StartKeyFor(_binds2) ?? Localization.GetText("Launcher_HintCoopJoinKeyUnbound")
+            ? StartKeyFor(p1Keyboard ? _binds2 : _binds1)
+              ?? Localization.GetText("Launcher_HintCoopJoinKeyUnbound")
             : "Start";
         string hint = Localization.GetText("Launcher_HintCoopDevices", null,
             DeviceLabel(_player1Device), DeviceLabel(_player2Device), joinKey);

@@ -366,6 +366,33 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     CHECK(For(policy, 1).empty());
   }
 
+  SECTION("the console's own pad always reaches player 1") {
+    // `pad`, `boot` and tools/run_scenario.py inject through this synthetic
+    // device. Routing strictly by device_assignment handed it to nobody, which
+    // is why `boot slot 1` reported "the main menu did not take Down" with
+    // co-op on.
+    ResetState("P1:gamepad1,P2:keyboard");
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());  // player 2 connected
+    // The console's pad: src/core/fable_2_app.h gives it 1 << 62.
+    const DeviceId console_pad = static_cast<DeviceId>(1ull << 62);
+    policy.OnDevicesChanged({Synthetic(console_pad),
+                             Synthetic(kKeyboardDeviceIdP2), Pad(0x11, 0)});
+
+    const std::vector<DeviceId> p1 = For(policy, 0);
+    REQUIRE(p1.size() == 2);
+    CHECK(p1[0] == console_pad);  // first, so it is merged in
+    CHECK(p1[1] == static_cast<DeviceId>(0x11));
+    // Never player 2's: one console, one player driving it.
+    CHECK(For(policy, 1) == std::vector<DeviceId>{kKeyboardDeviceIdP2});
+  }
+
+  SECTION("no console pad in the list changes nothing") {
+    ResetState("P1:keyboard,P2:gamepad1");
+    policy.OnDevicesChanged({Synthetic(kKeyboardDeviceIdP1), Pad(0x11, 0)});
+
+    CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
+  }
+
   SECTION("a synthetic device never answers a gamepad ordinal") {
     // Synthetic devices all share ordinal 0 (InputSystem::kSyntheticOrdinal), so
     // matching on the ordinal alone would hand player 2 the keyboard when they
@@ -414,6 +441,35 @@ TEST_CASE("the assignment cache follows the cvar") {
     CHECK_FALSE(fable2::CurrentAssignment().player[0].keyboard);
     CHECK(fable2::CurrentAssignment().player[0].gamepad_ordinal == 1);
     CHECK(fable2::CurrentAssignment().player[1].keyboard);
+  }
+
+  SECTION("the keyboard is only shared when both players picked it") {
+    // The rule the whole "who gets the main map and the mouse" question hangs
+    // on: a single keyboard player, whichever one, is THE keyboard player.
+    ResetState("P1:keyboard,P2:keyboard");
+    CHECK(fable2::KeyboardIsShared());
+    CHECK(fable2::KeyboardP2IsRouted());
+
+    FLAGS_device_assignment_storage_() = "P1:gamepad1,P2:keyboard";
+    CHECK_FALSE(fable2::KeyboardIsShared());
+    CHECK(fable2::KeyboardP2IsRouted());
+    CHECK_FALSE(fable2::KeyboardP1IsRouted());
+
+    FLAGS_device_assignment_storage_() = "P1:keyboard,P2:gamepad1";
+    CHECK_FALSE(fable2::KeyboardIsShared());
+    CHECK_FALSE(fable2::KeyboardP2IsRouted());
+    CHECK(fable2::KeyboardP1IsRouted());
+
+    FLAGS_device_assignment_storage_() = "P1:gamepad1,P2:gamepad2";
+    CHECK_FALSE(fable2::KeyboardIsShared());
+    CHECK_FALSE(fable2::KeyboardP2IsRouted());
+  }
+
+  SECTION("nothing is shared or routed to player 2 outside co-op") {
+    ResetState("P1:keyboard,P2:keyboard");
+    fable2::config::TestValues().enable_coop = false;
+    CHECK_FALSE(fable2::KeyboardIsShared());
+    CHECK_FALSE(fable2::KeyboardP2IsRouted());
   }
 
   SECTION("KeyboardP1IsRouted is always true outside co-op") {

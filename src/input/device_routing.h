@@ -183,6 +183,29 @@ inline bool KeyboardP1IsRouted() {
   return CurrentAssignment().player[0].keyboard;
 }
 
+// Whether player 2's keyboard pad (kKeyboardDeviceIdP2) is routed at all:
+// co-op is on and player 2 picked "keyboard".
+inline bool KeyboardP2IsRouted() {
+  if (!fable2::config::Get().enable_coop) return false;
+  return CurrentAssignment().player[1].keyboard;
+}
+
+// Both players picked the keyboard, so the one keyboard has to carry two
+// players. This is the ONLY setup in which player 2 has a map of their own
+// (keyboard_gamepad_map_p2, the numpad layout) and no mouse.
+//
+// With a single keyboard player -- whichever of the two it is -- there is
+// nothing to share: that player is "the" keyboard player and gets the
+// ordinary keyboard_gamepad_map, the mouse look, the cursor hiding and the
+// aim swap, exactly as in single-player. Splitting the keyboard only to leave
+// player 2 on a numpad with no mouse, while nobody used the main map, is what
+// the review called out.
+inline bool KeyboardIsShared() {
+  if (!fable2::config::Get().enable_coop) return false;
+  const Assignment assignment = CurrentAssignment();
+  return assignment.player[0].keyboard && assignment.player[1].keyboard;
+}
+
 // Device-assignment policy for co-op: user 0 (P1) and user 1 (P2) each get
 // exactly the device `device_assignment` picked for them; users 2/3 (Fable 2
 // co-op is two players) always report not connected.
@@ -202,6 +225,22 @@ class CoopDeviceAssignment final : public rex::input::DeviceAssignment {
     if (user_index == 1 && fable2::config::Get().coop_join_in_game_only &&
         !fable2::coop::GameplayActive()) {
       return;
+    }
+
+    // Injection pads go to player 1 whatever they picked. These are the
+    // synthetic devices that are nobody's chosen device: the developer
+    // console's own pad (`pad`, `boot`, tools/run_scenario.py) and, in debug
+    // builds, the remote-control pad. Routing strictly by device_assignment
+    // handed them to nobody, so with co-op on the console silently stopped
+    // driving the game -- `boot slot 1` reported "the main menu did not take
+    // Down". Matching on "synthetic and not a keyboard pad" rather than on an
+    // id keeps that true if another one is ever added. They report nothing
+    // unless a command is injecting, so they cannot fight the player's device.
+    if (user_index == 0) {
+      for (const auto& d : devices_) {
+        if (d.synthetic && d.id != kKeyboardDeviceIdP1 && d.id != kKeyboardDeviceIdP2)
+          out.push_back(d.id);
+      }
     }
 
     const PlayerDevice pd = CurrentAssignment().player[user_index];
