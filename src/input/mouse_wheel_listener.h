@@ -17,13 +17,19 @@
 
 #include "mouse_aim.h"
 #include "mouse_diag.h"  // fable2::mousediag::NowUs
+#include "pubgame_cursor.h"  // the pub games' wheel = bet
 
 namespace fable2::mouseaim {
 
 class WheelListener final : public rex::ui::WindowInputListener {
  public:
   void OnMouseWheel(rex::ui::MouseEvent& e) override {
-    if (e.scroll_y() != 0) Wheel().Feed(e.scroll_y(), fable2::mousediag::NowUs());
+    if (e.scroll_y() != 0) {
+      Wheel().Feed(e.scroll_y(), fable2::mousediag::NowUs());
+      // Pub games: one notch per event; the driver turns it into a bet change.
+      if (fable2::pubgame::Active(fable2::pubgame::NowUs()))
+        fable2::pubgame::FeedWheel(e.scroll_y() > 0 ? 1 : -1);
+    }
   }
 };
 

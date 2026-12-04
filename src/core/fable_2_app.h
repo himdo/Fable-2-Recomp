@@ -39,6 +39,7 @@
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
 #include "prompt_textures.h"
+#include "pubgame_movies.h"
 // #include "fable2_deadbeef_overlay.h"
 // 30fps-cap instrumentation (writes fps_probe.log next to the exe). Disabled
 // now that the cap is lifted via REX_VSYNC=0 (see tools/fable2-uncapped.cmd).
@@ -171,6 +172,13 @@ class Fable2App : public rex::ReXApp {
     fable2::keycap::Instance().SetTextures(fable2::gui::BuildPromptTextures(
         game_data_root(), fable2::config::Get().keyboard_gamepad_map,
         fable2::config::Get().mouse_look));
+    // The pub games' movies with keycap prompts, the mouse cursor and the 16:9
+    // fit (src/gui/pubgame_movies.h). Before the manifest heal (OnLoadXexImage),
+    // so the new files are listed on the first start.
+    fable2::pubgame::BuildMovies(game_data_root(), fable2::config::Get().keyboard_gamepad_map,
+                                 fable2::config::Get().pubgame_key_map,
+                                 fable2::config::Get().mouse_look,
+                                 fable2::config::Get().pubgame_mouse_cursor);
   }
 
   void OnPostSetup() override {
@@ -499,6 +507,8 @@ class Fable2App : public rex::ReXApp {
     seed_cvar("mouse_look_smoothing", cfg.mouse_look_smoothing ? "true" : "false");
     seed_cvar("mouse_look_window_ms", std::to_string(cfg.mouse_look_window_ms));
     seed_cvar("mouse_look_diag", cfg.mouse_look_diag ? "true" : "false");
+    seed_cvar("pubgame_mouse_cursor", cfg.pubgame_mouse_cursor ? "true" : "false");
+    seed_cvar("pubgame_key_map", cfg.pubgame_key_map);
     seed_cvar("mouse_look_mode", cfg.mouse_look_mode);
     seed_cvar("mouse_look_sens_x", std::to_string(cfg.mouse_look_sens_x));
     seed_cvar("mouse_look_sens_y", std::to_string(cfg.mouse_look_sens_y));

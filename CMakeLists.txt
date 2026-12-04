@@ -79,6 +79,7 @@ set(FABLE2_SOURCES
     src/core/fable2_address_scan.cpp
     src/menu/main_menu.cpp
     src/gui/keycap_render.cpp
+    src/gui/pubgame_movies.cpp
     ${HOTFUNC_SOURCES}
 )
 

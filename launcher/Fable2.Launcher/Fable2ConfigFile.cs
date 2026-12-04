@@ -23,6 +23,10 @@ public class Fable2ConfigValues
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
     public bool MouseLook { get; set; } = true;
+    // Pub games: the mouse is a cursor while a table is open (src/input/pubgame_cursor.h).
+    public bool PubgameMouseCursor { get; set; } = true;
+    // The keys at a pub game table, laid over KeyboardGamepadMap (same format).
+    public string PubgameKeyMap { get; set; } = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
     // speed) or "stick" (the mouse drives the right stick, like a controller).
@@ -160,6 +164,8 @@ public static class Fable2ConfigFile
                 case "input":
                     if (key == "keyboard_gamepad_map") values.KeyboardGamepadMap = Unquote(rawValue);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
+                    else if (key == "pubgame_mouse_cursor") values.PubgameMouseCursor = ParseBool(rawValue, values.PubgameMouseCursor);
+                    else if (key == "pubgame_key_map") values.PubgameKeyMap = Unquote(rawValue);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
                     else if (key == "mouse_aim_mode") values.MouseAimMode = NormalizeMouseAimMode(Unquote(rawValue));
@@ -223,6 +229,8 @@ public static class Fable2ConfigFile
             ("general", "config_version", "1"),
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
+            ("input", "pubgame_mouse_cursor", values.PubgameMouseCursor ? "true" : "false"),
+            ("input", "pubgame_key_map", Quote(values.PubgameKeyMap)),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
             ("input", "mouse_aim_mode", Quote(NormalizeMouseAimMode(values.MouseAimMode))),
