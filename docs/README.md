@@ -49,6 +49,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [prefer_performance_cores](feature/prefer_performance_cores/overview.md) | open PR | — | Keep the game on the performance cores of hybrid Intel CPUs (Windows 10 has no Thread Director) |
 | [qol_candidates](feature/qol_candidates/overview.md) | no commit yet (research only) | — | Reasonable (R1–R19) and out-of-scope (U1–U10) fixes and features, with what each builds on; achievements and website items already work |
 | [recomp_landscape](feature/recomp_landscape/overview.md) | no commit yet (research only) | — | Other Xbox 360 recomps and what Fable 2 Recomp can borrow from them |
+| [remote_console](feature/remote_console/overview.md) | no commit yet | — | A `console` command on the Debug remote-control server that runs f2 commands and returns their replies; tried in the game |
 | [scenario_runner](feature/scenario_runner/overview.md) | no commit yet | — | Plays a list of console commands in the running game through `console\in.txt` and reports pass or fail |
 | [shadow_bias](feature/shadow_bias/overview.md) | no commit yet | — | Sun shadow caster bias: four adjustable `[patches]` keys |
 | [shadow_quality](feature/shadow_quality/overview.md) | no commit yet | — | Sun shadow edges: fine grain at higher internal resolutions, and an adjustable filter radius |
