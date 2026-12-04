@@ -325,11 +325,11 @@ trailing placeholder that would be empty most of the time. "Start" and
 "Gamepad N"'s number stay literals: a controller button name is not prose.
 
 Brazilian Portuguese came with it: every `Launcher_*` key now carries a
-`pt-br` line (146 of them), marked `(credit: Claude Code, human: false)` --
-model-translated, which the file's suffix syntax exists to say. Only the
-product name and the "RECOMP LAUNCHER" subtitle stay English. The game-side
-`Game_*` keys are untouched. `python tools/locale_coverage.py` reports 383
-keys, English complete and pt-br at 146.
+`pt-br` line (146 of them), plain, so they take the file's default credit the
+way the English lines do. Only the product name and the "RECOMP LAUNCHER"
+subtitle stay English, and the game-side `Game_*` keys are untouched.
+`python tools/locale_coverage.py` reports 383 keys, English complete and
+pt-br at 146.
 
 ### Connected-gamepad status in the device dropdowns
 
