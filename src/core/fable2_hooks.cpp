@@ -22,6 +22,7 @@
 
 #include <fmt/format.h>
 
+#include "shadow_receiver.h"
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
 #include "mouse_look.h"  // fable2::mouselook (shared host/guest mouse-delta state)
@@ -753,9 +754,9 @@ void fable2_hook_cloth_world_transform(PPCRegister& r4, PPCRegister& r30) {
 //
 // PubGameHost_LoadMovie_82EE6530 formats "<folder>\game.swf" into the 260-byte
 // buffer at r1+176 with StringPrintf_82EE4808; this runs right after that call
-// (0x82EE65BC) and rewrites the file name in place: keys.swf (keycap prompts) while
-// the keyboard and mouse are the active device and it was written, else pads.swf
-// (controller art). Both carry the mouse cursor script and the 16:9 fit. The names
+// (0x82EE65BC) and rewrites the file name in place: keys.swf when it was written (it
+// holds both the keycaps and the controller art and switches with the device), else
+// pads.swf (controller art only). Both carry the mouse cursor script and the 16:9 fit. The names
 // are the same length as game.swf, so nothing else in the buffer moves. A game whose
 // patched movies weren't written keeps game.swf.
 // ---------------------------------------------------------------------------
@@ -795,4 +796,46 @@ void fable2_hook_pubgame_movie_path(PPCRegister& r1) {
   if (pick != nullptr) std::memcpy(path + len - name.size(), pick, name.size());
   fable2::pubgame::SetMovie(pick != nullptr, game->stage_width, game->stage_height);
   REXSYS_INFO("[pubgame] table opened: {}", std::string_view(path, len));
+}
+
+// Shadow receiver stability (docs/feature/shadow_receiver_stability/). Both
+// hooks sit in Shadow_UploadSunReceiver_821E2488, just before it uploads a
+// cascade's four receiver rows from the stack copy at r5 (r30 = the cascade,
+// whose world-to-texture matrix is at +512). The game's camera-forward term in
+// the U and V rows doesn't agree with its own camera axes; the correction
+// rebuilds it from them (shadow_receiver.h). Only the staged copy changes, and
+// the game rebuilds it on every call. Toggles: [patches] shadow_near_receiver_uv
+// and shadow_far_receiver_uv.
+namespace {
+fable_receiver::Matrix ReadShadowMatrix(uint32_t address) {
+  fable_receiver::Matrix matrix;
+  for (auto& row : matrix) {
+    for (float& value : row) {
+      value = LoadF32(address);
+      address += sizeof(float);
+    }
+  }
+  return matrix;
+}
+
+void CorrectShadowReceiver(uint32_t cascade, uint32_t upload) {
+  if (!fable2::patches::GuestBase()) return;
+  auto receiver = ReadShadowMatrix(upload);
+  if (!fable_receiver::correct_uv(receiver, ReadShadowMatrix(cascade + 512))) return;
+  // Only the U and V camera-forward coefficients change in the staged upload.
+  for (unsigned row = 0; row < 2; ++row) {
+    const auto bits = __builtin_bswap32(std::bit_cast<uint32_t>(receiver[row][3]));
+    std::memcpy(GuestMem(upload + row * 16 + 12), &bits, sizeof(bits));
+  }
+}
+}  // namespace
+
+void fable2_hook_shadow_near_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
+  if (fable2::config::Get().shadow_near_receiver_uv)
+    CorrectShadowReceiver(cascade.u32, upload.u32);
+}
+
+void fable2_hook_shadow_far_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
+  if (fable2::config::Get().shadow_far_receiver_uv)
+    CorrectShadowReceiver(cascade.u32, upload.u32);
 }
