@@ -1,0 +1,32 @@
+# Settings: does this build register every setting that fable2_config.toml
+# hands to a cvar at start-up?
+#
+# src/core/fable_2_app.h copies these keys into cvars (seed_cvar). `cvar
+# <name>` prints the value and its default; a name the build doesn't know
+# replies "[cvar] ERR unknown cvar ...", which fails the run. The Python tests
+# check that this list matches the seed_cvar calls, so add a line here when
+# you add one there.
+#
+# Works at any point once the game runs, no save needed:
+#   python tools/run_scenario.py --root <game root> tools/scenarios/settings.txt
+#
+# Only reads. About a second.
+
+cvar keyboard_gamepad_map
+cvar mouse_aim_input
+cvar mouse_aim_invert_y
+cvar mouse_aim_mode
+cvar mouse_aim_scale
+cvar mouse_aim_sens
+cvar mouse_aim_y_ratio
+cvar mouse_look
+cvar mouse_look_diag
+cvar mouse_look_direct_smoothing
+cvar mouse_look_invert_y
+cvar mouse_look_mode
+cvar mouse_look_scale
+cvar mouse_look_sens_x
+cvar mouse_look_sens_y
+cvar mouse_look_smoothing
+cvar mouse_look_window_ms
+cvar user_language

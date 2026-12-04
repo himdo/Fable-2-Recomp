@@ -1,0 +1,16 @@
+# Smoke test: does this build still get into a save, with working Lua?
+#
+# Start the game and leave it on the start-up screens (boot presses the
+# buttons), then:
+#   python tools/run_scenario.py --root <game root> tools/scenarios/smoke.txt
+#
+# Fails when boot gives up, Lua isn't ready or reports an error, or a command
+# is unknown. If the game crashes, the runner times out (exit 2).
+# Changes nothing in the save. About a minute, most of it boot.
+
+boot slot 1
+status
+level
+pos
+info
+money

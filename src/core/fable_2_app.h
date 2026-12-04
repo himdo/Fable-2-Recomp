@@ -256,6 +256,9 @@ class Fable2App : public rex::ReXApp {
     // Direct mouse aim's up/down sensitivity follows that aspect
     // (src/input/mouse_aim.h).
     fable2::mouseaim::AspectSource().store(&fable2::fitwindow::CurrentAspect);
+    // Screenshots (photo mode, `shot`, the remote server) get the shape the
+    // player sees, not the squeezed 16:9 output (src/diagnostics/fable2_frame_capture.h).
+    fable2::framecapture::DisplayAspectSource().store(&fable2::fitwindow::CurrentAspect);
     // The wheel target hop of direct mouse aim (src/input/mouse_wheel_listener.h).
     fable2::mouseaim::InstallWheelListener(window());
     // Hero/dog black-texture fix (see plans/hero-dog-texture-readback.md).

@@ -41,8 +41,9 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 | `python -m pytest` | Python tests (`pip install -r tests/requirements.txt` first) | Python 3.11+, any OS |
 | `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` | Launcher logic tests | .NET 8 |
 | `tests\run_native_tests.cmd` | Catch2 native tests (`FABLE2_COVERAGE=1` for coverage) | Windows, clang ≥ 22 on PATH, VS C++ tools, SDK submodule |
+| `python tools/run_scenario.py --root <game root> tools/scenarios/<name>.txt` | Plays a scenario (console commands) in the running game and reports PASS or FAIL (`tests/README.md`) | A running build with the game files; local only |
 
-None of the tests need game files. CI (`.github/workflows/tests.yml`) runs all five test commands on Windows for every PR. CI never builds the game.
+None of the tests need game files; scenarios do, so they never run in CI. CI (`.github/workflows/tests.yml`) runs all five test commands on Windows for every PR. CI never builds the game.
 
 ## Workflow
 
@@ -50,7 +51,7 @@ None of the tests need game files. CI (`.github/workflows/tests.yml`) runs all f
 2. **Run the tests before you change anything** and note the result (the baseline). Run the same commands after the change and compare, so a regression can't hide behind an already-failing test. Use `/run-tests`.
 3. **Name what you discover.** Every game function the change calls, hooks, overrides or mentions in a comment gets a real name in `fable_2_manifest.toml` in the same PR, with a comment above the entry saying what it does and how you know. Rename generic and wrong names too. Record what you learned about globals and structure offsets in that comment and in the docs. Use the names (not raw addresses or `sub_` names) in code, comments and docs. Use `/name-functions`, and list the new names in the PR description. This is part of every fix and feature, not a separate clean-up.
 4. **Document the work.** Every fix or feature gets a folder `docs/fix/<slug>/` or `docs/feature/<slug>/` with a `technical.md` and an `overview.md`, plus a row in `docs/README.md`. Update an existing folder rather than creating a duplicate. Fill in the commit hash and PR number once the work is merged. Use `/work-doc`. Do this before reporting the work as done.
-5. **Open the PR** against `master` on `origin` (`himdo/Fable-2-Recomp`; contributors push branches there directly). Merge `master` into the branch first if it is behind. In the description, say what was tested, on which machine, and what wasn't tested, and list the functions you named.
+5. **Open the PR** against `master` on `origin` (`himdo/Fable-2-Recomp`; contributors push branches there directly). Merge `master` into the branch first if it is behind. In the description, say what was tested, on which machine, and what wasn't tested, and list the functions you named. If the change can be seen in the running game, consider a scenario in `tools/scenarios` that checks it with `tools/run_scenario.py` (see "Testing in the running game" in `tests/README.md`), and say whether one was added and run, or why not.
 6. **Keep PRs small and focused.** The maintainer reviews each one by hand.
 
 Commit subjects are sentence case and imperative, e.g. "Add a Disable MSAA option ([patches] disable_msaa)". PRs are squash-merged with `(#N)` appended.
