@@ -52,6 +52,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [remote_console](feature/remote_console/overview.md) | no commit yet | — | A `console` command on the Debug remote-control server that runs f2 commands and returns their replies; tried in the game |
 | [scenario_runner](feature/scenario_runner/overview.md) | no commit yet | — | Plays a list of console commands in the running game through `console\in.txt` and reports pass or fail |
 | [shadow_bias](feature/shadow_bias/overview.md) | no commit yet | — | Sun shadow caster bias: four adjustable `[patches]` keys |
+| [shadow_receiver_stability](feature/shadow_receiver_stability/overview.md) | no commit yet | — | Sun shadow edges stay steady while the camera moves (near and far receiver matrix correction) |
 | [shadow_quality](feature/shadow_quality/overview.md) | no commit yet | — | Sun shadow edges: fine grain at higher internal resolutions, and an adjustable filter radius |
 | [test_suite](feature/test_suite/overview.md) | merged | 8957735 (#166), be11165 (#174), ffa15b3 (#196), c764cba (#197), 5cc6513 (#229), #249–#251 | Known bugs (strict xfails), coverage gaps and quirks of the test suite |
 
