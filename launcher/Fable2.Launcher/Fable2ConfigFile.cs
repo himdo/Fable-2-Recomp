@@ -43,6 +43,10 @@ public class Fable2ConfigValues
     // Keep player 2's device disconnected until gameplay is running, so a press on
     // player 2's pad can never reach the front end (the black main menu).
     public bool CoopJoinInGameOnly { get; set; } = true;
+    // Report player 2 as signed in to a profile. The runtime hosts one Xbox profile,
+    // so without this the game sees nobody behind player 2's controller and freezes
+    // on the co-op join screen waiting for an Xbox sign-in overlay that is not there.
+    public bool CoopPlayer2Profile { get; set; } = true;
     public bool MouseLook { get; set; } = true;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
@@ -205,6 +209,7 @@ public static class Fable2ConfigFile
                     else if (key == "device_assignment") values.DeviceAssignment = Unquote(rawValue);
                     else if (key == "enable_coop") values.EnableCoop = ParseBool(rawValue, values.EnableCoop);
                     else if (key == "coop_join_in_game_only") values.CoopJoinInGameOnly = ParseBool(rawValue, values.CoopJoinInGameOnly);
+                    else if (key == "coop_player2_profile") values.CoopPlayer2Profile = ParseBool(rawValue, values.CoopPlayer2Profile);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
@@ -272,6 +277,7 @@ public static class Fable2ConfigFile
             ("input", "device_assignment", Quote(values.DeviceAssignment)),
             ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
             ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
+            ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),

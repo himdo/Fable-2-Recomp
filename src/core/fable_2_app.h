@@ -106,11 +106,14 @@ class Fable2App : public rex::ReXApp {
     const fable2::Assignment assignment =
         fable2::ParseAssignment(REXCVAR_GET(device_assignment));
     REXSYS_INFO(
-        "[co-op] on: P1={} P2={}, player 2 {}, keyboard_gamepad_map_p2 {}",
+        "[co-op] on: P1={} P2={}, player 2 {}, player 2's profile {}, "
+        "keyboard_gamepad_map_p2 {}",
         fable2::DescribeDevice(assignment.player[0]),
         fable2::DescribeDevice(assignment.player[1]),
-        cfg.coop_join_in_game_only ? "connects once gameplay starts"
+        cfg.coop_join_in_game_only ? "connects once a game is running"
                                    : "is connected everywhere (coop_join_in_game_only = false)",
+        cfg.coop_player2_profile ? "is reported as signed in (player 1's)"
+                                 : "is not reported (coop_player2_profile = false)",
         cfg.keyboard_gamepad_map_p2.empty() ? "is empty" : "is set");
   }
 

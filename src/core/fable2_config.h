@@ -91,6 +91,15 @@ struct Values {
   // the pre-gate behaviour; only useful if the gate ever mis-detects
   // gameplay, in which case say so in a bug report.
   bool coop_join_in_game_only = true;
+  // Report player 2 (guest user 1) to the game as signed in to a profile while
+  // a game is running, never in the front end (src/core/coop_signin.h). The
+  // runtime hosts one Xbox profile, so the guest
+  // otherwise sees nobody behind player 2's controller, and the co-op join
+  // screen answers that by waiting for an Xbox sign-in overlay that does not
+  // exist here -- the freeze when the joining player picks their own profile.
+  // false = the pre-fix behaviour, for telling this apart from another problem
+  // in a bug report; the freeze stays fixed either way.
+  bool coop_player2_profile = true;
   // Direct mouse-to-camera look (see src/input/mouse_look.h). EXPERIMENTAL.
   // When true, mouse movement bypasses the synthetic pad's right stick and is
   // applied directly to the active camera's orientation by

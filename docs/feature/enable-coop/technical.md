@@ -84,7 +84,7 @@ exactly what per-player routing must not do, so co-op switches it off. That
 left the black menu as a documented hazard with a "don't press anything yet"
 warning.
 
-Instead, player 2 is now simply **not connected outside gameplay**.
+Instead, player 2 is simply **not connected until a game is running**.
 `CoopDeviceAssignment::DevicesForUser(1, ...)` returns empty unless
 `fable2::coop::GameplayActive()`, so the guest sees
 `X_ERROR_DEVICE_NOT_CONNECTED` for user 1 in the front end and a press there
@@ -96,14 +96,94 @@ not a loading screen (the same test as `0x821D4430..0x821D4498`). It is
 sampled from the `GameWorldState_Update_821D43D8` override in
 `fable2_photo_mode.h`, every 250 ms, before the hook runs (while `r3` is still
 the `GameWorldState` `this`) with `ctx` saved and restored around it, because
-`world_is_top()` calls two guest virtuals. The published sample decays after
-`kSampleStaleMs` (2 s, 8× the sample interval), so returning to the main menu
-disconnects player 2 without needing a matching "left gameplay" sample, and an
-ordinary frame hitch can't drop player 2 mid-fight.
+`world_is_top()` calls two guest virtuals. It is sampled whenever co-op is on,
+not only when the gate is, because the same signal decides whether player 2 is
+reported as signed in (below).
 
-`coop_join_in_game_only = false` opts out, for the case where the gate ever
-fails to notice gameplay — the one failure mode of this design, and the reason
-the escape hatch and the startup log exist.
+**What the sample must not be read as.** The first version treated the sample
+as live state: `GameplayActive()` was "a world-on-top sample arrived in the
+last 2 s". That is wrong for everything that legitimately covers the world —
+and the co-op join screen is one of those things. Two seconds after it opened,
+player 2's pad reported not connected, which from the guest's side is
+indistinguishable from unplugging it: the screen asking player 2 to choose a
+profile could not be operated by player 2 at all. The pause menu, the map, the
+inventory, dialogue, cutscenes and region loads had the same problem.
+
+So the first world-on-top sample now **latches** "a game is running", and only
+two things clear it:
+
+- `Game_QuitToFrontEnd_8233CAC8`, whose hand-tuned override calls
+  `coop::NoteLeftGameplay()`. It is the game's single entry into the front-end
+  transition (Quit and Save-and-Quit from the pause menu, the frame loop's
+  timer, the difficulty feature's Hardcore window), so it is the right place
+  for "player 2 stops existing". That is the only line added to the override;
+  it touches no guest state.
+- the world update going quiet for `kPumpStaleMs` (60 s). This is the backstop
+  for any other route back to the menu, and it is deliberately much longer
+  than a region load or a long cutscene, because none of those may disconnect
+  player 2.
+
+`coop_join_in_game_only = false` opts out of the device gate entirely, for the
+case where the latch never closes — the one failure mode of this design, and
+the reason the escape hatch and the startup log exist.
+
+### Player 2's profile, and the freeze on the co-op join screen
+
+Pressing Start on player 2's pad does open Fable 2's own join screen, which
+offers the joining player their own profile or player 1's heroes. Picking the
+profile row froze the game. Why, end to end:
+
+1. `CoopProfile_HandleInput_82479F18` is that screen's input handler (reached
+   from `sub_82479BF0` with event code `r5 == 2`). It asks
+   `CoopProfile_NeedsSignIn_8247B510`, which reads the joining player's user
+   index from the screen's `+300` and asks
+   `Xam_GetSigninState_82CBC150` — the game's `XamUserGetSigninState` thunk.
+2. The runtime hosts exactly one Xbox profile, so that answers 0 ("not signed
+   in") for guest user 1, always
+   (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`). The only thing the
+   screen can then offer player 2 is an Xbox sign-in.
+3. So it calls `Xam_EnsureUserSignedIn_828867C0`, which calls
+   `XamShowSigninUI` and then busy-waits on the guest thread:
+   `while (!System_UiIsUp_82378CA0()) { sleep 1 ms; pump; }` followed by
+   `while (System_UiIsUp_82378CA0()) { ... }` — wait for the system overlay to
+   open, then wait for it to close.
+4. `System_UiIsUp_82378CA0` reports the guest flag at `0x834968E4`, which
+   `System_PumpXamNotifications_82184968` writes from `XN_SYS_UI`
+   notifications. The runtime's `XamShowSigninUI` opens nothing and broadcasts
+   `XN_SYS_SIGNINCHANGED` and then `XN_SYS_UI(off)` — never `on`. The first
+   loop therefore never ends. (The SDK's own dialog dispatcher,
+   `xeXamDispatchDialog`, does broadcast `on` before `off`; `XamShowSigninUI`
+   is the one that doesn't.)
+
+The fix is to answer the question the screen actually asks. Three wrapper
+overrides in `src/core/hotfunc/coop/CoopSignIn.cpp`, all gated on
+`enable_coop`:
+
+- **`Xam_GetSigninState_82CBC150`**: guest user 1 is reported as *signed in
+  locally* (state 1, no Live account) while `coop::Player2SignedIn()`. The
+  screen then never needs an overlay, so step 3 never happens. Player 2 shares
+  player 1's single profile, which is also what the screen's other option
+  ("use player 1's heroes") means anyway, and is the only answer this runtime
+  can give honestly.
+- **`Xam_ShowSigninUI_82CBC5F8`**: arms one host-side "the overlay is up"
+  reply, so that any path that still reaches a sign-in wait completes it
+  instead of hanging. The answer then comes from the signed-in-user mask at
+  `0x834968D8`, which `System_PumpXamNotifications_82184968` rebuilds through
+  the thunk above — so a join either succeeds or is refused, but never hangs.
+- **`System_UiIsUp_82378CA0`**: consumes that one reply (`true` once, then
+  `false`), which is exactly what the two loops need. Nothing else in the game
+  calls this predicate — its only three callers are the game's three
+  `XamShowSigninUI` wrappers — so no other code can take the pulse, and a
+  pulse nobody collects goes stale after a second rather than leaving the
+  guest believing an overlay is open.
+
+`Player2SignedIn()` (`src/core/coop_signin.h`) is
+`enable_coop && coop_player2_profile && GameplayActive()`. The gameplay
+condition keeps the front end byte-for-byte as it was: the main menu is
+single-player, it is the one place a second guest user is known to cause
+trouble, and it never asks about player 2. `coop_player2_profile = false` is
+the escape hatch, and leaves the freeze fixed either way (step 3 then
+completes and refuses the join instead of hanging).
 
 ### Host keys no longer depend on the device assignment
 
@@ -264,24 +344,47 @@ is what the verification below covers.
 | `config/fable2_config.toml` | Documented the five keys, defaults matching `Values` |
 | `src/main.cpp` | `device_assignment` / `keyboard_gamepad_map_p2` cvars, seeded from config at startup |
 | `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop` (now `#ifdef _WIN32` + `setenv`, so Linux still builds); installs `CoopDeviceAssignment`; `LogCoopState()` |
-| `src/input/coop_gate.h` (new) | `NoteWorldTop()`/`GameplayActive()`: the "gameplay is running" gate |
+| `src/input/coop_gate.h` (new) | `NoteWorldSample()`/`NoteLeftGameplay()`/`GameplayActive()`: the latched "a game is running" gate |
+| `src/core/coop_signin.h` (new) | `Player2SignedIn()` and the one-shot sign-in-overlay pulse |
+| `src/core/hotfunc/coop/CoopSignIn.cpp` (new) | The three wrapper overrides: player 2's sign-in state, and the overlay wait that can now finish |
+| `src/core/hotfunc/entity/Game_QuitToFrontEnd_8233CAC8.cpp` | One host-side line: `coop::NoteLeftGameplay()` |
 | `src/input/device_routing.h` | `ParseAssignment()` (entry-by-entry), `CurrentAssignment()` (cached), `KeyboardP1IsRouted()`, `DescribeDevice()`, `CoopDeviceAssignment` with the player-2 gate |
-| `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override |
+| `src/core/fable2_photo_mode.h` | Samples `world_is_top()` into the gate from the `GameWorldState_Update` override, whenever co-op is on |
 | `src/input/keyboard_gamepad.h` | `PollHostHotkeys()` (host keys independent of the assignment); right-stick axes 3/4 and the `RStick*` names; player 2 reads both sticks and shares focus/console state; `WarnOnceIfPlayer2KeyboardIsEmpty()` |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `CoopJoinInGameOnly`; numpad default for `KeyboardGamepadMap2`; `RStick*` in `ButtonNames`; read/write for all five keys; `SeededCvarKeys` |
 | `launcher/Fable2.Launcher/MainWindow.xaml` / `.xaml.cs` | Co-op panel, Player 2 Keyboard panel, `KeybindEditor` generalization, device swap, hint and shared-key warning, `&amp;`/label fixes |
 | `launcher/Fable2.Launcher/LauncherConfigFile.cs` | `RemoveKeys()` (clears stale `fable_2.toml` cvar pins) |
 | `launcher/Fable2.Launcher/ConnectedGamepads.cs` | `GetConnectedCount()` returns `int?`; `TrySubscribe()` for add/remove events |
 | `launcher/Fable2.Launcher/Fable2.Launcher.csproj` | `TargetFramework` → `net8.0-windows10.0.19041.0` |
-| `tests/native/test_coop_routing.cpp` (new) | The parser, the gate and `CoopDeviceAssignment`, including the front-end gating |
+| `tests/native/test_coop_routing.cpp` (new) | The parser, the gate (latching, the quit signal, the stale backstop), the sign-in helpers and `CoopDeviceAssignment`, including the front-end gating |
 | `tests/run_native_tests.cmd` | Builds and runs the new native test |
 | `tests/config/test_config_template.py` | `keyboard_gamepad_map_p2` added to `STRING_CVARS` (its real default lives in the config, like `keyboard_gamepad_map`'s) |
 | `tests/Fable2.Launcher.ConfigTests/Program.cs` | Covers `RemoveKeys()`, the co-op keys' round trip, and that the shipped player 2 default shares no key with player 1's and binds Start |
 
-No game functions were named or renamed; this is entirely host-side.
+Named in `fable_2_manifest.toml` for the join-screen work (comments there say
+what each does and how it is known):
+
+| Address | Name | Was |
+| --- | --- | --- |
+| `0x82479F18` | `CoopProfile_HandleInput_82479F18` | (unnamed) |
+| `0x8247B510` | `CoopProfile_NeedsSignIn_8247B510` | (unnamed) |
+| `0x828867C0` | `Xam_EnsureUserSignedIn_828867C0` | (unnamed) |
+| `0x82378CA0` | `System_UiIsUp_82378CA0` | (unnamed) |
+| `0x82CBC150` | `Xam_GetSigninState_82CBC150` | `ProcessAndProcessAndProcess479_82CBC150` |
+| `0x82CBC5F8` | `Xam_ShowSigninUI_82CBC5F8` | (unnamed) |
+| `0x82184968` | `System_PumpXamNotifications_82184968` | `ProcessAndProcessAndProcess1284_82184968` |
+| `0x82184D38` | `System_XamFrameTick_82184D38` | `ProcessAndProcessAndProcess1286_82184D38` |
+
+Globals worked out with them: `0x834968D8` the signed-in-user mask,
+`0x834968DC` the signed-in count, `0x834968E0` the signed-in-to-Live mask,
+`0x834968E4`/`0x834968E8` the "a system overlay is up" flags, `0x83319528` the
+first signed-in user (-1 for none). On the co-op profile screen object, `+300`
+is the joining player's guest user index and `+297`/`+298` are its ready
+flags; on the game object, `+284` is 2 while a second player is joining
+(Inference) and `+256` is set once a quit to the front end has started.
+
 `GameWorldState_Update_821D43D8` and `InputGetPadState_822B2D60`, which this
-work reads and hooks, already carry real names and comments in
-`fable_2_manifest.toml`.
+work also reads and hooks, already carried real names and comments.
 
 ## Verification
 
@@ -297,30 +400,60 @@ On this Windows machine (clang 23.1.6, VS 2022 Build Tools 17.14, Windows SDK
 | `tests\run_native_tests.cmd` | all passed | all passed (+ `test_coop_routing.cpp`, 64 assertions) |
 | `build.cmd -release fable_2` | — | succeeds |
 
+The join-screen fix on top of that (same machine, with the MSVC 14.42 toolset
+the existing build directory was made with):
+
+| Suite | Before | After |
+| --- | --- | --- |
+| `python tools/generate_game_versions.py --check` | up to date | up to date |
+| `python tools/check_manifest_names.py --base origin/master` | OK, 0 new/renamed | OK, 8 new/renamed |
+| `python tools/check_manifest_collisions.py fable_2_manifest.toml out/.../rexruntime.dll` | — | no collision |
+| `python -m pytest -q` | 539 passed, 1 skipped, 15 xfailed | 539 passed, 1 skipped, 15 xfailed |
+| `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` | all passed | all passed (+ `coop_player2_profile`) |
+| `tests\run_native_tests.cmd` | all passed | all passed, 16 suites (`test_coop_routing.cpp` now 79 assertions in 6 cases) |
+| `build.cmd -release fable_2` | — | codegen + every object compile; see below |
+
+The Release build regenerated the eight renamed functions and compiled
+everything, including the new override. The final **link** could not overwrite
+`out/build/win-amd64-release/fable_2.exe` because the game was running at the
+time, so it was verified by linking the same objects to a scratch
+`fable_2_linkcheck.exe` instead (exit 0, and the override's log strings are in
+the image). Re-running `build.cmd -release fable_2` with the game closed is
+what produces the real exe.
+
 ## Not tested
 
-- **Actual two-player gameplay in a running game.** Everything below the
-  launcher is covered by unit tests or a compile, but nobody has had two
-  controllers in hand with this build.
-- **Whether Fable II's drop-in co-op join flow completes at all.** This is the
-  biggest open risk and it is not a routing problem. The SDK's
-  `XamUserGetSigninState` (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`)
-  returns 0 — not signed in — for every `user_index` except 0, because the
-  runtime hosts exactly one profile. If Fable II's join path requires a profile
-  or a guest sign-in for the second controller, routing a device to guest user 1
-  is necessary but not sufficient, and the next piece of work is an SDK-side
-  guest-profile stub.
+- **Two-player gameplay past the join screen.** The freeze and the dead
+  controller both have an identified mechanism and a fix built from the guest
+  code, but nobody has yet had two controllers in hand with this build: what
+  the screen looks like once player 2 counts as signed in, whether the join
+  completes, and whether the second hero is then playable, are all still
+  unverified.
+- **What the game asks about player 2 beyond the sign-in state.** With player 2
+  reported as signed in, Fable II may go on to ask for that user's gamertag
+  (`XamUserGetName`), XUID or profile settings, and the runtime answers
+  `X_E_NO_SUCH_USER` for user 1 to all of them. Nothing in the code read so far
+  waits on those, so the expected worst case is a blank name, not a hang — but
+  it has not been seen.
 
   How to find out: run with `FABLE2_XAM_TRACE=1` (see
   `thirdparty/rexglue-sdk/src/kernel/xam/xam_diag.h`), get into the world, press
   Start on player 2's device, and read `fable2_xam_trace.log` for the
-  `XamUser*`/`XamInput*` calls with `user=1` and what they returned.
-- **That `world_is_top()` is true during normal play and false in the front
-  end.** It is photo mode's own long-standing predicate and its comments say
-  exactly that ("a menu, loading screen or anything else on top"), but the gate
-  is the first thing to depend on it *continuously* rather than at the moment a
-  key is pressed. If player 2 never connects, `coop_join_in_game_only = false`
-  is the escape hatch and the startup log says which state was in effect.
+  `XamUser*`/`XamInput*` calls with `user=1` and what they returned. If one of
+  them matters, the same thunk-override pattern can answer it from player 1's
+  profile (the game's own thunks are `sub_82CBC148` for the name and
+  `sub_82CBD0D0` for the sign-in info).
+- **That the latch closes on every route back to the front end.** It closes on
+  `Game_QuitToFrontEnd_8233CAC8`, which is the only entry into the front-end
+  transition in the generated code, and otherwise after 60 s without a world
+  update. If some path misses both, player 2 would stay connected in the main
+  menu, which is the old black-menu hazard; `coop_join_in_game_only = false`
+  and `enable_coop = false` are the escape hatches and the startup log says
+  which state was in effect.
+- **That `world_is_top()` is true during normal play.** It is photo mode's own
+  long-standing predicate, but the gate is the first thing to depend on it
+  continuously rather than at the moment a key is pressed. If player 2 never
+  connects at all, that is the thing to doubt first.
 - Photo mode's mouse camera while player 1 is on a gamepad (mouse look is only
   polled for whoever holds the keyboard device).
 
@@ -334,5 +467,16 @@ On this Windows machine (clang 23.1.6, VS 2022 Build Tools 17.14, Windows SDK
   SDK entry point (`rex::input::SetPrimarySlotRemapEnabled(bool)`). An env var
   read through a `static const bool` in another DLL is a fragile way to pass a
   flag inside one process; the SDK is being patched for this feature anyway.
-- Resolve the player-2 profile question above, which decides whether co-op
-  needs SDK work beyond the export.
+- **SDK: `XamShowSigninUI` should broadcast `XN_SYS_UI(on)` before
+  `XN_SYS_UI(off)`** (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`),
+  the way `xeXamDispatchDialog` already does for every other overlay
+  (`xam_ui.cpp`). Any title that waits for the overlay to open before waiting
+  for it to close hangs on the current stub — Fable II's co-op join is one, and
+  the host-side pulse in `CoopSignIn.cpp` is a workaround for a runtime bug
+  that belongs upstream. The pulse can stay afterwards (it is harmless once the
+  notification arrives) or be dropped with the SDK bump.
+- **SDK: a guest/second-profile stub.** Reporting user 1 as signed in from the
+  guest side is the cheapest honest answer available to this repo, but the real
+  fix is for the runtime to host a second local (guest) user, with its own
+  `XamUserGetSigninState`, name and XUID. That would also let player 2 bring
+  their own hero instead of sharing player 1's profile.

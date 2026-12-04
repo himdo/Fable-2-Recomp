@@ -509,15 +509,17 @@ try
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
-    // Co-op keys: enable_coop, coop_join_in_game_only, device_assignment and player 2's
-    // own keyboard map all have to survive a read/write round trip, and a file that
-    // predates them has to keep the defaults the game itself would use (notably
-    // coop_join_in_game_only = true, which is what keeps player 2 off the front end).
+    // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,
+    // device_assignment and player 2's own keyboard map all have to survive a read/write
+    // round trip, and a file that predates them has to keep the defaults the game itself
+    // would use (coop_join_in_game_only = true, which keeps player 2 off the front end,
+    // and coop_player2_profile = true, without which the co-op join screen freezes).
     string coopPath = Path.Combine(testDirectory, "fable2_config_coop.toml");
     File.WriteAllText(coopPath, "config_version = 1\n[input]\nmouse_look = true\n");
     var coopDefaults = Fable2ConfigFile.Read(coopPath);
     Require(!coopDefaults.EnableCoop, "enable_coop did not default to false");
     Require(coopDefaults.CoopJoinInGameOnly, "coop_join_in_game_only did not default to true");
+    Require(coopDefaults.CoopPlayer2Profile, "coop_player2_profile did not default to true");
     Require(coopDefaults.DeviceAssignment == "P1:keyboard,P2:gamepad1",
         "device_assignment did not keep its default");
     Require(coopDefaults.KeyboardGamepadMap2 == Fable2ConfigValues.DefaultKeyboardGamepadMap2,
@@ -525,12 +527,14 @@ try
 
     coopDefaults.EnableCoop = true;
     coopDefaults.CoopJoinInGameOnly = false;
+    coopDefaults.CoopPlayer2Profile = false;
     coopDefaults.DeviceAssignment = "P1:gamepad1,P2:keyboard";
     coopDefaults.KeyboardGamepadMap2 = "Numpad0:A,Numpad8:RStickUp";
     Fable2ConfigFile.Write(coopPath, coopDefaults);
     var coopReread = Fable2ConfigFile.Read(coopPath);
     Require(coopReread.EnableCoop, "enable_coop did not round-trip");
     Require(!coopReread.CoopJoinInGameOnly, "coop_join_in_game_only did not round-trip");
+    Require(!coopReread.CoopPlayer2Profile, "coop_player2_profile did not round-trip");
     Require(coopReread.DeviceAssignment == "P1:gamepad1,P2:keyboard",
         "device_assignment did not round-trip");
     Require(coopReread.KeyboardGamepadMap2 == "Numpad0:A,Numpad8:RStickUp",

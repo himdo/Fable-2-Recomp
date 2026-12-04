@@ -42,11 +42,34 @@ The launcher's Advanced Options page has a new **Co-op** panel:
 
 ## The black main menu is fixed, not traded away
 
-Player 2's device now reports *not connected* until gameplay is actually
-running, so a press on player 2's pad can never reach Fable II's front end —
-which is what used to turn the main menu black. Player 2 connects on its own
-within about a quarter of a second of the world coming up, and disconnects
-again on the way back to the menu. Nobody has to wait or be careful.
+Player 2's device reports *not connected* until a game is actually running, so
+a press on player 2's pad can never reach Fable II's front end — which is what
+used to turn the main menu black. Player 2 connects on its own within about a
+quarter of a second of the world coming up, stays connected through menus,
+dialogue, cutscenes, loading screens and the co-op join screen, and
+disconnects again when you quit to the main menu. Nobody has to wait or be
+careful.
+
+## Joining actually works now
+
+When the second player presses Start, Fable II shows its own join screen,
+asking whether that player wants to use their own profile or play with player
+1's heroes. Two things were wrong with it:
+
+- **Player 2 couldn't operate it.** The screen covers the world, and the first
+  version of the gate above read "something is covering the world" as "player
+  2 has left", so about two seconds after the screen appeared player 2's
+  controller went dead — on the one screen that was waiting for them to
+  choose.
+- **Choosing a profile froze the game.** On an Xbox 360 that row opens the
+  system sign-in overlay. There is no such overlay here, and the game waited
+  for it to appear for ever, on the thread that runs everything.
+
+Player 2 is now simply treated as signed in on player 1's profile while a game
+is running — which is what "use player 1's heroes" means anyway, and all this
+runtime can offer, since it hosts a single Xbox profile. The screen no longer
+asks for a sign-in it can't get, and nothing is left waiting for a window that
+never opens.
 
 ## What players need to do
 
@@ -71,5 +94,10 @@ To play co-op:
 - The "(connected)" marks come from Windows' own gamepad list, which can't see
   a non-XInput pad the game itself can (e.g. a DualSense over native
   Bluetooth). Such a pad works but isn't counted in the dropdown.
-- Whether Fable II's own drop-in co-op join flow completes with only one
-  signed-in profile is still unverified; see `technical.md`.
+- Player 2 has no separate profile: they play on player 1's, so there is no
+  way for a second player to bring their own hero or keep their own
+  achievements and saves. That is a limit of the runtime (one Xbox profile),
+  not of this feature.
+- How far the join goes after the profile screen — the second hero appearing
+  and being playable to the end of a session — has not been tested on two
+  controllers yet; see `technical.md`.

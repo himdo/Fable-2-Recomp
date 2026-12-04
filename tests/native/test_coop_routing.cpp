@@ -1,7 +1,9 @@
 // Synthetic standalone test for co-op input routing: the device_assignment
-// parser and the CoopDeviceAssignment policy (src/input/device_routing.h), plus
-// the "gameplay is running" gate that keeps player 2 off the front end
-// (src/input/coop_gate.h). No game, GPU, SDL or audio device needed.
+// parser and the CoopDeviceAssignment policy (src/input/device_routing.h), the
+// "a game is running" gate that keeps player 2 off the front end without
+// disconnecting them whenever a menu opens (src/input/coop_gate.h), and the
+// player 2 sign-in helpers that keep the co-op join screen from freezing
+// (src/core/coop_signin.h). No game, GPU, SDL or audio device needed.
 //
 // src/input/device_routing.h needs two symbols it does not own: the
 // device_assignment cvar's storage (defined in src/main.cpp) and
@@ -41,6 +43,7 @@ std::string& FLAGS_device_assignment_storage_() {
 }
 
 #include "src/input/device_routing.h"
+#include "src/core/coop_signin.h"
 
 #include "catch_amalgamated.hpp"
 
@@ -77,8 +80,10 @@ DeviceInfo Pad(uint64_t id, uint32_t ordinal) {
 void ResetState(const std::string& assignment) {
   fable2::config::TestValues().enable_coop = true;
   fable2::config::TestValues().coop_join_in_game_only = true;
+  fable2::config::TestValues().coop_player2_profile = true;
   FLAGS_device_assignment_storage_() = assignment;
   fable2::coop::Reset();
+  fable2::coop::ResetSystemUiPulse();
 }
 
 std::vector<DeviceId> For(const CoopDeviceAssignment& policy, uint32_t user) {
@@ -174,31 +179,125 @@ TEST_CASE("the co-op gameplay gate") {
     CHECK_FALSE(fable2::coop::GameplayActive(1000));
   }
 
-  SECTION("a sample that did not see gameplay does not open it") {
+  SECTION("a sample that did not see the world on top does not open it") {
+    // The front end: the world update is being pumped, but the front-end state
+    // is over it.
     fable2::coop::Reset();
-    fable2::coop::NoteWorldTop(false, 1000);
+    fable2::coop::NoteWorldSample(false, 1000);
     CHECK_FALSE(fable2::coop::GameplayActive(1000));
   }
 
-  SECTION("opens on a sample that saw gameplay") {
+  SECTION("opens on the first sample that saw the world on top") {
     fable2::coop::Reset();
-    fable2::coop::NoteWorldTop(true, 1000);
+    fable2::coop::NoteWorldSample(true, 1000);
     CHECK(fable2::coop::GameplayActive(1000));
   }
 
-  SECTION("decays, so going back to the menu closes it again") {
+  SECTION("stays open while something covers the world") {
+    // The co-op join screen, the pause menu, dialogue, a cutscene: the world
+    // is no longer on top, but player 2 has not left, and dropping their
+    // controller is what made the join screen impossible to operate.
     fable2::coop::Reset();
-    fable2::coop::NoteWorldTop(true, 1000);
-    // Still open just inside the window: a frame hitch must not drop player 2.
-    CHECK(fable2::coop::GameplayActive(1000 + fable2::coop::kSampleStaleMs - 1));
-    CHECK_FALSE(fable2::coop::GameplayActive(1000 + fable2::coop::kSampleStaleMs));
+    fable2::coop::NoteWorldSample(true, 1000);
+    for (int64_t t = 1250; t <= 1000 + 5 * 60 * 1000; t += 250) {
+      fable2::coop::NoteWorldSample(false, t);
+    }
+    CHECK(fable2::coop::GameplayActive(1000 + 5 * 60 * 1000));
   }
 
-  SECTION("the stale window leaves room for several missed samples") {
-    // fable2_photo_mode.h samples every 250 ms; the window has to be a
-    // comfortable multiple of that or an ordinary hitch would disconnect
-    // player 2 mid-fight.
-    CHECK(fable2::coop::kSampleStaleMs >= 4 * 250);
+  SECTION("closes when the game goes back to the front end") {
+    // Game_QuitToFrontEnd_8233CAC8's override calls this.
+    fable2::coop::Reset();
+    fable2::coop::NoteWorldSample(true, 1000);
+    fable2::coop::NoteLeftGameplay();
+    CHECK_FALSE(fable2::coop::GameplayActive(1000));
+
+    // And a front-end sample afterwards must not reopen it.
+    fable2::coop::NoteWorldSample(false, 1250);
+    CHECK_FALSE(fable2::coop::GameplayActive(1250));
+  }
+
+  SECTION("reopens when the next game starts") {
+    fable2::coop::Reset();
+    fable2::coop::NoteWorldSample(true, 1000);
+    fable2::coop::NoteLeftGameplay();
+    fable2::coop::NoteWorldSample(true, 2000);
+    CHECK(fable2::coop::GameplayActive(2000));
+  }
+
+  SECTION("closes when the world update stops being pumped altogether") {
+    // The backstop for any route back to the front end that does not go
+    // through Game_QuitToFrontEnd_8233CAC8.
+    fable2::coop::Reset();
+    fable2::coop::NoteWorldSample(true, 1000);
+    CHECK(fable2::coop::GameplayActive(1000 + fable2::coop::kPumpStaleMs - 1));
+    CHECK_FALSE(fable2::coop::GameplayActive(1000 + fable2::coop::kPumpStaleMs));
+  }
+
+  SECTION("that backstop is far longer than a load, a cutscene or a menu") {
+    // fable2_photo_mode.h samples every 250 ms. A window short enough to be
+    // reached by a region load or a long cutscene would disconnect player 2
+    // mid-session, which the game cannot tell apart from unplugging the pad.
+    CHECK(fable2::coop::kPumpStaleMs >= 30000);
+  }
+}
+
+TEST_CASE("player 2's profile and the sign-in overlay") {
+  SECTION("player 2 is only reported as signed in when co-op is on") {
+    fable2::coop::Reset();
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
+    fable2::config::TestValues().enable_coop = false;
+    fable2::config::TestValues().coop_player2_profile = true;
+    CHECK_FALSE(fable2::coop::Player2SignedIn());
+
+    fable2::config::TestValues().enable_coop = true;
+    CHECK(fable2::coop::Player2SignedIn());
+  }
+
+  SECTION("and never in the front end, where the main menu is single-player") {
+    fable2::config::TestValues().enable_coop = true;
+    fable2::config::TestValues().coop_player2_profile = true;
+    fable2::coop::Reset();
+    CHECK_FALSE(fable2::coop::Player2SignedIn());
+
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
+    CHECK(fable2::coop::Player2SignedIn());
+
+    fable2::coop::NoteLeftGameplay();  // quit to the front end
+    CHECK_FALSE(fable2::coop::Player2SignedIn());
+  }
+
+  SECTION("coop_player2_profile = false gives the guest no profile for player 2") {
+    fable2::config::TestValues().enable_coop = true;
+    fable2::config::TestValues().coop_player2_profile = false;
+    fable2::coop::Reset();
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
+    CHECK_FALSE(fable2::coop::Player2SignedIn());
+    fable2::config::TestValues().coop_player2_profile = true;
+  }
+
+  SECTION("no pulse is reported when none was armed") {
+    fable2::coop::ResetSystemUiPulse();
+    CHECK_FALSE(fable2::coop::ConsumeSystemUiPulse(1000));
+  }
+
+  SECTION("an armed pulse answers exactly once") {
+    // Xam_EnsureUserSignedIn_828867C0 asks System_UiIsUp_82378CA0 whether the
+    // overlay is up, waits for it, then waits for it to go down again. One
+    // "up" lets the first wait finish; the second answer has to be "down" or
+    // the second wait never ends.
+    fable2::coop::ResetSystemUiPulse();
+    fable2::coop::ArmSystemUiPulse(1000);
+    CHECK(fable2::coop::ConsumeSystemUiPulse(1000));
+    CHECK_FALSE(fable2::coop::ConsumeSystemUiPulse(1000));
+  }
+
+  SECTION("a pulse nobody collected goes stale instead of pausing the game for ever") {
+    fable2::coop::ResetSystemUiPulse();
+    fable2::coop::ArmSystemUiPulse(1000);
+    CHECK_FALSE(fable2::coop::ConsumeSystemUiPulse(1000 + fable2::coop::kPulseMaxAgeMs + 1));
+    // And it is spent either way.
+    CHECK_FALSE(fable2::coop::ConsumeSystemUiPulse(1000));
   }
 }
 
@@ -213,7 +312,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
 
   SECTION("player 1 gets the keyboard pad, player 2 the pad they picked") {
     ResetState("P1:keyboard,P2:gamepad2");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
     CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
@@ -222,7 +321,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
 
   SECTION("two players on one keyboard get the two different synthetic pads") {
     ResetState("P1:keyboard,P2:keyboard");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
     CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
@@ -231,7 +330,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
 
   SECTION("exactly one device per player, so nothing has to be merged") {
     ResetState("P1:gamepad1,P2:gamepad2");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
     CHECK(For(policy, 0).size() == 1);
@@ -240,7 +339,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
 
   SECTION("users 2 and 3 are never connected: Fable 2 co-op is two players") {
     ResetState("P1:keyboard,P2:gamepad1");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
     CHECK(For(policy, 2).empty());
@@ -249,7 +348,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
 
   SECTION("a device that is not connected resolves to nothing, not to another one") {
     ResetState("P1:gamepad4,P2:gamepad1");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
     CHECK(For(policy, 0).empty());  // no pad at ordinal 3
@@ -260,7 +359,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     // synthetic pad (src/input/keyboard_gamepad.h), and the guest then sees
     // player 2 as an unplugged controller rather than as player 1's keyboard.
     ResetState("P1:keyboard,P2:keyboard");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged({Synthetic(kKeyboardDeviceIdP1), Pad(0x11, 0)});
 
     CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
@@ -272,7 +371,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     // matching on the ordinal alone would hand player 2 the keyboard when they
     // asked for gamepad1.
     ResetState("P1:keyboard,P2:gamepad1");
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged({Synthetic(kKeyboardDeviceIdP1), Synthetic(kKeyboardDeviceIdP2)});
 
     CHECK(For(policy, 1).empty());
@@ -293,7 +392,7 @@ TEST_CASE("CoopDeviceAssignment keeps player 2 off the front end") {
     // Player 1 is never gated -- they drive the menu.
     CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
 
-    fable2::coop::NoteWorldTop(true, fable2::coop::NowMs());
+    fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     CHECK(For(policy, 1) == std::vector<DeviceId>{static_cast<DeviceId>(0x11)});
   }
 
