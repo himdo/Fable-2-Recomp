@@ -1,6 +1,6 @@
 # Online co-op: technical notes
 
-**Status:** no commit yet (phases 1 and 2 of the plan below) · **Commits:** none · **Last checked against:** 4e2d87e
+**Status:** open PR #278 (phases 1 and 2 of the plan below) · **Commits:** none · **Last checked against:** 4e2d87e
 
 ## Goal
 
@@ -142,6 +142,58 @@ What it does **not** settle: no `XNetRegisterKey`, `XNetXnAddrToInAddr` or
 game as far as asking -- which may mean getting past the Live sign-in gate
 first -- is the next thing to find out.
 
+## Phase 2b: an identity of its own
+
+`XNetGetTitleXnAddr` is how a title asks "who am I on the network?", and both
+runs above show the runtime's answer: `ina=127.0.0.1`,
+`enet=CC:CC:CC:CC:CC:CC`, `id=00000000`. That is the same answer on every
+machine, so two copies of the game believe they are the same console -- and the
+MAC in particular is what 360 network code derives its own machine identity
+from (the runtime's own comment notes that RakNet fails outright on a zero
+one). `XNetXnAddrToMachineId` then refuses outright, returning 1 ("not signed
+in to Live").
+
+With `online_coop` on, two more overrides fill that in from
+`src/core/net_identity.h`:
+
+- the MAC becomes `02:xx:xx:xx:xx:xx` -- `02` is the "locally administered"
+  bit, which is exactly what an address this code invents is, where `0xCC`
+  claims to be a real vendor's -- with the rest a 64-bit FNV-1a hash of the
+  computer name;
+- the online id's 20 bytes come from the same hash, mixed per byte and forced
+  odd so none of them is zero;
+- `XNetXnAddrToMachineId` answers success with that hash as the machine id,
+  but **only for an XNADDR carrying this machine's own online id**. Another
+  machine's is still refused, because recognising one needs the peer table
+  phase 3 brings.
+
+A 45-second main-menu run with it on (`logs/fable_2_030.log`) shows both calls
+answered:
+
+```
+[net] #1 XNetGetTitleXnAddr() -> 0x4 ina=127.0.0.1 online=0.0.0.0:0
+         enet=02:18:31:54:7F:D5 id=A321657B from 822EB0FC [online_coop]
+[net] #1 XNetXnAddrToMachineId(... enet=02:18:31:54:7F:D5 id=A321657B)
+         -> 0x0 from 822EB114 [online_coop]
+```
+
+-- a locally administered MAC where six `0xCC` bytes used to be, a non-zero
+online id where zero used to be, and success where the refusal used to be. Zero
+`[error]` lines.
+
+Two things it deliberately does not do:
+
+- **The address stays the runtime's loopback.** Finding this machine's LAN
+  address needs an API the host does not link today (`iphlpapi` or winsock),
+  and a direct-connect design does not need it: the peer's address comes from
+  configuration, not from the peer's own XNADDR. Phase 3 can revisit it with a
+  reason.
+- **The status flags stay as the runtime set them** (`XNET_GET_XNADDR_STATIC`).
+  Claiming `XNET_GET_XNADDR_ONLINE` is a separate experiment with its own
+  result: it may be what makes the game offer its online rows, or it may push
+  it into Live paths with nothing behind them. Worth trying on its own, so that
+  whatever happens is attributable.
+
 ## The plan
 
 Phases, each its own commit, each answering something before the next starts:
@@ -152,15 +204,14 @@ Phases, each its own commit, each answering something before the next starts:
    and the three `XNet*` association calls never even set a return value. Until
    a run says which cluster wakes up and in what order, every later phase is
    guesswork.
-2. **A receive that works, and an identity.** Half done in this change: the
-   overlapped receive no longer makes the game shut its own net stack down
-   (`[net] online_coop`, below). Still to do, and no longer in the SDK but here:
-   `XNetGetTitleXnAddr` answering a real address and a stable identity instead
-   of `127.0.0.1` with a `0xCC` MAC; a table mapping `XNADDR` to `ip:port` so
-   `XNetXnAddrToInAddr` and its inverse work; `XNetRegisterKey` and
-   `XNetConnect` succeeding; `XNetGetConnectStatus` reporting connected;
-   `WSAGetOverlappedResult` answering properly rather than "completed, 0 bytes".
-   No encryption: both ends are emulated, so the payload stays plaintext.
+2. **A receive that works, and an identity.** Done here: the overlapped receive
+   no longer makes the game shut its own net stack down, and the machine has an
+   identity of its own instead of the loopback address and `0xCC` MAC every copy
+   is told it has. Still to do, and no longer in the SDK but here: a table
+   mapping `XNADDR` to `ip:port` so `XNetXnAddrToInAddr` and its inverse work;
+   `XNetRegisterKey` and `XNetConnect` succeeding; `XNetGetConnectStatus`
+   reporting connected. No encryption: both ends are emulated, so the payload
+   stays plaintext.
 3. **Direct connect on a LAN.** A host port and a `host:port` to join, and the
    session calls answered so that `Session_Search_82CF96A0` finds the one known
    host and `Session_JoinRemote_82CF9288` admits them. This is the phase that
@@ -353,8 +404,9 @@ later. What is left:
 | `src/core/hotfunc/net/NetOverrides.cpp` (new) | One override per wrapper, all 37: capture the arguments and the caller's LR, call the original, print what came back. Three of them also carry phase 2's behaviour, because a guest function can only have one override |
 | `src/core/net_online.h` (new) | Phase 2: the overlapped receive, and the WSABUF and argument layouts it reads |
 | `src/core/net_errors.h` (new) | Phase 2: which error a failed receive is reported as, and the one-shot per-thread slot it travels in |
+| `src/core/net_identity.h` (new) | Phase 2b: this machine's MAC, online id and machine id, from a hash of the computer name |
 | `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`. No cvar: it is read on the net layer's own thread, and flipping it mid-session would leave half a torn-down stack |
-| `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot |
+| `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp`, `tests/native/test_net_identity.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot; the identity's shape and the hash two machines are told apart by |
 | `docs/feature/online_coop/` (new) | This folder |
 
 ### The trace

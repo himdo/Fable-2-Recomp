@@ -1,6 +1,6 @@
 # Online co-op: overview
 
-**Status:** no commit yet (first step of a longer plan) · **Commits:** none · **Last checked against:** 4e2d87e
+**Status:** open PR #278 (first steps of a longer plan) · **Commits:** none · **Last checked against:** 4e2d87e
 
 ## The idea
 
@@ -84,10 +84,13 @@ it.
 
 In order, and each one has to work before the next makes sense:
 
-1. Give the runtime a real notion of "this machine's network address" and of a
-   peer's, so a connection can be established at all. (Right now every copy of
-   the game believes it lives at 127.0.0.1 -- the machine it is already on --
-   with an invented network card, so two of them cannot tell each other apart.)
+1. Give the runtime a real notion of "this machine" and of a peer's address, so
+   a connection can be established at all. The first half is done: each machine
+   now has a network identity of its own (derived from its computer name), where
+   before every copy of the game was told it had the same invented network card.
+   The address itself is still the loopback one, which only matters once there
+   is a peer to reach -- and in the plan below that address comes from a setting,
+   not from the game.
 2. Two machines on the same home network, connecting directly to each other.
    This is the step that will show whether the game's own co-op really comes
    back to life.

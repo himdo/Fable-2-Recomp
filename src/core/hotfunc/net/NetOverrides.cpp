@@ -8,9 +8,11 @@
 //   * trace (FABLE2_NET_TRACE=1): print what Fable II's networking asks the
 //     runtime for and what it gets back. Observation only -- see
 //     src/core/net_trace.h.
-//   * behaviour ([net] online_coop): three of the 37 do more than forward, so the
-//     game's online receive loop stops shutting its own net stack down. The
-//     what and why is in src/core/net_online.h; every other override forwards
+//   * behaviour ([net] online_coop): five of the 37 do more than forward. Three
+//     stop the game's online receive loop shutting its own net stack down
+//     (src/core/net_online.h) and two give this machine an identity of its own
+//     instead of the loopback address and 0xCC MAC every copy of the game is
+//     told it has (src/core/net_identity.h). Every other override forwards
 //     whatever the switches say.
 //
 // Why a trace was needed at all: the three XNet calls which decide whether a
@@ -36,6 +38,7 @@
 #include <rex/logging/macros.h>
 #include <rex/ppc/context.h>
 
+#include "net_identity.h"
 #include "net_online.h"
 #include "net_trace.h"
 
@@ -227,19 +230,29 @@ extern "C" void Net_WSACleanup_82CFAA28(PPCContext& __restrict ctx, uint8_t* bas
 
 // --- Identity and secure addresses (the part that is stubbed) --------------
 
-// The game's own address, which a peer has to be told in order to reach it.
-// Called every frame from System_XamFrameTick_82184D38, so it is a hot site.
+// The game's own address, and who it is on the network. The runtime answers
+// 127.0.0.1 with a MAC of six 0xCC bytes and an all-zero online id on every
+// machine, so two copies of the game cannot tell each other apart; with
+// online_coop on, the identity bytes are replaced by this machine's own
+// (src/core/net_identity.h). The address and the status flags are left exactly
+// as the runtime set them -- see that header for why.
 extern "C" void Net_XNetGetTitleXnAddr_82CF9B58(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetGetTitleXnAddr_82CF9B58(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetGetTitleXnAddr_82CF9B58(ctx, base);
   static Site site;
   uint64_t calls = 0;
   const bool print = Count(site, calls, true);
   const uint32_t out = ctx.r3.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   __imp__Net_XNetGetTitleXnAddr_82CF9B58(ctx, base);
+  if (online && Ptr(out)) {
+    const fable2::net::MachineIdentity& id = fable2::net::Identity();
+    for (uint32_t i = 0; i < 6; ++i) REX_STORE_U8(out + 10 + i, id.mac[i]);
+    for (uint32_t i = 0; i < 20; ++i) REX_STORE_U8(out + 16 + i, id.online[i]);
+  }
   if (print)
-    REXSYS_INFO("[net] #{} XNetGetTitleXnAddr() -> {:#x} {} from {:08X}", calls, ctx.r3.u32,
-                XnAddr(base, out), lr);
+    REXSYS_INFO("[net] #{} XNetGetTitleXnAddr() -> {:#x} {} from {:08X}{}", calls, ctx.r3.u32,
+                XnAddr(base, out), lr, online ? " [online_coop]" : "");
 }
 
 // A peer's XNADDR plus the session key to an IN_ADDR the socket calls can use.
@@ -285,19 +298,32 @@ extern "C" void Net_XNetUnregisterInAddr_82CF9AE8(PPCContext& __restrict ctx, ui
   REXSYS_INFO("[net] #{} XNetUnregisterInAddr(ina={:08X}) -> {:#x} from {:08X}", calls, ina, ctx.r3.u32, lr);
 }
 
-// Hot: the frame tick asks for this too.
+// "Which console is this XNADDR?". The runtime refuses outright (returns 1,
+// "not signed in to Live"); with online_coop on, an XNADDR carrying this
+// machine's own online id is answered with this machine's id. Another machine's
+// is still refused -- that needs the peer table phase 3 brings. Hot: the frame
+// tick asks for this too.
 extern "C" void Net_XNetXnAddrToMachineId_82CF9AF8(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetXnAddrToMachineId_82CF9AF8(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetXnAddrToMachineId_82CF9AF8(ctx, base);
   static Site site;
   uint64_t calls = 0;
   const bool print = Count(site, calls, true);
   const uint32_t xnaddr = ctx.r3.u32;
+  const uint32_t id_out = ctx.r4.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   const std::string peer = XnAddr(base, xnaddr);
-  __imp__Net_XNetXnAddrToMachineId_82CF9AF8(ctx, base);
+  const bool ours = online && Ptr(xnaddr) &&
+                    REX_LOAD_U32(xnaddr + 16) == fable2::net::OnlineIdFirstWord();
+  if (ours) {
+    if (Ptr(id_out)) REX_STORE_U64(id_out, fable2::net::Identity().machine_id);
+    ctx.r3.u64 = 0;  // success
+  } else {
+    __imp__Net_XNetXnAddrToMachineId_82CF9AF8(ctx, base);
+  }
   if (print)
-    REXSYS_INFO("[net] #{} XNetXnAddrToMachineId({}) -> {:#x} from {:08X}", calls, peer,
-                ctx.r3.u32, lr);
+    REXSYS_INFO("[net] #{} XNetXnAddrToMachineId({}) -> {:#x} from {:08X}{}", calls, peer,
+                ctx.r3.u32, lr, ours ? " [online_coop]" : "");
 }
 
 // XNetRegisterKey is the "two machines share this session key" call, and it is
