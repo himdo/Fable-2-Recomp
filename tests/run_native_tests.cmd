@@ -75,6 +75,9 @@ rem Keycap prompt textures (memory scan, raw BC3 path, labels).
 rem GUI bank files on disk: a write replaces a file in full or leaves it alone.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_bank_file.cpp" %CATCH_MAIN% -o "%OUT%\bank-file.exe" || exit /b 1
 "%OUT%\bank-file.exe" %RUN% || exit /b 1
+rem f2 console replies: which ones fail a remote `console` request, and the dropped queue.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_console_replies.cpp" %CATCH_MAIN% -o "%OUT%\console-replies.exe" || exit /b 1
+"%OUT%\console-replies.exe" %RUN% || exit /b 1
 rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 %CXX% -I"%ROOT%\src\diagnostics" "%~dp0native\test_frame_aspect.cpp" %CATCH_MAIN% -o "%OUT%\frame-aspect.exe" || exit /b 1
 "%OUT%\frame-aspect.exe" %RUN% || exit /b 1

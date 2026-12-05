@@ -268,6 +268,12 @@ struct Values {
   // at random, which shows as flickering patches on the dog. Seeds the SDK
   // cvars depth_bias_shader(_units) in Fable2App. false = no bias.
   bool dog_fur_depth_bias = true;
+  // [patches] shadow_near_receiver_uv / shadow_far_receiver_uv: rebuild the
+  // camera-forward term of the near / far sun shadow receiver matrix before it
+  // is uploaded (fable2_hook_shadow_*_receiver_uv in fable2_hooks.cpp).
+  bool shadow_near_receiver_uv = true;
+  bool shadow_far_receiver_uv = true;
+
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel
   // (c47.zw times the resolution scale) and scales its filter radius (c77.x).
@@ -324,6 +330,10 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // [perf] preload_game_data: read the data folder into the OS file cache at
+  // start-up (src/core/fable2_data_preload.h; the launcher does it before
+  // starting the game).
+  bool preload_game_data = false;
 };
 
 // Load the config from `path`.

@@ -469,6 +469,21 @@
                            TextAlignment="Center" VerticalContentAlignment="Center"
                            LostFocus="HotFuncYieldBoxLostFocus" />
                 </Grid>
+                <Grid Margin="0,14,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="Preload game data" FontWeight="SemiBold" />
+                    <TextBlock Text="Play first reads the game data (about 6.6 GB) into RAM, so the game loads new areas without disk hitches. Helps most on a hard disk or USB drive."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="PreloadGameDataCheck" Grid.Column="1" IsChecked="False"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
               </StackPanel>
             </Border>
 

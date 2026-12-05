@@ -703,10 +703,10 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void LaunchGame()
+    private async void LaunchGame()
     {
         // The update overlay covers the window, but Enter could still reach this button.
-        if (_extracting || _updating || _updated) return;
+        if (_extracting || _updating || _updated || _preloading) return;
         if (_gameDirectory is null || _executableDirectory is null) return;
 
         try
@@ -714,6 +714,19 @@ public partial class MainWindow : Window
             var plan = GameLaunchPlanner.Create(_executableDirectory, _gameDirectory,
                 GameCompatibilityInspector.Inspect(_gameDirectory));
             if (!SaveConfiguration()) return;
+            if (Fable2ConfigFile.Read(AdvancedConfigPath()).PreloadGameData)
+            {
+                // [perf] preload_game_data: read the data into the OS file cache
+                // first, so the game loads from RAM instead of the disk.
+                _preloading = true;
+                LaunchButton.IsEnabled = false;
+                ExtractButton.IsEnabled = false;
+                ConfigStateText.Text = "Preparing game";
+                IReadOnlyList<string> files = GameDataPreloader.Files(plan.GameRoot);
+                await Task.Run(() => GameDataPreloader.Read(files, (done, total) =>
+                    Dispatcher.BeginInvoke(() => StatusText.Text =
+                        $"Loading game data into RAM… {done / 1073741824.0:0.0} / {total / 1073741824.0:0.0} GB")));
+            }
             var startInfo = new ProcessStartInfo
             {
                 FileName = plan.Executable,
@@ -732,6 +745,15 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, exception.Message, "Could not launch Fable II",
                 MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (_preloading && IsLoaded)
+            {
+                _preloading = false;
+                LaunchButton.IsEnabled = true;
+                ExtractButton.IsEnabled = true;
+            }
         }
     }
 
@@ -821,6 +843,7 @@ public partial class MainWindow : Window
     }
 
     private bool _extracting;
+    private bool _preloading;
     private volatile bool _stopRequested;
     // Non-null while the "unrecognized XEX" prompt is on screen; the worker
     // awaits its Task so the user can choose to extract anyways or stop.
@@ -1154,6 +1177,7 @@ public partial class MainWindow : Window
             MouseAimSensBox.Text = Fable2ConfigFile.FormatDouble(_advanced.MouseAimSens);
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
+            PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
             LoadPhotoMode();
             LoadDeviceAssignment();
             _binds1 ??= new KeybindEditor(KeybindList);
@@ -1982,6 +2006,8 @@ public partial class MainWindow : Window
         _advanced.EnableCoop = EnableCoopCheck.IsChecked == true;
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
+        _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
+        _advanced.KeyboardGamepadMap = CollectKeybinds();
         CollectPatches();
         CollectPhotoMode();
 
