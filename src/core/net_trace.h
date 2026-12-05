@@ -23,7 +23,7 @@
 // So "what does the game do when co-op goes online" cannot be answered by
 // reading the runtime's own log: the three calls that decide whether a peer
 // connection happens are the quietest ones in the build. This trace sits on
-// the guest side of them instead -- src/core/hotfunc/net/NetTrace.cpp
+// the guest side of them instead -- src/core/hotfunc/net/NetOverrides.cpp
 // overrides all 37 of them -- and prints what the game asked for, what it got
 // back, and which game function asked (the caller's LR), which is what
 // docs/feature/online_coop/ needs in order to replace the stubs with a real

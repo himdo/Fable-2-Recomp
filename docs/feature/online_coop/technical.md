@@ -1,6 +1,6 @@
 # Online co-op: technical notes
 
-**Status:** no commit yet (phase 1 of the plan below) · **Commits:** none · **Last checked against:** 4e2d87e
+**Status:** no commit yet (phases 1 and 2 of the plan below) · **Commits:** none · **Last checked against:** 4e2d87e
 
 ## Goal
 
@@ -152,15 +152,18 @@ Phases, each its own commit, each answering something before the next starts:
    and the three `XNet*` association calls never even set a return value. Until
    a run says which cluster wakes up and in what order, every later phase is
    guesswork.
-2. **An XNADDR registry in the SDK.** `XNetGetTitleXnAddr` answering a real
-   address and a stable identity; a table mapping `XNADDR` to `ip:port` so
+2. **A receive that works, and an identity.** Half done in this change: the
+   overlapped receive no longer makes the game shut its own net stack down
+   (`[net] online_coop`, below). Still to do, and no longer in the SDK but here:
+   `XNetGetTitleXnAddr` answering a real address and a stable identity instead
+   of `127.0.0.1` with a `0xCC` MAC; a table mapping `XNADDR` to `ip:port` so
    `XNetXnAddrToInAddr` and its inverse work; `XNetRegisterKey` and
    `XNetConnect` succeeding; `XNetGetConnectStatus` reporting connected;
-   `WSAGetOverlappedResult` real. No encryption: both ends are emulated, so
-   the payload stays plaintext.
+   `WSAGetOverlappedResult` answering properly rather than "completed, 0 bytes".
+   No encryption: both ends are emulated, so the payload stays plaintext.
 3. **Direct connect on a LAN.** A host port and a `host:port` to join, and the
-   session calls (`xgi_app.cpp`'s `0x000B00xx` messages, which today only log)
-   answered so that a search finds the one known host. This is the phase that
+   session calls answered so that `Session_Search_82CF96A0` finds the one known
+   host and `Session_JoinRemote_82CF9288` admits them. This is the phase that
    proves the thesis: two machines, no server, no accounts.
 4. **A second local profile in the runtime.** The joining player has no XUID of
    their own -- the runtime hosts one profile -- so they would play on the
@@ -171,16 +174,187 @@ Phases, each its own commit, each answering something before the next starts:
    for the NATs that punching cannot open. Worth speaking an existing
    protocol rather than inventing one.
 
-Phases 1-3 are work in this repository plus the SDK; phase 5 is a separate
-project and should stay one, so co-op does not wait on infrastructure.
+Phase 5 is a separate project and should stay one, so co-op does not wait on
+infrastructure. Everything before it is work in **this** repository alone --
+see the next section.
+
+## Why none of this needs an SDK change
+
+The first plan for phase 2 was an SDK pull request, which would have meant a
+submodule bump before co-op could be built from a clean checkout (the pain
+`docs/feature/enable-coop/` records). It turned out not to be necessary: the
+game reaches *every* part of this through a guest function this project can
+override.
+
+- The **net calls** go through the 37 `Net_*` wrappers named above, so a strong
+  definition in `src/core/hotfunc/net/` replaces any of them and
+  `__imp__Net_*` is still the original.
+- The **session calls** do too, and this change names all fourteen of them
+  `Session_*` (see the manifest section "The guest session layer"). Each resolves
+  its handle with `XamSessionRefObjByHandle`, fills a message buffer and posts it
+  to app 251 (XGI) with its own `0x000B00xx` id -- the ids
+  `xgi_app.cpp` switches on and today only logs. Phase 3 can answer them here
+  rather than in the runtime:
+
+  | Wrapper | Message | Wrapper | Message |
+  | --- | --- | --- | --- |
+  | `Session_Create_82CF8EC8` | `0x000B0010` | `Session_Search_82CF96A0` | `0x000B0016` |
+  | `Session_Delete_82CF9130` | `0x000B0011` | `Session_SearchByID_82CF9780` | `0x000B001B` |
+  | `Session_JoinLocal_82CF91E0` | `0x000B0012` | `Session_Modify_82CF9078` | `0x000B0018` |
+  | `Session_JoinRemote_82CF9288` | `0x000B0012` | `Session_ArbitrationRegister_82CF9480` | `0x000B001A` |
+  | `Session_LeaveLocal_82CF9330` | `0x000B0013` | `Session_WriteStats_82CF98F8` | `0x000B0025` |
+  | `Session_LeaveRemote_82CF93D8` | `0x000B0013` | `Session_FlushStats_82CF9858` | `0x000B0026` |
+  | `Session_Start_82CF9558` | `0x000B0014` | `Session_End_82CF95F0` | `0x000B0015` |
+
+  `Session_JoinRemote_82CF9288` is the one that admits another machine's player.
+  The local and remote halves of a pair post the same id and are told apart by
+  which slot of the buffer they fill (the XUID array at +8, or the user-index
+  array at +12) -- the same test `xgi_app.cpp` makes. **`0x000B0013` has no case
+  in the runtime at all**, so both leave calls are silently dropped today.
+- When an override needs something the runtime *does* implement, it can call the
+  import directly: `rexruntime.def` exports `__imp__NetDll_recvfrom` and the
+  rest, and `rex::CallFrame` (`rex/hook.h`) exists for exactly such side calls.
+  That is how the receive below works.
+
+The cost is that this stays Fable II's own fix rather than one every ReXGlue
+title gets. For `WSARecvFrom` that is worth saying out loud: the runtime's
+version is wrong for any title that uses overlapped sockets, and it is still
+worth fixing upstream one day. For the rest, "only for Fable II" is the point.
+
+## Phase 2: the one error code that shuts the net stack down
+
+The trace found the blocker, and it is not any of the stubs. The second peer
+layer (`0x82FExxxx`, the VDP socket on port 1000) brings itself up about a
+minute after a world loads, issues one overlapped `WSARecvFrom`, and gets
+
+```
+[net] #3 socket(AF_INET, SOCK_DGRAM, IPPROTO_VDP) -> 0xf8000154 from 82FEF778
+[net] #3 bind(0xf8000154, 0.0.0.0:1000) -> 0x0 from 82FEF7B8
+[net] #3 ioctlsocket(0xf8000154, cmd=0x8004667e) -> 0x0 from 82FEF7DC
+[net] #1 WSARecvFrom(0xf8000154, 1 buffer(s)) -> -1 ... from 82FEF5AC
+[net] #1 WSAGetLastError() -> 0 from 82FEF5B8
+[net] #1 closesocket(0xf8000154) -> 0x0 from 82FEF82C
+[net] #1 WSACleanup() -> 0x0 from 82FF6104
+[net] #1 XNetCleanup() -> 0x0 from 82FF6108
+```
+
+-- seven calls, start to finish, in the same millisecond. The runtime's
+`NetDll_WSARecvFrom_entry` is a hardcoded `return -1` that sets no last-error
+code (`xam_net.cpp`, inherited from Xenia: *"we're not going to be receiving
+packets any time soon"*). Its caller `sub_82FEF510`, read in the generated code,
+does this with that:
+
+```
+if (WSARecvFrom(...) != -1)        -> take the datagram, go round again
+error = WSAGetLastError()
+if (error == 997)                  -> ERROR_IO_PENDING: outstanding, wait
+if (error == 10040 || == 10054)    -> WSAEMSGSIZE / WSAECONNRESET: go again
+otherwise                          -> release the buffer and shut it all down
+```
+
+`0` is none of those, so every session tears this layer down a minute in. **One
+wrong error code is what stops Fable II's online receive loop** -- not the
+missing XNADDR registry, not the stubs, which is the opposite of what the plan
+assumed.
+
+### What the fix is
+
+`[net] online_coop` (new, default `false`). With it on, three of the 37
+overrides do more than forward (`src/core/net_online.h`,
+`src/core/net_errors.h`):
+
+- **`Net_WSARecvFrom_82CFAB40`** does the receive out of the parts of the
+  runtime that work: it reads the caller's first `XWSABUF`, calls
+  `__imp__NetDll_recvfrom` (implemented, and it propagates the real Winsock
+  error) through a `rex::CallFrame`, and on success writes the byte count into
+  the caller's out parameter and returns 0. The caller's success path reads
+  exactly those two things, so completing synchronously is enough and there is
+  no overlapped completion to emulate.
+- **`Net_WSAGetLastError_82CFAC30`** answers the error that receive armed: 997
+  when nothing had arrived (`WSAEWOULDBLOCK`, or the runtime's silence), the
+  real code otherwise. The slot is per-thread and one-shot
+  (`src/core/net_errors.h`), so a code can never answer a later call.
+- **`Net_WSAGetOverlappedResult_82CFAAE8`** answers `FALSE` for the receive's
+  own request. The layer polls it with this call, and it is one of the six stubs
+  -- it returns without setting r3, so the poller (`sub_82FEF680`, read in the
+  generated code) took the leftover `0x1` for "completed", wrote the 0 bytes it
+  also got into its buffer's length field and ran its receive handler on an
+  empty datagram ~95 times a second. Since the receive above never leaves an
+  operation outstanding, "nothing completed" is the true answer, and the poller
+  then does the one thing it was going to do anyway: issue the next receive.
+
+  **Only that request**, though. The same layer polls its *sends* through the
+  same call with a different `OVERLAPPED` (`sub_82FEE920`, at the object's +356
+  where the receive's is at +408) and reads a `FALSE` there as a send failure,
+  going on to report an error. So the receive remembers the pointer it was given
+  and everything else forwards to the runtime as before. A first attempt
+  answered every caller and was wrong for exactly that reason; the send poller
+  never ran in a one-machine session (nothing to send without a peer), so a run
+  would not have caught it.
+
+With `online_coop` off, both forward to the original and the game behaves
+exactly as it did before -- including tearing the stack down.
+
+### What a run shows, with it on
+
+Same scenario as before -- Release build, `FABLE2_NET_TRACE=1`, boot, load save
+slot 1 through `tools/run_scenario.py`, then wait past the point where the
+teardown used to happen (2026-12-04, `logs/fable_2_027.log`, 126 seconds of
+session):
+
+```
+[net] #3 socket(AF_INET, SOCK_DGRAM, IPPROTO_VDP) -> 0xf8000184 from 82FEF778
+[net] #3 bind(0xf8000184, 0.0.0.0:1000) -> 0x0 from 82FEF7B8
+[net] #3 ioctlsocket(0xf8000184, cmd=0x8004667e) -> 0x0 from 82FEF7DC
+[net] #1 WSARecvFrom(0xf8000184, 1 buffer(s)) -> -1 ... [online_coop]
+[net] #1 WSAGetLastError() -> 997 [online_coop]
+[net] #1 WSAGetOverlappedResult(0xf8000184, ov=40071198, wait=0) -> 0x1 (0 bytes)
+   ... and round again, 12032 times in 126 seconds
+```
+
+(That `-> 0x1` is from before the third override below. A later run with it in
+place reads `-> 0x0 (0 bytes) ... [online_coop]`, still with no teardown, 11264
+receives and zero `[error]` lines.)
+
+- **No teardown.** Not one `closesocket`, `WSACleanup` or `XNetCleanup` from
+  `0x82FEF82C` / `0x82FF6104` / `0x82FF6108` in the whole session, where before
+  all three fired within a millisecond of the first receive. The socket stays
+  bound on port 1000 with its receive outstanding.
+- **The rate is the game's own.** 12032 receives in 126 s is ~95 a second, so
+  this is the layer's per-tick poll, not a spin: no measurable cost, and the
+  trace's volume rule kept it to 55 printed lines.
+- **The session was otherwise healthy:** the scenario passed (save loaded,
+  Bowerlake, Lua answering) and the log has zero `[error]` lines.
+
+### What it does not do
+
+Nothing yet routes a *peer* to that socket: `XNetXnAddrToInAddr` still fails,
+`XNetGetTitleXnAddr` still answers loopback, and no session is ever created. So
+the claim is exactly as narrow as the run: the layer stays up, listening, with
+nothing to hear.
+
+The run also newly exposed `WSAGetOverlappedResult` on the hot path, which is
+why the third override exists -- that one is fixed here rather than left for
+later. What is left:
+
+- **A synchronous completion never signals the `OVERLAPPED`.** The success path
+  in `sub_82FEF510` does not wait on it, and the poller is now answered
+  directly, but the rest of that layer has not been read, so a third consumer of
+  those events would not see them.
+- **The other five stubs are still stubs.** None of them has been reached yet,
+  because nothing has asked for a peer.
 
 ## What this change adds
 
 | File | What |
 | --- | --- |
-| `fable_2_manifest.toml` | 37 `Net_*` names for the title-side net wrappers, each with what it does, its arguments after the XNCALLER shift, and the import it tail-calls |
+| `fable_2_manifest.toml` | 37 `Net_*` names for the title-side net wrappers and 14 `Session_*` names for the XSession ones, each with what it does, its arguments, and the import or XGI message it ends in |
 | `src/core/net_trace.h` (new) | `FABLE2_NET_TRACE`, the per-site call counters, and the decoders for `XSOCKADDR_IN`, `XNADDR`, socket families, types and protocols |
-| `src/core/hotfunc/net/NetTrace.cpp` (new) | One override per wrapper, all 37: capture the arguments and the caller's LR, call the original, print what came back |
+| `src/core/hotfunc/net/NetOverrides.cpp` (new) | One override per wrapper, all 37: capture the arguments and the caller's LR, call the original, print what came back. Three of them also carry phase 2's behaviour, because a guest function can only have one override |
+| `src/core/net_online.h` (new) | Phase 2: the overlapped receive, and the WSABUF and argument layouts it reads |
+| `src/core/net_errors.h` (new) | Phase 2: which error a failed receive is reported as, and the one-shot per-thread slot it travels in |
+| `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`. No cvar: it is read on the net layer's own thread, and flipping it mid-session would leave half a torn-down stack |
+| `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot |
 | `docs/feature/online_coop/` (new) | This folder |
 
 ### The trace
@@ -245,9 +419,15 @@ stopped.
 
 ## Not tested
 
-- **Anything past the main menu.** The run never loaded a save, so the trace
-  has not been seen with a world running and no join was attempted. The six
-  stubbed calls have therefore still never been observed being made.
+- **A join, or any peer at all.** Both runs were one machine on its own. Of the
+  calls that matter for a peer, only `WSAGetOverlappedResult` has ever been seen
+  being made; `XNetRegisterKey`, `XNetXnAddrToInAddr`, `XNetConnect`,
+  `XNetGetConnectStatus` and every `Session_*` call have not, because nothing
+  has asked to find or join a session yet.
+- **Two machines.** Nothing here has been run against a second copy of the game,
+  which is what phase 3 is for.
+- **A long session with `online_coop` on.** 126 seconds, one region, no combat,
+  no save, no region change, no quit to the front end.
 - **Whether the game offers online co-op at all in this runtime.** The game
   gates its online rows on being signed in to Live, and this runtime's
   `UserProfile::signin_state()` returns a hard-coded 1 ("signed in locally",

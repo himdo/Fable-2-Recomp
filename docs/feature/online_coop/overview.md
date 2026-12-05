@@ -52,12 +52,42 @@ it lives at 127.0.0.1, the machine it is already on, with a made-up network
 card). But the plumbing it needs is up and working. That is a much better
 starting position than "nothing happens".
 
+## What the trace found
+
+Watching the game with a world loaded turned up the actual blocker, and it is
+much smaller and stranger than expected.
+
+Fable II has two network listeners. The first one comes up at boot and is fine.
+The second one -- the one that uses the "wait for a message to arrive in the
+background" style -- starts about a minute after you load a save, asks the
+system "has anything arrived?", and is told: **"that failed, and there is no
+reason."** Real network code answers "nothing yet, keep waiting", which the game
+is perfectly happy with. "Failed, for no reason" is not an answer it has a case
+for, so it concludes the connection is broken, closes the socket, and shuts its
+whole network system down. Every session, about a minute in.
+
+That is one wrong answer to one question. Not a missing feature -- a wrong
+value, which the game then takes as fatal.
+
+So that answer is now given properly, under a new setting (`[net] online_coop`
+in the configuration file, off by default). With it on, the question is answered
+the way a real console answers it -- "still waiting", and the message itself
+once one actually arrives -- and the listener stays up instead of dismantling
+itself.
+
+To be clear about how much that is: there is still nothing to receive, because
+there is still no way to find another player. Turning it on does not give you
+online co-op. It removes the thing that was guaranteeing you could never have
+it.
+
 ## What comes next
 
 In order, and each one has to work before the next makes sense:
 
 1. Give the runtime a real notion of "this machine's network address" and of a
-   peer's, so a connection can be established at all.
+   peer's, so a connection can be established at all. (Right now every copy of
+   the game believes it lives at 127.0.0.1 -- the machine it is already on --
+   with an invented network card, so two of them cannot tell each other apart.)
 2. Two machines on the same home network, connecting directly to each other.
    This is the step that will show whether the game's own co-op really comes
    back to life.
@@ -76,5 +106,6 @@ that gate becomes part of the work -- and finding out is the next step.
 
 ## What players need to do
 
-Nothing, and there is nothing to try yet. Local co-op is unaffected by this
-change.
+Nothing, and there is nothing to try yet: `[net] online_coop` is off, and with
+it on there is still no way to meet another player. Local co-op is unaffected
+either way.
