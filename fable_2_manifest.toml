@@ -50722,3 +50722,239 @@ name = "LuaExperience_Modify_8251C8E0"
 # the exact meaning of r8 is Inference.
 [entrypoint.functions."0x8251C0A8"]
 name = "Experience_Add_8251C0A8"
+
+# --- The guest network layer: the XDK's NetDll_* title-side wrappers ---------
+#
+# One wrapper per net import, and 31 of the 37 the same three instructions:
+# shift the arguments up one register, put the XNCALLER id 1 (XNCALLER_TITLE)
+# in r3, tail-call the import. WSASendTo and WSARecvFrom do the same with a
+# frame for their stack arguments, and XNetStartup and WSAStartup are two
+# functions each. That is the shape of the XDK's inline socket and XNet entry
+# points, so these are the names Fable II's own code calls, and they are the
+# whole surface its co-op and Orb networking reaches the outside world
+# through. Each one was read on its own in the
+# generated code (Verified); the argument lists below are the wrappers' own,
+# after the shift.
+#
+# Why they are named now: docs/feature/online_coop/ is turning the game's own
+# co-op netcode back on, and src/core/hotfunc/net/NetTrace.cpp overrides all of
+# them to log what the game asks for (FABLE2_NET_TRACE=1). Their callers, which
+# of the imports are still stubs, and what each call is used for are in that
+# folder's technical.md.
+
+# The title's XNetCleanup(): no arguments, so there is nothing to shift -- it only puts
+# the XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetCleanup (Verified in the
+# generated code).
+[entrypoint.functions."0x82CF9A80"]
+name = "Net_XNetCleanup_82CF9A80"
+
+# The title's XNetRandom(): r3 = the buffer, r4 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetRandom (Verified in the generated code).
+[entrypoint.functions."0x82CF9A88"]
+name = "Net_XNetRandom_82CF9A88"
+
+# The title's XNetRegisterKey(): r3 = the XNKID, r4 = the XNKEY. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetRegisterKey (Verified in the generated code).
+[entrypoint.functions."0x82CF9A98"]
+name = "Net_XNetRegisterKey_82CF9A98"
+
+# The title's XNetUnregisterKey(): r3 = the XNKID. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetUnregisterKey (Verified in the generated code).
+[entrypoint.functions."0x82CF9AA8"]
+name = "Net_XNetUnregisterKey_82CF9AA8"
+
+# The title's XNetXnAddrToInAddr(): r3 = the XNADDR, r4 = the XNKID, r5 = the IN_ADDR out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetXnAddrToInAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9AB8"]
+name = "Net_XNetXnAddrToInAddr_82CF9AB8"
+
+# The title's XNetInAddrToXnAddr(): r3 = the IN_ADDR, r4 = the XNADDR out, r5 = the XNKID out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetInAddrToXnAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9AD0"]
+name = "Net_XNetInAddrToXnAddr_82CF9AD0"
+
+# The title's XNetUnregisterInAddr(): r3 = the IN_ADDR. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetUnregisterInAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9AE8"]
+name = "Net_XNetUnregisterInAddr_82CF9AE8"
+
+# The title's XNetXnAddrToMachineId(): r3 = the XNADDR, r4 = the machine id out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetXnAddrToMachineId (Verified in the generated code).
+[entrypoint.functions."0x82CF9AF8"]
+name = "Net_XNetXnAddrToMachineId_82CF9AF8"
+
+# The title's XNetConnect(): r3 = the IN_ADDR. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetConnect (Verified in the generated code).
+[entrypoint.functions."0x82CF9B08"]
+name = "Net_XNetConnect_82CF9B08"
+
+# The title's XNetGetConnectStatus(): r3 = the IN_ADDR. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetGetConnectStatus (Verified in the generated code).
+[entrypoint.functions."0x82CF9B18"]
+name = "Net_XNetGetConnectStatus_82CF9B18"
+
+# The title's XNetQosListen(): r3 = the XNKID, r4 = the data, r5 = its length, r6 = bits per second, r7 = flags. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetQosListen (Verified in the generated code).
+[entrypoint.functions."0x82CF9B28"]
+name = "Net_XNetQosListen_82CF9B28"
+
+# The title's XNetQosRelease(): r3 = the XNQOS. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetQosRelease (Verified in the generated code).
+[entrypoint.functions."0x82CF9B48"]
+name = "Net_XNetQosRelease_82CF9B48"
+
+# The title's XNetGetTitleXnAddr(): r3 = the XNADDR out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetGetTitleXnAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9B58"]
+name = "Net_XNetGetTitleXnAddr_82CF9B58"
+
+# The title's WSACleanup(): no arguments, so there is nothing to shift -- it only puts
+# the XNCALLER id 1 in r3 and tail-calls __imp__NetDll_WSACleanup (Verified in the
+# generated code).
+[entrypoint.functions."0x82CFAA28"]
+name = "Net_WSACleanup_82CFAA28"
+
+# The title's socket(): r3 = the address family, r4 = the type, r5 = the protocol. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_socket (Verified in the generated code).
+[entrypoint.functions."0x82CFAA30"]
+name = "Net_socket_82CFAA30"
+
+# The title's closesocket(): r3 = the socket. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_closesocket (Verified in the generated code).
+[entrypoint.functions."0x82CFAA48"]
+name = "Net_closesocket_82CFAA48"
+
+# The title's ioctlsocket(): r3 = the socket, r4 = the command, r5 = its argument. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_ioctlsocket (Verified in the generated code).
+[entrypoint.functions."0x82CFAA58"]
+name = "Net_ioctlsocket_82CFAA58"
+
+# The title's setsockopt(): r3 = the socket, r4 = the level, r5 = the option, r6 = its value, r7 = the value's length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_setsockopt (Verified in the generated code).
+[entrypoint.functions."0x82CFAA70"]
+name = "Net_setsockopt_82CFAA70"
+
+# The title's bind(): r3 = the socket, r4 = the sockaddr, r5 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_bind (Verified in the generated code).
+[entrypoint.functions."0x82CFAA90"]
+name = "Net_bind_82CFAA90"
+
+# The title's connect(): r3 = the socket, r4 = the sockaddr, r5 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_connect (Verified in the generated code).
+[entrypoint.functions."0x82CFAAA8"]
+name = "Net_connect_82CFAAA8"
+
+# The title's listen(): r3 = the socket, r4 = the backlog. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_listen (Verified in the generated code).
+[entrypoint.functions."0x82CFAAC0"]
+name = "Net_listen_82CFAAC0"
+
+# The title's accept(): r3 = the socket, r4 = the sockaddr out, r5 = its length in/out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_accept (Verified in the generated code).
+[entrypoint.functions."0x82CFAAD0"]
+name = "Net_accept_82CFAAD0"
+
+# The title's WSAGetOverlappedResult(): r3 = the socket, r4 = the OVERLAPPED, r5 = the transferred count out, r6 = wait, r7 = the flags out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_WSAGetOverlappedResult (Verified in the generated code).
+[entrypoint.functions."0x82CFAAE8"]
+name = "Net_WSAGetOverlappedResult_82CFAAE8"
+
+# The title's recv(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_recv (Verified in the generated code).
+[entrypoint.functions."0x82CFAB08"]
+name = "Net_recv_82CFAB08"
+
+# The title's recvfrom(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags, r7 = the sockaddr out, r8 = its length in/out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_recvfrom (Verified in the generated code).
+[entrypoint.functions."0x82CFAB20"]
+name = "Net_recvfrom_82CFAB20"
+
+# The title's send(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_send (Verified in the generated code).
+[entrypoint.functions."0x82CFAB98"]
+name = "Net_send_82CFAB98"
+
+# The title's sendto(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags, r7 = the sockaddr, r8 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_sendto (Verified in the generated code).
+[entrypoint.functions."0x82CFABB0"]
+name = "Net_sendto_82CFABB0"
+
+# The title's inet_addr(): r3 = the dotted-quad string. The import takes no
+# XNCALLER id, so this wrapper is a bare tail-call to __imp__NetDll_inet_addr
+# (Verified in the generated code).
+[entrypoint.functions."0x82CFAC28"]
+name = "Net_inet_addr_82CFAC28"
+
+# The title's WSAGetLastError(): no arguments, and the import takes no XNCALLER
+# id either, so this wrapper is a bare tail-call to __imp__NetDll_WSAGetLastError
+# (Verified in the generated code).
+[entrypoint.functions."0x82CFAC30"]
+name = "Net_WSAGetLastError_82CFAC30"
+
+# The title's __WSAFDIsSet(): r3 = the socket, r4 = the fd_set. The import takes
+# no XNCALLER id, so this wrapper is a bare tail-call to
+# __imp__NetDll___WSAFDIsSet (Verified in the generated code).
+[entrypoint.functions."0x82CFAC38"]
+name = "Net_WSAFDIsSet_82CFAC38"
+
+# The title's select(): r3 = nfds, r4/r5/r6 = the read/write/except fd_sets, r7 = the timeout. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_select (Verified in the generated code).
+[entrypoint.functions."0x822C5C00"]
+name = "Net_select_822C5C00"
+
+# The title's XNetStartup(): r3 = the XNetStartupParams. Unlike the other wrappers this one is two
+# functions: it only puts the XNCALLER id 1 in r3 and tail-calls
+# Net_XNetStartupDispatch_82CF99B8, the half that picks the entry point to use
+# (Verified in the generated code).
+[entrypoint.functions."0x82CF9A70"]
+name = "Net_XNetStartup_82CF9A70"
+
+# XNetStartup's dispatcher, shared by every XNCALLER: r3 = the caller id, then
+# XNetStartup's own arguments. It asks XamGetSystemVersion and, only for 0x200A3200
+# or newer, resolves the export out of a module handle (XexGetModuleHandle +
+# XexGetProcedureAddress) and calls through that pointer; below that version it
+# calls __imp__NetDll_XNetStartup. This runtime's XamGetSystemVersion answers 0
+# (thirdparty/rexglue-sdk/src/kernel/xam/xam_info.cpp), so the dynamic path is
+# dead here and the static import is always what runs -- which is what makes
+# implementing the imports enough. Verified in the generated code; the module
+# name and the export it would ask for sit in data and were not read.
+[entrypoint.functions."0x82CF99B8"]
+name = "Net_XNetStartupDispatch_82CF99B8"
+
+# The title's WSAStartup(): r3 = the requested version, r4 = the WSADATA out. Unlike the other wrappers this one is two
+# functions: it only puts the XNCALLER id 1 in r3 and tail-calls
+# Net_WSAStartupDispatch_82CFA970, the half that picks the entry point to use
+# (Verified in the generated code).
+[entrypoint.functions."0x82CFAA18"]
+name = "Net_WSAStartup_82CFAA18"
+
+# WSAStartup's dispatcher, shared by every XNCALLER: r3 = the caller id, then
+# WSAStartup's own arguments. It asks XamGetSystemVersion and, only for 0x200A3200
+# or newer, resolves the export out of a module handle (XexGetModuleHandle +
+# XexGetProcedureAddress) and calls through that pointer; below that version it
+# calls __imp__NetDll_WSAStartup. This runtime's XamGetSystemVersion answers 0
+# (thirdparty/rexglue-sdk/src/kernel/xam/xam_info.cpp), so the dynamic path is
+# dead here and the static import is always what runs -- which is what makes
+# implementing the imports enough. Verified in the generated code; the module
+# name and the export it would ask for sit in data and were not read.
+[entrypoint.functions."0x82CFA970"]
+name = "Net_WSAStartupDispatch_82CFA970"
+
+# The title's WSASendTo(): r3 = the socket, r4 = the WSABUFs, r5 = how many,
+# r6 = the sent-count out, r7 = flags, r8 = the sockaddr, r9 = its length, and
+# the OVERLAPPED and completion routine on the stack. Nine arguments, so unlike
+# the other wrappers it opens a frame: it shifts r3-r10 up one register, moves
+# the ninth argument (from the caller's stack at +196) and the shifted eighth
+# into its own outgoing slots, puts the XNCALLER id 1 in r3 and calls
+# __imp__NetDll_WSASendTo (Verified in the generated code).
+[entrypoint.functions."0x82CFABD0"]
+name = "Net_WSASendTo_82CFABD0"
+
+# The title's WSARecvFrom(): the same nine-argument shape as
+# Net_WSASendTo_82CFABD0, with r6 = the received-count out, r7 = the flags
+# in/out and r8 = the sockaddr out, calling __imp__NetDll_WSARecvFrom
+# (Verified in the generated code). This and WSASendTo are the overlapped
+# send/receive pair the 0x82FExxxx cluster uses, with
+# Net_WSAGetOverlappedResult_82CFAAE8 collecting the result.
+[entrypoint.functions."0x82CFAB40"]
+name = "Net_WSARecvFrom_82CFAB40"

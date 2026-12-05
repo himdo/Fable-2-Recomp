@@ -83,6 +83,9 @@ rem The RunScript gate: host scripts only run inside the world-update service.
 rem Recomp Lua scripts copied into a separate game folder.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_recomp_scripts.cpp" %CATCH_MAIN% -o "%OUT%\recomp-scripts.exe" || exit /b 1
 "%OUT%\recomp-scripts.exe" %RUN% || exit /b 1
+rem The guest network trace's volume rule and argument decoding (src/core/net_trace.h).
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_net_trace.cpp" %CATCH_MAIN% -o "%OUT%\net-trace.exe" || exit /b 1
+"%OUT%\net-trace.exe" %RUN% || exit /b 1
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1

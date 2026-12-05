@@ -1,0 +1,273 @@
+# Online co-op: technical notes
+
+**Status:** no commit yet (phase 1 of the plan below) · **Commits:** none · **Last checked against:** 4e2d87e
+
+## Goal
+
+Let a second player join a Fable II session **from another machine**, using the
+game's own co-op netcode rather than a new one: the GOTY executable this
+project recompiles still contains the whole online co-op and Orb
+implementation, and it still asks the runtime for the network it needs.
+
+This folder covers the whole route. The change in it is only phase 1 (the
+trace and the names); every later phase gets its own commit and its own
+section here.
+
+## Why the game's own netcode is the route
+
+Three findings, all read in the generated code and the SDK, decide the design:
+
+**1. The netcode is in the binary.** The recompiled XEX imports the full Xbox
+360 secure-socket surface -- not just BSD sockets but `XNetRegisterKey`,
+`XNetXnAddrToInAddr`, `XNetConnect`, `XNetGetConnectStatus`, `XNetQosListen`
+and the overlapped `WSASendTo`/`WSARecvFrom` pair. Above them sit the game's
+own layers, some already named: `Network_HandleMessage_8237DE18` is a switch on
+**270** message types reached from `"CECNetwork"`, with
+`Network_DropClient_8230FEB0`, `Coop_MoveGoldToPlayer1_82413620` and
+`OrbGift_Apply_8238D4A8` around it. Nobody has to write entity replication for
+two players: it is already compiled in, and it is host-authoritative (the
+partner's gold moves to player 1 at the end, dropping a client saves).
+
+**2. Only nine calls are missing.** Of the 35 net entry points the game uses,
+six are `REX_EXPORT_STUB` in the runtime and three more answer "no":
+
+| Entry point | State in `thirdparty/rexglue-sdk/src/kernel/xam/xam_net.cpp` |
+| --- | --- |
+| `XNetRegisterKey`, `XNetUnregisterKey` | `REX_EXPORT_STUB` (line 1047, 1055): log a line and return **without setting r3** |
+| `XNetConnect`, `XNetGetConnectStatus` | `REX_EXPORT_STUB` (line 1036, 1041): same -- the status the game polls is whatever r3 held |
+| `XNetUnregisterInAddr` | `REX_EXPORT_STUB` (line 1054) |
+| `WSAGetOverlappedResult` | `REX_EXPORT_STUB`: how the game collects an overlapped send or receive |
+| `XNetXnAddrToInAddr` | implemented, returns 1 (failure) and writes no out parameter (line 481) |
+| `XNetInAddrToXnAddr` | implemented, returns 1 (line 488) |
+| `XNetGetTitleXnAddr` | implemented, answers `127.0.0.1` with a constant `0xCC` MAC (line 438) |
+
+The other 26 -- `socket`, `bind`, `sendto`, `recvfrom`, `select`, the
+overlapped send and receive themselves -- are real, over real OS sockets
+(`thirdparty/rexglue-sdk/src/system/xsocket.cpp` holds native handles). So the
+packets have a stack to travel on; what they lack is an **address**: a peer's
+`XNADDR` never becomes an `IN_ADDR`, and the secure association that should
+follow never reports connected.
+
+**3. The dynamic path is dead, so the imports are the whole contract.**
+`Net_XNetStartupDispatch_82CF99B8` and `Net_WSAStartupDispatch_82CFA970` ask
+`XamGetSystemVersion` and, on `0x200A3200` or newer, resolve the export out of
+a module handle and call through that pointer instead of the import. This
+runtime's `XamGetSystemVersion` returns 0
+(`thirdparty/rexglue-sdk/src/kernel/xam/xam_info.cpp:154`), so the branch is
+never taken and the static import always runs. Implementing the imports is
+therefore sufficient -- there is no second entry point to chase.
+
+## The layer the game reaches the network through
+
+Every net call the game makes goes through one of the XDK's title-side
+wrappers: 37 functions for those 35 entry points, all named `Net_*` in
+`fable_2_manifest.toml` by this change. 31 of them are the same three
+instructions -- shift the arguments up one register, put the `XNCALLER_TITLE`
+id (1) in r3, tail-call the import (`XNCALLER_TITLE` is `xam_net.cpp:56`).
+`Net_WSASendTo_82CFABD0` and `Net_WSARecvFrom_82CFAB40` do the same but open a
+frame, because those calls take nine arguments and the last two travel on the
+stack. `XNetStartup` and `WSAStartup` are two functions each, because of the
+version dispatch above.
+
+Their callers group into three clusters, which is what phase 1 is meant to
+confirm or correct in a running game:
+
+| Cluster | What it calls | Likely role |
+| --- | --- | --- |
+| `0x822Exxxx` / `0x822Fxxxx` | `sendto`, `recvfrom`, `XNetRegisterKey`, `XNetXnAddrToInAddr`, `XNetQosListen`, `XNetQosRelease`, `XNetGetConnectStatus` | The console-to-console peer layer: session keys, QoS probes, unconnected UDP. This is where co-op and Orbs should live |
+| `0x82FExxxx` / `0x82FF3xxx` | overlapped `WSASendTo`/`WSARecvFrom`, `WSAGetOverlappedResult`, `XNetConnect`, `XNetRandom` | A second, overlapped UDP path with its own connect call |
+| `0x82C7xxxx` / `0x82D5Cxxx` | `listen`, `accept`, `connect`, `select`, `__WSAFDIsSet` on streams | TCP servers and clients -- the shape of a development/telemetry channel, not of gameplay |
+
+The cluster boundaries are Verified (they are the call graph of the generated
+code); which cluster is co-op and which is the dev channel is **Inference** from
+the call shapes, and the trace is how it gets settled. One wrapper,
+`Net_select_822C5C00`, sits in the game's own address range rather than with
+the others at `0x82CFxxxx`, which is a linker detail and nothing more.
+
+`System_XamFrameTick_82184D38` is among the callers of
+`XNetGetTitleXnAddr` and `XNetXnAddrToMachineId`, but the run below shows each
+of them called exactly once, from the net layer's own startup -- so the frame
+tick asks only on some condition, not every frame.
+
+## What a run shows
+
+A Release build started with `FABLE2_NET_TRACE=1` and left at the main menu for
+50 seconds, with nobody touching the controls (2026-12-04, Windows, RTX 3080
+Ti, `logs/fable_2_025.log`): **16 trace lines, and the game has its gameplay
+socket open before the title screen finishes.**
+
+```
+[net] #1 XNetStartup dispatch (XNCALLER 1) -> 0x0 from 82C81970
+[net] #1 XNetStartup(params=7015FD80) -> 0x0 from 82C81970
+[net] #1 WSAStartup(version=0x2) -> 0x0 from 82CF9BB8
+[net] #2 WSAStartup(version=0x2) -> 0x0 from 82CF9BB8        (a second thread)
+[net] #1 XNetGetTitleXnAddr() -> 0x4 ina=127.0.0.1 online=0.0.0.0:0 enet=CC:CC:CC:CC:CC:CC id=00000000 from 822EB0FC
+[net] #1 XNetXnAddrToMachineId(ina=127.0.0.1 ...) -> 0x1 from 822EB114
+[net] #3 WSAStartup(version=0x202) -> 0x0 from 82C819C0
+[net] #1 socket(AF_INET, SOCK_DGRAM, IPPROTO_VDP) -> 0xf8000040 from 822EB1C0
+[net] #1 bind(0xf8000040, 0.0.0.0:1001) -> 0x0 from 822EB1FC
+[net] #1 ioctlsocket(0xf8000040, cmd=0x8004667e) -> 0x0 from 822EB234
+[net] #2 socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP) -> 0xf80000f4 from 822F9320
+[net] #2 bind(0xf80000f4, 0.0.0.0:1002) -> 0x0 from 822F9374
+[net] #2 ioctlsocket(0xf80000f4, cmd=0x8004667e) -> 0x0 from 822F93C0
+```
+
+What that settles:
+
+- **The net stack comes up on its own, at boot, with nobody asking for co-op.**
+  `XNetStartup` and `WSAStartup` succeed.
+- **The console-to-console socket is real and bound.** The first socket is
+  `IPPROTO_VDP` -- protocol 254, the 360's "voice and data" protocol, which a
+  title only opens to play with another console -- bound to port **1001**, and
+  the bind **succeeded** (`-> 0x0`). A second plain-UDP socket takes port
+  **1002**. `cmd=0x8004667E` is `FIONBIO`: both are put in non-blocking mode.
+  So packets arriving on 1001 already have a socket to land on; the layer above
+  simply has no peer to talk to.
+- **The `0x822Exxxx` cluster is the peer layer.** Every one of those calls comes
+  from it (`822EB1C0`, `822EB1FC`, `822F9320`, ...), which turns that row of the
+  cluster table from inference into fact. The `0x82C7xxxx`/`0x82D5Cxxx` TCP
+  cluster did not open anything in 50 seconds, which fits "development
+  channel".
+- **The identity is the stub's.** `XNetGetTitleXnAddr` answers `127.0.0.1`, a
+  `0xCC` MAC and an all-zero online id, with status `0x4`
+  (`XNET_GET_XNADDR_STATIC`), and `XNetXnAddrToMachineId` answers 1 ("not
+  signed in to Live"). Two machines doing this would both believe they are
+  `127.0.0.1` with identical MACs, which is the first thing phase 2 has to fix.
+- **Nothing polls while idle.** No `recvfrom`, no `select`, no
+  `WSAGetLastError` in the whole 50 seconds: the receive loop starts with a
+  session, not with the process. The trace is quiet enough to leave on.
+
+What it does **not** settle: no `XNetRegisterKey`, `XNetXnAddrToInAddr` or
+`XNetConnect` was reached, because nothing asked to join a session. Getting the
+game as far as asking -- which may mean getting past the Live sign-in gate
+first -- is the next thing to find out.
+
+## The plan
+
+Phases, each its own commit, each answering something before the next starts:
+
+1. **Name the layer and watch it (this change).** 37 manifest names and a
+   guest-side trace, because the six calls that decide whether a peer
+   connection happens are the quietest ones in the build: a stub logs one line
+   and the three `XNet*` association calls never even set a return value. Until
+   a run says which cluster wakes up and in what order, every later phase is
+   guesswork.
+2. **An XNADDR registry in the SDK.** `XNetGetTitleXnAddr` answering a real
+   address and a stable identity; a table mapping `XNADDR` to `ip:port` so
+   `XNetXnAddrToInAddr` and its inverse work; `XNetRegisterKey` and
+   `XNetConnect` succeeding; `XNetGetConnectStatus` reporting connected;
+   `WSAGetOverlappedResult` real. No encryption: both ends are emulated, so
+   the payload stays plaintext.
+3. **Direct connect on a LAN.** A host port and a `host:port` to join, and the
+   session calls (`xgi_app.cpp`'s `0x000B00xx` messages, which today only log)
+   answered so that a search finds the one known host. This is the phase that
+   proves the thesis: two machines, no server, no accounts.
+4. **A second local profile in the runtime.** The joining player has no XUID of
+   their own -- the runtime hosts one profile -- so they would play on the
+   host's heroes. A guest user with its own `XamUserGetSigninState`, name and
+   XUID is what lets them bring their own hero and carry gold and XP home. This
+   is already on the follow-up list of `docs/feature/enable-coop/`.
+5. **Off the LAN.** A rendezvous service, UPnP or a forwarded port, and a relay
+   for the NATs that punching cannot open. Worth speaking an existing
+   protocol rather than inventing one.
+
+Phases 1-3 are work in this repository plus the SDK; phase 5 is a separate
+project and should stay one, so co-op does not wait on infrastructure.
+
+## What this change adds
+
+| File | What |
+| --- | --- |
+| `fable_2_manifest.toml` | 37 `Net_*` names for the title-side net wrappers, each with what it does, its arguments after the XNCALLER shift, and the import it tail-calls |
+| `src/core/net_trace.h` (new) | `FABLE2_NET_TRACE`, the per-site call counters, and the decoders for `XSOCKADDR_IN`, `XNADDR`, socket families, types and protocols |
+| `src/core/hotfunc/net/NetTrace.cpp` (new) | One override per wrapper, all 37: capture the arguments and the caller's LR, call the original, print what came back |
+| `docs/feature/online_coop/` (new) | This folder |
+
+### The trace
+
+`FABLE2_NET_TRACE=1` turns it on; there is no config key, no cvar and no
+launcher row, the same way the SDK's own `FABLE2_XAM_TRACE` works
+(`thirdparty/rexglue-sdk/src/kernel/xam/xam_diag.h`). Off, each override is one
+cached bool and the original call, which is why it can stay in Release builds:
+unlike the remote-control server it opens nothing and listens on nothing.
+
+Lines look like
+
+```
+[net] #1 socket(AF_INET, SOCK_DGRAM, IPPROTO_VDP) -> 0x1 from 822F91F8
+[net] #1 XNetRegisterKey(kid=..., key=...) -> 0x0 (STUB) from 822FD338
+[net] #3 XNetXnAddrToInAddr(ina=... enet=CC:CC:CC:CC:CC:CC ..., kid=...) -> 0x1 ina=0.0.0.0 from 822EF408
+```
+
+-- the running count at that call site, the decoded arguments, the result, and
+the LR of the game function that called, which is what turns the cluster table
+above from inference into fact. `IPPROTO_VDP` (254) in particular is the 360's
+console-to-console protocol: a line with it is the game trying to play with
+someone.
+
+The structural calls (startup, `socket`, `bind`, `listen`, `accept`, every
+`XNet*`) print every time. The per-packet ones (`send`/`recv` and friends,
+`select`, `WSAGetLastError`, and the two the frame tick makes) print their
+first 8 calls and then one in 256, so a packet loop leaves a readable trail
+instead of filling the log. `(STUB)` is printed by hand on the six calls that
+are stubs, so a reader does not have to know the SDK to see why a sequence
+stopped.
+
+## How it was verified
+
+- **The wrapper shapes:** every one of the 37 was read in the generated code
+  and classified by a script (argument shifts, the `XNCALLER` id it inserts,
+  the import it calls). 31 are the three-instruction thunk; `WSARecvFrom` and
+  `WSASendTo` are the same with a frame for their stack arguments;
+  `XNetStartup` and `WSAStartup` are the two-part version dispatch described
+  above. Spot-read by hand: `Net_socket_82CFAA30`,
+  `Net_XNetXnAddrToInAddr_82CF9AB8`, `Net_sendto_82CFABB0`,
+  `Net_XNetStartupDispatch_82CF99B8` and `Net_WSASendTo_82CFABD0` -- the last
+  of which corrected the trace: `lpTo` is the sixth argument, in r8, not r7.
+- **The caller map:** the call graph of the generated code, both hops.
+- **The stub inventory:** each of the 35 imports checked against
+  `xam_net.cpp`'s entry points and `REX_EXPORT_STUB` list.
+- **The dead dispatch:** `XamGetSystemVersion` returns 0 in the SDK, and the
+  compare in `Net_XNetStartupDispatch_82CF99B8` is against `0x200A3200`.
+- **Build:** Release (`build.cmd -release fable_2`) on Windows, so codegen
+  re-emitted all 37 names and the overrides link against them. No warnings.
+- **In game:** the 50-second main-menu run under "What a run shows" above. The
+  trace prints, the decoders read the guest's `XNADDR` and `XSOCKADDR_IN`
+  correctly (a plausible address, port and MAC came out), and the volume rule
+  keeps 50 seconds of boot down to 16 lines.
+- **The trace's own logic:** `tests/native/test_net_trace.cpp` (new, in
+  `tests/run_native_tests.cmd`) covers the volume rule and the decoders.
+- **Test suites:** the baseline before the change and the same commands after
+  (`tools/generate_game_versions.py --check`,
+  `tools/check_manifest_names.py --base origin/master`,
+  `tools/check_manifest_collisions.py` against `rexruntime.dll`, `pytest`, the
+  native Catch2 tests, the launcher config tests).
+
+## Not tested
+
+- **Anything past the main menu.** The run never loaded a save, so the trace
+  has not been seen with a world running and no join was attempted. The six
+  stubbed calls have therefore still never been observed being made.
+- **Whether the game offers online co-op at all in this runtime.** The game
+  gates its online rows on being signed in to Live, and this runtime's
+  `UserProfile::signin_state()` returns a hard-coded 1 ("signed in locally",
+  `include/rex/system/xam/user_profile.h:221`), never 2. The boot run says
+  nothing about that; `OptionsGame_SetOnlineRowsVisible_828D7470` is where it is
+  decided, and it is not read yet. This is the next question, and it may turn
+  out to be the real gate rather than the transport.
+- **Linux.** The trace is plain C++ with an `#ifdef _WIN32` only around
+  `getenv_s`, but it has not been built there.
+- **Everything from phase 2 on.** No transport, no session, no join.
+
+## Open questions
+
+- Which of the two UDP clusters carries co-op and which carries Orbs -- or
+  whether one of them is neither.
+- Whether the game's net layer has timeouts that a recompiled frame hitch would
+  trip (`Network_DropClient_8230FEB0` exists for a reason).
+- Whether two machines must run the same executable and data: a version
+  handshake out of `constants/game_versions.json` looks cheap and worth having
+  before anyone pairs mismatched dumps.
+- Voice: the XEX imports no `XHV` at all, so Fable II's co-op chat went through
+  the console's own party system, not the title. There is nothing to revive
+  here; voice would have to be a host-side feature.
