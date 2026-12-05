@@ -41,6 +41,59 @@ public static class LauncherConfigFile
         return values;
     }
 
+    /// <summary>
+    /// Removes the given root-level keys from fable_2.toml (the ReXGlue SDK's own
+    /// auto-generated cvar file), if present. The engine persists any cvar whose
+    /// value differs from its compiled default into this file, and reloads it on
+    /// every launch before fable2_config.toml is seeded into those same cvars --
+    /// so once one of them is ever written here, it permanently outranks whatever
+    /// fable2_config.toml / the launcher say afterwards. Call this right after
+    /// saving fable2_config.toml for any key the launcher manages, so the choice
+    /// just made there can't be silently overridden by a stale snapshot from an
+    /// earlier run.
+    /// </summary>
+    public static void RemoveKeys(string path, IEnumerable<string> keys)
+    {
+        if (!File.Exists(path)) return;
+        var toRemove = new HashSet<string>(keys, StringComparer.OrdinalIgnoreCase);
+        List<string> lines = File.ReadAllLines(path).ToList();
+
+        int rootEnd = lines.FindIndex(line => line.TrimStart().StartsWith('['));
+        if (rootEnd < 0) rootEnd = lines.Count;
+
+        var kept = new List<string>(lines.Count);
+        bool changed = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (i < rootEnd)
+            {
+                Match match = AssignmentPattern.Match(lines[i]);
+                if (match.Success && toRemove.Contains(match.Groups[2].Value))
+                {
+                    changed = true;
+                    continue;
+                }
+            }
+            kept.Add(lines[i]);
+        }
+        if (!changed) return;
+
+        string backupPath = path + ".launcher-backup";
+        if (!File.Exists(backupPath)) File.Copy(path, backupPath);
+
+        string temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, string.Join(Environment.NewLine, kept) + Environment.NewLine,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
+    }
+
     public static void WriteValues(string path, IReadOnlyDictionary<string, string> settings,
         IReadOnlyList<string> keyOrder)
     {

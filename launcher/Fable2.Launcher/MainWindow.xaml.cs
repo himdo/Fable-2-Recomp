@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -33,13 +33,35 @@ public partial class MainWindow : Window
 
     // Advanced Options page state.
     private Fable2ConfigValues _advanced = new();
-    private readonly List<Border> _keyFields = new();
-    private readonly List<ComboBox> _buttonCombos = new();
     private readonly List<(string key, CheckBox check)> _patchChecks = new();
     // (name block, description block, name key, description key, unstable) for
     // re-rendering the patch rows without touching the checkbox state.
     private readonly List<(TextBlock nameBlock, TextBlock descriptionBlock, string nameKey, string descriptionKey, bool unstable)> _patchRowTexts = new();
     private Border? _activeKeyField;
+
+    /// <summary>
+    /// One editable "host key -> guest input" list: the panel the rows live in, plus the
+    /// capture fields and button dropdowns of each row, index-aligned. There are two of
+    /// them in co-op (player 1's keyboard_gamepad_map and player 2's
+    /// keyboard_gamepad_map_p2), which is why the row-building code takes one of these
+    /// instead of writing to fixed fields.
+    /// </summary>
+    private sealed class KeybindEditor
+    {
+        public KeybindEditor(StackPanel host) { Host = host; }
+        public StackPanel Host { get; }
+        public List<Border> KeyFields { get; } = new();
+        public List<ComboBox> ButtonCombos { get; } = new();
+    }
+
+    private KeybindEditor? _binds1;
+    private KeybindEditor? _binds2;
+
+    // Co-op device assignment: "keyboard" or "gamepad1".."gamepad4" per player.
+    private string _player1Device = "keyboard";
+    private string _player2Device = "gamepad1";
+    // Set once Windows.Gaming.Input's add/remove events are wired (see LoadDeviceAssignment).
+    private bool _gamepadEventsHooked;
     private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x8A, 0x99, 0x92));
     // Red accent for unstable/experimental patches.
     private static readonly SolidColorBrush UnstableBrush = new(Color.FromRgb(0xE0, 0x66, 0x66));
@@ -135,7 +157,7 @@ public partial class MainWindow : Window
         GameLocationTitle.Text = Localization.GetText("Launcher_GameLocation");
         OriginalGameFilesLabel.Text = Localization.GetText("Launcher_OriginalGameFiles");
         EffectiveQualityTitle.Text = Localization.GetText("Launcher_EffectiveQuality");
-        KeybindsTitle.Text = Localization.GetText("Launcher_Keybinds");
+        UpdateKeybindsSectionText();
         MouseTitle.Text = Localization.GetText("Launcher_Mouse");
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
@@ -169,6 +191,26 @@ public partial class MainWindow : Window
         AddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
         ResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
         HostKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionHostKeyHint");
+
+        // The co-op panel and player 2's keybind panel. The XAML keeps the English text so the
+        // designer shows something; these assignments are what the launcher actually displays.
+        CoopTitle.Text = Localization.GetText("Launcher_Coop");
+        CoopDescription.Text = Localization.GetText("Launcher_DescriptionCoop");
+        EnableCoopCheck.Content = Localization.GetText("Launcher_LabelEnableCoop");
+        Player1DeviceLabel.Text = Localization.GetText("Launcher_FieldPlayer1Device");
+        Player2DeviceLabel.Text = Localization.GetText("Launcher_FieldPlayer2Device");
+        CoopJoinInGameCheck.Content = Localization.GetText("Launcher_LabelCoopJoinInGame");
+        CoopJoinInGameDescription.Text = Localization.GetText("Launcher_DescriptionCoopJoinInGame");
+        Player2KeybindsTitle.Text = Localization.GetText("Launcher_KeybindsPlayer2Keyboard");
+        Player2KeybindsDescription.Text = Localization.GetText("Launcher_DescriptionPlayer2Keybinds");
+        HostKeyToGuestInputLabel2.Text = Localization.GetText("Launcher_FieldHostKeyToGuestInput");
+        AddBinding2Button.Content = Localization.GetText("Launcher_ButtonAddBinding");
+        ResetKeybinds2Button.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
+        ClearKeybinds2Button.Content = Localization.GetText("Launcher_ButtonClearBindings");
+        ClearKeybinds2Button.ToolTip = Localization.GetText("Launcher_TooltipClearPlayer2Bindings");
+        // The device dropdown items and the hint line under them are built in code.
+        RefreshGamepadConnectionLabels();
+
         MouseLookLabel.Text = Localization.GetText("Launcher_LabelMouseLook");
         MouseLookDescription.Text = Localization.GetText("Launcher_DescriptionMouseLook");
         MouseSensitivityLabel.Text = Localization.GetText("Launcher_FieldMouseSensitivity");
@@ -1120,6 +1162,7 @@ public partial class MainWindow : Window
 
     private void BackClicked(object sender, RoutedEventArgs e) => SetPage(false);
 
+
     private void LoadAdvanced()
     {
         _advanced = Fable2ConfigFile.Read(AdvancedConfigPath());
@@ -1136,15 +1179,298 @@ public partial class MainWindow : Window
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
             LoadPhotoMode();
-            BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
+            LoadDeviceAssignment();
+            _binds1 ??= new KeybindEditor(KeybindList);
+            _binds2 ??= new KeybindEditor(KeybindList2);
+            BuildKeybindRows(_binds1, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
+            BuildKeybindRows(_binds2, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap2));
             BuildPatchRows();
         }
         finally { _loading = false; }
+        // Last, so it sees both keybind lists: the hint names the key player 2 joins with
+        // and the warning lists any key the two maps share.
+        UpdateCoopUi();
         AdvancedStatusText.Text = "Editing fable2_config.toml (unsaved)";
     }
 
-    // Build one "press-to-capture host key -> guest input" row in the KeybindList.
-    private void AddKeybindRow(string key, string button)
+    private void LoadDeviceAssignment()
+    {
+        if (EnableCoopCheck != null) EnableCoopCheck.IsChecked = _advanced.EnableCoop;
+        if (CoopJoinInGameCheck != null) CoopJoinInGameCheck.IsChecked = _advanced.CoopJoinInGameOnly;
+        if (DeviceAssignmentGrid != null) DeviceAssignmentGrid.IsEnabled = _advanced.EnableCoop;
+        ParseDeviceAssignment(_advanced.DeviceAssignment);
+        RefreshGamepadConnectionLabels();
+        UpdateDeviceComboBoxes();
+
+        // Controllers get plugged in while the page is open, so follow the WinRT
+        // add/remove events instead of only relabelling when a dropdown opens. They
+        // arrive on a thread-pool thread, hence the dispatch. Hooked once: the static
+        // events outlive a page load, and the handler tolerates being called when the
+        // Advanced page isn't showing.
+        if (!_gamepadEventsHooked)
+        {
+            _gamepadEventsHooked = ConnectedGamepads.TrySubscribe(() =>
+                Dispatcher.BeginInvoke(new Action(RefreshGamepadConnectionLabels)));
+        }
+    }
+
+    // Marks each "Gamepad N" item as connected/not connected (ConnectedGamepads.cs).
+    // A null count means Windows.Gaming.Input could not be reached at all, so the
+    // items keep the plain "Gamepad N" label rather than claiming "not connected"
+    // about pads nothing was able to look for.
+    private void RefreshGamepadConnectionLabels()
+    {
+        int? connectedCount = ConnectedGamepads.GetConnectedCount();
+        LabelGamepadItems(Player1DeviceCombo, connectedCount);
+        LabelGamepadItems(Player2DeviceCombo, connectedCount);
+        UpdateCoopUi();
+    }
+
+    private static void LabelGamepadItems(ComboBox? combo, int? connectedCount)
+    {
+        if (combo == null) return;
+        if (combo.Items.Count > 0 && combo.Items[0] is ComboBoxItem keyboardItem)
+            keyboardItem.Content = Localization.GetText("Launcher_DeviceKeyboardMouse");
+        for (int i = 1; i <= 4 && i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is not ComboBoxItem item) continue;
+            string key = connectedCount == null
+                ? "Launcher_DeviceGamepad"
+                : i <= connectedCount ? "Launcher_DeviceGamepadConnected"
+                                      : "Launcher_DeviceGamepadNotConnected";
+            item.Content = Localization.GetText(key, null, i.ToString());
+        }
+    }
+
+    private void GamepadComboDropDownOpened(object sender, EventArgs e) => RefreshGamepadConnectionLabels();
+
+    private void EnableCoopChanged(object sender, RoutedEventArgs e)
+    {
+        if (DeviceAssignmentGrid != null)
+            DeviceAssignmentGrid.IsEnabled = EnableCoopCheck?.IsChecked == true;
+        UpdateCoopUi();
+    }
+
+    private void ParseDeviceAssignment(string assignment)
+    {
+        _player1Device = "keyboard";
+        _player2Device = "gamepad1";
+
+        if (string.IsNullOrWhiteSpace(assignment)) return;
+
+        foreach (string part in assignment.Split(','))
+        {
+            string trimmed = part.Trim();
+            int colon = trimmed.IndexOf(':');
+            if (colon < 0) continue;
+
+            string player = trimmed[..colon].Trim().ToLowerInvariant();
+            string? device = NormalizeDevice(trimmed[(colon + 1)..]);
+            if (device == null) continue;
+
+            if (player == "p1") _player1Device = device;
+            else if (player == "p2") _player2Device = device;
+        }
+    }
+
+    // "keyboard" or "gamepad1".."gamepad4", or null for anything the game would not
+    // understand either (src/input/device_routing.h), so a hand-edited typo keeps the
+    // default instead of becoming a silently different device.
+    private static string? NormalizeDevice(string token)
+    {
+        string device = token.Trim().ToLowerInvariant();
+        if (device == "keyboard") return device;
+        for (int n = 1; n <= 4; n++)
+            if (device == $"gamepad{n}") return device;
+        return null;
+    }
+
+    private void UpdateDeviceComboBoxes()
+    {
+        if (Player1DeviceCombo != null)
+            Player1DeviceCombo.SelectedIndex = GetDeviceComboIndex(_player1Device);
+        if (Player2DeviceCombo != null)
+            Player2DeviceCombo.SelectedIndex = GetDeviceComboIndex(_player2Device);
+
+        UpdateCoopUi();
+    }
+
+    private static int GetDeviceComboIndex(string device) => device switch
+    {
+        "gamepad1" => 1,
+        "gamepad2" => 2,
+        "gamepad3" => 3,
+        "gamepad4" => 4,
+        _ => 0,
+    };
+
+    private static string GetDeviceFromIndex(int index) => index switch
+    {
+        1 => "gamepad1",
+        2 => "gamepad2",
+        3 => "gamepad3",
+        4 => "gamepad4",
+        _ => "keyboard",
+    };
+
+    // What the dropdown shows for a device, so no internal token ("gamepad1") ever
+    // reaches the UI.
+    private static string DeviceLabel(string device) => device switch
+    {
+        "gamepad1" or "gamepad2" or "gamepad3" or "gamepad4" =>
+            Localization.GetText("Launcher_DeviceGamepad", null, device[^1..]),
+        _ => Localization.GetText("Launcher_DeviceKeyboardMouse"),
+    };
+
+    private void Player1DeviceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || Player1DeviceCombo == null) return;
+        string picked = GetDeviceFromIndex(Player1DeviceCombo.SelectedIndex);
+        // Two players cannot share one gamepad -- both would steer the same hero. Hand
+        // player 1's old device to player 2 instead of refusing the click, which is what
+        // the player meant by picking the pad player 2 was holding. Both on "keyboard" is
+        // NOT a clash: they get separate maps (keyboard_gamepad_map / ..._p2).
+        if (picked != "keyboard" && picked == _player2Device) _player2Device = _player1Device;
+        _player1Device = picked;
+        UpdateDeviceComboBoxes();
+    }
+
+    private void Player2DeviceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || Player2DeviceCombo == null) return;
+        string picked = GetDeviceFromIndex(Player2DeviceCombo.SelectedIndex);
+        if (picked != "keyboard" && picked == _player1Device) _player1Device = _player2Device;
+        _player2Device = picked;
+        UpdateDeviceComboBoxes();
+    }
+
+    // The player 1 keybind section's title and subtitle depend on the current assignment,
+    // so both a locale change (RefreshLocalizedText) and every co-op UI update come here.
+    private void UpdateKeybindsSectionText()
+    {
+        bool coop = EnableCoopCheck?.IsChecked == true;
+        bool p1Keyboard = _player1Device == "keyboard";
+        bool p2Keyboard = coop && _player2Device == "keyboard";
+
+        // Only say "Player 1" when there is a player 2 panel under it to tell apart.
+        if (KeybindsTitle != null)
+            KeybindsTitle.Text = coop && p1Keyboard && p2Keyboard
+                ? Localization.GetText("Launcher_KeybindsPlayer1KeyboardMouse")
+                : Localization.GetText("Launcher_KeybindsKeyboardMouse");
+
+        if (KeybindsSubtitle != null)
+        {
+            // Who, if anyone, these bindings drive. With player 1 on a pad they are
+            // either player 2's keys (player 2 is the only keyboard player, so they
+            // use this map) or nobody's: in co-op each player gets exactly one
+            // device, so the keyboard pad isn't merged into player 1 any more.
+            string? subtitle = null;
+            if (coop && !p1Keyboard && p2Keyboard)
+                subtitle = Localization.GetText("Launcher_DescriptionPlayer2UsesTheseBindings");
+            else if (coop && !p1Keyboard)
+                subtitle = Localization.GetText(
+                    "Launcher_DescriptionPlayer1BindingsUnused", null, DeviceLabel(_player1Device));
+
+            KeybindsSubtitle.Text = subtitle ?? "";
+            KeybindsSubtitle.Visibility = subtitle == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    // Everything in the co-op/keybind panels that depends on the current assignment:
+    // which keyboard panel is relevant, whether player 1's map is even in use, what
+    // player 2 has to press to join, and any key the two maps both claim.
+    private void UpdateCoopUi()
+    {
+        bool coop = EnableCoopCheck?.IsChecked == true;
+        bool p1Keyboard = _player1Device == "keyboard";
+        bool p2Keyboard = coop && _player2Device == "keyboard";
+
+        UpdateKeybindsSectionText();
+
+        // Player 2 only has a map of their own when the two players share the one
+        // keyboard. A player 2 who is the only keyboard player drives the ordinary
+        // keyboard & mouse map above (src/input/keyboard_gamepad.h), so a second
+        // editor there would be a list of keys nothing reads.
+        if (Player2KeybindPanel != null)
+            Player2KeybindPanel.Visibility = coop && p1Keyboard && p2Keyboard
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        if (CoopHintText != null)
+            CoopHintText.Text = CoopHint(coop, p1Keyboard, p2Keyboard);
+
+        UpdateKeybindConflicts();
+    }
+
+    private string CoopHint(bool coop, bool p1Keyboard, bool p2Keyboard)
+    {
+        if (!coop) return Localization.GetText("Launcher_HintCoopOff");
+
+        // "Start" is a controller button name, so it stays an English literal.
+        // Player 2 presses it on their own map only when the keyboard is shared;
+        // as the only keyboard player they use player 1's map.
+        string joinKey = p2Keyboard
+            ? StartKeyFor(p1Keyboard ? _binds2 : _binds1)
+              ?? Localization.GetText("Launcher_HintCoopJoinKeyUnbound")
+            : "Start";
+        string hint = Localization.GetText("Launcher_HintCoopDevices", null,
+            DeviceLabel(_player1Device), DeviceLabel(_player2Device), joinKey);
+        if (p1Keyboard && p2Keyboard)
+            hint += " " + Localization.GetText("Launcher_HintCoopSharedKeyboard");
+        return hint;
+    }
+
+    // The host key player 2's map binds to Start, which is how they join the game.
+    private static string? StartKeyFor(KeybindEditor? editor)
+    {
+        if (editor == null) return null;
+        for (int i = 0; i < editor.KeyFields.Count; i++)
+        {
+            string button = (editor.ButtonCombos[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            if (!string.Equals(button, "Pause", StringComparison.OrdinalIgnoreCase)) continue;
+            string key = ((KeyCaptureField)editor.KeyFields[i].Tag!).Value;
+            if (!string.IsNullOrWhiteSpace(key)) return key;
+        }
+        return null;
+    }
+
+    // Two players sharing one keyboard need two maps with no key in common: both maps are
+    // polled with GetAsyncKeyState, so a shared key moves both heroes at once. Only a
+    // warning -- the game will happily run it, and a player may want it on purpose.
+    private void UpdateKeybindConflicts()
+    {
+        if (KeybindConflictText == null) return;
+        bool relevant = EnableCoopCheck?.IsChecked == true &&
+                        _player1Device == "keyboard" && _player2Device == "keyboard";
+        if (!relevant || _binds1 == null || _binds2 == null)
+        {
+            KeybindConflictText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var p1Keys = new HashSet<string>(KeysOf(_binds1), StringComparer.OrdinalIgnoreCase);
+        var shared = KeysOf(_binds2).Where(p1Keys.Contains)
+                                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                                    .ToList();
+        if (shared.Count == 0)
+        {
+            KeybindConflictText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        KeybindConflictText.Foreground = UnstableBrush;
+        KeybindConflictText.Text = shared.Count == 1
+            ? Localization.GetText("Launcher_WarningSharedKey", null, shared[0])
+            : Localization.GetText("Launcher_WarningSharedKeys", null, string.Join(", ", shared));
+        KeybindConflictText.Visibility = Visibility.Visible;
+    }
+
+    private static IEnumerable<string> KeysOf(KeybindEditor editor) =>
+        editor.KeyFields.Select(field => ((KeyCaptureField)field.Tag!).Value)
+                        .Where(key => !string.IsNullOrWhiteSpace(key));
+
+    // Build one "press-to-capture host key -> guest input" row in `editor`'s list.
+    private void AddKeybindRow(KeybindEditor editor, string key, string button)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1213,13 +1539,19 @@ public partial class MainWindow : Window
             ToolTip = "Remove this binding",
             Style = (Style)FindResource("SecondaryButton"),
         };
+
         removeButton.Click += (s, e) =>
         {
-            KeybindList.Children.Remove(grid);
-            _keyFields.Remove(keyField);
-            _buttonCombos.Remove(buttonCombo);
+            editor.Host.Children.Remove(grid);
+            editor.KeyFields.Remove(keyField);
+            editor.ButtonCombos.Remove(buttonCombo);
             if (ReferenceEquals(_activeKeyField, keyField)) _activeKeyField = null;
+            UpdateCoopUi();
         };
+
+        // The co-op panel reports the key player 2 joins with and any key both maps
+        // claim, so it has to follow edits to either list.
+        buttonCombo.SelectionChanged += (s, e) => UpdateCoopUi();
 
         Grid.SetColumn(keyField, 0);
         Grid.SetColumn(buttonCombo, 2);
@@ -1228,9 +1560,9 @@ public partial class MainWindow : Window
         grid.Children.Add(buttonCombo);
         grid.Children.Add(removeButton);
 
-        KeybindList.Children.Add(grid);
-        _keyFields.Add(keyField);
-        _buttonCombos.Add(buttonCombo);
+        editor.Host.Children.Add(grid);
+        editor.KeyFields.Add(keyField);
+        editor.ButtonCombos.Add(buttonCombo);
     }
 
     // Enter listening mode on the host key field: the next key or mouse button
@@ -1255,6 +1587,7 @@ public partial class MainWindow : Window
         field.Background = KeyIdleBackground;
         field.BorderBrush = KeyIdleBorder;
         _activeKeyField = null;
+        UpdateCoopUi();  // the shared-key warning and the join-key hint follow the maps
     }
 
     private static void SetKeyCaptureIdle(Border field)
@@ -1357,31 +1690,57 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private void BuildKeybindRows(List<KeybindEntry> entries)
+    private void BuildKeybindRows(KeybindEditor editor, List<KeybindEntry> entries)
     {
-        KeybindList.Children.Clear();
-        _keyFields.Clear();
-        _buttonCombos.Clear();
+        editor.Host.Children.Clear();
+        editor.KeyFields.Clear();
+        editor.ButtonCombos.Clear();
         _activeKeyField = null;
         foreach (KeybindEntry entry in entries)
-            AddKeybindRow(entry.Key, entry.Button);
+            AddKeybindRow(editor, entry.Key, entry.Button);
+        UpdateCoopUi();
     }
 
-    private void AddKeybindClicked(object sender, RoutedEventArgs e) =>
-        AddKeybindRow("", Fable2ConfigFile.ButtonNames[0]);
-
-    // Restore the built-in default keyboard -> gamepad map (rebuilds the rows
-    // from the C++ default). The user still has to press Save to persist it.
-    private void ResetKeybindsClicked(object sender, RoutedEventArgs e)
-        => BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap));
-
-    private string CollectKeybinds()
+    private void AddKeybindClicked(object sender, RoutedEventArgs e)
     {
+        if (_binds1 != null) AddKeybindRow(_binds1, "", Fable2ConfigFile.ButtonNames[0]);
+    }
+
+    // Restore the built-in default keyboard -> gamepad map (rebuilds the rows from the
+    // C++ default). The user still has to press Save to persist it.
+    private void ResetKeybindsClicked(object sender, RoutedEventArgs e)
+    {
+        if (_binds1 != null)
+            BuildKeybindRows(_binds1, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap));
+    }
+
+    private void AddKeybind2Clicked(object sender, RoutedEventArgs e)
+    {
+        if (_binds2 != null) AddKeybindRow(_binds2, "", Fable2ConfigFile.ButtonNames[0]);
+    }
+
+    private void ResetKeybinds2Clicked(object sender, RoutedEventArgs e)
+    {
+        if (_binds2 != null)
+            BuildKeybindRows(_binds2, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap2));
+    }
+
+    // An empty player 2 map is how "no keyboard for player 2" is spelled in the config
+    // (src/input/keyboard_gamepad.h only enumerates the second synthetic pad once that
+    // map has a binding), so it needs to be reachable from here.
+    private void ClearKeybinds2Clicked(object sender, RoutedEventArgs e)
+    {
+        if (_binds2 != null) BuildKeybindRows(_binds2, new List<KeybindEntry>());
+    }
+
+    private static string CollectKeybinds(KeybindEditor? editor)
+    {
+        if (editor == null) return "";
         var entries = new List<KeybindEntry>();
-        for (int i = 0; i < _keyFields.Count; i++)
+        for (int i = 0; i < editor.KeyFields.Count; i++)
         {
-            string key = ((KeyCaptureField)_keyFields[i].Tag!).Value;
-            string button = (_buttonCombos[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            string key = ((KeyCaptureField)editor.KeyFields[i].Tag!).Value;
+            string button = (editor.ButtonCombos[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
             if (!string.IsNullOrWhiteSpace(key) || !string.IsNullOrWhiteSpace(button))
                 entries.Add(new KeybindEntry { Key = key, Button = button });
         }
@@ -1640,6 +1999,13 @@ public partial class MainWindow : Window
         _advanced.HotFuncYieldEvery = int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer,
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
+        // Only overwrite a map whose editor actually exists, so a hand-edited value in the
+        // file can never be replaced by an empty string from a list that was never built.
+        if (_binds1 != null) _advanced.KeyboardGamepadMap = CollectKeybinds(_binds1);
+        if (_binds2 != null) _advanced.KeyboardGamepadMap2 = CollectKeybinds(_binds2);
+        _advanced.EnableCoop = EnableCoopCheck.IsChecked == true;
+        _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
+        _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
         _advanced.KeyboardGamepadMap = CollectKeybinds();
         CollectPatches();
@@ -1649,6 +2015,10 @@ public partial class MainWindow : Window
         try
         {
             Fable2ConfigFile.Write(path, _advanced);
+            // A key here may have been pinned into fable_2.toml by an earlier run
+            // (see Fable2ConfigFile.SeededCvarKeys); clear it so this save wins.
+            LauncherConfigFile.RemoveKeys(Path.Combine(_executableDirectory ?? AppContext.BaseDirectory,
+                "fable_2.toml"), Fable2ConfigFile.SeededCvarKeys);
             AdvancedStatusText.Text = $"Saved {Path.GetFileName(path)}.";
         }
         catch (Exception exception)
