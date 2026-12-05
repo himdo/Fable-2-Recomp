@@ -142,58 +142,6 @@ What it does **not** settle: no `XNetRegisterKey`, `XNetXnAddrToInAddr` or
 game as far as asking -- which may mean getting past the Live sign-in gate
 first -- is the next thing to find out.
 
-## Phase 2b: an identity of its own
-
-`XNetGetTitleXnAddr` is how a title asks "who am I on the network?", and both
-runs above show the runtime's answer: `ina=127.0.0.1`,
-`enet=CC:CC:CC:CC:CC:CC`, `id=00000000`. That is the same answer on every
-machine, so two copies of the game believe they are the same console -- and the
-MAC in particular is what 360 network code derives its own machine identity
-from (the runtime's own comment notes that RakNet fails outright on a zero
-one). `XNetXnAddrToMachineId` then refuses outright, returning 1 ("not signed
-in to Live").
-
-With `online_coop` on, two more overrides fill that in from
-`src/core/net_identity.h`:
-
-- the MAC becomes `02:xx:xx:xx:xx:xx` -- `02` is the "locally administered"
-  bit, which is exactly what an address this code invents is, where `0xCC`
-  claims to be a real vendor's -- with the rest a 64-bit FNV-1a hash of the
-  computer name;
-- the online id's 20 bytes come from the same hash, mixed per byte and forced
-  odd so none of them is zero;
-- `XNetXnAddrToMachineId` answers success with that hash as the machine id,
-  but **only for an XNADDR carrying this machine's own online id**. Another
-  machine's is still refused, because recognising one needs the peer table
-  phase 3 brings.
-
-A 45-second main-menu run with it on (`logs/fable_2_030.log`) shows both calls
-answered:
-
-```
-[net] #1 XNetGetTitleXnAddr() -> 0x4 ina=127.0.0.1 online=0.0.0.0:0
-         enet=02:18:31:54:7F:D5 id=A321657B from 822EB0FC [online_coop]
-[net] #1 XNetXnAddrToMachineId(... enet=02:18:31:54:7F:D5 id=A321657B)
-         -> 0x0 from 822EB114 [online_coop]
-```
-
--- a locally administered MAC where six `0xCC` bytes used to be, a non-zero
-online id where zero used to be, and success where the refusal used to be. Zero
-`[error]` lines.
-
-Two things it deliberately does not do:
-
-- **The address stays the runtime's loopback.** Finding this machine's LAN
-  address needs an API the host does not link today (`iphlpapi` or winsock),
-  and a direct-connect design does not need it: the peer's address comes from
-  configuration, not from the peer's own XNADDR. Phase 3 can revisit it with a
-  reason.
-- **The status flags stay as the runtime set them** (`XNET_GET_XNADDR_STATIC`).
-  Claiming `XNET_GET_XNADDR_ONLINE` is a separate experiment with its own
-  result: it may be what makes the game offer its online rows, or it may push
-  it into Live paths with nothing behind them. Worth trying on its own, so that
-  whatever happens is attributable.
-
 ## The plan
 
 Phases, each its own commit, each answering something before the next starts:
@@ -395,6 +343,99 @@ later. What is left:
 - **The other five stubs are still stubs.** None of them has been reached yet,
   because nothing has asked for a peer.
 
+## Phase 2b: an identity of its own
+
+`XNetGetTitleXnAddr` is how a title asks "who am I on the network?", and both
+runs above show the runtime's answer: `ina=127.0.0.1`,
+`enet=CC:CC:CC:CC:CC:CC`, `id=00000000`. That is the same answer on every
+machine, so two copies of the game believe they are the same console -- and the
+MAC in particular is what 360 network code derives its own machine identity
+from (the runtime's own comment notes that RakNet fails outright on a zero
+one). `XNetXnAddrToMachineId` then refuses outright, returning 1 ("not signed
+in to Live").
+
+With `online_coop` on, two more overrides fill that in from
+`src/core/net_identity.h`:
+
+- the MAC becomes `02:xx:xx:xx:xx:xx` -- `02` is the "locally administered"
+  bit, which is exactly what an address this code invents is, where `0xCC`
+  claims to be a real vendor's -- with the rest a 64-bit FNV-1a hash of the
+  computer name;
+- the online id's 20 bytes come from the same hash, mixed per byte and forced
+  odd so none of them is zero;
+- `XNetXnAddrToMachineId` answers success with that hash as the machine id,
+  but **only for an XNADDR carrying this machine's own online id**. Another
+  machine's is still refused, because recognising one needs the peer table
+  phase 3 brings.
+
+A 45-second main-menu run with it on (`logs/fable_2_030.log`) shows both calls
+answered:
+
+```
+[net] #1 XNetGetTitleXnAddr() -> 0x4 ina=127.0.0.1 online=0.0.0.0:0
+         enet=02:18:31:54:7F:D5 id=A321657B from 822EB0FC [online_coop]
+[net] #1 XNetXnAddrToMachineId(... enet=02:18:31:54:7F:D5 id=A321657B)
+         -> 0x0 from 822EB114 [online_coop]
+```
+
+-- a locally administered MAC where six `0xCC` bytes used to be, a non-zero
+online id where zero used to be, and success where the refusal used to be. Zero
+`[error]` lines.
+
+Two things it deliberately does not do:
+
+- **The address stays the runtime's loopback.** Finding this machine's LAN
+  address needs an API the host does not link today (`iphlpapi` or winsock),
+  and a direct-connect design does not need it: the peer's address comes from
+  configuration, not from the peer's own XNADDR. Phase 3 can revisit it with a
+  reason.
+- **The status flags stay as the runtime set them** (`XNET_GET_XNADDR_STATIC`),
+  and that is a decision the experiment below settled rather than a thing left
+  undone.
+
+### The experiment that says the gate is elsewhere
+
+The status `XNetGetTitleXnAddr` returns is how a title decides whether it is on
+Live at all: the runtime answers `XNET_GET_XNADDR_STATIC` (`0x4`) only, where a
+console that really is online also sets `ONLINE` (`0x80`). Claiming it is one
+line, so it was tried on its own (not committed), with a full run behind it:
+boot, save slot 1 through `tools/run_scenario.py` (PASS), 135 seconds,
+`logs/fable_2_031.log`.
+
+```
+[net] #1 XNetGetTitleXnAddr() -> 0x84 ina=127.0.0.1 online=0.0.0.0:0
+         enet=02:18:31:54:7F:D5 id=A321657B from 822EB0FC [online_coop]
+```
+
+The game took the `0x84` without complaint -- and did **nothing new with it**.
+Across 219 trace lines there was still not one `XNetRegisterKey`,
+`XNetXnAddrToInAddr`, `XNetConnect`, `XNetQos*`, `sendto` or `WSASendTo`, and
+not one `Session_*` call; the callers that appeared were exactly the same set as
+without it. Zero `[error]` lines, so nothing broke either.
+
+So **"the game does not believe it is online" is not what stops it looking for
+a peer.** The gate is something else, and the candidates in order of
+cheapness to check are:
+
+1. **The sign-in state.** The runtime's `UserProfile::signin_state()` returns a
+   hard-coded 1, "signed in locally", never 2, "signed in to Live"
+   (`thirdparty/rexglue-sdk/include/rex/system/xam/user_profile.h:221`). A title
+   that wants Live asks `XamUserGetSigninState`, and
+   `docs/feature/enable-coop/` already shows how much of Fable II's co-op
+   depends on that answer. `FABLE2_XAM_TRACE=1` (`xam_diag.h`) logs every
+   `XamUser*` call with its user index, which is how to see what it asks and
+   what it does with the answer -- without writing any code.
+2. **A privilege check.** `XamUserCheckPrivilege` for multiplayer, which the
+   runtime answers its own way.
+3. **The menus themselves.** No run so far has gone anywhere near a co-op or
+   Orb menu entry: the scenario loads a save and sits there.
+   `OptionsGame_SetOnlineRowsVisible_828D7470` decides whether the online rows
+   are shown at all, out of a `GuiScreens_Find_823381B8` lookup rather than any
+   sign-in check (read in the generated code, not yet followed through), and
+   the Orb options (`OptionsGame_FillOrbs_828D7808`: Off / Friends / All) are
+   the player-facing switch for the feature. Driving those menus and watching
+   the trace is the obvious next run.
+
 ## What this change adds
 
 | File | What |
@@ -495,6 +536,8 @@ stopped.
 
 - Which of the two UDP clusters carries co-op and which carries Orbs -- or
   whether one of them is neither.
+- **What makes the game look for a peer at all.** The biggest open question
+  after the experiment above, and the one phase 3 waits on.
 - Whether the game's net layer has timeouts that a recompiled frame hitch would
   trip (`Network_DropClient_8230FEB0` exists for a reason).
 - Whether two machines must run the same executable and data: a version

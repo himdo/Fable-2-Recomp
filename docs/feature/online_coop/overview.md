@@ -1,6 +1,6 @@
 # Online co-op: overview
 
-**Status:** open PR #278 (first steps of a longer plan) · **Commits:** none · **Last checked against:** 4e2d87e
+**Status:** open PR #278 (first steps of a longer plan) · **Commits:** 8689dc9, 3a1965f, 4b6157a · **Last checked against:** 4e2d87e
 
 ## The idea
 
@@ -28,10 +28,10 @@ So the plan is to supply those nine, not to write new co-op.
 Nothing you can see or play yet. This first step is a measuring instrument, not
 a feature:
 
-- Every one of the game's network entry points now has a **real name** in the
-  project's function list instead of `sub_82CFAA30`, with a note on what it
-  does. That is 37 more functions mapped out of the game, which is the
-  project's long-term goal in its own right.
+- Every one of the game's network and session entry points now has a **real
+  name** in the project's function list instead of `sub_82CFAA30`, with a note
+  on what it does. That is 51 more functions mapped out of the game, which is
+  the project's long-term goal in its own right.
 - A **network trace** that a developer can switch on to watch exactly what the
   game's networking asks for and what it is told. It is off unless someone sets
   `FABLE2_NET_TRACE=1`, and when it is off it changes nothing about how the
