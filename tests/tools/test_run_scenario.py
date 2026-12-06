@@ -391,12 +391,12 @@ def describe_the_scenarios_in_tools_scenarios():
 
     def test_should_ship_the_scenarios_described_in_tests_readme():
         assert [path.name for path in SCENARIOS] == [
-            "audio.txt", "console_bindings.txt", "gold.txt", "lua_round_trips.txt", "settings.txt",
+            "audio.txt", "console_bindings.txt", "gold.txt", "lua_round_trips.txt", "settings.txt", "shot.txt",
             "smoke.txt", "time.txt", "warp.txt", "widescreen.txt"]
 
     def test_should_find_the_console_s_command_names():
         # A guard for the patterns above: if they stop matching, every scenario would fail.
-        assert {"boot", "wait", "expect", "ws", "photo", "status", "cvar", "repeat", "gui"} <= HOST_COMMANDS
+        assert {"boot", "wait", "expect", "ws", "photo", "status", "cvar", "repeat", "gui", "shot"} <= HOST_COMMANDS
         assert {"money", "info", "level", "pos", "lua", "warp", "ui"} <= LUA_COMMANDS
         assert {"mouse_look", "user_language"} <= SEEDED_CVARS
 

@@ -1,6 +1,6 @@
 # Console screenshot: overview
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 0c0593a (#265) · **Last checked against:** 0c0593a
 
 ## What it does
 

@@ -35,6 +35,7 @@
 #include "fable2_address_scan.h"
 #include "fable2_config.h"
 #include "fable2_cpu_affinity.h"
+#include "fable2_data_preload.h"
 #include "fable2_fit_window.h"
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
@@ -129,6 +130,9 @@ class Fable2App : public rex::ReXApp {
     // Before the runtime starts its threads, so they all inherit the mask.
     if (fable2::config::Get().prefer_performance_cores) {
       fable2::ApplyPerformanceCoreAffinity();
+    }
+    if (fable2::config::Get().preload_game_data) {
+      fable2::StartDataPreload(game_data_root());
     }
     std::string plugin = config.gpu_plugin.empty() ? "xenos" : config.gpu_plugin;
     config.gpu_plugin = plugin;
@@ -554,6 +558,14 @@ class Fable2App : public rex::ReXApp {
     // its presenter may not exist yet when the server starts.
     remote_server_.SetPresenterProvider(
         [this]() -> rex::ui::Presenter* { return GetWindowPresenter(window()); });
+
+    // The `console` command runs f2 console lines through the console's own
+    // queue (so Lua still runs on the world thread) and returns their replies.
+    remote_server_.SetConsoleRunner(
+        [](const std::string& text, int64_t timeout_ms, const std::function<bool()>& keep_waiting) {
+          auto r = fable2::console::run_remote(text, std::chrono::milliseconds(timeout_ms), keep_waiting);
+          return fable2::remote::ConsoleReply{r.finished, r.dropped, r.truncated, std::move(r.lines)};
+        });
 
     // Observe remote A-presses (the state machine's input transition). The
     // press is brief, so latch its timestamp here (on the server thread) and
