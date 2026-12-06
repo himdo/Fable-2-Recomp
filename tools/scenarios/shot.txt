@@ -1,0 +1,23 @@
+# Screenshots: does `shot` save a picture, with the shape the player sees?
+#
+# Works at any point once the game runs (start-up screens, menus or play), with
+# fit_game_to_window on (the default):
+#   python tools/run_scenario.py --root <game root> tools/scenarios/shot.txt
+#
+# Saves four pictures in console/shots/scenario/, overwritten on each run, and
+# the runner lists them under "Screenshots:". Each reply gives the size:
+# at resolution_scale 3 (a 3840x2160 output) expect 3840x2160 at 16:9,
+# 2880x2160 at 4:3 and 3840x1646 at 21:9, and the window's own shape for
+# window.png. Open them to check that nothing looks squeezed.
+# Fails when a capture fails or doesn't finish within 15 s ("[shot] ERR").
+# The last line follows the window again. Changes nothing in the save.
+# About 3 s.
+
+shot shots/scenario/window.png
+ws aspect 16:9
+shot shots/scenario/16x9.png
+ws aspect 4:3
+shot shots/scenario/4x3.png
+ws aspect 21:9
+shot shots/scenario/21x9.png
+ws aspect auto

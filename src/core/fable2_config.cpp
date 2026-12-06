@@ -350,6 +350,17 @@ hero_dog_texture_readback = false
 # Default: true
 dog_fur_depth_bias = true
 
+# Shadow Receiver Stability: sun shadow edges can slide along walls and roofs
+# while the camera moves. The game builds the matrix that maps each screen
+# pixel to its spot in the shadow map with a slightly inconsistent camera
+# forward direction; this rebuilds that one term from the camera's other two
+# axes, separately for the near and the far shadow map. No effect on cost.
+# Some motion of distant shadow edges remains (the game's coarse far filter).
+# false = the game's own matrix.
+# Default: true
+shadow_near_receiver_uv = true
+shadow_far_receiver_uv = true
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -469,6 +480,18 @@ idle_yield_sleep_us = -1
 # on a CPU whose cores are all of one kind, or on Linux.
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
+
+# Preload Game Data: read every file in the game's data folder once at start-up,
+# so Windows keeps it in its file cache and later loads (new areas, streaming)
+# come from RAM instead of the disk. Helps most when the game is on a hard disk
+# or a USB drive, where a slow read shows up as a hitch. Needs enough free RAM
+# for the data (about 6.6 GB); when memory is short, Windows simply drops the
+# cached files again. Pressing Play in the launcher reads the data first, with
+# a progress bar, and then starts the game; starting fable_2.exe directly reads
+# it in the background at a very low disk priority instead.
+# false = read files only when the game asks for them (original behaviour).
+# Default: false
+preload_game_data = false
 
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
@@ -742,6 +765,12 @@ bool Load(const std::filesystem::path& path) {
     values.dog_fur_depth_bias =
         Read<bool>(patches_table, "patches", "dog_fur_depth_bias", "boolean",
                    values.dog_fur_depth_bias);
+    values.shadow_near_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_near_receiver_uv", "boolean",
+                   values.shadow_near_receiver_uv);
+    values.shadow_far_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_far_receiver_uv", "boolean",
+                   values.shadow_far_receiver_uv);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);
@@ -797,6 +826,9 @@ bool Load(const std::filesystem::path& path) {
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+    values.preload_game_data = Read<bool>(
+        perf_table, "perf", "preload_game_data", "boolean",
+        values.preload_game_data);
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];

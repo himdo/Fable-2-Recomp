@@ -75,7 +75,7 @@ that don't follow the rules yet. See
 | `tools/repro/test_normalize_pe.py` | The stable-hash step pins timestamps and the PDB GUID, so two builds come out identical. It leaves files that aren't a PE alone, skips missing files, and exits with 2 on a broken PE. Three known bugs are marked as expected failures |
 | `tools/repro/test_trim_exports.py` | The standalone export trimmer keeps only the names in a `.def`, keeps each pointing at its own function, and leaves a file alone when it isn't a PE, has no exports or matches nothing in the `.def` |
 | `tools/test_apply_recomp_patches.py` | The patch step applies each patch once, fails on a missing anchor and honors its on/off switch. One known issue is marked as an expected failure |
-| `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. One known issue is marked as an expected failure |
+| `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. `console` sends the commands from the argument or a file with their timeout (1 ms at least), waits for the reply that long plus a grace while every other command keeps the 10 s socket timeout, and rejects neither or both sources and a missing file. One known issue is marked as an expected failure |
 | `tools/test_game_versions.py` | Generated version files match the catalogue, invalid or duplicate entries are rejected, the default profile must be compatible and in the validated code group, only those versions get a CMake profile, and `--check` reports stale or missing files. Without `--check` it writes them, with LF line endings even on Windows. One known issue is marked as an expected failure |
 | `tools/test_lua_callshapes.py` | The Lua call-shapes generator prints string literals only when they look like a key, an ID or a path (at most 64 characters of letters, digits and `_ . : \ / -`, no `..`). Anything else, such as on-screen text, prompts or debug messages, is printed as `"…"`, and the output never contains it. Numbers, booleans and nil print as before. The bytecode walk itself isn't tested (it needs the game's script banks) |
 | `tools/test_make_hotfunc_overrides.py` | The override generator extracts and transforms functions correctly and never overwrites a hand-tuned file. Four known issues are marked as expected failures |
@@ -166,10 +166,12 @@ start `mouse_direct.lua`, the numbers it returns to Lua, the fallback for a
 NaN or infinite setting, and the inject speed profiles), the RunScript gate
 (scripts only run inside the world-update service, per thread; see
 `src/core/world_thread.h`), the GUI bank file writes (a bank is replaced in
-full or left as it was; see `src/gui/bank_file.h`), the shape of screenshots
-(the size a captured frame shows at with fit-to-window, and the one-axis
-area-average shrink to it; see `src/diagnostics/fable2_frame_aspect.h`), and
-the version catalogue in each build profile.
+full or left as it was; see `src/gui/bank_file.h`), which f2 console replies
+fail a remote `console` request (`src/core/fable2_console_replies.h`), the
+shape of screenshots (the size a captured frame shows at with fit-to-window,
+and the one-axis area-average shrink to it; see
+`src/diagnostics/fable2_frame_aspect.h`), and the version catalogue in each
+build profile.
 Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
@@ -279,6 +281,7 @@ start-up screens, so only `smoke.txt` uses it):
 | `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
+| `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable

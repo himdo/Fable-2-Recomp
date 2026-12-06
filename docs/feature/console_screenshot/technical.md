@@ -119,5 +119,5 @@ On macOS, before Windows was available: `python -m pytest -q` gave 494 passed, 1
 
 ## Follow-ups
 
-- **A scenario with `shot`** in `tools/scenarios`, once the scenario runner (#264) is merged.
+- **A scenario with `shot`:** `tools/scenarios/shot.txt` on `feature/shot-scenario`, which builds on #264 and this PR.
 - **Smaller files (optional):** the PNGs are uncompressed. Real deflate compression would make them several times smaller, but it needs zlib or a small encoder.
