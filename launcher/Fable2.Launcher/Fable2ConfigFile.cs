@@ -55,6 +55,7 @@ public class Fable2ConfigValues
 
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
+    public bool PreloadGameData { get; set; } = false;
 
     // [photo_mode]
     public bool PhotoModeEnabled { get; set; } = true;
@@ -187,6 +188,7 @@ public static class Fable2ConfigFile
                     break;
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     break;
                 case "photo_mode":
                     if (key == "enabled") values.PhotoModeEnabled = ParseBool(rawValue, values.PhotoModeEnabled);
@@ -248,6 +250,7 @@ public static class Fable2ConfigFile
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
+            ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
             ("photo_mode", "screenshot_key", Quote(values.PhotoModeScreenshotKey)),
