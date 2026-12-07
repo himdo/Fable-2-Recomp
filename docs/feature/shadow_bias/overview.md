@@ -1,6 +1,6 @@
 # Sun shadow bias: overview
 
-**Status:** no commit yet · **Commits:** — · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 88ed080 (#268) · **Last checked against:** 0c0593a
 
 ## What it does
 
