@@ -152,11 +152,29 @@ inline bool IsValidLocale(std::string_view code) {
 
 // Strip a trailing "(credit: ..., human)"-style suffix. Parentheses that only
 // wrap plain text (no credit/human key) are kept, mirroring the launcher.
+//
+// The opening parenthesis is the one that *matches* the closing one, found by
+// counting depth from the right, not the last '(' in the line: a credit may
+// contain parentheses of its own ("credit: Jane (github), human"), and taking
+// the last one cut the text at the inner bracket and left half the suffix on
+// screen -- "Sair (credit: Jane" on the main menu. The launcher's
+// MetaSuffixPattern already allows a nested pair; this is the same rule.
 inline std::string_view StripMetaSuffix(std::string_view rest) {
   while (!rest.empty() && std::isspace(static_cast<unsigned char>(rest.back())))
     rest.remove_suffix(1);
   if (rest.empty() || rest.back() != ')') return rest;
-  const size_t open = rest.rfind('(');
+  size_t open = std::string_view::npos;
+  for (size_t i = rest.size(), depth = 0; i > 0; --i) {
+    const char c = rest[i - 1];
+    if (c == ')') {
+      ++depth;
+    } else if (c == '(') {
+      if (--depth == 0) {
+        open = i - 1;
+        break;
+      }
+    }
+  }
   if (open == std::string_view::npos) return rest;
   const std::string meta = Lowercase(std::string_view(rest).substr(open));
   if (meta.find("credit") == std::string::npos && meta.find("human") == std::string::npos)

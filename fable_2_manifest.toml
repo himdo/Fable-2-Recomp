@@ -38963,9 +38963,17 @@ name = "ProcessAndProcessAndProcess477_82CAC480"
 [entrypoint.functions."0x82CBBE20"]
 name = "ProcessAndProcessAndProcess478_82CBBE20"
 
-# Thin thunk that forwards to the XamUserGetSigninState API (four hundred and seventy-ninth form). It takes nothing and forwards directly to the Xam user sign-in state query. This is the "process this data" routine (four hundred and seventy-ninth form), part of the 0x82CBC process cluster. 5-line thunk. 1 callee (__imp__XamUserGetSigninState). 12 callers (sub_8247B510, sub_8230B708, sub_82339B30, sub_8247AB80, sub_8233C1D8, sub_824786B8, sub_82184968, sub_822CFDE0, sub_82479F18, sub_824788F8, ProcessAndProcessAndProcess259, and sub_8247C000).
+# The game's XamUserGetSigninState thunk (a plain b to the import): r3 = the guest user
+# index, and r3 comes back 0 (not signed in), 1 (signed in locally) or 2 (signed in to
+# Live). Everything Fable 2 knows about who is playing comes through here:
+# CoopProfile_NeedsSignIn_8247B510 and CoopProfile_HandleInput_82479F18 ask it about the
+# player joining in co-op, and System_PumpXamNotifications_82184968 rebuilds the
+# signed-in-user mask at 0x834968D8 from it for users 0-3. 12 callers. Read in the
+# generated code (Verified). Co-op overrides it
+# (src/core/hotfunc/coop/CoopSignIn.cpp) to answer "signed in locally" for user 1,
+# because the runtime hosts a single profile - see docs/feature/enable-coop/.
 [entrypoint.functions."0x82CBC150"]
-name = "ProcessAndProcessAndProcess479_82CBC150"
+name = "Xam_GetSigninState_82CBC150"
 
 # Argument-reordering thunk that forwards to the XamEnumerate API (four hundred and eightieth form). It takes four values (a through d), shifts the register arguments (inserting 0 as the first), and forwards to the Xam enumerate query. This is the "process this data" routine (four hundred and eightieth form), part of the 0x82CBC process cluster. 13-line thunk. 1 callee (__imp__XamEnumerate). 10 callers (ProcessAndProcessAndProcess238, sub_824E62B8, ProcessAndProcessAndProcess257, sub_824E69E8, sub_82368D38, sub_824E68C8, sub_822FA2A0, sub_824A5918, sub_824E6728, and sub_823C2270).
 [entrypoint.functions."0x82CBCFA8"]
@@ -42494,17 +42502,28 @@ name = "ProcessAndProcessAndProcess1282_82179FB8"
 [entrypoint.functions."0x821827F0"]
 name = "ProcessAndProcessAndProcess1283_821827F0"
 
-# Process a large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and eighty-fourth form). It takes a structure, drives a sub-operation (ProcessAndProcessAndProcess479), and drives sub-operations (sub_82CBC558, sub_82CBC5F8, sub_82CBC630, sub_82CBCFC0, sub_82CBD008) based on the result. Part of the 0x82184 process cluster. 425 lines. 6 callees. 1 caller (ProcessAndProcessAndProcess1286).
+# The game's XAM notification pump, run from System_XamFrameTick_82184D38: calls
+# XNotifyGetNext in a loop and handles XN_SYS_UI (id 9) by storing its on/off parameter
+# in 0x834968E4 (which System_UiIsUp_82378CA0 reports), and XN_SYS_SIGNINCHANGED (id 10)
+# by rebuilding, for users 0-3 through Xam_GetSigninState_82CBC150, the signed-in-user
+# mask (0x834968D8), the signed-in-to-Live mask (0x834968E0), the signed-in count
+# (0x834968DC) and the first signed-in user (0x83319528, -1 for none). Returns 4 for
+# notification id 0x02000001. Read in the generated code (Verified).
 [entrypoint.functions."0x82184968"]
-name = "ProcessAndProcessAndProcess1284_82184968"
+name = "System_PumpXamNotifications_82184968"
 
 # Process a structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and eighty-fifth form). It takes a structure, gets the current time (GetCurrentTimeMs), and drives sub-operations (ProcessAndProcessAndProcess1124, sub_822EAC40) based on the result. Part of the 0x82184 process cluster. 120 lines. 3 callees. 1 caller (ProcessAndProcessAndProcess1286).
 [entrypoint.functions."0x82184C68"]
 name = "ProcessAndProcessAndProcess1285_82184C68"
 
-# Process a large data structure by dispatching (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and eighty-sixth form). It takes a structure, gets the current time (GetCurrentTimeMs), gets a flag (GetFlag), aborts on failure (ProcessAndAbort), and drives sub-operations (ProcessAndProcessAndProcess1281, ProcessAndProcessAndProcess1284, ProcessAndProcessAndProcess1285, sub_822CAD30, sub_822D3FA0, sub_822EACA8, sub_822EAE30, sub_822EAFC0, sub_822EB478, sub_822EB9C8, sub_822EC348, sub_823040E0, sub_82334AA8, sub_82CBC148, sub_82CBC160, sub_82CBC440, sub_82CF9AF8, sub_82CF9B58) based on the result. Part of the 0x82184 process cluster. 479 lines. 21 callees. 4 callers.
+# The game's per-frame system/XAM tick. Pumps System_PumpXamNotifications_82184968,
+# drains its own XNotifyGetNext ids and runs the profile and storage follow-ups. Also
+# pumped from inside the sign-in wait loops of Xam_EnsureUserSignedIn_828867C0, which is
+# how a notification can arrive while the guest thread is blocked there. 4 callers.
+# Verified that it calls the notification pump and XNotifyGetNext; the rest of its work
+# is Inference from the calls it makes.
 [entrypoint.functions."0x82184D38"]
-name = "ProcessAndProcessAndProcess1286_82184D38"
+name = "System_XamFrameTick_82184D38"
 
 # Process a large structure by copying data (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and eighty-seventh form). It takes a structure, copies its data (MemCpy), and drives sub-operations (sub_829FA5E8, sub_82A666A8, sub_82BE3F30) based on the result. Part of the 0x82185 process cluster. 317 lines. 4 callees. 1 caller (ProcessAndProcessAndProcess1294).
 # Per-frame front-end input poller: walks the menu input-element list and, when
@@ -50722,3 +50741,77 @@ name = "LuaExperience_Modify_8251C8E0"
 # the exact meaning of r8 is Inference.
 [entrypoint.functions."0x8251C0A8"]
 name = "Experience_Add_8251C0A8"
+# --- Co-op: the second player's profile and the sign-in overlay -----------------
+# Worked out while fixing the co-op join screen (docs/feature/enable-coop/): the
+# screen the game shows when a second controller presses Start could not be
+# operated by player 2, and picking the "use my own profile" row froze the game.
+
+# "Is a system overlay up": returns 1 when 0x834968E4 or 0x834968E8 is non-zero,
+# both written from XN_SYS_UI notifications by System_PumpXamNotifications_82184968.
+# Takes nothing. Its only callers are the game's three XamShowSigninUI wrappers
+# (Xam_EnsureUserSignedIn_828867C0, sub_82379FE0 and sub_826934B8), each of which
+# waits for it to go up and then down again. Read in the generated code (Verified).
+# Overridden in co-op (src/core/hotfunc/coop/CoopSignIn.cpp) to answer one armed
+# "up" per XamShowSigninUI call, because this runtime has no system overlay and
+# those waits would otherwise never end.
+[entrypoint.functions."0x82378CA0"]
+name = "System_UiIsUp_82378CA0"
+
+# The game's XamUserGetName thunk (a plain b to the import): r3 = the guest user
+# index, r4 = a buffer, r5 = its length; it fills in that user's gamertag. Called
+# from System_XamFrameTick_82184D38 and the co-op profile screen. Read in the
+# generated code (Verified). In co-op it is overridden
+# (src/core/hotfunc/coop/CoopSignIn.cpp) to answer for player 2 out of player 1's
+# profile, the one this runtime has: the import fails with X_E_NO_SUCH_USER for
+# user 1 and the game then shows whatever its uninitialised buffer held, which is
+# how a co-op join warning came up naming a garbage gamertag.
+[entrypoint.functions."0x82CBC148"]
+name = "Xam_GetUserName_82CBC148"
+
+# The game's XamShowSigninUI thunk (a plain b to the import): r3 = how many panes
+# the overlay should show (co-op passes 2), r4 = flags. Read in the generated code
+# (Verified). The runtime's XamShowSigninUI only broadcasts XN_SYS_SIGNINCHANGED
+# and XN_SYS_UI(off) and returns success, so nothing opens; co-op's override arms
+# the one System_UiIsUp_82378CA0 reply that lets the caller's wait finish.
+[entrypoint.functions."0x82CBC5F8"]
+name = "Xam_ShowSigninUI_82CBC5F8"
+
+# Makes sure guest user r3 is signed in, and returns 1 in r3 when it is:
+#   mask = 1 << user
+#   if (!(*(u32*)0x834968D8 & mask)) {              // the signed-in-user mask
+#     if (Xam_ShowSigninUI_82CBC5F8(2, 0) != 0) return 0;
+#     while (!System_UiIsUp_82378CA0()) { DelayZero_82CBC6B0(1); pump; }   // wait: up
+#     while ( System_UiIsUp_82378CA0()) { DelayZero_82CBC6B0(1); pump; }   // wait: down
+#   }
+#   return (*(u32*)0x834968D8 & mask) != 0;
+# where "pump" is System_XamFrameTick_82184D38 and the engine's frame tick, so the
+# mask can change during the wait. Its only caller is
+# CoopProfile_HandleInput_82479F18. Read in the generated code (Verified). The
+# first wait is the co-op freeze: under ReXGlue the overlay never opens.
+[entrypoint.functions."0x828867C0"]
+name = "Xam_EnsureUserSignedIn_828867C0"
+
+# Does the player at the co-op profile screen still have to sign in? r3 = the
+# screen object. True when the game object's +284 is 2, the user index at the
+# screen's +300 is 0-3 and Xam_GetSigninState_82CBC150 says that user is not
+# signed in, and the screen's +297/+298 flags agree. Read in the generated code
+# (Verified) for the logic; +284 == 2 meaning "a second player is joining" is
+# Inference from this and CoopProfile_HandleInput_82479F18's other branch.
+[entrypoint.functions."0x8247B510"]
+name = "CoopProfile_NeedsSignIn_8247B510"
+
+# The co-op profile screen's input handler - the screen that asks a joining second
+# player whether to use their own profile or player 1's heroes. Reached from
+# sub_82479BF0 with its event code r5 == 2. It translates the screen's queued menu
+# input (MenuInput_Translate_82841730 on +348) into an action code and dispatches it
+# through one of three jump tables, picked by the +160 and +304 flags; the usual one
+# covers codes 28-39. Code 38 is the profile row's action: if
+# CoopProfile_NeedsSignIn_8247B510 says the player at +300 still has to sign in it
+# calls Xam_EnsureUserSignedIn_828867C0, otherwise it opens that player's gamer card
+# (XamShowGamerCardUIForXUID through sub_82CBC608). It also builds the screen's rows,
+# including a "not signed in" row only when Xam_GetSigninState_82CBC150 says so.
+# Verified in the generated code for the dispatch, the calls and the user index; which
+# button each action code is, and that this screen is the co-op one, is Inference from
+# the call shape plus the in-game repro in docs/feature/enable-coop/.
+[entrypoint.functions."0x82479F18"]
+name = "CoopProfile_HandleInput_82479F18"
