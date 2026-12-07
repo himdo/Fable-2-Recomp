@@ -951,6 +951,15 @@ file (`<root>/console/in.txt`), the log names are sequential, and both would
 otherwise write the same saves. The second root is a handful of copied files
 plus a **junction** for `data`, which is 6.6 GB and identical.
 
+One thing the harness nearly recorded as a fact and should not have: a run
+where the `boot` scenario helper failed was blamed on the two new main-menu
+items moving the rows it navigates. They do not. `boot` presses Down until the
+highlight actually moves (it watches `onDirtyHighlight` bursts) and gives up
+after ten tries, so extra items cost it nothing -- and a run with co-op on
+loaded a save perfectly well once the instance was not sharing a boot with a
+second one. The failures were two instances starting together and the scenario
+arriving before the menu did.
+
 ### What two peers showed, and the two bugs only they could show
 
 The first run with two instances got further than any before it and then stuck
@@ -1004,15 +1013,29 @@ while `sendto` still prints its first 8 and then one in 256, so the sends are
 undercounted in a log, not in reality.) An unanswered retry has become a
 heartbeat with a peer that answers.
 
-### What that still is not
+### What that still is not, and one thing that was not evidence
 
-No `Session_*` call has been made by either side, which is where a remote
-player is actually admitted to a world -- so two games now agree on a session
-and talk to each other, and nobody has joined anybody. Whether what is missing
-is another refused call, the game's own "Auto-joinable" setting (a real row in
-Options > Game, `OptionsGame_LoadSettings_828D84E0` reads it into page+68), or
-the fact that neither instance had a world loaded in this run, is the next
-question.
+Two games agree on a session and talk to each other, and **nobody has joined
+anybody**. No second player appears in a world.
+
+The first guess was that the host needed a world loaded, since the run above
+had both instances in the front end. It does not: the same test with the host
+on a loaded save (`fable_2_044` and `coop-b/fable_2_006`) produced exactly the
+same thing -- the handshake, the 404-byte answer, the mutual heartbeat, and
+nothing above the transport.
+
+And the claim that "no `Session_*` call is made" was, for several runs, **not
+evidence at all**: it was read off a log, and nothing in this project logs
+those fourteen wrappers. The project's own function tracer filters by name and
+every one of them is named `Session_*`, which is what settles it; that run is
+below.
+
+The flag the pump sets when it accepts an invite (`obj+1468`) is read by two
+functions, `0x82D3A8C0` and `0x82D36258`. Neither is named here because
+neither has been read far enough to name honestly: both read a spread of
+fields around it and divide, which looks more like a status or statistics
+reader than the thing that starts a join. Finding what actually consumes a
+pending invite is the next question.
 
 And two instances on one machine are not two machines. They share a CPU, a
 clock and a loopback interface with no latency and no loss, and their addresses

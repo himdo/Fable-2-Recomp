@@ -6,6 +6,8 @@
 
 #include "fable_2_pch.h"
 
+#include <rex/logging/macros.h>
+
 #include <mutex>
 #include <string_view>
 #include <utility>
@@ -103,6 +105,10 @@ void AddItem(PPCContext& ctx, uint8_t* base, uint32_t menu, const MenuItem& item
   ctx.r9.u64 = kMenuButtonEventType;
   ctx.r10.u64 = REX_LOAD_U32(menu + 20);
   ExpandableMenu_SpawnButton(ctx, base);
+  // Said once per item per build of the menu: a log is the only way to check
+  // from outside the game that an added item really reached the menu, and with
+  // what text -- a scenario can press buttons but cannot read a label.
+  REXSYS_INFO("[menu] added \"{}\" to the main menu", item.id);
 
   DestructString(ctx, base, sp + kParentSlot);
   DestructString(ctx, base, sp + kIconSlot);
