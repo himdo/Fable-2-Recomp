@@ -538,17 +538,21 @@ screenshot_folder = "screenshots"
 # request is still outstanding", and the datagram itself when one arrives), so
 # the layer stays up and listening.
 #
-# Nothing to play with yet: there is no way to find or join another machine, so
-# this only keeps the game's own networking alive. Off leaves the game behaving
-# exactly as it did before.
+# On its own this only keeps the game's own networking alive; coop_peer below is
+# what makes it try to join someone. Off leaves the game behaving exactly as it
+# did before.
 # Default: false
 online_coop = false
 
 # EXPERIMENTAL, and only read while online_coop is on.
 #
-# The address of the machine hosting the co-op game, as "host" or "host:port"
-# (the port defaults to 1000, the one the game binds for play). Empty means
+# The IPv4 address of the machine hosting the co-op game, as "1.2.3.4" or
+# "1.2.3.4:port" (no host names: there is no name lookup here). Empty means
 # "do not try to join anyone", which is the default.
+#
+# The port is only what goes in the invite, and the game ignores it: it sends
+# at port 1001, its own play port, on whatever address this names. So there is
+# normally no reason to write one.
 #
 # What it does: Fable II joins a co-op partner when the console tells it an
 # invite was accepted, and the invite carries the host's address. With this
