@@ -780,7 +780,7 @@ SendTo() builds:           port bytes=E9 03 (port 59651) addr bytes=01 00 00 7F 
 SendTo() with the swap:    port bytes=03 E9 (port 1001)  addr bytes=7F 00 00 01  -> 127.0.0.1
 ```
 
-The fix is in the SDK (`thirdparty/rexglue-sdk`, PR linked from the overview):
+The fix is in the SDK (`thirdparty/rexglue-sdk`, rexglue-sdk#54):
 `SendTo` casts the struct through like `Bind` and `Connect` do, so there is no
 conversion left to get wrong; four `static_assert`s pin the layout agreement
 that cast rests on; `RecvFrom` gains the `ntohs`; and

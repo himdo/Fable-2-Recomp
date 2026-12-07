@@ -133,7 +133,8 @@ address that does not exist. Any game in this engine trying to send to a
 specific machine has been doing the same thing.
 
 That is fixed in the runtime itself (the one change in this whole effort that
-could not be made inside this project), with a test so it cannot come back.
+could not be made inside this project -- rexglue-sdk#54), with a test so it
+cannot come back.
 
 ### What happened then
 
