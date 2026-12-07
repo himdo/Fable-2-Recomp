@@ -543,6 +543,20 @@ screenshot_folder = "screenshots"
 # exactly as it did before.
 # Default: false
 online_coop = false
+
+# EXPERIMENTAL, and only read while online_coop is on.
+#
+# The address of the machine hosting the co-op game, as "host" or "host:port"
+# (the port defaults to 1000, the one the game binds for play). Empty means
+# "do not try to join anyone", which is the default.
+#
+# What it does: Fable II joins a co-op partner when the console tells it an
+# invite was accepted, and the invite carries the host's address. With this
+# set, that invite is made here and handed to the game, so it tries to join
+# that machine without a friends list, an invite from the Guide, or a menu.
+# Both machines need the same build and the same save-compatible game.
+# Default: ""
+coop_peer = ""
 )TOML_EOF";
 
 std::string_view TypeName(toml::node_type t) {
@@ -878,6 +892,8 @@ bool Load(const std::filesystem::path& path) {
     const toml::table& net_table = *net.as_table();
     values.online_coop =
         Read<bool>(net_table, "net", "online_coop", "boolean", values.online_coop);
+    values.coop_peer =
+        Read<std::string>(net_table, "net", "coop_peer", "string", values.coop_peer);
   }
 
   g_values = values;

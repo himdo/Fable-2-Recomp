@@ -182,13 +182,18 @@ Phase 5 is a separate project and should stay one, so co-op does not wait on
 infrastructure. Everything before it is work in **this** repository alone --
 see the next section.
 
-## Why none of this needs an SDK change
+## Why almost none of this needs an SDK change
 
 The first plan for phase 2 was an SDK pull request, which would have meant a
 submodule bump before co-op could be built from a clean checkout (the pain
-`docs/feature/enable-coop/` records). It turned out not to be necessary: the
-game reaches *every* part of this through a guest function this project can
-override.
+`docs/feature/enable-coop/` records). It turned out to be needed exactly once,
+for one bug five lines long, and the reason is worth keeping: everything the
+game *asks* goes through a guest function this project can override, but what
+the runtime then does with the answer is below that boundary. The byte order of
+a destination address is on the far side of it, and phase 3 found it the hard
+way ("The one thing below the guest boundary" below).
+
+For everything else:
 
 - The **net calls** go through the 37 `Net_*` wrappers named above, so a strong
   definition in `src/core/hotfunc/net/` replaces any of them and
@@ -224,6 +229,12 @@ The cost is that this stays Fable II's own fix rather than one every ReXGlue
 title gets. For `WSARecvFrom` that is worth saying out loud: the runtime's
 version is wrong for any title that uses overlapped sockets, and it is still
 worth fixing upstream one day. For the rest, "only for Fable II" is the point.
+
+The one exception, `XSocket::SendTo`, could have stayed on this side too -- an
+override can write a byte-reversed address into guest memory and let the
+runtime reverse it back -- and that is exactly why it did not. A workaround
+like that makes the runtime's bug load-bearing: the next person to fix it
+upstream breaks co-op, and nothing in this repository would say why.
 
 ## Phase 2: the one error code that shuts the net stack down
 
@@ -640,6 +651,171 @@ nothing behind it. It is a reason to keep the switch off until the two gates
 above are answered, not a reason to stop telling the truth about the sign-in
 state.
 
+## Phase 3: the invite, and what came back
+
+Phase 3 builds the route the section above describes, and it is in three
+pieces: tell the game an invite was accepted, answer the question it asks next,
+and stop saying no to the calls that turn an invite into a peer.
+
+`[net] coop_peer` carries the one thing none of that can invent -- where the
+other machine is. `"host"` or `"host:port"`, empty by default, read only while
+`online_coop` is on.
+
+### Telling the game an invite was accepted
+
+`fable2_hook_coop_invite_notification` is a mid-asm hook at `0x822CAD50`, the
+instruction after the pump's `XNotifyGetNext` in
+`Live_PumpNotifications_822CAD30`. When the pump polls and the runtime says
+"nothing", the hook answers `0x02000002` XN_LIVE_INVITE_ACCEPTED instead:
+notification id into the pump's own id slot, zero into its parameter slot, and
+`r3 = 1` so the pump reads it as a notification it got.
+
+It fires once per session, and not before 20 seconds after the first poll, so
+the world and the net layer are up when the join starts. A hook is the right
+shape here: the pump is a loop the frame tick drives, and the notification has
+to appear *between* two of its instructions, not around the whole function.
+
+### Answering what it asks next
+
+`XLiveBase_GetAcceptedInviteInfo_82CFA080` is what the pump calls on seeing
+that notification, and the runtime refuses it. The override fills the
+`XINVITE_INFO` the pump reads:
+
+| Field | Offset | What goes in it |
+| --- | --- | --- |
+| `xuidInvitee` | +0 | this machine's own id |
+| `xuidInviter` | +8 | the peer's, derived from its address |
+| `dwTitleID` | +16 | `0x4D5307F1`, which is the test the pump makes |
+| `XSESSION_INFO` | +20 | `XNKID` session id (8), the host's `XNADDR` (36), `XNKEY` (16) |
+| `fFromGameInvite` | +80 | 1 |
+
+The session id and key are derived from **both** addresses, sorted, so two
+machines pointed at each other compute the same ones without anything to agree
+through -- no matchmaking service, no handshake before the handshake.
+`src/core/net_invite.h` has the layouts and that derivation.
+
+### Letting the association succeed
+
+With an invite in hand the game walks the peer table, and every call in it was
+answering "no". While `online_coop` is on:
+
+- `XNetXnAddrToInAddr` answers with the address the `XNADDR` carries. On a
+  console the answer is an opaque handle the secure stack resolves; here the
+  sockets underneath are real, so that address *is* where the packets have to
+  go.
+- `XNetRegisterKey`, `XNetUnregisterKey`, `XNetUnregisterInAddr` and
+  `XNetConnect` are accepted. There is nothing to secure -- both ends are
+  emulated and the payload is plain -- so "done" is the honest answer, and the
+  runtime's stubs do not even set a result.
+- `XNetGetConnectStatus` reports `XNET_CONNECT_STATUS_CONNECTED` (2), which is
+  what the game polls for after `XNetConnect`.
+
+### What the runs showed, in order
+
+With `coop_peer` pointed at a port on this machine, three runs in a row each
+moved the join one step further.
+
+**The invite arrives (`fable_2_036`).** The game asked for the invite, which
+means the notification reached the pump; the `XNADDR` and session id came back
+to `XNetXnAddrToInAddr` exactly as written, which means the `XINVITE_INFO`
+layout is right; and it sent eight 3-byte datagrams at the configured peer.
+Its `recvfrom` polling went from a few calls a session to thousands: the co-op
+receive loop was running and waiting.
+
+**The association succeeds (`fable_2_037`).** With the peer-table calls
+answered:
+
+```
+[net] #1 XNetXnAddrToInAddr(ina=127.0.0.1 online=127.0.0.1:7777
+         enet=02:01:00:00:7F:00 id=0101017F, kid=0F0000017F543118)
+         -> 0x0 ina=127.0.0.1 from 822EFB28 [online_coop]
+[net] #1 sendto(0xf8000040, 304 bytes, 127.0.0.1:1001) -> 304 from 822EB998
+[net] #2 sendto(0xf8000040, 136 bytes, 127.0.0.1:1001) -> 136 from 822EB998
+```
+
+The 3-byte probes became a 304-byte message and a 136-byte one. That is the
+game's own co-op protocol, not a retry: it had an address it believed in and
+sent the real thing at it. And still nothing came back, through two and a half
+minutes of polling.
+
+Two things that run settled for a two-machine test, both from the trace rather
+than from guesswork:
+
+- **The port is not negotiable and does not need to be configured.** The game
+  sends to port **1001**, the title's own play port, which is also the port its
+  co-op socket binds -- not the `wPortOnline` the invite carries. So
+  `coop_peer` only has to name the other machine's address.
+- **The derived session id arrives intact**, which is what makes two machines
+  able to agree on a session with no service between them.
+
+### The one thing below the guest boundary
+
+Nothing came back because nothing could: the datagrams were not going where the
+trace said they were.
+
+`XSocket::SendTo` in the runtime built its destination by copying the members
+of an `N_XSOCKADDR_IN` into a native `sockaddr_in` one at a time. Those members
+are `rex::be`, so the bytes in that struct are *already* in network order --
+which is why `Bind()` and `Connect()` hand the struct to the socket call
+unchanged. Reading a `be<>` member instead converts it to host order, and the
+copy reversed both fields: **127.0.0.1:1001 left the process as
+1.0.0.127:59651**. UDP has nothing to report back, so `sendto` returned the
+full byte count and the game saw a successful send every time.
+
+`RecvFrom` had the matching half: it converted the sender's address (`ntohl`)
+but not the sender's port, so a peer on 1001 would have been reported on 59651
+-- and anything the game replied to that peer would have gone to the wrong
+port.
+
+This is the kind of bug that hides: every layer reports success, the trace
+(which reads the guest's own buffer, before the runtime touches it) prints the
+address the game asked for, and only the far end knows it never heard anything.
+It was proven before it was fixed, by compiling the runtime's three assignment
+lines against the real `rex::be` and printing the bytes that came out:
+
+```
+what the guest asked for:  port bytes=03 E9 (port 1001)  addr bytes=7F 00 00 01  -> 127.0.0.1
+Bind()/Connect() cast:     port bytes=03 E9 (port 1001)  addr bytes=7F 00 00 01  -> 127.0.0.1
+SendTo() builds:           port bytes=E9 03 (port 59651) addr bytes=01 00 00 7F  -> 1.0.0.127
+SendTo() with the swap:    port bytes=03 E9 (port 1001)  addr bytes=7F 00 00 01  -> 127.0.0.1
+```
+
+The fix is in the SDK (`thirdparty/rexglue-sdk`, PR linked from the overview):
+`SendTo` casts the struct through like `Bind` and `Connect` do, so there is no
+conversion left to get wrong; four `static_assert`s pin the layout agreement
+that cast rests on; `RecvFrom` gains the `ntohs`; and
+`tests/unit/system/xsocket_address_test.cpp` checks the invariant from the raw
+bytes. `LoadSockaddr` and `StoreSockaddr` in the runtime's `xam_net.cpp` have
+the same mistake but are unreferenced, so they were left alone.
+
+**With that fixed (`fable_2_038`), the exchange completes:**
+
+```
+[net] #1 sendto(0xf8000040, 304 bytes, 127.0.0.1:1001) -> 304
+[net] #2 sendto(0xf8000040, 136 bytes, 127.0.0.1:1001) -> 136
+[net] #1 recvfrom(0xf8000040, up to 1277 bytes) -> 304 from peer 127.0.0.1:1001
+[net] #2 recvfrom(0xf8000040, up to 1277 bytes) -> 136 from peer 127.0.0.1:1001
+[net] #3 sendto(0xf8000040, 404 bytes, 127.0.0.1:1001) -> 404
+[net] #3 recvfrom(0xf8000040, up to 1277 bytes) -> 404 from peer 127.0.0.1:1001
+```
+
+All six lines inside one millisecond. The peer is this machine -- `coop_peer`
+is the loopback address and 1001 is the port the game's own socket binds -- so
+the game received its own handshake, and **answered it**: a 404-byte message it
+only sends in reply to something. The transport is end to end: an invite the
+game believes, an association it accepts, and its own protocol running over
+real UDP in both directions.
+
+After that it falls back to a 3-byte probe once a second, which is what should
+happen. The peer is itself: the same machine id, the same session, its own
+hello coming back. There is nothing further one machine can show.
+
+Because of this run, `recvfrom` now prints **any** receive that returned a
+payload, whatever the sampling rule says. The loop polls thousands of times a
+session and nearly always gets nothing, so at first-8-then-every-256 the three
+lines above would have been invisible -- and a count of them in a log is a
+floor, not a total.
+
 ## What this change adds
 
 | File | What |
@@ -652,8 +828,12 @@ state.
 | `src/core/net_identity.h` (new) | Phase 2b: this machine's MAC, online id and machine id, from a hash of the computer name |
 | `src/core/hotfunc/net/OnlineSignIn.cpp` (new) | Phase 2c: player 1 is reported as signed in to Live while `online_coop` is on |
 | `src/core/fable2_config.cpp` | `net` added to the known-section list, so the new section stops being reported as `unknown section [net] ignored` |
-| `src/core/hotfunc/net/OnlineXLiveBase.cpp` (new) | Answers XLiveBase `0x00058035` empty instead of letting the runtime refuse it, so the Orb state machine finishes its pass |
-| `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`. No cvar: it is read on the net layer's own thread, and flipping it mid-session would leave half a torn-down stack |
+| `src/core/hotfunc/net/OnlineXLiveBase.cpp` (new) | Answers XLiveBase `0x00058035` empty instead of letting the runtime refuse it, so the Orb state machine finishes its pass |
+| `src/core/net_invite.h` (new) | Phase 3: the `XINVITE_INFO` and `XNADDR` layouts, the peer address parse, and the session id and key both machines derive from the pair of addresses |
+| `src/core/hotfunc/net/OnlineInvite.cpp` (new) | Phase 3: `XLiveBase_GetAcceptedInviteInfo_82CFA080` hands back that invite |
+| `src/core/fable2_hooks.cpp`, `fable_2_manifest.toml` | Phase 3: `fable2_hook_coop_invite_notification` at `0x822CAD50`, the instruction after the pump's `XNotifyGetNext` |
+| *(not in this change)* | `XSocket::SendTo`'s destination byte order is a separate SDK pull request. Its fix is the one part of this below the guest boundary, and the submodule pin can only move once that is merged -- so with the pin as it is, the co-op handshake still sends to a reversed address |
+| `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`, and `[net] coop_peer`, default empty. No cvar for either: they are read on the net layer's own thread, and flipping one mid-session would leave half a torn-down stack |
 | `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp`, `tests/native/test_net_identity.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot; the identity's shape and the hash two machines are told apart by |
 | `docs/feature/online_coop/` (new) | This folder |
 
@@ -711,6 +891,17 @@ stopped.
   keeps 50 seconds of boot down to 16 lines.
 - **The trace's own logic:** `tests/native/test_net_trace.cpp` (new, in
   `tests/run_native_tests.cmd`) covers the volume rule and the decoders.
+- **The byte order of a destination address:** the runtime's three assignment
+  lines compiled against the real `rex::be` and the resulting bytes printed
+  (the table under "The one thing below the guest boundary"), before anything
+  was changed. Then four `static_assert`s in the runtime, which the build
+  compiles, and `tests/unit/system/xsocket_address_test.cpp` in the SDK's own
+  Catch2 suite.
+- **The join, as far as one machine can show it:** `fable_2_036` through
+  `fable_2_038`, each with `coop_peer` pointed at this machine. The invite
+  reaching the game, the association being accepted, and finally a complete
+  304/136/404-byte exchange in both directions over real UDP -- the game
+  answering its own handshake, since the peer is itself.
 - **Test suites:** the baseline before the change and the same commands after
   (`tools/generate_game_versions.py --check`,
   `tools/check_manifest_names.py --base origin/master`,
@@ -719,32 +910,37 @@ stopped.
 
 ## Not tested
 
-- **A join, or any peer at all.** Both runs were one machine on its own. Of the
-  calls that matter for a peer, only `WSAGetOverlappedResult` has ever been seen
-  being made; `XNetRegisterKey`, `XNetXnAddrToInAddr`, `XNetConnect`,
-  `XNetGetConnectStatus` and every `Session_*` call have not, because nothing
-  has asked to find or join a session yet.
-- **Two machines.** Nothing here has been run against a second copy of the game,
-  which is what phase 3 is for.
+- **A second machine.** This is the one that matters and the one that is left.
+  Every run has been a single machine with `coop_peer` pointing at itself, so
+  what is proven is that the game sends its co-op protocol, receives it, and
+  replies to it -- not that two copies agree. The things only two machines can
+  answer: whether the derived session id and key match on both sides in
+  practice, whether the handshake gets past its own identity checks when the
+  peer really is someone else, and whether a `Session_JoinRemote_82CF9288`
+  follows.
+- **Any `Session_*` call.** None has been seen being made yet; the join has not
+  reached the point where the game registers a remote player.
 - **A long session with `online_coop` on.** 126 seconds, one region, no combat,
   no save, no region change, no quit to the front end.
-- **Whether the game offers online co-op at all in this runtime.** The game
-  gates its online rows on being signed in to Live, and this runtime's
-  `UserProfile::signin_state()` returns a hard-coded 1 ("signed in locally",
-  `include/rex/system/xam/user_profile.h:221`), never 2. The boot run says
-  nothing about that; `OptionsGame_SetOnlineRowsVisible_828D7470` is where it is
-  decided, and it is not read yet. This is the next question, and it may turn
-  out to be the real gate rather than the transport.
-- **Linux.** The trace is plain C++ with an `#ifdef _WIN32` only around
-  `getenv_s`, but it has not been built there.
-- **Everything from phase 2 on.** No transport, no session, no join.
+- **The menu.** Nothing here goes through the game's own UI. The join starts
+  from a notification this project invents, not from a player choosing an
+  online row, and whether those rows now appear is still unread
+  (`OptionsGame_SetOnlineRowsVisible_828D7470`).
+- **A long session, or anything beyond the handshake.** No combat, no save, no
+  region change, no quit to the front end with `online_coop` on.
+- **Linux.** The trace and the phase 3 code are plain C++ with an `#ifdef
+  _WIN32` only around `getenv_s` and the computer-name lookup, but none of it
+  has been built there.
 
 ## Open questions
 
 - Which of the two UDP clusters carries co-op and which carries Orbs -- or
   whether one of them is neither.
-- **What makes the game look for a peer at all.** The biggest open question
-  after the experiment above, and the one phase 3 waits on.
+- **What the 304, 136 and 404-byte messages are.** The sizes are stable across
+  runs, which says they are fixed-shape handshake records rather than anything
+  world-dependent, and `822EB998` sends all of them. Reading them would say
+  what the handshake expects of a peer -- the next useful thing to know, and
+  cheaper than guessing from a second machine.
 - Whether the game's net layer has timeouts that a recompiled frame hitch would
   trip (`Network_DropClient_8230FEB0` exists for a reason).
 - Whether two machines must run the same executable and data: a version

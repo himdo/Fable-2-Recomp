@@ -62,6 +62,7 @@ public class Fable2ConfigValues
     public double PhotoModeMaxDistance { get; set; } = 0.0;        // metres, 0 = no limit
     public string PhotoModeScreenshotFolder { get; set; } = "screenshots";
     public bool OnlineCoop { get; set; } = false;  // [net], experimental: see docs/feature/online_coop/
+    public string CoopPeer { get; set; } = "";     // [net], the host to join when online_coop is on
 }
 
 /// <summary>One host-key -> guest-input binding (a "Key:Button" pair).</summary>
@@ -195,6 +196,7 @@ public static class Fable2ConfigFile
                     break;
                 case "net":
                     if (key == "online_coop") values.OnlineCoop = ParseBool(rawValue, values.OnlineCoop);
+                    else if (key == "coop_peer") values.CoopPeer = Unquote(rawValue);
                     break;
             }
         }
@@ -253,6 +255,7 @@ public static class Fable2ConfigFile
             ("photo_mode", "max_distance", FormatDouble(values.PhotoModeMaxDistance)),
             ("photo_mode", "screenshot_folder", Quote(values.PhotoModeScreenshotFolder)),
             ("net", "online_coop", values.OnlineCoop ? "true" : "false"),
+            ("net", "coop_peer", Quote(values.CoopPeer)),
         };
 
         var updated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

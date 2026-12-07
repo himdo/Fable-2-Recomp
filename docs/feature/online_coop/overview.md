@@ -1,6 +1,6 @@
 # Online co-op: overview
 
-**Status:** open PR #278 (first steps of a longer plan) · **Commits:** 8689dc9, 3a1965f, 4b6157a · **Last checked against:** 4e2d87e
+**Status:** open PR #278 (first steps of a longer plan) · **Commits:** 8689dc9, 3a1965f, 4b6157a, 9bae6a9 · **Last checked against:** 4e2d87e
 
 ## The idea
 
@@ -106,6 +106,55 @@ Both are now known precisely, and both can be answered in this project.
 To be clear about what this is not: nothing has connected to anything. The game
 is calling into an empty room. But it *is* calling, which it never did before.
 
+## A pretend invitation, and a real conversation
+
+On an Xbox 360 you did not go looking for a co-op partner in a menu. Your
+friend invited you, the console told the game "an invitation was accepted", and
+the game read your friend's address out of it and connected. That route is
+still in the executable, intact, and it needs nothing that does not exist: a
+notification, and an address to put in it.
+
+So the game is now told an invitation was accepted, twenty seconds after a save
+loads, and handed an invitation naming whatever machine the new
+`[net] coop_peer` setting points at. It believes it. It reads the address out,
+accepts the connection, and starts sending its own co-op messages at it.
+
+### The bug that was swallowing every packet
+
+And nothing came back -- for a reason that had nothing to do with Fable II.
+
+The runtime takes the address a game asks for and hands it to the operating
+system. Somewhere in that handover the four bytes of the address and the two of
+the port were being reversed. A game asking for `127.0.0.1` port `1001` was
+sending to `1.0.0.127` port `59651`. Nothing reports an error when that
+happens: this kind of network message has no delivery receipt, so the runtime
+said "sent, all of it", the game believed it, and the packets went off to an
+address that does not exist. Any game in this engine trying to send to a
+specific machine has been doing the same thing.
+
+That is fixed in the runtime itself (the one change in this whole effort that
+could not be made inside this project), with a test so it cannot come back.
+
+### What happened then
+
+With the address finally correct, and the setting pointed at *this* machine --
+so the game is both players at once -- the trace shows a conversation:
+
+- the game sends a 304-byte message and a 136-byte one;
+- it receives both;
+- and it **answers them**, with a 404-byte message it only sends in reply.
+
+All of it inside a single millisecond, over real network sockets. That is
+Fable II's own co-op protocol, the code that shipped in 2008, running and
+responding. It then settles into a once-a-second "are you still there?", which
+is exactly right -- the partner it is talking to is itself, with the same
+identity, so there is nothing for it to agree to.
+
+What this is not: two people playing. It is one machine shaking its own hand.
+But every piece between "a player wants to join" and "packets are moving in
+both directions" now works, and what is left to find out needs a second
+computer rather than more code.
+
 ## What comes next
 
 In order, and each one has to work before the next makes sense:
@@ -119,7 +168,9 @@ In order, and each one has to work before the next makes sense:
    not from the game.
 2. Two machines on the same home network, connecting directly to each other.
    This is the step that will show whether the game's own co-op really comes
-   back to life.
+   back to life, and it is where things now stand: everything up to it has been
+   done and tested as far as one computer allows, and one computer cannot tell
+   you whether two of them agree.
 3. Let the joining player have their own profile, so they bring their own hero
    and keep the gold and experience they earn instead of borrowing the host's.
 4. Only then, playing over the internet rather than a home network -- which
@@ -132,6 +183,7 @@ above: it was the sign-in state, and the game asks now.
 
 ## What players need to do
 
-Nothing, and there is nothing to try yet: `[net] online_coop` is off, and with
-it on there is still no way to meet another player. Local co-op is unaffected
-either way.
+Nothing, and there is nothing to play yet. `[net] online_coop` is off by
+default, and `[net] coop_peer` is empty; with both set, two machines will try
+to talk to each other, and whether a second player actually appears in the
+world is the open question. Local co-op is unaffected either way.

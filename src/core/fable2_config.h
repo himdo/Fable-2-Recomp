@@ -293,6 +293,10 @@ struct Values {
   // and deliberately without a cvar: it is read on the net layer's own thread
   // and changing it mid-session would leave half a torn-down stack.
   bool online_coop = false;
+  // [net] coop_peer: the host to join, "host" or "host:port" (default port
+  // 1000). Empty = join nobody. Only read while online_coop is on; the invite
+  // that carries it to the game is made in src/core/hotfunc/net/.
+  std::string coop_peer = "";
   // idle_yield_sleep_us: when a guest thread calls NtYieldExecution back to
   // back with no work in between (it is polling for another thread), sleep
   // this many microseconds per yield instead of spinning a core at 100%

@@ -8,7 +8,7 @@
 //   * trace (FABLE2_NET_TRACE=1): print what Fable II's networking asks the
 //     runtime for and what it gets back. Observation only -- see
 //     src/core/net_trace.h.
-//   * behaviour ([net] online_coop): six of the 37 do more than forward. Three
+//   * behaviour ([net] online_coop): nine of the 37 do more than forward. Three
 //     stop the game's online receive loop shutting its own net stack down
 //     (src/core/net_online.h) and two give this machine an identity of its own
 //     instead of the loopback address and 0xCC MAC every copy of the game is
@@ -93,6 +93,10 @@ using fable2::net::InAddr;
 using fable2::net::Protocol;
 using fable2::net::Site;
 using fable2::net::SocketType;
+
+// XNET_CONNECT_STATUS_CONNECTED: what XNetGetConnectStatus answers once a
+// peer association is established.
+constexpr uint32_t kConnected = 2;
 
 // --- Reading what the game passed (guest memory is big-endian) --------------
 
@@ -258,8 +262,15 @@ extern "C" void Net_XNetGetTitleXnAddr_82CF9B58(PPCContext& __restrict ctx, uint
 // A peer's XNADDR plus the session key to an IN_ADDR the socket calls can use.
 // The runtime returns 1 (failure) and writes nothing, so every line from here
 // is a peer the game could not reach.
+// A peer's XNADDR and session key to an address the socket calls can use. On a
+// console that answer is an opaque handle the secure stack resolves; here the
+// honest one is the address the XNADDR already carries, because the sockets
+// underneath are real and that is where the packets have to go. The runtime
+// returns 1 and writes nothing, which is where a join stops once an invite
+// has reached the game (docs/feature/online_coop/technical.md).
 extern "C" void Net_XNetXnAddrToInAddr_82CF9AB8(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetXnAddrToInAddr_82CF9AB8(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetXnAddrToInAddr_82CF9AB8(ctx, base);
   static Site site;
   uint64_t calls = 0;
   Count(site, calls, false);
@@ -269,9 +280,19 @@ extern "C" void Net_XNetXnAddrToInAddr_82CF9AB8(PPCContext& __restrict ctx, uint
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   const std::string peer = XnAddr(base, xnaddr);
   const std::string key = Key(base, xnkid);
-  __imp__Net_XNetXnAddrToInAddr_82CF9AB8(ctx, base);
-  REXSYS_INFO("[net] #{} XNetXnAddrToInAddr({}, kid={}) -> {:#x} ina={} from {:08X}", calls, peer, key,
-              ctx.r3.u32, Ptr(out) ? InAddr(REX_LOAD_U32(out)) : std::string("null"), lr);
+  bool answered = false;
+  if (online && Ptr(xnaddr) && Ptr(out)) {
+    const uint32_t ina = REX_LOAD_U32(xnaddr);  // the address the XNADDR carries
+    if (ina != 0) {
+      REX_STORE_U32(out, ina);
+      ctx.r3.u64 = 0;
+      answered = true;
+    }
+  }
+  if (!answered) __imp__Net_XNetXnAddrToInAddr_82CF9AB8(ctx, base);
+  REXSYS_INFO("[net] #{} XNetXnAddrToInAddr({}, kid={}) -> {:#x} ina={} from {:08X}{}", calls, peer, key,
+              ctx.r3.u32, Ptr(out) ? InAddr(REX_LOAD_U32(out)) : std::string("null"), lr,
+              answered ? " [online_coop]" : "");
 }
 
 extern "C" void Net_XNetInAddrToXnAddr_82CF9AD0(PPCContext& __restrict ctx, uint8_t* base) {
@@ -287,14 +308,19 @@ extern "C" void Net_XNetInAddrToXnAddr_82CF9AD0(PPCContext& __restrict ctx, uint
               XnAddr(base, out), lr);
 }
 
+// Forgetting a peer.
 extern "C" void Net_XNetUnregisterInAddr_82CF9AE8(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetUnregisterInAddr_82CF9AE8(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetUnregisterInAddr_82CF9AE8(ctx, base);
   static Site site;
   uint64_t calls = 0;
   Count(site, calls, false);
   const uint32_t ina = ctx.r3.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
-  __imp__Net_XNetUnregisterInAddr_82CF9AE8(ctx, base);
+  if (online)
+    ctx.r3.u64 = 0;  // accepted
+  else
+    __imp__Net_XNetUnregisterInAddr_82CF9AE8(ctx, base);
   REXSYS_INFO("[net] #{} XNetUnregisterInAddr(ina={:08X}) -> {:#x} from {:08X}", calls, ina, ctx.r3.u32, lr);
 }
 
@@ -328,8 +354,11 @@ extern "C" void Net_XNetXnAddrToMachineId_82CF9AF8(PPCContext& __restrict ctx, u
 
 // XNetRegisterKey is the "two machines share this session key" call, and it is
 // a stub that does not even set r3.
+// Registering the session key two machines use to tell which conversation a
+// packet belongs to. The runtime's stub does not even set a result.
 extern "C" void Net_XNetRegisterKey_82CF9A98(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetRegisterKey_82CF9A98(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetRegisterKey_82CF9A98(ctx, base);
   static Site site;
   uint64_t calls = 0;
   Count(site, calls, false);
@@ -338,20 +367,28 @@ extern "C" void Net_XNetRegisterKey_82CF9A98(PPCContext& __restrict ctx, uint8_t
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   const std::string id = Key(base, xnkid);
   const std::string key = Key(base, xnkey);
-  __imp__Net_XNetRegisterKey_82CF9A98(ctx, base);
+  if (online)
+    ctx.r3.u64 = 0;  // accepted
+  else
+    __imp__Net_XNetRegisterKey_82CF9A98(ctx, base);
   REXSYS_INFO("[net] #{} XNetRegisterKey(kid={}, key={}...) -> {:#x} (STUB) from {:08X}", calls, id, key,
               ctx.r3.u32, lr);
 }
 
+// The other half of that registration.
 extern "C" void Net_XNetUnregisterKey_82CF9AA8(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetUnregisterKey_82CF9AA8(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetUnregisterKey_82CF9AA8(ctx, base);
   static Site site;
   uint64_t calls = 0;
   Count(site, calls, false);
   const uint32_t xnkid = ctx.r3.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   const std::string id = Key(base, xnkid);
-  __imp__Net_XNetUnregisterKey_82CF9AA8(ctx, base);
+  if (online)
+    ctx.r3.u64 = 0;  // accepted
+  else
+    __imp__Net_XNetUnregisterKey_82CF9AA8(ctx, base);
   REXSYS_INFO("[net] #{} XNetUnregisterKey(kid={}) -> {:#x} from {:08X}", calls, id, ctx.r3.u32, lr);
 }
 
@@ -359,25 +396,38 @@ extern "C" void Net_XNetUnregisterKey_82CF9AA8(PPCContext& __restrict ctx, uint8
 // is polled until it says connected. Both are stubs, so the status the game
 // polls is whatever r3 held -- this pair is the first thing
 // docs/feature/online_coop/ has to make real.
+// Starting the secure association with a peer. There is nothing to secure --
+// both ends are emulated and the payload is plain -- so "started" is the
+// honest answer, and the runtime's stub does not set a result at all.
 extern "C" void Net_XNetConnect_82CF9B08(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetConnect_82CF9B08(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetConnect_82CF9B08(ctx, base);
   static Site site;
   uint64_t calls = 0;
   Count(site, calls, false);
   const uint32_t ina = ctx.r3.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
-  __imp__Net_XNetConnect_82CF9B08(ctx, base);
+  if (online)
+    ctx.r3.u64 = 0;  // accepted
+  else
+    __imp__Net_XNetConnect_82CF9B08(ctx, base);
   REXSYS_INFO("[net] #{} XNetConnect(ina={:08X}) -> {:#x} (STUB) from {:08X}", calls, ina, ctx.r3.u32, lr);
 }
 
+// The game polls this until the association XNetConnect started is up. With
+// nothing to negotiate, it is up.
 extern "C" void Net_XNetGetConnectStatus_82CF9B18(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetGetConnectStatus_82CF9B18(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetGetConnectStatus_82CF9B18(ctx, base);
   static Site site;
   uint64_t calls = 0;
   const bool print = Count(site, calls, true);
   const uint32_t ina = ctx.r3.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
-  __imp__Net_XNetGetConnectStatus_82CF9B18(ctx, base);
+  if (online)
+    ctx.r3.u64 = kConnected;
+  else
+    __imp__Net_XNetGetConnectStatus_82CF9B18(ctx, base);
   if (print)
     REXSYS_INFO("[net] #{} XNetGetConnectStatus(ina={:08X}) -> {:#x} (STUB) from {:08X}", calls,
                 ina, ctx.r3.u32, lr);
@@ -632,7 +682,11 @@ extern "C" void Net_recvfrom_82CFAB20(PPCContext& __restrict ctx, uint8_t* base)
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   __imp__Net_recvfrom_82CFAB20(ctx, base);
   const int32_t result = ctx.r3.s32;
-  if (print)
+  // A receive that actually returned a datagram is printed whatever the
+  // sampling says. The loop polls thousands of times a session and nearly
+  // always gets nothing, so the handful that carry a payload are the whole
+  // signal -- and at the first-8-then-every-256 rate they would be invisible.
+  if (print || result > 0)
     REXSYS_INFO("[net] #{} recvfrom({:#x}, up to {} bytes) -> {} from peer {} ({:08X})", calls,
                 socket, length, result, SockAddr(base, from, 16), lr);
 }

@@ -51,6 +51,16 @@ setjmp_address = 0x83000200
 # cascade's four receiver rows (staged on the stack at r5) are uploaded to
 # pixel shader constants c36-c39. r30 = the cascade. Toggle:
 # [patches] shadow_near_receiver_uv.
+# Online co-op: the XNotifyGetNext poll inside Live_PumpNotifications_822CAD30
+# (the bl at 0x822CAD50; its answer lands in r3, the notification id at r1+84
+# and the parameter at r1+80). With [net] coop_peer set, an empty poll is
+# answered with XN_LIVE_INVITE_ACCEPTED so the game asks for the invite and
+# joins the host it names -- src/core/net_invite.h.
+[[entrypoint.midasm_hook]]
+address = 0x822CAD50
+name = "fable2_hook_coop_invite_notification"
+registers = ["r1", "r3"]
+after_instruction = true
 [[entrypoint.midasm_hook]]
 address = 0x821E2518
 name = "fable2_hook_shadow_near_receiver_uv"

@@ -25,6 +25,7 @@
 #include "shadow_receiver.h"
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
+#include "net_invite.h"  // the co-op invite [net] coop_peer is carried in
 #include "mouse_look.h"  // fable2::mouselook (shared host/guest mouse-delta state)
 #include "photo_mode_state.h"  // fable2::photomode::active (photo mode owns the camera)
 
@@ -777,4 +778,40 @@ void fable2_hook_shadow_near_receiver_uv(PPCRegister& cascade, PPCRegister& uplo
 void fable2_hook_shadow_far_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
   if (fable2::config::Get().shadow_far_receiver_uv)
     CorrectShadowReceiver(cascade.u32, upload.u32);
+}
+
+// ---------------------------------------------------------------------------
+// Online co-op: the invite that carries [net] coop_peer to the game.
+//
+// Live_PumpNotifications_822CAD30 polls XNotifyGetNext for Xbox Live
+// notifications and acts on XN_LIVE_INVITE_ACCEPTED (0x02000002) by asking for
+// the invite and, if it is for this title, marking a join as pending. The poll
+// is at 0x822CAD50 and leaves its answer in r3, the id at r1+84 and the
+// parameter at r1+80 (read in the generated code).
+//
+// So when the game polls and there is nothing, and a peer is configured, it is
+// told an invite was accepted instead. The invite itself is filled in by the
+// override of XLiveBase_GetAcceptedInviteInfo_82CFA080, which the game calls
+// next. Once per session, and only with [net] online_coop on and a peer set --
+// src/core/net_invite.h has the why and the structure.
+// ---------------------------------------------------------------------------
+
+void fable2_hook_coop_invite_notification(PPCRegister& r1, PPCRegister& r3) {
+  if (r3.u32 != 0) return;  // a real notification came through: leave it alone
+  if (fable2::patches::GuestBase() == nullptr) return;
+  if (!fable2::net::ShouldDeliverInvite()) return;
+
+  const uint32_t id_at = r1.u32 + 84;
+  const uint32_t param_at = r1.u32 + 80;
+  const uint32_t id = __builtin_bswap32(0x02000002u);  // XN_LIVE_INVITE_ACCEPTED
+  const uint32_t param = 0;                            // user 0, the one profile there is
+  std::memcpy(GuestMem(id_at), &id, 4);
+  std::memcpy(GuestMem(param_at), &param, 4);
+  r3.u64 = 1;  // yes, there was a notification
+
+  const fable2::net::Peer peer = fable2::net::ConfiguredPeer();
+  REXSYS_INFO("[net] telling the game an invite to {}.{}.{}.{}:{} was accepted ([net] "
+              "coop_peer): it asks for the invite next, and joins what the invite names",
+              (peer.address >> 24) & 0xFF, (peer.address >> 16) & 0xFF,
+              (peer.address >> 8) & 0xFF, peer.address & 0xFF, peer.port);
 }
