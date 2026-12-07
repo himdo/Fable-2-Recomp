@@ -156,6 +156,49 @@ But every piece between "a player wants to join" and "packets are moving in
 both directions" now works, and what is left to find out needs a second
 computer rather than more code.
 
+## How you would actually start a game
+
+Up to now there was no way to *ask* for co-op: the game joined on a timer,
+twenty seconds after it started, which is a surprise and not a feature. Now it
+is in the game's own main menu, and only when co-op is turned on:
+
+- **Host Online Co-op (192.168.0.12)** -- the address in brackets is yours.
+  That is the one thing your friend cannot work out for themselves, so the menu
+  reads it off the machine and shows it. A host has nothing else to do: the
+  game is already listening.
+- **Join Online Co-op (192.168.0.40)** -- joins the machine you pointed the
+  setting at. If you have not set one yet, the item says so rather than being a
+  button that does nothing.
+
+So the flow is: one of you turns co-op on and reads their address off the menu;
+the other puts that address in their settings and chooses Join. There is also a
+`coop` command in the developer console that prints all of it on one line and
+can start the join, for anyone who prefers that or wants to see what the game
+thinks is going on.
+
+What this is still missing, honestly: the address goes in a settings file by
+hand, because there is no text box in the launcher for it yet, and there is no
+friends list -- you tell each other the address however you normally would.
+
+## Two copies of the game now answer each other
+
+With no second computer here, the test was two copies running at once on this
+one, each given its own identity and its own port so that neither could tell it
+was talking to itself. They completed an exchange: one asked to join, the other
+received the request and **answered it**. Neither then fell back to the
+once-a-second "are you there?" that every earlier attempt ended in, which is
+the clearest sign that neither thinks the conversation failed.
+
+Getting there turned up two mistakes that one machine could never have shown,
+both the same kind. Two machines that have never met have to work out the same
+answers from the only thing they share -- each other's address -- and in two
+places they worked them out differently, so each believed the other was someone
+else. The worst of it was invisible: the one receiving simply stayed silent,
+because it had been told to expect a console that never called.
+
+What has still not happened is a second player appearing in the world. The two
+games agree on a session and talk; nobody has joined anybody yet.
+
 ## What comes next
 
 In order, and each one has to work before the next makes sense:
@@ -184,7 +227,12 @@ above: it was the sign-in state, and the game asks now.
 
 ## What players need to do
 
-Nothing, and there is nothing to play yet. `[net] online_coop` is off by
-default, and `[net] coop_peer` is empty; with both set, two machines will try
-to talk to each other, and whether a second player actually appears in the
-world is the open question. Local co-op is unaffected either way.
+Nothing yet, and nothing breaks if you ignore all of this: `[net] online_coop`
+is off by default, `[net] coop_peer` is empty, and with co-op off the two menu
+items do not appear at all. Local co-op is unaffected either way.
+
+If you want to try it: turn `online_coop` on in both copies, put each machine's
+address in the other's `coop_peer`, open UDP port 1001 in both firewalls, and
+use the menu. Whether a second player actually appears in the world is the
+open question -- the two games do talk to each other now, which they could not
+before.

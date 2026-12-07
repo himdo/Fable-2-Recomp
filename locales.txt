@@ -370,6 +370,22 @@
   en = Quit
   pt-br = Sair (credit: lguscouto (github), human)
 
+[Game_CoopHostMenuItem]
+  en = Host Online Co-op ({0})
+  pt-br = Hospedar co-op online ({0})
+
+[Game_CoopJoinMenuItem]
+  en = Join Online Co-op ({0})
+  pt-br = Entrar no co-op online ({0})
+
+[Game_CoopJoiningMenuItem]
+  en = Joining {0}...
+  pt-br = Entrando em {0}...
+
+[Game_CoopJoinNoPeerMenuItem]
+  en = Join Online Co-op (set [net] coop_peer first)
+  pt-br = Entrar no co-op online (defina [net] coop_peer antes)
+
 [Game_PhotoMode_Toast_Saved]
   en = Photo Saved
 

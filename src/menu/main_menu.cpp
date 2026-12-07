@@ -82,7 +82,10 @@ void AddItem(PPCContext& ctx, uint8_t* base, uint32_t menu, const MenuItem& item
   WriteString(base, sp + kNameChars, item.id, kParentChars - kNameChars - 1);
   WriteString(base, sp + kParentChars, kRootParent, kIconChars - kParentChars - 1);
   WriteString(base, sp + kIconChars, kIcon, kTextChars - kIconChars - 1);
-  WriteWideString(base, sp + kTextChars, fable2::menu::ResolveGameText(item.label, fable2::menu::CurrentGuestLanguage(base)));
+  const std::string language = fable2::menu::CurrentGuestLanguage(base);
+  WriteWideString(base, sp + kTextChars,
+                  item.text != nullptr ? item.text(language)
+                                       : fable2::menu::ResolveGameText(item.label, language));
   REX_STORE_U32(sp + kTextSlot, sp + kTextHandle);
   REX_STORE_U32(sp + kTextHandle, sp + kTextChars);
   ctx.r1.u64 = sp;
@@ -153,6 +156,7 @@ extern "C" void FrontMenu_Populate(PPCContext& ctx, uint8_t* base) {
     return;
   }
   for (const auto& item : fable2::menu::kMainMenuItems) {
+    if (item.visible != nullptr && !item.visible()) continue;
     fable2::menu::AddItem(ctx, base, menu, item);
   }
   fable2::branding::OnGuestLocaleSeen(base);

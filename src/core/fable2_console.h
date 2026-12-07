@@ -61,6 +61,8 @@
 #include "remote_input_state.h"
 #include "photo_mode_state.h"
 #include "fable2_frame_capture.h"  // `shot` (photo mode's PNG capture)
+#include "net_endpoint.h"  // `coop` (the peer, our address, the ports)
+#include "net_invite.h"    // `coop join` (RequestInvite)
 #include "fable2_ui_events.h"
 
 // The SDK's `~` console (ImGui overlay) logs through REXLOG_* and can register
@@ -897,6 +899,69 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     out("photo", std::string("photo mode ") + (pm::want_active().load() ? "requested on" : "requested off"));
     return true;
   }
+  // coop [join|host]: the online co-op join, from the console.
+  //
+  // `coop` on its own reports where this machine is, where the peer is and
+  // whether a join has been handed over -- the three things worth knowing when
+  // nothing happens. `coop join` is what the main-menu item does: it asks for
+  // the invite the game joins through. `coop host` reports the address a friend
+  // has to type, which is the other half of a direct connect.
+  //
+  // It exists for two reasons: a scenario cannot choose a main-menu button, and
+  // a player on a build with no menu (or who wants to see the state) has
+  // somewhere to look.
+  if (name == "coop") {
+    const auto& cfg = fable2::config::Get();
+    const fable2::net::Peer peer = fable2::net::ConfiguredPeer();
+    const std::string mode = W.size() > 1 ? W[1] : "";
+    const std::string host_text = fable2::net::AddressText(fable2::net::HostAddress());
+
+    if (mode == "join") {
+      if (!cfg.online_coop) {
+        out("coop", "[net] online_coop is off: nothing to join with", true);
+        return true;
+      }
+      if (!peer.valid) {
+        out("coop", "[net] coop_peer is empty or not an IPv4 address: there is nobody to join",
+            true);
+        return true;
+      }
+      if (fable2::net::InviteDelivered()) {
+        out("coop", "already joining " + fable2::net::AddressText(peer.address) +
+                        " this session (one join per session)");
+        return true;
+      }
+      fable2::net::RequestInvite();
+      out("coop", "joining " + fable2::net::AddressText(peer.address) +
+                      ": the game is told an invite was accepted at its next poll");
+      return true;
+    }
+
+    if (mode == "host") {
+      out("coop", cfg.online_coop
+                      ? "hosting as " + host_text + ": a friend sets [net] coop_peer to that"
+                      : "[net] online_coop is off: turn it on to host");
+      return true;
+    }
+
+    if (!mode.empty()) {
+      out("coop", "usage: coop [join|host]", true);
+      return true;
+    }
+
+    // The same line the log carries at startup, plus what only the console can
+    // be asked later: whether a join has been asked for, and whether an
+    // unreadable coop_peer is why there is no peer.
+    std::string reply = fable2::net::EndpointSummary();
+    if (!peer.valid && !cfg.coop_peer.empty()) reply += " (coop_peer unreadable: " + cfg.coop_peer + ")";
+    reply += std::string(", join ") + (fable2::net::InviteDelivered()
+                                           ? "handed over"
+                                           : (fable2::net::InviteRequested() ? "asked for"
+                                                                             : "not asked for"));
+    out("coop", reply);
+    return true;
+  }
+
   // traceworld [n]: trace the next n world updates (default 1) to
   // fable2_func_trace.log, even while photo mode has the world frozen.
   if (name == "traceworld") {
