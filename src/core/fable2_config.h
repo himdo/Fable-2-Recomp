@@ -287,6 +287,12 @@ struct Values {
   float photo_mode_mouse_sensitivity = 0.0025f;  // radians per mouse pixel
   float photo_mode_max_distance = 0.0f;   // 0 = no limit
   std::string photo_mode_screenshot_folder = "screenshots";
+  // [net] online_coop: let the game's own online networking run instead of
+  // shutting itself down on the runtime's "failed, no error" overlapped
+  // receive (src/core/net_online.h, docs/feature/online_coop/). Experimental
+  // and deliberately without a cvar: it is read on the net layer's own thread
+  // and changing it mid-session would leave half a torn-down stack.
+  bool online_coop = false;
   // idle_yield_sleep_us: when a guest thread calls NtYieldExecution back to
   // back with no work in between (it is polling for another thread), sleep
   // this many microseconds per yield instead of spinning a core at 100%

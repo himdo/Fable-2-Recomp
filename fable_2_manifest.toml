@@ -38963,9 +38963,17 @@ name = "ProcessAndProcessAndProcess477_82CAC480"
 [entrypoint.functions."0x82CBBE20"]
 name = "ProcessAndProcessAndProcess478_82CBBE20"
 
-# Thin thunk that forwards to the XamUserGetSigninState API (four hundred and seventy-ninth form). It takes nothing and forwards directly to the Xam user sign-in state query. This is the "process this data" routine (four hundred and seventy-ninth form), part of the 0x82CBC process cluster. 5-line thunk. 1 callee (__imp__XamUserGetSigninState). 12 callers (sub_8247B510, sub_8230B708, sub_82339B30, sub_8247AB80, sub_8233C1D8, sub_824786B8, sub_82184968, sub_822CFDE0, sub_82479F18, sub_824788F8, ProcessAndProcessAndProcess259, and sub_8247C000).
+# The game's XamUserGetSigninState thunk: r3 = the guest user index, and the
+# answer in r3 is 0 (not signed in), 1 (signed in locally) or 2 (signed in to
+# Live). Everything Fable II knows about who is playing, and about whether it
+# is online at all, comes through here -- including the signed-in-user mask
+# the notification pump rebuilds for all four users. Twelve callers, among
+# them the co-op profile screen (sub_8247B510, sub_82479F18) and the pump
+# (sub_82184968). Verified in the generated code (it is a five-line thunk) and
+# in a run: FABLE2_XAM_TRACE=1 shows it asked for user 0 and told 1, and for
+# users 1-3 and told 0 (docs/feature/online_coop/technical.md).
 [entrypoint.functions."0x82CBC150"]
-name = "ProcessAndProcessAndProcess479_82CBC150"
+name = "Xam_GetSigninState_82CBC150"
 
 # Argument-reordering thunk that forwards to the XamEnumerate API (four hundred and eightieth form). It takes four values (a through d), shifts the register arguments (inserting 0 as the first), and forwards to the Xam enumerate query. This is the "process this data" routine (four hundred and eightieth form), part of the 0x82CBC process cluster. 13-line thunk. 1 callee (__imp__XamEnumerate). 10 callers (ProcessAndProcessAndProcess238, sub_824E62B8, ProcessAndProcessAndProcess257, sub_824E69E8, sub_82368D38, sub_824E68C8, sub_822FA2A0, sub_824A5918, sub_824E6728, and sub_823C2270).
 [entrypoint.functions."0x82CBCFA8"]
@@ -50722,3 +50730,403 @@ name = "LuaExperience_Modify_8251C8E0"
 # the exact meaning of r8 is Inference.
 [entrypoint.functions."0x8251C0A8"]
 name = "Experience_Add_8251C0A8"
+
+# --- The guest network layer: the XDK's NetDll_* title-side wrappers ---------
+#
+# One wrapper per net import, and 31 of the 37 the same three instructions:
+# shift the arguments up one register, put the XNCALLER id 1 (XNCALLER_TITLE)
+# in r3, tail-call the import. WSASendTo and WSARecvFrom do the same with a
+# frame for their stack arguments, and XNetStartup and WSAStartup are two
+# functions each. That is the shape of the XDK's inline socket and XNet entry
+# points, so these are the names Fable II's own code calls, and they are the
+# whole surface its co-op and Orb networking reaches the outside world
+# through. Each one was read on its own in the
+# generated code (Verified); the argument lists below are the wrappers' own,
+# after the shift.
+#
+# Why they are named now: docs/feature/online_coop/ is turning the game's own
+# co-op netcode back on, and src/core/hotfunc/net/NetTrace.cpp overrides all of
+# them to log what the game asks for (FABLE2_NET_TRACE=1). Their callers, which
+# of the imports are still stubs, and what each call is used for are in that
+# folder's technical.md.
+
+# The title's XNetCleanup(): no arguments, so there is nothing to shift -- it only puts
+# the XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetCleanup (Verified in the
+# generated code).
+[entrypoint.functions."0x82CF9A80"]
+name = "Net_XNetCleanup_82CF9A80"
+
+# The title's XNetRandom(): r3 = the buffer, r4 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetRandom (Verified in the generated code).
+[entrypoint.functions."0x82CF9A88"]
+name = "Net_XNetRandom_82CF9A88"
+
+# The title's XNetRegisterKey(): r3 = the XNKID, r4 = the XNKEY. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetRegisterKey (Verified in the generated code).
+[entrypoint.functions."0x82CF9A98"]
+name = "Net_XNetRegisterKey_82CF9A98"
+
+# The title's XNetUnregisterKey(): r3 = the XNKID. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetUnregisterKey (Verified in the generated code).
+[entrypoint.functions."0x82CF9AA8"]
+name = "Net_XNetUnregisterKey_82CF9AA8"
+
+# The title's XNetXnAddrToInAddr(): r3 = the XNADDR, r4 = the XNKID, r5 = the IN_ADDR out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetXnAddrToInAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9AB8"]
+name = "Net_XNetXnAddrToInAddr_82CF9AB8"
+
+# The title's XNetInAddrToXnAddr(): r3 = the IN_ADDR, r4 = the XNADDR out, r5 = the XNKID out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetInAddrToXnAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9AD0"]
+name = "Net_XNetInAddrToXnAddr_82CF9AD0"
+
+# The title's XNetUnregisterInAddr(): r3 = the IN_ADDR. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetUnregisterInAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9AE8"]
+name = "Net_XNetUnregisterInAddr_82CF9AE8"
+
+# The title's XNetXnAddrToMachineId(): r3 = the XNADDR, r4 = the machine id out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetXnAddrToMachineId (Verified in the generated code).
+[entrypoint.functions."0x82CF9AF8"]
+name = "Net_XNetXnAddrToMachineId_82CF9AF8"
+
+# The title's XNetConnect(): r3 = the IN_ADDR. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetConnect (Verified in the generated code).
+[entrypoint.functions."0x82CF9B08"]
+name = "Net_XNetConnect_82CF9B08"
+
+# The title's XNetGetConnectStatus(): r3 = the IN_ADDR. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetGetConnectStatus (Verified in the generated code).
+[entrypoint.functions."0x82CF9B18"]
+name = "Net_XNetGetConnectStatus_82CF9B18"
+
+# The title's XNetQosListen(): r3 = the XNKID, r4 = the data, r5 = its length, r6 = bits per second, r7 = flags. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetQosListen (Verified in the generated code).
+[entrypoint.functions."0x82CF9B28"]
+name = "Net_XNetQosListen_82CF9B28"
+
+# The title's XNetQosRelease(): r3 = the XNQOS. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetQosRelease (Verified in the generated code).
+[entrypoint.functions."0x82CF9B48"]
+name = "Net_XNetQosRelease_82CF9B48"
+
+# The title's XNetGetTitleXnAddr(): r3 = the XNADDR out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_XNetGetTitleXnAddr (Verified in the generated code).
+[entrypoint.functions."0x82CF9B58"]
+name = "Net_XNetGetTitleXnAddr_82CF9B58"
+
+# The title's WSACleanup(): no arguments, so there is nothing to shift -- it only puts
+# the XNCALLER id 1 in r3 and tail-calls __imp__NetDll_WSACleanup (Verified in the
+# generated code).
+[entrypoint.functions."0x82CFAA28"]
+name = "Net_WSACleanup_82CFAA28"
+
+# The title's socket(): r3 = the address family, r4 = the type, r5 = the protocol. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_socket (Verified in the generated code).
+[entrypoint.functions."0x82CFAA30"]
+name = "Net_socket_82CFAA30"
+
+# The title's closesocket(): r3 = the socket. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_closesocket (Verified in the generated code).
+[entrypoint.functions."0x82CFAA48"]
+name = "Net_closesocket_82CFAA48"
+
+# The title's ioctlsocket(): r3 = the socket, r4 = the command, r5 = its argument. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_ioctlsocket (Verified in the generated code).
+[entrypoint.functions."0x82CFAA58"]
+name = "Net_ioctlsocket_82CFAA58"
+
+# The title's setsockopt(): r3 = the socket, r4 = the level, r5 = the option, r6 = its value, r7 = the value's length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_setsockopt (Verified in the generated code).
+[entrypoint.functions."0x82CFAA70"]
+name = "Net_setsockopt_82CFAA70"
+
+# The title's bind(): r3 = the socket, r4 = the sockaddr, r5 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_bind (Verified in the generated code).
+[entrypoint.functions."0x82CFAA90"]
+name = "Net_bind_82CFAA90"
+
+# The title's connect(): r3 = the socket, r4 = the sockaddr, r5 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_connect (Verified in the generated code).
+[entrypoint.functions."0x82CFAAA8"]
+name = "Net_connect_82CFAAA8"
+
+# The title's listen(): r3 = the socket, r4 = the backlog. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_listen (Verified in the generated code).
+[entrypoint.functions."0x82CFAAC0"]
+name = "Net_listen_82CFAAC0"
+
+# The title's accept(): r3 = the socket, r4 = the sockaddr out, r5 = its length in/out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_accept (Verified in the generated code).
+[entrypoint.functions."0x82CFAAD0"]
+name = "Net_accept_82CFAAD0"
+
+# The title's WSAGetOverlappedResult(): r3 = the socket, r4 = the OVERLAPPED, r5 = the transferred count out, r6 = wait, r7 = the flags out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_WSAGetOverlappedResult (Verified in the generated code).
+[entrypoint.functions."0x82CFAAE8"]
+name = "Net_WSAGetOverlappedResult_82CFAAE8"
+
+# The title's recv(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_recv (Verified in the generated code).
+[entrypoint.functions."0x82CFAB08"]
+name = "Net_recv_82CFAB08"
+
+# The title's recvfrom(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags, r7 = the sockaddr out, r8 = its length in/out. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_recvfrom (Verified in the generated code).
+[entrypoint.functions."0x82CFAB20"]
+name = "Net_recvfrom_82CFAB20"
+
+# The title's send(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_send (Verified in the generated code).
+[entrypoint.functions."0x82CFAB98"]
+name = "Net_send_82CFAB98"
+
+# The title's sendto(): r3 = the socket, r4 = the buffer, r5 = its length, r6 = flags, r7 = the sockaddr, r8 = its length. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_sendto (Verified in the generated code).
+[entrypoint.functions."0x82CFABB0"]
+name = "Net_sendto_82CFABB0"
+
+# The title's inet_addr(): r3 = the dotted-quad string. The import takes no
+# XNCALLER id, so this wrapper is a bare tail-call to __imp__NetDll_inet_addr
+# (Verified in the generated code).
+[entrypoint.functions."0x82CFAC28"]
+name = "Net_inet_addr_82CFAC28"
+
+# The title's WSAGetLastError(): no arguments, and the import takes no XNCALLER
+# id either, so this wrapper is a bare tail-call to __imp__NetDll_WSAGetLastError
+# (Verified in the generated code).
+[entrypoint.functions."0x82CFAC30"]
+name = "Net_WSAGetLastError_82CFAC30"
+
+# The title's __WSAFDIsSet(): r3 = the socket, r4 = the fd_set. The import takes
+# no XNCALLER id, so this wrapper is a bare tail-call to
+# __imp__NetDll___WSAFDIsSet (Verified in the generated code).
+[entrypoint.functions."0x82CFAC38"]
+name = "Net_WSAFDIsSet_82CFAC38"
+
+# The title's select(): r3 = nfds, r4/r5/r6 = the read/write/except fd_sets, r7 = the timeout. Shifts its arguments up one register, puts the
+# XNCALLER id 1 in r3 and tail-calls __imp__NetDll_select (Verified in the generated code).
+[entrypoint.functions."0x822C5C00"]
+name = "Net_select_822C5C00"
+
+# The title's XNetStartup(): r3 = the XNetStartupParams. Unlike the other wrappers this one is two
+# functions: it only puts the XNCALLER id 1 in r3 and tail-calls
+# Net_XNetStartupDispatch_82CF99B8, the half that picks the entry point to use
+# (Verified in the generated code).
+[entrypoint.functions."0x82CF9A70"]
+name = "Net_XNetStartup_82CF9A70"
+
+# XNetStartup's dispatcher, shared by every XNCALLER: r3 = the caller id, then
+# XNetStartup's own arguments. It asks XamGetSystemVersion and, only for 0x200A3200
+# or newer, resolves the export out of a module handle (XexGetModuleHandle +
+# XexGetProcedureAddress) and calls through that pointer; below that version it
+# calls __imp__NetDll_XNetStartup. This runtime's XamGetSystemVersion answers 0
+# (thirdparty/rexglue-sdk/src/kernel/xam/xam_info.cpp), so the dynamic path is
+# dead here and the static import is always what runs -- which is what makes
+# implementing the imports enough. Verified in the generated code; the module
+# name and the export it would ask for sit in data and were not read.
+[entrypoint.functions."0x82CF99B8"]
+name = "Net_XNetStartupDispatch_82CF99B8"
+
+# The title's WSAStartup(): r3 = the requested version, r4 = the WSADATA out. Unlike the other wrappers this one is two
+# functions: it only puts the XNCALLER id 1 in r3 and tail-calls
+# Net_WSAStartupDispatch_82CFA970, the half that picks the entry point to use
+# (Verified in the generated code).
+[entrypoint.functions."0x82CFAA18"]
+name = "Net_WSAStartup_82CFAA18"
+
+# WSAStartup's dispatcher, shared by every XNCALLER: r3 = the caller id, then
+# WSAStartup's own arguments. It asks XamGetSystemVersion and, only for 0x200A3200
+# or newer, resolves the export out of a module handle (XexGetModuleHandle +
+# XexGetProcedureAddress) and calls through that pointer; below that version it
+# calls __imp__NetDll_WSAStartup. This runtime's XamGetSystemVersion answers 0
+# (thirdparty/rexglue-sdk/src/kernel/xam/xam_info.cpp), so the dynamic path is
+# dead here and the static import is always what runs -- which is what makes
+# implementing the imports enough. Verified in the generated code; the module
+# name and the export it would ask for sit in data and were not read.
+[entrypoint.functions."0x82CFA970"]
+name = "Net_WSAStartupDispatch_82CFA970"
+
+# The title's WSASendTo(): r3 = the socket, r4 = the WSABUFs, r5 = how many,
+# r6 = the sent-count out, r7 = flags, r8 = the sockaddr, r9 = its length, and
+# the OVERLAPPED and completion routine on the stack. Nine arguments, so unlike
+# the other wrappers it opens a frame: it shifts r3-r10 up one register, moves
+# the ninth argument (from the caller's stack at +196) and the shifted eighth
+# into its own outgoing slots, puts the XNCALLER id 1 in r3 and calls
+# __imp__NetDll_WSASendTo (Verified in the generated code).
+[entrypoint.functions."0x82CFABD0"]
+name = "Net_WSASendTo_82CFABD0"
+
+# The title's WSARecvFrom(): the same nine-argument shape as
+# Net_WSASendTo_82CFABD0, with r6 = the received-count out, r7 = the flags
+# in/out and r8 = the sockaddr out, calling __imp__NetDll_WSARecvFrom
+# (Verified in the generated code). This and WSASendTo are the overlapped
+# send/receive pair the 0x82FExxxx cluster uses, with
+# Net_WSAGetOverlappedResult_82CFAAE8 collecting the result.
+[entrypoint.functions."0x82CFAB40"]
+name = "Net_WSARecvFrom_82CFAB40"
+
+# --- The guest session layer: the XDK's XSession* wrappers -------------------
+#
+# Fable II's matchmaking and co-op session calls. Each one resolves its session
+# handle with XamSessionRefObjByHandle, fills a message buffer on its stack (the
+# resolved session object at +0) and posts it with XMsgStartIORequest to app 251
+# (0xFB, XGI) with its own 0x000B00xx message id -- the same ids the runtime's
+# thirdparty/rexglue-sdk/src/kernel/xam/apps/xgi_app.cpp switches on, where
+# today they are only logged. Every id below was read in the generated code
+# (Verified), as were the callers.
+#
+# Named because docs/feature/online_coop/ reaches them: the session calls are
+# where a second machine is found and joined, and they can be answered in this
+# repository as overrides rather than in the runtime (see that folder's
+# technical.md, "Why none of this needs an SDK change").
+#
+# One finding to record: 0x000B0013 (leave) has **no case** in the runtime's
+# xgi_app.cpp, so both Session_LeaveLocal_82CF9330 and
+# Session_LeaveRemote_82CF93D8 are silently dropped today.
+
+# The title's XSessionCreate(): r3 = flags, r4 = the user index, r5/r6 = the
+# slot counts, r7 = the session id out, r8 = the nonce out (the exact split is
+# not read). Refs the session, builds the message and posts 0x000B0010 to app
+# 251. Called from sub_82334530 and sub_82339C20. The only one that also calls
+# XamSessionCreateHandle, which is the sequence xgi_app.cpp documents for this
+# message (handle, ref, post, close).
+[entrypoint.functions."0x82CF8EC8"]
+name = "Session_Create_82CF8EC8"
+
+# The title's XSessionDelete(): r3 = the session handle. Refs the session,
+# builds the message and posts 0x000B0011 to app 251. Called from sub_823344A0,
+# sub_82334B98 and sub_8233A0D0.
+[entrypoint.functions."0x82CF9130"]
+name = "Session_Delete_82CF9130"
+
+# The title's XSessionJoinLocal(): r3 = the session handle, r4 = how many users,
+# r5 = the user-index array, r6 = the private-slot flags. Refs the session,
+# builds the message and posts 0x000B0012 to app 251. Called from sub_82334798
+# and sub_82339F50. Local rather than remote because it writes 0 where the XUID
+# array goes (buffer +8) and its r5 into the user-index slot (+12); xgi_app.cpp
+# tells the two apart by exactly that (is_local = the XUID array is null).
+[entrypoint.functions."0x82CF91E0"]
+name = "Session_JoinLocal_82CF91E0"
+
+# The title's XSessionJoinRemote(): r3 = the session handle, r4 = how many
+# users, r5 = the XUID array, r6 = the private-slot flags. Refs the session,
+# builds the message and posts 0x000B0012 to app 251. Called from sub_823348B0.
+# The mirror of Session_JoinLocal_82CF91E0: its r5 goes into the XUID slot (+8)
+# and 0 into the user-index slot (+12). This is the call that admits another
+# machine's player.
+[entrypoint.functions."0x82CF9288"]
+name = "Session_JoinRemote_82CF9288"
+
+# The title's XSessionLeaveLocal(): r3 = the session handle, r4 = how many
+# users, r5 = the user-index array. Refs the session, builds the message and
+# posts 0x000B0013 to app 251. Called from sub_822EF408. Same local/remote test
+# as the join pair (0 in the XUID slot). The runtime has no case for this
+# message id at all.
+[entrypoint.functions."0x82CF9330"]
+name = "Session_LeaveLocal_82CF9330"
+
+# The title's XSessionLeaveRemote(): r3 = the session handle, r4 = how many
+# users, r5 = the XUID array. Refs the session, builds the message and posts
+# 0x000B0013 to app 251. Called from sub_823349D0. The mirror of
+# Session_LeaveLocal_82CF9330, and dropped by the runtime the same way.
+[entrypoint.functions."0x82CF93D8"]
+name = "Session_LeaveRemote_82CF93D8"
+
+# The title's XSessionStart(): r3 = the session handle, r4 = flags. Refs the
+# session, builds the message and posts 0x000B0014 to app 251. Called from
+# sub_82334B98 and sub_82339E68.
+[entrypoint.functions."0x82CF9558"]
+name = "Session_Start_82CF9558"
+
+# The title's XSessionEnd(): r3 = the session handle. Refs the session, builds
+# the message and posts 0x000B0015 to app 251. Called from sub_82334B98 and
+# sub_8233A030.
+[entrypoint.functions."0x82CF95F0"]
+name = "Session_End_82CF95F0"
+
+# The title's XSessionSearch(): the search procedure index, user index, result
+# counts and buffers (not read in detail). Refs the session, builds the message
+# and posts 0x000B0016 to app 251. Called from sub_822FA5F8. Posts its message
+# without resolving a session handle first, which fits a search (there is no
+# session yet). This is where a host on another machine would have to be
+# answered from.
+[entrypoint.functions."0x82CF96A0"]
+name = "Session_Search_82CF96A0"
+
+# The title's XSessionSearchByID(): a session id, the user index and the result
+# buffer (not read in detail). Refs the session, builds the message and posts
+# 0x000B001B to app 251. Called from sub_822FA920. Also handle-free, like
+# Session_Search_82CF96A0.
+[entrypoint.functions."0x82CF9780"]
+name = "Session_SearchByID_82CF9780"
+
+# The title's XSessionModify(): r3 = the session handle, r4 = flags, r5/r6 = the
+# new slot counts. Refs the session, builds the message and posts 0x000B0018 to
+# app 251. Called from sub_82334678 and sub_82339D50.
+[entrypoint.functions."0x82CF9078"]
+name = "Session_Modify_82CF9078"
+
+# The title's XSessionArbitrationRegister(): r3 = the session handle, plus the
+# nonce and result buffer (not read in detail). Refs the session, builds the
+# message and posts 0x000B001A to app 251. Called from sub_82334AA8.
+[entrypoint.functions."0x82CF9480"]
+name = "Session_ArbitrationRegister_82CF9480"
+
+# The title's XSessionWriteStats(): r3 = the session handle, a XUID, a view
+# count and the views (not read in detail). Refs the session, builds the message
+# and posts 0x000B0025 to app 251. Called from sub_822EC580.
+[entrypoint.functions."0x82CF98F8"]
+name = "Session_WriteStats_82CF98F8"
+
+# The title's XSessionFlushStats(): r3 = the session handle. Refs the session,
+# builds the message and posts 0x000B0026 to app 251. Called from
+# ProcessAndProcessAndProcess1309_822EC348.
+[entrypoint.functions."0x82CF9858"]
+name = "Session_FlushStats_82CF9858"
+
+# --- The guest XLiveBase callers (docs/feature/online_coop/) ----------------
+#
+# The title's wrappers around XLiveBase and XGI: each marshals its arguments
+# into a block on its own stack and posts it with XMsgInProcessCall to an app
+# id and a message id it builds with lis/ori. The ids were read out of that
+# lis/ori pair in the generated code (Verified), and app 252 is 0xFC,
+# XLiveBase (thirdparty/rexglue-sdk/src/kernel/xam/apps/xlivebase_app.cpp).
+#
+# Named because this is where the online path stops: with the game told it is
+# signed in to Live, it posts 0x00058035 about 21 times a second and the
+# runtime does not handle that message at all.
+
+# The title's XLiveBase 0x00058035 call: r3 and r4-r9 are marshalled into a
+# 40-byte block (r3 at +0, a 64-bit zero at +8, then r4-r9 at +16, +20, +24,
+# +28, +32, +36) and posted to app 252 with XMsgInProcessCall and a buffer
+# length of 0; a negative HRESULT comes back as 0x80070000-based, anything
+# else as 0. Its one caller is the 529-line state machine at 0x8238E7D8,
+# which sits among the Orb code (OrbGift_Apply_8238D4A8) and has not been
+# read. Verified for the marshalling, the app and the message id; what the
+# message asks Live for is not known, and the runtime answers X_E_FAIL.
+[entrypoint.functions."0x82CFAFF0"]
+name = "XLiveBase_Call58035_82CFAFF0"
+
+# The title's XLiveBase 0x0005800E call, built the same way (r3 at the block's
+# +0, r4 and r5 after it) and posted to app 252. Called only from
+# sub_82304800. Verified for the app and the message id in the generated code;
+# not seen being made in any run so far.
+[entrypoint.functions."0x82CFAD60"]
+name = "XLiveBase_Call5800E_82CFAD60"
+
+# The title's XLiveBase 0x00058004 call (XLiveBaseGetLogonId, which the runtime
+# does implement: it writes 1 and returns success). Same marshalling, app 252.
+# Verified for the app and the message id in the generated code.
+[entrypoint.functions."0x82CF9D38"]
+name = "XLiveBase_GetLogonId_82CF9D38"
+
+# The title's XLiveBase 0x00058023 call
+# (CXLiveMessaging::XMessageGameInviteGetAcceptedInfo, which the runtime logs
+# as unimplemented and refuses with X_E_FAIL). This is how a title picks up a
+# game invite that was accepted from the Guide, so it is on the route an
+# invited player would take. Same marshalling, app 252. Verified for the app
+# and the message id in the generated code.
+[entrypoint.functions."0x82CFA080"]
+name = "XLiveBase_GetAcceptedInviteInfo_82CFA080"

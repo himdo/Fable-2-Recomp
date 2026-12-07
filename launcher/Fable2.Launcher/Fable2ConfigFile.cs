@@ -62,6 +62,7 @@ public class Fable2ConfigValues
     public double PhotoModeMouseSensitivity { get; set; } = 0.0025; // radians per mouse pixel
     public double PhotoModeMaxDistance { get; set; } = 0.0;        // metres, 0 = no limit
     public string PhotoModeScreenshotFolder { get; set; } = "screenshots";
+    public bool OnlineCoop { get; set; } = false;  // [net], experimental: see docs/feature/online_coop/
 }
 
 /// <summary>One host-key -> guest-input binding (a "Key:Button" pair).</summary>
@@ -194,6 +195,9 @@ public static class Fable2ConfigFile
                     else if (key == "max_distance") values.PhotoModeMaxDistance = ParseDouble(rawValue, values.PhotoModeMaxDistance);
                     else if (key == "screenshot_folder") values.PhotoModeScreenshotFolder = Unquote(rawValue);
                     break;
+                case "net":
+                    if (key == "online_coop") values.OnlineCoop = ParseBool(rawValue, values.OnlineCoop);
+                    break;
             }
         }
         return values;
@@ -251,6 +255,7 @@ public static class Fable2ConfigFile
             ("photo_mode", "mouse_sensitivity", FormatDouble(values.PhotoModeMouseSensitivity)),
             ("photo_mode", "max_distance", FormatDouble(values.PhotoModeMaxDistance)),
             ("photo_mode", "screenshot_folder", Quote(values.PhotoModeScreenshotFolder)),
+            ("net", "online_coop", values.OnlineCoop ? "true" : "false"),
         };
 
         var updated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

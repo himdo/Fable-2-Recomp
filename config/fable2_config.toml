@@ -500,3 +500,21 @@ max_distance = 0.0
 # are named Fable2_YYYYMMDD_HHMMSS.png.
 # Default: "screenshots"
 screenshot_folder = "screenshots"
+
+[net]
+
+# EXPERIMENTAL, work in progress (docs/feature/online_coop/).
+#
+# Let Fable II's own online networking run. The game still carries the whole
+# Xbox Live co-op and Orb implementation, but the runtime answers its overlapped
+# receive with "failed, and there is no error", which the game reads as a broken
+# socket: about a minute into every session it closes the socket and shuts its
+# network stack down. With this on, that receive is answered properly ("the
+# request is still outstanding", and the datagram itself when one arrives), so
+# the layer stays up and listening.
+#
+# Nothing to play with yet: there is no way to find or join another machine, so
+# this only keeps the game's own networking alive. Off leaves the game behaving
+# exactly as it did before.
+# Default: false
+online_coop = false

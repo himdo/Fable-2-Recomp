@@ -537,6 +537,24 @@ max_distance = 0.0
 # are named Fable2_YYYYMMDD_HHMMSS.png.
 # Default: "screenshots"
 screenshot_folder = "screenshots"
+
+[net]
+
+# EXPERIMENTAL, work in progress (docs/feature/online_coop/).
+#
+# Let Fable II's own online networking run. The game still carries the whole
+# Xbox Live co-op and Orb implementation, but the runtime answers its overlapped
+# receive with "failed, and there is no error", which the game reads as a broken
+# socket: about a minute into every session it closes the socket and shuts its
+# network stack down. With this on, that receive is answered properly ("the
+# request is still outstanding", and the datagram itself when one arrives), so
+# the layer stays up and listening.
+#
+# Nothing to play with yet: there is no way to find or join another machine, so
+# this only keeps the game's own networking alive. Off leaves the game behaving
+# exactly as it did before.
+# Default: false
+online_coop = false
 )TOML_EOF";
 
 std::string_view TypeName(toml::node_type t) {
@@ -595,8 +613,8 @@ bool Load(const std::filesystem::path& path) {
 
   // Warn about unknown top-level sections (usually a typo or a file written
   // for a newer build).
-  static constexpr std::array<std::string_view, 5> kKnownSections = {
-      "general", "input", "patches", "perf", "photo_mode"};
+  static constexpr std::array<std::string_view, 6> kKnownSections = {
+      "general", "input", "patches", "perf", "photo_mode", "net"};
   for (const auto& [key, value] : root) {
     const bool known =
         std::ranges::find(kKnownSections, key.str()) != kKnownSections.end();
@@ -866,6 +884,15 @@ bool Load(const std::filesystem::path& path) {
     values.photo_mode_screenshot_folder =
         Read<std::string>(photo_table, "photo_mode", "screenshot_folder", "string",
                           values.photo_mode_screenshot_folder);
+  }
+
+  // [net] - the online co-op work in progress (docs/feature/online_coop/).
+  const toml::path net_path{"net"};
+  const auto net = root[net_path];
+  if (net.is_table()) {
+    const toml::table& net_table = *net.as_table();
+    values.online_coop =
+        Read<bool>(net_table, "net", "online_coop", "boolean", values.online_coop);
   }
 
   g_values = values;
