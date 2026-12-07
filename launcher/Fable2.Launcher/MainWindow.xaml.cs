@@ -2007,7 +2007,6 @@ public partial class MainWindow : Window
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
-        _advanced.KeyboardGamepadMap = CollectKeybinds();
         CollectPatches();
         CollectPhotoMode();
 

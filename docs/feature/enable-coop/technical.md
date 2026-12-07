@@ -254,6 +254,53 @@ once; the launcher ships a default map so the UI route can't reach it.
   `&amp;` in a C# string, so the panel title rendered literally as
   "Keyboard &amp;amp; Mouse Controls".
 
+### The merge that kept both save lines (review of #272)
+
+Review could not build the launcher:
+
+```
+MainWindow.xaml.cs(2010,40): error CS7036: There is no argument given that
+corresponds to the required parameter 'editor' of
+'MainWindow.CollectKeybinds(MainWindow.KeybindEditor?)'
+```
+
+It was a merge artifact, and it was on the branch, not in the reviewer's tree.
+This branch replaced master's one line
+
+```csharp
+_advanced.KeyboardGamepadMap = CollectKeybinds();
+```
+
+with two guarded ones, one per player. Master then gained #261 (Preload Game
+Data), which adds its own line to the same part of `CollectAdvanced`, and the
+merge of master into this branch (`a95f05c`) resolved that region by **keeping
+both sides**: the branch's two calls *and* master's old one, now four lines
+below. `CollectKeybinds` no longer takes no arguments, so the launcher stopped
+compiling. Everything else that merge added is #261's own and correct --
+checked by diffing it against the branch's pre-merge state, where that one line
+is the only addition that is not #261's.
+
+The fix is to delete that line. It was already done, twice, four lines above.
+
+**Not** by passing `null`, which is what the error invites: `null` means "there
+is no editor for this player", which collects to `""`, and `""` written over
+`KeyboardGamepadMap` is how player 1's keyboard stops working -- exactly what
+the review saw when it tried. That is also why a no-argument overload
+forwarding to player 1 would be the wrong repair: it would make a future
+re-merge of this region compile and then silently wipe the map whenever the
+keybind editor had not been built, which is the same bug with the alarm
+switched off. A build error is the right behaviour here; what was missing was
+something to hear it.
+
+**Why CI did not.** `tests/Fable2.Launcher.ConfigTests.csproj` compiles the
+launcher's plain C# files one by one, and `MainWindow.xaml.cs` is not among
+them because it is WPF; no step built the launcher project itself. So CI was
+green on a branch whose launcher did not compile, and the first person to find
+out was the reviewer. `.github/workflows/tests.yml` now runs
+`dotnet build launcher/Fable2.Launcher/Fable2.Launcher.csproj -c Release`
+before the launcher tests -- it needs nothing the workflow had not already set
+up for the tests, and it fails on exactly this.
+
 ### One keyboard player is *the* keyboard player
 
 Review feedback: with player 1 on a pad and player 2 on the keyboard, the
