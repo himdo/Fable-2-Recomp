@@ -1,12 +1,12 @@
 # Console screenshot: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 0c0593a (#265) · **Last checked against:** 0c0593a
 
 Labels: **Verified** means read in the repo or measured. **Inference** means reasoned, not tested.
 
 ## Goal
 
-A scenario played through the f2 console (`tools/run_scenario.py` and `docs/feature/scenario_runner/`, PR #264, not merged yet) can read values and check memory, but it can't show what was on screen. An AI assistant running on the game's machine can open PNG files, so a screenshot at any step of a scenario lets it see the result of what it did, not just read numbers.
+A scenario played through the f2 console (`tools/run_scenario.py` and `docs/feature/scenario_runner/`, PR #264) can read values and check memory, but it can't show what was on screen. An AI assistant running on the game's machine can open PNG files, so a screenshot at any step of a scenario lets it see the result of what it did, not just read numbers.
 
 Before this change, screenshots came only from two places (Verified):
 
@@ -119,5 +119,5 @@ On macOS, before Windows was available: `python -m pytest -q` gave 494 passed, 1
 
 ## Follow-ups
 
-- **A scenario with `shot`** in `tools/scenarios`, once the scenario runner (#264) is merged.
+- **A scenario with `shot`:** `tools/scenarios/shot.txt` on `feature/shot-scenario`, which builds on #264 and this PR.
 - **Smaller files (optional):** the PNGs are uncompressed. Real deflate compression would make them several times smaller, but it needs zlib or a small encoder.

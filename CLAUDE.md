@@ -22,7 +22,7 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 | `src/lua/` | Recomp Lua scripts, staged into `data/scripts/recomp/` |
 | `launcher/` | WPF launcher (.NET 8) |
 | `thirdparty/rexglue-sdk` | The SDK fork (`himdo/rexglue-sdk`), the only SDK the build uses |
-| `tools/` | Build, packaging and debugging scripts |
+| `tools/` | Build, packaging and debugging scripts; `tools/playtest/` builds a branch on a tester's PC |
 | `tests/` | Python, launcher and native tests (`tests/README.md`) |
 | `docs/` | `fix/`, `feature/` and `reference/` docs (`docs/README.md`) |
 

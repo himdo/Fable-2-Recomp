@@ -37,6 +37,17 @@ struct Values {
   int32_t config_version = 1;
   // [input]
   std::string keyboard_gamepad_map{std::string{kDefaultKeyboardGamepadMap}};
+  // Player 2 keyboard -> guest gamepad map (co-op only). Same format as
+  // keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+  // The default is numpad-only on purpose: it has to share one keyboard with
+  // player 1's map, which already uses WASD, the arrows and the letter keys.
+  // NumpadEnter is Start, which is the button player 2 presses to join.
+  std::string keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight,Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y,Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT,NumpadEnter:Pause,NumpadStar:Select";
+  // Device assignment for co-op: "P1:keyboard,P2:gamepad1" or "P1:gamepad1,P2:keyboard"
+  // Players can be assigned to: "keyboard" (uses keyboard_gamepad_map_pN),
+  // "gamepad1"-"gamepad4" (physical controllers via XInput).
+  // Default: "P1:keyboard,P2:gamepad1" (original behavior).
+  std::string device_assignment = "P1:keyboard,P2:gamepad1";
   // Keep in sync with the cvar defaults in main.cpp (mouse_look,
   // mouse_look_scale); the cvar keeps its compiled default as a fallback so
   // an empty/missing config can never wedge input.
@@ -67,6 +78,28 @@ struct Values {
   double mouse_aim_y_ratio = 1.0;          // range 0.1..10 (cvar constraint)
   bool mouse_aim_invert_y = false;
   int32_t mouse_aim_scale = 256;  // stick aim; range 1..4096 (cvar constraint)
+  // Enable co-op: when true, player 1 and player 2 each get exactly the device
+  // device_assignment picked for them (src/input/device_routing.h), instead of
+  // every controller driving player 1. false = the original single-player
+  // routing, and the rest of the co-op code is inert.
+  bool enable_coop = false;
+  // Keep player 2's device disconnected until gameplay is actually running
+  // (src/input/coop_gate.h), so a press on player 2's pad can never reach the
+  // front end -- which is what turns the main menu black. Player 2 connects
+  // within a quarter of a second of the world coming up and disconnects again
+  // on the way back to the menu. false = player 2 is connected everywhere,
+  // the pre-gate behaviour; only useful if the gate ever mis-detects
+  // gameplay, in which case say so in a bug report.
+  bool coop_join_in_game_only = true;
+  // Report player 2 (guest user 1) to the game as signed in to a profile while
+  // a game is running, never in the front end (src/core/coop_signin.h). The
+  // runtime hosts one Xbox profile, so the guest
+  // otherwise sees nobody behind player 2's controller, and the co-op join
+  // screen answers that by waiting for an Xbox sign-in overlay that does not
+  // exist here -- the freeze when the joining player picks their own profile.
+  // false = the pre-fix behaviour, for telling this apart from another problem
+  // in a bug report; the freeze stays fixed either way.
+  bool coop_player2_profile = true;
   // Direct mouse-to-camera look (see src/input/mouse_look.h). EXPERIMENTAL.
   // When true, mouse movement bypasses the synthetic pad's right stick and is
   // applied directly to the active camera's orientation by
@@ -235,6 +268,12 @@ struct Values {
   // at random, which shows as flickering patches on the dog. Seeds the SDK
   // cvars depth_bias_shader(_units) in Fable2App. false = no bias.
   bool dog_fur_depth_bias = true;
+  // [patches] shadow_near_receiver_uv / shadow_far_receiver_uv: rebuild the
+  // camera-forward term of the near / far sun shadow receiver matrix before it
+  // is uploaded (fable2_hook_shadow_*_receiver_uv in fable2_hooks.cpp).
+  bool shadow_near_receiver_uv = true;
+  bool shadow_far_receiver_uv = true;
+
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel
   // (c47.zw times the resolution scale) and scales its filter radius (c77.x).
@@ -291,6 +330,10 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // [perf] preload_game_data: read the data folder into the OS file cache at
+  // start-up (src/core/fable2_data_preload.h; the launcher does it before
+  // starting the game).
+  bool preload_game_data = false;
 };
 
 // Load the config from `path`.

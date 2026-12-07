@@ -1,6 +1,6 @@
 # Prefer performance cores: technical notes
 
-**Status:** open PR · **Commits:** — · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 431d23c (#260) · **Last checked against:** 0c0593a
 
 ## Goal
 

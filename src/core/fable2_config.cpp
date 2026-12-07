@@ -76,6 +76,27 @@ config_version = 1
 #   Up:Up,Down:Down,Left:Left,Right:Right
 keyboard_gamepad_map = "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,Q:LT,Tab:RB,R:RT,Z:LB,B:B,W:StickUp,S:StickDown,A:StickLeft,D:StickRight,Escape:Pause,M:Select,Up:Up,Down:Down,Left:Left,Right:Right"
 
+# Player 2 keyboard -> guest gamepad map (co-op only): same format as
+# keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+# The default is numpad-only on purpose: player 2 may be sharing one keyboard
+# with player 1, whose map already uses WASD, the arrows and the letter keys,
+# and one key in both maps would drive both players at once. The launcher's
+# "Player 2 keyboard" panel flags any key the two maps share.
+# NumpadEnter is Start -- the button player 2 presses to join the game.
+# Default: the numpad layout below
+keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight,Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y,Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT,NumpadEnter:Pause,NumpadStar:Select"
+
+# Device assignment for co-op: which device each player uses. "keyboard" uses
+# that player's own map above (keyboard_gamepad_map for player 1,
+# keyboard_gamepad_map_p2 for player 2), so "P1:keyboard,P2:keyboard" is a
+# valid two-players-one-keyboard setup. "gamepad1"-"gamepad4" pick a physical
+# pad by connection order ("gamepad1" = the first pad to connect).
+# Example: player 1 on the first pad, player 2 on the keyboard
+#   device_assignment = "P1:gamepad1,P2:keyboard"
+# Only read when enable_coop is true.
+# Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
+device_assignment = "P1:keyboard,P2:gamepad1"
+
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
 # Default: true
@@ -165,6 +186,35 @@ mouse_aim_invert_y = false
 # left stick (1..4096; 256 = 1x, the same units as mouse_look_scale).
 # Default: 256
 mouse_aim_scale = 256
+
+# Enable co-op: player 1 and player 2 each get exactly the device
+# device_assignment picked for them, instead of every controller driving
+# player 1. false = the original single-player routing, and the rest of the
+# co-op settings are inert.
+# Default: false
+enable_coop = false
+
+# Keep player 2's device disconnected until a game is actually running, so a
+# press on player 2's pad can never reach the front end -- which is what turns
+# the main menu black. Player 2 connects within a quarter of a second of the
+# world coming up and stays connected through menus, dialogue, loading screens
+# and the co-op join screen, until the game returns to the main menu.
+# false = player 2 is connected everywhere (the behaviour before this gate
+# existed); only worth trying if the gate ever fails to notice gameplay, in
+# which case please say so in a bug report.
+# Default: true
+coop_join_in_game_only = true
+
+# Report player 2 as signed in to a profile while a game is running. This
+# runtime hosts exactly one Xbox profile, so without this the game sees
+# "nobody" behind player 2's controller: the co-op join screen can only offer
+# to open the Xbox sign-in overlay, which does not exist here, and the game
+# freezes waiting for it. true = player 2 shares player 1's profile, which is
+# also what the screen's "use player 1's heroes" option does. Never applied in
+# the main menu. false = the pre-fix behaviour (no profile for player 2); the
+# freeze itself stays fixed either way.
+# Default: true
+coop_player2_profile = true
 
 # Direct mouse-to-camera look: apply mouse movement straight to the active
 # camera's orientation (desktop-FPS style, no stick rate cap) instead of
@@ -350,6 +400,17 @@ hero_dog_texture_readback = false
 # Default: true
 dog_fur_depth_bias = true
 
+# Shadow Receiver Stability: sun shadow edges can slide along walls and roofs
+# while the camera moves. The game builds the matrix that maps each screen
+# pixel to its spot in the shadow map with a slightly inconsistent camera
+# forward direction; this rebuilds that one term from the camera's other two
+# axes, separately for the near and the far shadow map. No effect on cost.
+# Some motion of distant shadow edges remains (the game's coarse far filter).
+# false = the game's own matrix.
+# Default: true
+shadow_near_receiver_uv = true
+shadow_far_receiver_uv = true
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -469,6 +530,18 @@ idle_yield_sleep_us = -1
 # on a CPU whose cores are all of one kind, or on Linux.
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
+
+# Preload Game Data: read every file in the game's data folder once at start-up,
+# so Windows keeps it in its file cache and later loads (new areas, streaming)
+# come from RAM instead of the disk. Helps most when the game is on a hard disk
+# or a USB drive, where a slow read shows up as a hitch. Needs enough free RAM
+# for the data (about 6.6 GB); when memory is short, Windows simply drops the
+# cached files again. Pressing Play in the launcher reads the data first, with
+# a progress bar, and then starts the game; starting fable_2.exe directly reads
+# it in the background at a very low disk priority instead.
+# false = read files only when the game asks for them (original behaviour).
+# Default: false
+preload_game_data = false
 
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
@@ -596,6 +669,12 @@ bool Load(const std::filesystem::path& path) {
     values.keyboard_gamepad_map = Read<std::string>(
         input_table, "input", "keyboard_gamepad_map", "string",
         std::string{kDefaultKeyboardGamepadMap});
+    values.keyboard_gamepad_map_p2 = Read<std::string>(
+        input_table, "input", "keyboard_gamepad_map_p2", "string",
+        values.keyboard_gamepad_map_p2);
+    values.device_assignment = Read<std::string>(
+        input_table, "input", "device_assignment", "string",
+        values.device_assignment);
     // Defaults come from Values itself (single source of truth).
     values.mouse_look =
         Read<bool>(input_table, "input", "mouse_look", "boolean",
@@ -649,6 +728,14 @@ bool Load(const std::filesystem::path& path) {
                                            values.mouse_aim_invert_y);
     values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
         input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
+                                    values.enable_coop);
+    values.coop_join_in_game_only =
+        Read<bool>(input_table, "input", "coop_join_in_game_only", "boolean",
+                   values.coop_join_in_game_only);
+    values.coop_player2_profile =
+        Read<bool>(input_table, "input", "coop_player2_profile", "boolean",
+                   values.coop_player2_profile);
     values.direct_mouse_look =
         Read<bool>(input_table, "input", "direct_mouse_look", "boolean",
                    values.direct_mouse_look);
@@ -742,6 +829,12 @@ bool Load(const std::filesystem::path& path) {
     values.dog_fur_depth_bias =
         Read<bool>(patches_table, "patches", "dog_fur_depth_bias", "boolean",
                    values.dog_fur_depth_bias);
+    values.shadow_near_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_near_receiver_uv", "boolean",
+                   values.shadow_near_receiver_uv);
+    values.shadow_far_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_far_receiver_uv", "boolean",
+                   values.shadow_far_receiver_uv);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);
@@ -797,6 +890,9 @@ bool Load(const std::filesystem::path& path) {
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+    values.preload_game_data = Read<bool>(
+        perf_table, "perf", "preload_game_data", "boolean",
+        values.preload_game_data);
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];

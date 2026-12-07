@@ -35,6 +35,7 @@
 #include "fable2_address_scan.h"
 #include "fable2_config.h"
 #include "fable2_cpu_affinity.h"
+#include "fable2_data_preload.h"
 #include "fable2_fit_window.h"
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
@@ -45,6 +46,7 @@
 // Re-enable to re-measure the frame pacing:
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
+#include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
 #include "menu_items.h"
 #include "game_locales.h"
 #include "mouse_wheel_listener.h"
@@ -91,6 +93,31 @@ class Fable2App : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
 
+  // One line in the log saying exactly what co-op resolved to. The feature has
+  // four moving parts (the master switch, the per-player devices, the gameplay
+  // gate and player 2's keyboard map) spread over a config file the launcher
+  // writes and a cvar file the engine writes, and a bug report is unreadable
+  // without knowing which values actually took effect.
+  void LogCoopState() const {
+    const auto& cfg = fable2::config::Get();
+    if (!cfg.enable_coop) {
+      REXSYS_INFO("[co-op] off (every device drives player 1)");
+      return;
+    }
+    const fable2::Assignment assignment =
+        fable2::ParseAssignment(REXCVAR_GET(device_assignment));
+    REXSYS_INFO(
+        "[co-op] on: P1={} P2={}, player 2 {}, player 2's profile {}, "
+        "keyboard_gamepad_map_p2 {}",
+        fable2::DescribeDevice(assignment.player[0]),
+        fable2::DescribeDevice(assignment.player[1]),
+        cfg.coop_join_in_game_only ? "connects once a game is running"
+                                   : "is connected everywhere (coop_join_in_game_only = false)",
+        cfg.coop_player2_profile ? "is reported as signed in (player 1's)"
+                                 : "is not reported (coop_player2_profile = false)",
+        cfg.keyboard_gamepad_map_p2.empty() ? "is empty" : "is set");
+  }
+
   static std::unique_ptr<rex::ui::WindowedApp> Create(
       rex::ui::WindowedAppContext& ctx) {
     return std::unique_ptr<Fable2App>(new Fable2App(ctx, "fable_2",
@@ -126,9 +153,29 @@ class Fable2App : public rex::ReXApp {
   //   --gpu_plugin=xenos            D3D12 (default)
   //   --gpu_plugin=xenos-vulkan     Vulkan
   void OnPreSetup(rex::RuntimeConfig& config) override {
+    // Co-op: switch off the SDK's primary-slot remap, which swaps whichever pad
+    // just pressed a button into guest user 0 (xam_input.cpp). That is the right
+    // behaviour for single-player -- it is what keeps the main menu from going
+    // black when a second pad is plugged in -- but in co-op it fights the
+    // per-player routing below, because player 2 pressing a button would steal
+    // player 1's user index. Player 2 is instead kept off the front end
+    // entirely by coop_join_in_game_only (src/input/coop_gate.h).
+    //
+    // Read by the runtime DLL through getenv, so it has to be set in the
+    // process environment before the input system starts.
+    if (fable2::config::Get().enable_coop) {
+#ifdef _WIN32
+      _putenv("FABLE2_PRIMARY_SLOT_REMAP=0");
+#else
+      setenv("FABLE2_PRIMARY_SLOT_REMAP", "0", 1);
+#endif
+    }
     // Before the runtime starts its threads, so they all inherit the mask.
     if (fable2::config::Get().prefer_performance_cores) {
       fable2::ApplyPerformanceCoreAffinity();
+    }
+    if (fable2::config::Get().preload_game_data) {
+      fable2::StartDataPreload(game_data_root());
     }
     std::string plugin = config.gpu_plugin.empty() ? "xenos" : config.gpu_plugin;
     config.gpu_plugin = plugin;
@@ -163,6 +210,16 @@ class Fable2App : public rex::ReXApp {
       system->AddDriver(std::make_unique<fable2::remote::GamepadDriver>(
           system->window(), 0, remote_state_.get(), &remote_pad_enabled_));
 #endif  // FABLE2_REMOTE_CONTROL
+      // Co-op: route guest users 0/1 (P1/P2) to whichever device the
+      // launcher's device_assignment picked for each, instead of the SDK's
+      // default SlotAssignment (every synthetic device -> user 0, physical
+      // ordinal N -> user N). See src/input/device_routing.h. Left alone for
+      // single-player, where SlotAssignment's keyboard+first-pad merge onto
+      // user 0 is exactly what's wanted.
+      if (fable2::config::Get().enable_coop) {
+        system->SetDeviceAssignment(std::make_unique<fable2::CoopDeviceAssignment>());
+      }
+      LogCoopState();
       return system;  // C++14 unique_ptr<Derived> -> unique_ptr<Base>
     };
 
@@ -494,6 +551,12 @@ class Fable2App : public rex::ReXApp {
       REXSYS_INFO("[build-profile] detected {}", version->name);
     }
     seed_cvar("keyboard_gamepad_map", cfg.keyboard_gamepad_map);
+    seed_cvar("keyboard_gamepad_map_p2", cfg.keyboard_gamepad_map_p2);
+    seed_cvar("device_assignment", cfg.device_assignment);
+    // Co-op itself is not a cvar: enable_coop is read in OnPreSetup, before the
+    // console exists, and coop_join_in_game_only only means anything alongside
+    // it. A knob that looks live but is not would be worse than none, so they
+    // stay plain config keys and LogCoopState() reports what they resolved to.
     seed_cvar("mouse_look", cfg.mouse_look ? "true" : "false");
     seed_cvar("mouse_look_scale", std::to_string(cfg.mouse_look_scale));
     seed_cvar("mouse_look_smoothing", cfg.mouse_look_smoothing ? "true" : "false");
@@ -547,6 +610,14 @@ class Fable2App : public rex::ReXApp {
     // its presenter may not exist yet when the server starts.
     remote_server_.SetPresenterProvider(
         [this]() -> rex::ui::Presenter* { return GetWindowPresenter(window()); });
+
+    // The `console` command runs f2 console lines through the console's own
+    // queue (so Lua still runs on the world thread) and returns their replies.
+    remote_server_.SetConsoleRunner(
+        [](const std::string& text, int64_t timeout_ms, const std::function<bool()>& keep_waiting) {
+          auto r = fable2::console::run_remote(text, std::chrono::milliseconds(timeout_ms), keep_waiting);
+          return fable2::remote::ConsoleReply{r.finished, r.dropped, r.truncated, std::move(r.lines)};
+        });
 
     // Observe remote A-presses (the state machine's input transition). The
     // press is brief, so latch its timestamp here (on the server thread) and

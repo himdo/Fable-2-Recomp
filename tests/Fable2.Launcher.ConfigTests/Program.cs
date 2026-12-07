@@ -416,6 +416,7 @@ try
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
+        PreloadGameData = true,
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
         PhotoModeScreenshotKey = "P",
@@ -448,6 +449,7 @@ try
     Require(!readBack.GuiEveryHfTick, "gui_every_hf_tick roundtrip failed");
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
+    Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(writtenAdv.Contains("[perf]"), "[perf] section was not written");
     Require(writtenAdv.Contains("[photo_mode]"), "[photo_mode] section was not written");
     Require(!readBack.PhotoModeEnabled, "photo_mode.enabled roundtrip failed");
@@ -508,6 +510,93 @@ try
     File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"always\"\n");
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
+
+    // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,
+    // device_assignment and player 2's own keyboard map all have to survive a read/write
+    // round trip, and a file that predates them has to keep the defaults the game itself
+    // would use (coop_join_in_game_only = true, which keeps player 2 off the front end,
+    // and coop_player2_profile = true, without which the co-op join screen freezes).
+    string coopPath = Path.Combine(testDirectory, "fable2_config_coop.toml");
+    File.WriteAllText(coopPath, "config_version = 1\n[input]\nmouse_look = true\n");
+    var coopDefaults = Fable2ConfigFile.Read(coopPath);
+    Require(!coopDefaults.EnableCoop, "enable_coop did not default to false");
+    Require(coopDefaults.CoopJoinInGameOnly, "coop_join_in_game_only did not default to true");
+    Require(coopDefaults.CoopPlayer2Profile, "coop_player2_profile did not default to true");
+    Require(coopDefaults.DeviceAssignment == "P1:keyboard,P2:gamepad1",
+        "device_assignment did not keep its default");
+    Require(coopDefaults.KeyboardGamepadMap2 == Fable2ConfigValues.DefaultKeyboardGamepadMap2,
+        "keyboard_gamepad_map_p2 did not keep its default");
+
+    coopDefaults.EnableCoop = true;
+    coopDefaults.CoopJoinInGameOnly = false;
+    coopDefaults.CoopPlayer2Profile = false;
+    coopDefaults.DeviceAssignment = "P1:gamepad1,P2:keyboard";
+    coopDefaults.KeyboardGamepadMap2 = "Numpad0:A,Numpad8:RStickUp";
+    Fable2ConfigFile.Write(coopPath, coopDefaults);
+    var coopReread = Fable2ConfigFile.Read(coopPath);
+    Require(coopReread.EnableCoop, "enable_coop did not round-trip");
+    Require(!coopReread.CoopJoinInGameOnly, "coop_join_in_game_only did not round-trip");
+    Require(!coopReread.CoopPlayer2Profile, "coop_player2_profile did not round-trip");
+    Require(coopReread.DeviceAssignment == "P1:gamepad1,P2:keyboard",
+        "device_assignment did not round-trip");
+    Require(coopReread.KeyboardGamepadMap2 == "Numpad0:A,Numpad8:RStickUp",
+        "keyboard_gamepad_map_p2 did not round-trip");
+
+    // An empty player 2 map is meaningful (it turns the keyboard off for player 2), so it
+    // must survive as an empty string rather than being refilled with the default.
+    coopReread.KeyboardGamepadMap2 = "";
+    Fable2ConfigFile.Write(coopPath, coopReread);
+    Require(Fable2ConfigFile.Read(coopPath).KeyboardGamepadMap2.Length == 0,
+        "an emptied keyboard_gamepad_map_p2 was not preserved");
+
+    // The right-stick targets player 2 needs for a camera (they have no mouse) must be
+    // offered in the dropdown and survive the keybind parse/build round trip.
+    foreach (string name in new[] { "RStickUp", "RStickDown", "RStickLeft", "RStickRight" })
+        Require(Fable2ConfigFile.ButtonNames.Contains(name), $"{name} is not offered as a guest input");
+    Require(Fable2ConfigFile.BuildKeybinds(Fable2ConfigFile.ParseKeybinds("Numpad8:RStickUp"))
+            == "Numpad8:RStickUp", "a right-stick binding did not round-trip");
+
+    // The shipped player 2 default must not collide with player 1's: both maps are polled
+    // with GetAsyncKeyState, so a shared key would move both heroes at once.
+    var p1Keys = Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap)
+        .Select(entry => entry.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var sharedKeys = Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap2)
+        .Select(entry => entry.Key).Where(p1Keys.Contains).ToList();
+    Require(sharedKeys.Count == 0,
+        $"the default player 2 map shares keys with player 1's: {string.Join(", ", sharedKeys)}");
+    // Player 2 joins the game by pressing Start, so the default map has to bind it.
+    Require(Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap2)
+            .Any(entry => entry.Button == "Pause"),
+        "the default player 2 map has no Start binding, so player 2 could not join");
+    Console.WriteLine("Co-op settings (device assignment, player 2 map, gameplay gate) passed.");
+
+    // LauncherConfigFile.RemoveKeys: clears a cvar the ReXGlue SDK pinned into
+    // fable_2.toml (any cvar whose value ever differed from its compiled
+    // default gets persisted there, and reloaded before fable2_config.toml is
+    // seeded into the same cvar -- see Fable2ConfigFile.SeededCvarKeys), so a
+    // launcher save of fable2_config.toml always wins on the next launch.
+    string rexPath = Path.Combine(testDirectory, "fable_2.toml");
+    File.WriteAllText(rexPath,
+        "# Auto-generated cvar configuration\n" +
+        "device_assignment = 'P1:gamepad1,P2:keyboard'\n" +
+        "mouse_look_scale = 512\n" +
+        "resolution_scale = 2\n" +  // not a seeded cvar: must survive
+        "[some_table]\n" +
+        "device_assignment = \"unrelated, inside a table\"\n");
+    LauncherConfigFile.RemoveKeys(rexPath, Fable2ConfigFile.SeededCvarKeys);
+    string rexContent = File.ReadAllText(rexPath);
+    string rexRoot = rexContent.Substring(0, rexContent.IndexOf("[some_table]", StringComparison.Ordinal));
+    Require(!rexRoot.Contains("device_assignment ="), "seeded cvar device_assignment was not removed");
+    Require(!rexRoot.Contains("mouse_look_scale ="), "seeded cvar mouse_look_scale was not removed");
+    Require(rexRoot.Contains("resolution_scale = 2"), "an unrelated cvar was removed");
+    Require(rexContent.Contains("[some_table]") && rexContent.Contains("unrelated, inside a table"),
+        "a same-named key inside a later table was touched");
+    Require(File.Exists(rexPath + ".launcher-backup"), "fable_2.toml backup missing");
+    string beforeNoOp = File.ReadAllText(rexPath);
+    LauncherConfigFile.RemoveKeys(rexPath, Fable2ConfigFile.SeededCvarKeys);
+    Require(File.ReadAllText(rexPath) == beforeNoOp, "a no-op removal rewrote the file");
+    LauncherConfigFile.RemoveKeys(Path.Combine(testDirectory, "no_such_file.toml"), Fable2ConfigFile.SeededCvarKeys);
+    Console.WriteLine("LauncherConfigFile.RemoveKeys (fable_2.toml cvar pin cleanup) passed.");
 
     if (args.Length > 0)
     {
