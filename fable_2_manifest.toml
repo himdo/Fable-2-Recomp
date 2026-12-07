@@ -38963,9 +38963,17 @@ name = "ProcessAndProcessAndProcess477_82CAC480"
 [entrypoint.functions."0x82CBBE20"]
 name = "ProcessAndProcessAndProcess478_82CBBE20"
 
-# Thin thunk that forwards to the XamUserGetSigninState API (four hundred and seventy-ninth form). It takes nothing and forwards directly to the Xam user sign-in state query. This is the "process this data" routine (four hundred and seventy-ninth form), part of the 0x82CBC process cluster. 5-line thunk. 1 callee (__imp__XamUserGetSigninState). 12 callers (sub_8247B510, sub_8230B708, sub_82339B30, sub_8247AB80, sub_8233C1D8, sub_824786B8, sub_82184968, sub_822CFDE0, sub_82479F18, sub_824788F8, ProcessAndProcessAndProcess259, and sub_8247C000).
+# The game's XamUserGetSigninState thunk: r3 = the guest user index, and the
+# answer in r3 is 0 (not signed in), 1 (signed in locally) or 2 (signed in to
+# Live). Everything Fable II knows about who is playing, and about whether it
+# is online at all, comes through here -- including the signed-in-user mask
+# the notification pump rebuilds for all four users. Twelve callers, among
+# them the co-op profile screen (sub_8247B510, sub_82479F18) and the pump
+# (sub_82184968). Verified in the generated code (it is a five-line thunk) and
+# in a run: FABLE2_XAM_TRACE=1 shows it asked for user 0 and told 1, and for
+# users 1-3 and told 0 (docs/feature/online_coop/technical.md).
 [entrypoint.functions."0x82CBC150"]
-name = "ProcessAndProcessAndProcess479_82CBC150"
+name = "Xam_GetSigninState_82CBC150"
 
 # Argument-reordering thunk that forwards to the XamEnumerate API (four hundred and eightieth form). It takes four values (a through d), shifts the register arguments (inserting 0 as the first), and forwards to the Xam enumerate query. This is the "process this data" routine (four hundred and eightieth form), part of the 0x82CBC process cluster. 13-line thunk. 1 callee (__imp__XamEnumerate). 10 callers (ProcessAndProcessAndProcess238, sub_824E62B8, ProcessAndProcessAndProcess257, sub_824E69E8, sub_82368D38, sub_824E68C8, sub_822FA2A0, sub_824A5918, sub_824E6728, and sub_823C2270).
 [entrypoint.functions."0x82CBCFA8"]

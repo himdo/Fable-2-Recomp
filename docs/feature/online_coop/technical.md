@@ -40,6 +40,7 @@ six are `REX_EXPORT_STUB` in the runtime and three more answer "no":
 | `XNetXnAddrToInAddr` | implemented, returns 1 (failure) and writes no out parameter (line 481) |
 | `XNetInAddrToXnAddr` | implemented, returns 1 (line 488) |
 | `XNetGetTitleXnAddr` | implemented, answers `127.0.0.1` with a constant `0xCC` MAC (line 438) |
+| `XNetQosListen` | has an entry, whose whole body is `return X_ERROR_FUNCTION_FAILED` (line 560). Counted as implemented in an earlier version of this table; it is not |
 
 The other 26 -- `socket`, `bind`, `sendto`, `recvfrom`, `select`, the
 overlapped send and receive themselves -- are real, over real OS sockets
@@ -436,6 +437,74 @@ cheapness to check are:
    the player-facing switch for the feature. Driving those menus and watching
    the trace is the obvious next run.
 
+## Phase 2c: the sign-in state is the gate, and it opens
+
+Both earlier experiments said what the gate is *not*: claiming
+`XNET_GET_XNADDR_ONLINE` changed nothing, and nothing in four runs ever reached
+for a peer. The remaining candidate was the one `docs/feature/enable-coop/`
+already names: the runtime's `UserProfile::signin_state()` returns a hard-coded
+**1**, "signed in locally", and never 2, "signed in to Live".
+
+So `Xam_GetSigninState_82CBC150` -- the game's `XamUserGetSigninState` thunk,
+named by this change -- now answers 2 for user 0 while `[net] online_coop` is
+on (`src/core/hotfunc/net/OnlineSignIn.cpp`). Users 1-3 keep the runtime's
+answer, so nothing here invents a second player.
+
+**It opens the gate.** The comparison needs no control run, because the line
+that gives it away is logged at *error* level and would have shown in the
+earlier logs if it had happened:
+
+| Run | `online_coop` | sign-in | XLiveBase failures | `XGIUserSetContextEx` | peer calls |
+| --- | --- | --- | --- | --- | --- |
+| `fable_2_029` ... `032` | on | 1 (untouched) | **0** | 0 | none |
+| `fable_2_033` | on | **2** | **1778** | 126 | **`XNetQosListen`** |
+
+What the game does once it believes it is on Live, in order:
+
+1. **Publishes presence.** `XGIUserSetContextEx` for three contexts, 57 times
+   each: title contexts `4` and `5` both set to `0x10`, and `0x00008001`
+   (`X_CONTEXT_PRESENCE`) set to 0.
+2. **Polls its sign-in state.** `XamUserGetSigninState` goes from 2 calls in a
+   session to **2264**, about 25 a second: this is an online state machine
+   turning over, not a one-off check.
+3. **Advertises itself for QoS.** `XNetQosListen(kid=0, data=820A0420, len=14,
+   bps=0, flags=0x5)` from `0x822EFA68` -- **the first peer-facing call this
+   project has ever seen the game make.** `flags=0x5` is
+   `XNET_QOS_LISTEN_ENABLE | XNET_QOS_LISTEN_SET_DATA`: "answer probes, and
+   here are 14 bytes to answer them with". That is a title saying *I am here,
+   come and find me*.
+4. **Asks Xbox Live something, 21 times a second, for ever.** XLiveBase message
+   `0x00058035`, which `xlivebase_app.cpp` does not handle: it falls through to
+   the default, logs `Unimplemented XLIVEBASE message` at error level and
+   returns `X_E_FAIL`. The game retries and retries.
+
+### The two gates this leaves
+
+- **`XNetQosListen` fails.** `NetDll_XNetQosListen_entry` is a one-line
+  `return X_ERROR_FUNCTION_FAILED`, which is the `0x65B` in the trace. A
+  console that cannot answer a QoS probe cannot be found by a peer, so this is
+  now the first thing in the way.
+- **XLiveBase `0x00058035` is unknown.** Two distinct buffers, polled
+  continuously, which has the shape of "is my asynchronous Live request done
+  yet?". What it actually asks has not been read; the message goes out through
+  one of the `XMsgInProcessCall` wrappers, which can be traced and answered
+  here the same way the net wrappers were.
+
+Both are answerable in this repository: the message senders are guest wrappers
+(`sub_82CF6B60`, `sub_82CF9D38`, `sub_82CFA080`, `sub_82CFAD60`, `sub_82CFAFF0`
+call `XMsgInProcessCall`), and `Net_XNetQosListen_82CF9B28` is already an
+override.
+
+### The cost, and why it stays off by default
+
+2606 error-level log lines in 90 seconds, almost all of them that one XLiveBase
+message. Nothing crashed and the save loaded normally, but a build with
+`online_coop` on now fills its log with a failing Live call -- which is the
+honest state of things: the game is trying to go online and the runtime has
+nothing behind it. It is a reason to keep the switch off until the two gates
+above are answered, not a reason to stop telling the truth about the sign-in
+state.
+
 ## What this change adds
 
 | File | What |
@@ -445,7 +514,8 @@ cheapness to check are:
 | `src/core/hotfunc/net/NetOverrides.cpp` (new) | One override per wrapper, all 37: capture the arguments and the caller's LR, call the original, print what came back. Three of them also carry phase 2's behaviour, because a guest function can only have one override |
 | `src/core/net_online.h` (new) | Phase 2: the overlapped receive, and the WSABUF and argument layouts it reads |
 | `src/core/net_errors.h` (new) | Phase 2: which error a failed receive is reported as, and the one-shot per-thread slot it travels in |
-| `src/core/net_identity.h` (new) | Phase 2b: this machine's MAC, online id and machine id, from a hash of the computer name |
+| `src/core/net_identity.h` (new) | Phase 2b: this machine's MAC, online id and machine id, from a hash of the computer name |
+| `src/core/hotfunc/net/OnlineSignIn.cpp` (new) | Phase 2c: player 1 is reported as signed in to Live while `online_coop` is on |
 | `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`. No cvar: it is read on the net layer's own thread, and flipping it mid-session would leave half a torn-down stack |
 | `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp`, `tests/native/test_net_identity.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot; the identity's shape and the hash two machines are told apart by |
 | `docs/feature/online_coop/` (new) | This folder |

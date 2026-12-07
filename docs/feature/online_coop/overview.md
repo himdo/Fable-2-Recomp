@@ -80,6 +80,32 @@ there is still no way to find another player. Turning it on does not give you
 online co-op. It removes the thing that was guaranteeing you could never have
 it.
 
+## The game is now trying to go online
+
+The missing piece turned out to be the simplest question of all. Before any of
+its online code does anything, Fable II asks the console one thing: *am I
+signed in to Xbox Live?* The runtime could only ever answer "signed in on this
+machine, not to Live" -- so the game, quite sensibly, never tried.
+
+With `[net] online_coop` on it is now told yes, and it wakes up. Within seconds
+of loading a save it publishes who it is and what it is playing, starts
+checking its connection about twenty-five times a second, and -- for the first
+time in this project -- **calls out to be found**: it tells the console's
+network layer "answer anyone who asks whether I am here, and tell them this
+about me". That is a game looking for a partner.
+
+Two things stand between that and an actual stranger knocking:
+
+- the call that would let it answer "yes, I'm here" is not implemented in the
+  runtime -- it always fails;
+- the game also asks Xbox Live a question the runtime does not recognise, about
+  twenty times a second, and gets a shrug every time.
+
+Both are now known precisely, and both can be answered in this project.
+
+To be clear about what this is not: nothing has connected to anything. The game
+is calling into an empty room. But it *is* calling, which it never did before.
+
 ## What comes next
 
 In order, and each one has to work before the next makes sense:
@@ -100,12 +126,9 @@ In order, and each one has to work before the next makes sense:
    needs a small service to introduce the two machines to each other, and is
    really a separate project.
 
-One honest warning about step 2: what the trace has seen so far is the game
-getting *ready* to network, not the game trying to *join* anyone. Nobody has
-yet reached the point where it asks for a partner. It may turn out that its
-menus never offer the option, because the game wants to be signed in to Xbox
-Live and the runtime can only say "signed in locally". If that is what happens,
-that gate becomes part of the work -- and finding out is the next step.
+That warning about step 2 -- that the game might never ask for a partner
+because it is not on Live -- turned out to be exactly right, and is answered
+above: it was the sign-in state, and the game asks now.
 
 ## What players need to do
 
