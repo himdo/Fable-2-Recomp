@@ -601,8 +601,8 @@ bool Load(const std::filesystem::path& path) {
 
   // Warn about unknown top-level sections (usually a typo or a file written
   // for a newer build).
-  static constexpr std::array<std::string_view, 5> kKnownSections = {
-      "general", "input", "patches", "perf", "photo_mode"};
+  static constexpr std::array<std::string_view, 6> kKnownSections = {
+      "general", "input", "patches", "perf", "photo_mode", "net"};
   for (const auto& [key, value] : root) {
     const bool known =
         std::ranges::find(kKnownSections, key.str()) != kKnownSections.end();

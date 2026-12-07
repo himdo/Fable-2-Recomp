@@ -8,7 +8,7 @@
 //   * trace (FABLE2_NET_TRACE=1): print what Fable II's networking asks the
 //     runtime for and what it gets back. Observation only -- see
 //     src/core/net_trace.h.
-//   * behaviour ([net] online_coop): five of the 37 do more than forward. Three
+//   * behaviour ([net] online_coop): six of the 37 do more than forward. Three
 //     stop the game's online receive loop shutting its own net stack down
 //     (src/core/net_online.h) and two give this machine an identity of its own
 //     instead of the loopback address and 0xCC MAC every copy of the game is
@@ -383,8 +383,21 @@ extern "C" void Net_XNetGetConnectStatus_82CF9B18(PPCContext& __restrict ctx, ui
                 ina, ctx.r3.u32, lr);
 }
 
+// "Answer anyone who asks whether I am here, and tell them this about me" --
+// the call a title makes so another console's QoS probe can find it, and the
+// first peer-facing call the game was ever seen to make, once it believed it
+// was signed in to Live (docs/feature/online_coop/technical.md, phase 2c).
+//
+// NetDll_XNetQosListen_entry's whole body is `return X_ERROR_FUNCTION_FAILED`,
+// so the answer was 0x65B: a console that cannot advertise cannot be found. It
+// is answered with success here while online_coop is on, which is as true as
+// the rest of this so far -- the request is accepted; what is not there yet is
+// anything to answer the probes it invites. Keeping the failure would stop the
+// game's online state machine at its first step, and the point of this phase is
+// to see where it goes next.
 extern "C" void Net_XNetQosListen_82CF9B28(PPCContext& __restrict ctx, uint8_t* base) {
-  if (!Enabled()) return __imp__Net_XNetQosListen_82CF9B28(ctx, base);
+  const bool online = fable2::net::OnlineCoop();
+  if (!online && !Enabled()) return __imp__Net_XNetQosListen_82CF9B28(ctx, base);
   static Site site;
   uint64_t calls = 0;
   Count(site, calls, false);
@@ -395,10 +408,14 @@ extern "C" void Net_XNetQosListen_82CF9B28(PPCContext& __restrict ctx, uint8_t* 
   const uint32_t flags = ctx.r7.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   const std::string id = Key(base, xnkid);
-  __imp__Net_XNetQosListen_82CF9B28(ctx, base);
+  if (online)
+    ctx.r3.u64 = 0;  // accepted
+  else
+    __imp__Net_XNetQosListen_82CF9B28(ctx, base);
   REXSYS_INFO("[net] #{} XNetQosListen(kid={}, data={:08X}, len={}, bps={}, flags={:#x}) -> {:#x} "
-              "from {:08X}", calls,
-              id, data, length, rate, flags, ctx.r3.u32, lr);
+              "from {:08X}{}", calls,
+              id, data, length, rate, flags, ctx.r3.u32, lr,
+              online ? " [online_coop]" : "");
 }
 
 extern "C" void Net_XNetQosRelease_82CF9B48(PPCContext& __restrict ctx, uint8_t* base) {

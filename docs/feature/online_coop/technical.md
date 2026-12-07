@@ -478,17 +478,59 @@ What the game does once it believes it is on Live, in order:
    the default, logs `Unimplemented XLIVEBASE message` at error level and
    returns `X_E_FAIL`. The game retries and retries.
 
-### The two gates this leaves
+### Gate one answered: the advertise is accepted, and nothing else moves
 
-- **`XNetQosListen` fails.** `NetDll_XNetQosListen_entry` is a one-line
-  `return X_ERROR_FUNCTION_FAILED`, which is the `0x65B` in the trace. A
-  console that cannot answer a QoS probe cannot be found by a peer, so this is
-  now the first thing in the way.
-- **XLiveBase `0x00058035` is unknown.** Two distinct buffers, polled
-  continuously, which has the shape of "is my asynchronous Live request done
-  yet?". What it actually asks has not been read; the message goes out through
-  one of the `XMsgInProcessCall` wrappers, which can be traced and answered
-  here the same way the net wrappers were.
+`Net_XNetQosListen_82CF9B28` now returns success while `online_coop` is on
+instead of forwarding to the runtime's one-line failure. The trace says so:
+
+```
+[net] #1 XNetQosListen(kid=0000000000000000, data=820A0420, len=14, bps=0,
+         flags=0x5) -> 0x0 from 822EFA68 [online_coop]
+```
+
+And that is the whole of it. Comparing the two runs call for call
+(`fable_2_033`, the advertise refused, against `fable_2_034`, accepted), every
+other count is the same: the same callers, the same 14 `recvfrom` polls, the
+same 31 `select`s, no session message, no key, no connect. The XLiveBase
+message keeps going out 21 times a second.
+
+So this is a prerequisite removed rather than a domino falling: a console that
+cannot advertise could never be found, but the advertise is not what the state
+machine is waiting on. (An earlier reading of this run claimed `recvfrom` was
+new; it was not -- it is in both runs, and the comparison above is the one that
+settles it.)
+
+### What the XLiveBase message is, as far as it is known
+
+The one the game repeats is posted by `XLiveBase_Call58035_82CFAFF0`, named
+here along with three of its neighbours: it marshals seven arguments into a
+40-byte block and posts message `0x00058035` to app 252 (`0xFC`, XLiveBase)
+through `XMsgInProcessCall`, with a buffer length of 0.
+
+Its only caller is a 529-line state machine at `0x8238E7D8`, switching on a
+state field at its argument's +32, which in state 3 builds a query with a
+1024-byte result buffer. It sits among the Orb code (`OrbGift_Apply_8238D4A8`
+is at `0x8238D4A8`, and the "gift failed" path just below it), which makes the
+**Orb system** -- "see your friends' worlds" -- the likely owner of this loop:
+with the game believing it is on Live, it asks about friends, is refused, and
+asks again. That attribution is Inference from the address neighbourhood and
+the caller chain; the state machine itself has not been read.
+
+Two of its neighbours are worth having named too:
+`XLiveBase_GetAcceptedInviteInfo_82CFA080` posts `0x00058023`, which is how a
+title collects an invite accepted from the Guide -- the route an invited player
+would arrive by -- and the runtime refuses that one as well.
+
+### The gates this leaves
+
+- **XLiveBase `0x00058035` is refused**, 21 times a second, and that is what
+  the state machine is waiting on. Answering it is the next experiment: the
+  sender is a guest wrapper, so it can be answered here, but what a *correct*
+  answer looks like -- an empty friend list, presumably -- needs the result
+  buffer's layout, which means reading `0x8238E7D8`.
+- **Nothing answers a QoS probe.** The advertise is accepted now, but no code
+  in this project replies to a peer's probe with those 14 bytes. That only
+  matters once there is a peer, which is phase 3.
 
 Both are answerable in this repository: the message senders are guest wrappers
 (`sub_82CF6B60`, `sub_82CF9D38`, `sub_82CFA080`, `sub_82CFAD60`, `sub_82CFAFF0`
@@ -516,6 +558,7 @@ state.
 | `src/core/net_errors.h` (new) | Phase 2: which error a failed receive is reported as, and the one-shot per-thread slot it travels in |
 | `src/core/net_identity.h` (new) | Phase 2b: this machine's MAC, online id and machine id, from a hash of the computer name |
 | `src/core/hotfunc/net/OnlineSignIn.cpp` (new) | Phase 2c: player 1 is reported as signed in to Live while `online_coop` is on |
+| `src/core/fable2_config.cpp` | `net` added to the known-section list, so the new section stops being reported as `unknown section [net] ignored` |
 | `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`. No cvar: it is read on the net layer's own thread, and flipping it mid-session would leave half a torn-down stack |
 | `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp`, `tests/native/test_net_identity.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot; the identity's shape and the hash two machines are told apart by |
 | `docs/feature/online_coop/` (new) | This folder |

@@ -51085,3 +51085,48 @@ name = "Session_WriteStats_82CF98F8"
 # ProcessAndProcessAndProcess1309_822EC348.
 [entrypoint.functions."0x82CF9858"]
 name = "Session_FlushStats_82CF9858"
+
+# --- The guest XLiveBase callers (docs/feature/online_coop/) ----------------
+#
+# The title's wrappers around XLiveBase and XGI: each marshals its arguments
+# into a block on its own stack and posts it with XMsgInProcessCall to an app
+# id and a message id it builds with lis/ori. The ids were read out of that
+# lis/ori pair in the generated code (Verified), and app 252 is 0xFC,
+# XLiveBase (thirdparty/rexglue-sdk/src/kernel/xam/apps/xlivebase_app.cpp).
+#
+# Named because this is where the online path stops: with the game told it is
+# signed in to Live, it posts 0x00058035 about 21 times a second and the
+# runtime does not handle that message at all.
+
+# The title's XLiveBase 0x00058035 call: r3 and r4-r9 are marshalled into a
+# 40-byte block (r3 at +0, a 64-bit zero at +8, then r4-r9 at +16, +20, +24,
+# +28, +32, +36) and posted to app 252 with XMsgInProcessCall and a buffer
+# length of 0; a negative HRESULT comes back as 0x80070000-based, anything
+# else as 0. Its one caller is the 529-line state machine at 0x8238E7D8,
+# which sits among the Orb code (OrbGift_Apply_8238D4A8) and has not been
+# read. Verified for the marshalling, the app and the message id; what the
+# message asks Live for is not known, and the runtime answers X_E_FAIL.
+[entrypoint.functions."0x82CFAFF0"]
+name = "XLiveBase_Call58035_82CFAFF0"
+
+# The title's XLiveBase 0x0005800E call, built the same way (r3 at the block's
+# +0, r4 and r5 after it) and posted to app 252. Called only from
+# sub_82304800. Verified for the app and the message id in the generated code;
+# not seen being made in any run so far.
+[entrypoint.functions."0x82CFAD60"]
+name = "XLiveBase_Call5800E_82CFAD60"
+
+# The title's XLiveBase 0x00058004 call (XLiveBaseGetLogonId, which the runtime
+# does implement: it writes 1 and returns success). Same marshalling, app 252.
+# Verified for the app and the message id in the generated code.
+[entrypoint.functions."0x82CF9D38"]
+name = "XLiveBase_GetLogonId_82CF9D38"
+
+# The title's XLiveBase 0x00058023 call
+# (CXLiveMessaging::XMessageGameInviteGetAcceptedInfo, which the runtime logs
+# as unimplemented and refuses with X_E_FAIL). This is how a title picks up a
+# game invite that was accepted from the Guide, so it is on the route an
+# invited player would take. Same marshalling, app 252. Verified for the app
+# and the message id in the generated code.
+[entrypoint.functions."0x82CFA080"]
+name = "XLiveBase_GetAcceptedInviteInfo_82CFA080"
