@@ -44,6 +44,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [legal_and_distribution](feature/legal_and_distribution/overview.md) | research; its proposed test merged | 1a5bc57 (#250) | Late-2026 recomp takedowns, the no-game-data distribution rules, and the test that git tracks no game files |
 | [localization](feature/localization/overview.md) | merged | 57dfcbf (#273) | Key-id based strings in a single `locales.txt`, with an English fallback, per-string credit/human tracking and a launcher top-bar selector |
 | [manifest_naming_check](feature/manifest_naming_check/overview.md) | merged | 2f46d83 (#249) | A CI check that new and renamed manifest names follow the naming rules and have a comment |
+| [minimap](feature/minimap/overview.md) | no commit yet (research only) | — | A HUD minimap: the game's unused Minimap element and switch, the ImGui overlay fallback, and two probe scenarios for a Windows round |
 | [mouse_aim](feature/mouse_aim/overview.md) | merged | 49c70ab (#183) | The mouse moves the ranged aim reticle; highlight release |
 | [mouse_camera](feature/mouse_camera/overview.md) | merged | 80e8361 (#177); follow-ups c5c80ff (#189), aae1116 (#227) | Direct mouse camera: a fixed angle per count, no stick top speed or coast |
 | [player_complaints](feature/player_complaints/overview.md) | no commit yet (research only) | — | What players complained about in 2008–2009, and what the recomp already covers |

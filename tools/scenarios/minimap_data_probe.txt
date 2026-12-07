@@ -1,0 +1,58 @@
+# Minimap data probe: what do the reads a minimap needs return?
+#
+# Research, not a regression test. Prints the region name, the hero's
+# position and facing, the breadcrumb (quest trail) target, the primary quest
+# and how many nearby entities are enemies. Nothing in the repo has tried most
+# of these calls yet, so this checks what they return. See
+# docs/feature/minimap/technical.md, "Round 2".
+#
+# Needs a loaded save, outdoors, with a quest active (so the glowing trail
+# shows) and some villagers nearby. Changes nothing in the save, but back it
+# up anyway: the last line reads the position of the breadcrumb entity, and
+# GetPosition on a dead or missing entity can crash the engine (pcall doesn't
+# catch it). The other lines come first so their replies are already in
+# console/out.txt if it does.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/minimap_data_probe.txt
+#
+# A FAIL here is a result, not a broken scenario: read the replies. A few seconds.
+
+# 1. Region. GetLevelLoaded's string format isn't documented yet.
+level
+lua GetLevelLoaded()
+
+# 2. Hero position. Does GetX() work (cheaper than matching "CVector3(x,y,z)" text)?
+pos
+lua __f2_hero = function() local h = QuestManager.HeroEntity if type(h) ~= "userdata" or not h:IsAlive() then error("no live hero") end return h end
+lua __f2_hero():GetPosition()
+lua __f2_hero():GetPosition():GetX()
+lua __f2_hero():GetPosition():GetY()
+
+# 3. Facing. Compare the hero's facing with the camera's forward vector.
+campos
+lua __f2_hero():GetFacingDirection()
+lua __f2_hero():GetFacingDirection():GetX()
+lua __f2_hero():GetFacingDirection():GetY()
+
+# 4. Quest and breadcrumb. `probe` tries (hero) first, then no arguments, and
+#    reports which shape worked.
+probe QuestTracker.GetPrimaryQuestName
+probe Breadcrumber.IsActive
+probe Breadcrumber.GetDrawTrail
+probe Breadcrumber.GetTargetPosition
+probe Breadcrumber.GetTargetLockingPosition
+lua QuestManager.BreadcrumbEntity
+lua GetBreadcrumbEntity()
+
+# 5. Nearby entities, and which of them are enemies (Faction.IsMyEnemy(hero, e)).
+near 30
+lua __f2_enemies = function(r) local hero = __f2_hero() local list = Debug.GetAllEntitiesAroundHero(nil, r) if type(list) ~= "table" then return "no list: " .. tostring(list) end local n, foes, errs, last = 0, 0, 0, nil for _, e in pairs(list) do n = n + 1 local ok, v = pcall(Faction.IsMyEnemy, hero, e) if not ok then errs = errs + 1 last = v elseif v then foes = foes + 1 end end return n .. " entities, " .. foes .. " enemies, " .. errs .. " calls errored" .. (last and (": " .. tostring(last)) or "") end
+lua __f2_enemies(30)
+lua type(SearchTools)
+
+# 6. Riskiest last: where the breadcrumb entity is.
+lua __f2_bc = GetBreadcrumbEntity()
+lua type(__f2_bc) == "userdata" and tostring(__f2_bc:GetPosition()) or ("breadcrumb entity is " .. tostring(__f2_bc))
+
+lua __f2_hero = nil
+lua __f2_enemies = nil
+lua __f2_bc = nil

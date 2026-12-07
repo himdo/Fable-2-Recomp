@@ -284,6 +284,13 @@ start-up screens, so only `smoke.txt` uses it):
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
 | `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
 
+Two research scenarios aren't part of that run: `minimap_probe.txt` (does the
+game's unused minimap switch show anything, with pictures) and
+`minimap_data_probe.txt` (what the reads a minimap needs return). A FAIL from
+them is a result to read, not a regression. They need a loaded, backed-up save,
+outdoors with a quest active; see
+[docs/feature/minimap](../docs/feature/minimap/technical.md).
+
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable
 `expect` values, no `;` in `gui` lines, and `settings.txt` matching the
