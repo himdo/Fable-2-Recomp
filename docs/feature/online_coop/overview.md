@@ -185,9 +185,10 @@ friends list -- you tell each other the address however you normally would.
 With no second computer here, the test was two copies running at once on this
 one, each given its own identity and its own port so that neither could tell it
 was talking to itself. They completed an exchange: one asked to join, the other
-received the request and **answered it**. Neither then fell back to the
-once-a-second "are you there?" that every earlier attempt ended in, which is
-the clearest sign that neither thinks the conversation failed.
+received the request and **answered it**. After that they settle into a
+once-a-second "still there?" -- which every earlier attempt also ended in, but
+sent by one side into silence. Here both send it and both receive it, which is
+what a connection that is up looks like rather than one giving up.
 
 Getting there turned up two mistakes that one machine could never have shown,
 both the same kind. Two machines that have never met have to work out the same

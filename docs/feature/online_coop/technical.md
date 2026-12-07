@@ -995,9 +995,14 @@ session id, `0F0000017F000001`, and each described the *other* distinctly --
 `enet=02:53:48:FE:AB:B7 id=1993EFF9` on one side and
 `enet=02:31:BE:15:9D:82 id=7BC9E91B` on the other.
 
-The strongest signal is something that is *missing*: the once-a-second 3-byte
-probe. Every earlier run fell back to it after a handshake nobody answered.
-Neither side sends one here, so neither considers the exchange unfinished.
+And then the 3-byte message, which every earlier run also ended in -- but for
+the opposite reason. Before, one side sent it once a second into the void and
+nothing ever came back. Here **both sides send it and both sides receive it**,
+alternating: in this run A logged 6 sent and 10 received, B 5 and 10. (The
+counts differ because `recvfrom` prints every receive that carried a payload
+while `sendto` still prints its first 8 and then one in 256, so the sends are
+undercounted in a log, not in reality.) An unanswered retry has become a
+heartbeat with a peer that answers.
 
 ### What that still is not
 
