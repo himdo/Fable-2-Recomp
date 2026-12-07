@@ -161,9 +161,13 @@ Phases, each its own commit, each answering something before the next starts:
    `XNetRegisterKey` and `XNetConnect` succeeding; `XNetGetConnectStatus`
    reporting connected. No encryption: both ends are emulated, so the payload
    stays plaintext.
-3. **Direct connect on a LAN.** A host port and a `host:port` to join, and the
-   session calls answered so that `Session_Search_82CF96A0` finds the one known
-   host and `Session_JoinRemote_82CF9288` admits them. This is the phase that
+3. **Direct connect on a LAN, through the invite door.** A `[net] coop_peer`
+   setting, an XN_LIVE_INVITE_ACCEPTED delivered to
+   `Live_PumpNotifications_822CAD30`, an `XINVITE_INFO` carrying that peer's
+   XNADDR, and the four association calls answered so the address becomes a
+   real one. See "The route a join actually takes" below: this replaces the
+   earlier idea of answering `Session_Search_82CF96A0`, which nothing calls
+   unless the game is already looking for friends. This is the phase that
    proves the thesis: two machines, no server, no accounts.
 4. **A second local profile in the runtime.** The joining player has no XUID of
    their own -- the runtime hosts one profile -- so they would play on the
@@ -565,6 +569,52 @@ that only becomes true when a second machine is on the other end, which is
 phase 3. Walking further down this chain is worth doing to find where it
 leads, but every answer added this way is a debt to be repaid with a real
 implementation or removed.
+
+## The route a join actually takes, and why phase 3 should use it
+
+Walking the Orb chain one answer at a time raises a fair question: where does
+it end? The Orb feature is *presence* -- seeing friends' worlds -- and there
+are no friends behind any of these stubs, so it may well finish initialising
+and stop. Reading upwards from `Session_Create_82CF8EC8` says the same thing
+from the other side: its callers dissolve into the net layer's own state
+machine and the frame tick within four levels, so there is no "host a co-op
+game" function to call.
+
+There is a third way in, and it is the one the console itself used:
+**an invite**.
+
+`Live_PumpNotifications_822CAD30` (named by this change) pumps
+`XNotifyGetNext` and switches on the notification id --
+`0x02000001` XN_LIVE_CONNECTIONCHANGED, `0x02000003`
+XN_LIVE_LINK_STATE_CHANGED, and `0x02000002`
+**XN_LIVE_INVITE_ACCEPTED**, which does this:
+
+```
+XLiveBase_GetAcceptedInviteInfo_82CFA080(user, obj+1380)   // fill the invite
+[obj+1464] = the user index
+if ([obj+1396] == 0x4D5307F1) [obj+1468] = 1               // an invite is pending
+```
+
+`0x4D5307F1` is Fable II's own title id -- the game's save folder is named
+after it -- and `obj+1396` is `obj+1380 + 16`, which in the XDK's
+`XINVITE_INFO` is `dwTitleID`. So the structure the game fills at `obj+1380`
+is an `XINVITE_INFO`, and the field right after the title id is an
+`XSESSION_INFO`: a session id, **the host's XNADDR**, and the key exchange key.
+
+That is the whole of what a joining console needs, delivered through the
+game's own front door:
+
+| Step | What it needs | Where it stands |
+| --- | --- | --- |
+| 1. Deliver XN_LIVE_INVITE_ACCEPTED | A notification the game's pump will see | `Live_PumpNotifications_822CAD30` is a guest function, so it can be answered here |
+| 2. Fill the `XINVITE_INFO` | Title id (known), a session id and key (ours to pick), and the host's XNADDR (from a setting) | `XLiveBase_GetAcceptedInviteInfo_82CFA080` is already named and already refused by the runtime, so answering it is the same kind of override as the others |
+| 3. Turn that XNADDR into an address | The peer table phase 2 left undone: `XNetXnAddrToInAddr`, `XNetRegisterKey`, `XNetConnect`, `XNetGetConnectStatus` | All four are overrides in the same file |
+| 4. Carry the traffic | `sendto`/`recvfrom`, already real | Already working |
+
+None of it needs the Orb chain, the friends list, or a menu -- and none of it
+needs an SDK change. **This is what phase 3 should build**, and the
+`[net] coop_peer = "<host>"` setting the plan has carried since the start is
+exactly the one piece of information step 2 is missing.
 
 ### The gates this leaves
 

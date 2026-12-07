@@ -42577,9 +42577,25 @@ name = "ProcessAndProcessAndProcess1300_822C3F48"
 [entrypoint.functions."0x822C5390"]
 name = "ProcessAndProcessAndProcess1301_822C5390"
 
-# Process a large data structure by constructing a refcounted object (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and second form). It takes a structure, constructs a refcounted object (ConstructRefCounted), and drives many sub-operations (sub_821EC8A0, sub_822D3FA0, sub_822EAF40, sub_82301D40, sub_82303DD8, sub_82305D28, sub_823210D8, sub_823214B8, sub_82337C68, sub_8235D728, sub_82CBCF80, sub_82CFA080) based on the result. Part of the 0x822CA process cluster. 586 lines. 13 callees. 1 caller (ProcessAndProcessAndProcess1286).
+# The Xbox Live notification pump: XNotifyGetNext on the listener at the
+# object's +448, then a switch on the id. 0x02000001
+# (XN_LIVE_CONNECTIONCHANGED) and 0x02000003 (XN_LIVE_LINK_STATE_CHANGED) have
+# their own branches; 0x02000002, XN_LIVE_INVITE_ACCEPTED, is the one that
+# starts a join:
+#
+#   XLiveBase_GetAcceptedInviteInfo_82CFA080(user, obj+1380)   // the XINVITE_INFO
+#   [obj+1464] = the user index
+#   if ([obj+1396] == 0x4D5307F1) [obj+1468] = 1               // an invite is pending
+#
+# 0x4D5307F1 is Fable II's own title id (the game's save folder is named after
+# it), and obj+1396 is the invite structure's +16, which is XINVITE_INFO's
+# dwTitleID -- so the structure at obj+1380 is an XINVITE_INFO, and the
+# XSESSION_INFO after that field is where an invite carries the host's session
+# id, XNADDR and key. Verified in the generated code for the pump, the ids, the
+# title-id compare and the flag; the field names are the XDK's layout matched
+# to those offsets (Inference).
 [entrypoint.functions."0x822CAD30"]
-name = "ProcessAndProcessAndProcess1302_822CAD30"
+name = "Live_PumpNotifications_822CAD30"
 
 # Process a structure (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and third form). It takes a structure and checks its state, with no external sub-operations. Part of the 0x822CE process cluster. 19 lines. 0 callees. 0 callers.
 [entrypoint.functions."0x822CEEF8"]
