@@ -521,13 +521,56 @@ Two of its neighbours are worth having named too:
 title collects an invite accepted from the Guide -- the route an invited player
 would arrive by -- and the runtime refuses that one as well.
 
+### Gate two answered: the loop moves on, and asks the next question
+
+`XLiveBase_Call58035_82CFAFF0` is answered here rather than refused
+(`src/core/hotfunc/net/OnlineXLiveBase.cpp`): the result buffer is zeroed, the
+written-size set to 0, and the call succeeds -- the answer a console with
+nothing to say would give. The copy that follows then copies an empty string,
+the index moves on, and the state machine finishes its pass instead of
+returning `E_FAIL`.
+
+**It advances.** The refusals did not stop; they changed message:
+
+| Run | answered | refused message | count |
+| --- | --- | --- | --- |
+| `fable_2_033`, `034` | nothing | `0x00058035` | 1778, 1968 |
+| `fable_2_035` | `0x00058035` | **`0x0005000A`** | 3572 |
+
+Three distinct keys went through the answered call (`820A8440`, `820A8454`,
+`820A84C4`) before the machine moved to its next question. Nothing else
+changed: still no session message, still no peer call beyond the QoS
+advertise, no crash, the save loaded normally.
+
+`0x0005000A` goes out through a different wrapper, `sub_82CFA6E8`, which the
+same Orb state machine calls and which builds its message id at runtime
+(`r4 = (r8 << 16) | low`) rather than from a constant -- so it is a general
+XLiveBase sender the Orb code drives, not a one-message wrapper like the four
+named above. What `0x0005000A` asks has not been read.
+
+### What this method is, and its limit
+
+Three gates have now been opened the same way: find the call the game is stuck
+on, answer it the way the console would, run, and see which question comes
+next. It has produced a real map of Fable II's online start-up -- sign-in,
+presence, QoS advertise, a string fetch, and now whatever `0x0005000A` is --
+and each step was confirmed against a control run.
+
+What it is not is a working Live. Each answer after the sign-in state is a
+guess at the *shape* of a reply, not its meaning: the strings are empty, the
+QoS probe nobody answers, and the game is being told a service exists behind
+calls that have nothing behind them. The honest reading of
+`fable_2_035` is "the game got further", not "co-op is closer to working" --
+that only becomes true when a second machine is on the other end, which is
+phase 3. Walking further down this chain is worth doing to find where it
+leads, but every answer added this way is a debt to be repaid with a real
+implementation or removed.
+
 ### The gates this leaves
 
-- **XLiveBase `0x00058035` is refused**, 21 times a second, and that is what
-  the state machine is waiting on. Answering it is the next experiment: the
-  sender is a guest wrapper, so it can be answered here, but what a *correct*
-  answer looks like -- an empty friend list, presumably -- needs the result
-  buffer's layout, which means reading `0x8238E7D8`.
+- **XLiveBase `0x0005000A` is refused**, 3572 times in a run, and that is what
+  the Orb state machine is waiting on now. Its sender is `sub_82CFA6E8`, which
+  the same machine calls.
 - **Nothing answers a QoS probe.** The advertise is accepted now, but no code
   in this project replies to a peer's probe with those 14 bytes. That only
   matters once there is a peer, which is phase 3.
@@ -559,6 +602,7 @@ state.
 | `src/core/net_identity.h` (new) | Phase 2b: this machine's MAC, online id and machine id, from a hash of the computer name |
 | `src/core/hotfunc/net/OnlineSignIn.cpp` (new) | Phase 2c: player 1 is reported as signed in to Live while `online_coop` is on |
 | `src/core/fable2_config.cpp` | `net` added to the known-section list, so the new section stops being reported as `unknown section [net] ignored` |
+| `src/core/hotfunc/net/OnlineXLiveBase.cpp` (new) | Answers XLiveBase `0x00058035` empty instead of letting the runtime refuse it, so the Orb state machine finishes its pass |
 | `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` | `[net] online_coop`, default `false`. No cvar: it is read on the net layer's own thread, and flipping it mid-session would leave half a torn-down stack |
 | `tests/native/test_net_trace.cpp`, `tests/native/test_net_errors.cpp`, `tests/native/test_net_identity.cpp` (new) | The trace's volume rule and decoders; the error rule and its slot; the identity's shape and the hash two machines are told apart by |
 | `docs/feature/online_coop/` (new) | This folder |
