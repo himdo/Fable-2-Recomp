@@ -837,6 +837,185 @@ session and nearly always gets nothing, so at first-8-then-every-256 the three
 lines above would have been invisible -- and a count of them in a log is a
 floor, not a total.
 
+## Phase 4: a way to ask, and two peers on one machine
+
+Phase 3 left two things that any amount of reading could not settle. A player
+had no way to start a co-op session -- the join fired on a timer, which is a
+surprise rather than a feature -- and the session id was derived wrongly in a
+way only a second machine could expose. Both are answered here, and the second
+one needed a second machine, so one was built out of the machine there was.
+
+### Asking for it: the game's own main menu
+
+`src/menu/main_menu.cpp` already adds items to the front-end menu
+(`FrontMenu_Populate`, one `ExpandableMenu_SpawnButton` per item, chosen items
+coming back through `FrontMenu_HandleEvent`). That is the right surface: on a
+console the invite came from the Guide, which is not here, so the player needs
+somewhere to ask.
+
+Two items, because a direct connect has two sides that need different things
+(`src/menu/coop_menu.h`):
+
+| Item | What it does |
+| --- | --- |
+| **Host Online Co-op (`<address>`)** | Nothing but be read. The game is already listening; a host joins nobody. The label carries this machine's address, which is the one thing a friend cannot work out for themselves |
+| **Join Online Co-op (`<peer>`)** | Asks for the invite. The pump hands it over at its next poll and the game joins `[net] coop_peer` |
+
+Both are hidden unless `[net] online_coop` is on, so a normal build's menu is
+untouched. The join item reads **"set [net] coop_peer first"** when there is no
+readable peer, rather than being a button that does nothing, and
+**"Joining `<address>`..."** once it has been asked for -- one join per session.
+
+Two small additions to the menu mechanism made that possible: a `MenuItem` may
+now carry a `text(locale)` hook, for a label that can only be built at runtime,
+and a `visible()` predicate, for an item that belongs to a feature nobody
+turned on.
+
+### Asking for it from the console
+
+`coop [join|host]` in the f2 console does the same, and exists for two
+reasons: a scenario cannot choose a main-menu button, and "nothing happened"
+needs somewhere to look.
+
+```
+f2> coop
+[coop] online_coop on, this machine 192.168.0.12, peer 192.168.0.40,
+       sending at port 1001, binding with shift 0, join not asked for
+```
+
+That one line is the answer to almost every co-op question, which is why it
+says all of it: whether the feature is on, the address to give a friend, the
+peer this machine will join, the two ports, and whether a join has been asked
+for. The same line is logged once at startup by `InitializeNetEndpoint()`, so a
+log from someone else's machine answers it too.
+
+### Knowing our own address, and the session id that needed it
+
+Phase 2b left this machine's *address* at the runtime's `127.0.0.1` on purpose:
+nothing needed it, because a peer's address comes from configuration. The
+session id needed it, and `WriteInvite` had papered over that by mixing the
+peer's address with this machine's **id** -- a hash of the computer name. So A
+computed `sorted(B's address, hash("PC-A"))` and B computed
+`sorted(A's address, hash("PC-B"))`: different sessions, and invisible to every
+run, because every run was one machine pointed at itself.
+
+`src/core/net_endpoint.h` answers it without the adapter-enumeration API that
+comment was waiting for. A UDP socket `connect()`ed to an address sends nothing
+at all -- on a datagram socket `connect` only records where sends would go --
+and `getsockname()` then reports the local address the routing table picked for
+that destination. That is also the right answer on a machine with several
+addresses: it is the one the packets will leave from.
+
+Two of them are worked out, once, in host context
+(`Fable2App::OnConfigurePaths`, where `InitializeGameLocales()` already runs)
+and cached in atomics, so the guest-thread callers touch nothing:
+
+- `OwnAddress()` -- toward the configured peer, for the session id.
+- `HostAddress()` -- toward `198.51.100.1`, which is TEST-NET-2 (RFC 5737) and
+  routed nowhere, so it picks the default route without pretending to talk to
+  anyone. This is what the Host menu item shows.
+
+`SessionFor(peer)` is now `SessionIdFor(OwnAddress(), peer.address)`, and when
+the lookup failed the peer's address stands in for both halves: both sides know
+*that*, so they still agree, and a join is not refused over a socket call that
+did not work. `tests/native/test_net_endpoint.cpp` checks the symmetry that the
+first version broke -- a property of two addresses, which no single-machine run
+can show.
+
+### Two instances on one machine, as two peers
+
+The remaining question -- does a real peer answer? -- needed two machines.
+There is one, so the test makes two peers out of it. Three environment
+variables, test instrumentation like `FABLE2_NET_TRACE` and not configuration,
+because a second machine needs none of them:
+
+| | What it does |
+| --- | --- |
+| `FABLE2_COOP_PORT_SHIFT=10` | every port this process binds, plus 10. Two instances cannot both bind 1001 |
+| `FABLE2_COOP_PEER_PORT=1011` | send co-op traffic at this port instead of 1001, so it reaches the other instance |
+| `FABLE2_COOP_AUTO_INVITE=1` | join without a player asking, 20 s in -- what stands in for choosing the menu item |
+
+The shift is applied in the `bind` override and the destination in the `sendto`
+override, each writing the port into the guest's own `XSOCKADDR_IN`, calling the
+original, and putting the game's value back -- the game may read its own buffer
+again and should find what it wrote. The destination is only ever moved for the
+configured peer's address, never for other traffic.
+
+The shift also goes into the machine identity hash, or both instances would
+claim to be the same console -- which is the exact bug `net_identity.h` exists
+to fix, and it would have been reintroduced by the test harness rather than
+tested by it.
+
+Each instance needs its own folder, because the f2 console's transport is a
+file (`<root>/console/in.txt`), the log names are sequential, and both would
+otherwise write the same saves. The second root is a handful of copied files
+plus a **junction** for `data`, which is 6.6 GB and identical.
+
+### What two peers showed, and the two bugs only they could show
+
+The first run with two instances got further than any before it and then stuck
+in a way that was new: the guest sent its handshake, **the host received it from
+the right port, and never answered**. Nothing failed; the host simply had
+nothing to say. Two derivations were wrong, and one machine pointed at itself
+could not have shown either.
+
+**The session id** (above): the two sides computed different ones.
+
+**The identities**, which is what kept the host silent. `net_identity.h`
+derived this machine's MAC and online id from the computer name's hash, while
+`WriteXnAddr` derived the *peer's* from its address -- and its comment said the
+two were "the same way", which was an intention rather than the truth. So the
+invite described a console that would never call. The host was told its peer
+had one identity, the guest's packets carried another, and the host dropped
+them.
+
+In a direct connect **every shared value has to be a function of what both
+sides already know**, which is the pair of endpoints. So there is now one
+derivation, `IdentityFor(address, port)`, used for this machine *and* for the
+peer the invite describes. The port is in it so two instances on one machine
+are two consoles; on two real machines the ports are both 1001 and the
+addresses differ. Either way the pair is unique and either way both sides
+compute it identically.
+
+With that, two instances completed an exchange (`fable_2_043` and
+`coop-b/fable_2_005`, both joins asked for through `coop join` once both were
+up):
+
+```
+A  sendto  304 bytes -> 127.0.0.1:1011 [peer_port]
+A  sendto  136 bytes -> 127.0.0.1:1011 [peer_port]
+B  recvfrom 304 bytes <- 127.0.0.1:1001
+B  recvfrom 136 bytes <- 127.0.0.1:1001
+B  sendto  404 bytes -> 127.0.0.1:1001        <- the answer
+A  recvfrom 404 bytes <- 127.0.0.1:1011
+```
+
+Two processes, two identities, real UDP, and a reply. Both derived the same
+session id, `0F0000017F000001`, and each described the *other* distinctly --
+`enet=02:53:48:FE:AB:B7 id=1993EFF9` on one side and
+`enet=02:31:BE:15:9D:82 id=7BC9E91B` on the other.
+
+The strongest signal is something that is *missing*: the once-a-second 3-byte
+probe. Every earlier run fell back to it after a handshake nobody answered.
+Neither side sends one here, so neither considers the exchange unfinished.
+
+### What that still is not
+
+No `Session_*` call has been made by either side, which is where a remote
+player is actually admitted to a world -- so two games now agree on a session
+and talk to each other, and nobody has joined anybody. Whether what is missing
+is another refused call, the game's own "Auto-joinable" setting (a real row in
+Options > Game, `OptionsGame_LoadSettings_828D84E0` reads it into page+68), or
+the fact that neither instance had a world loaded in this run, is the next
+question.
+
+And two instances on one machine are not two machines. They share a CPU, a
+clock and a loopback interface with no latency and no loss, and their addresses
+are identical -- so the session id they agree on is the degenerate
+`sorted(127.0.0.1, 127.0.0.1)`, and the symmetry that matters on two real
+machines is covered by `tests/native/test_net_endpoint.cpp` rather than by this
+run.
+
 ## What this change adds
 
 | File | What |

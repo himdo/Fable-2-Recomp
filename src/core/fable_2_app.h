@@ -48,6 +48,7 @@
 #include "menu_items.h"
 #include "game_locales.h"
 #include "mouse_wheel_listener.h"
+#include "net_endpoint.h"  // InitializeNetEndpoint(): our address and the co-op ports
 // The console pad (f2 pad) uses the remote-pad driver in every build.
 #include "remote_gamepad_driver.h"
 #include "fable2_crash_log.h"  // host crash report (fable2_crash.log)
@@ -443,6 +444,13 @@ class Fable2App : public rex::ReXApp {
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
     fable2::config::Load(exe_dir / "fable2_config.toml");
+    // Work out the network endpoint here, not in OnConfigurePaths: it reads
+    // [net] coop_peer, which the line above is what loads, and it says what it
+    // found, which needs the log to be up. Still host context and still before
+    // the guest runs, so every later read is an atomic load -- safe on the
+    // guest threads the net overrides and the invite hook run on.
+    fable2::net::InitializeNetEndpoint();
+    REXSYS_INFO("[net] endpoint: {}", fable2::net::EndpointSummary());
     REXSYS_INFO("[photo-mode] {} (enabled={}, toggle key {})", fable2::photomode::kBuildTag,
                 fable2::config::Get().photo_mode_enabled,
                 fable2::config::Get().photo_mode_toggle_key);

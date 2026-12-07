@@ -38,6 +38,7 @@
 #include <rex/logging/macros.h>
 #include <rex/ppc/context.h>
 
+#include "net_endpoint.h"
 #include "net_identity.h"
 #include "net_online.h"
 #include "net_trace.h"
@@ -121,6 +122,38 @@ std::string SockAddr(const uint8_t* base, uint32_t pointer, uint32_t length) {
   std::string text = InAddr(address) + ":" + std::to_string(port);
   if (family != 2) text += " (" + std::string(AddressFamily(family)) + ")";
   return text;
+}
+
+// --- Moving a port in a guest sockaddr, for the two-instance test -----------
+//
+// FABLE2_COOP_PORT_SHIFT and FABLE2_COOP_PEER_PORT exist so that two instances
+// on one machine can be two peers (src/core/net_endpoint.h says why). Both act
+// on an XSOCKADDR_IN the game has already filled, so each one writes the port,
+// calls the original, and puts the game's own value back -- the game may read
+// its own buffer again, and it should find what it wrote.
+struct PortSwap {
+  uint32_t at = 0;      // the sockaddr, or 0 for "nothing was changed"
+  uint16_t original = 0;
+};
+
+// The port at +2 of a guest XSOCKADDR_IN, or 0 when there is no reading it.
+uint16_t SockAddrPort(const uint8_t* base, uint32_t pointer, uint32_t length) {
+  if (!Ptr(pointer) || length < 8) return 0;
+  return static_cast<uint16_t>(REX_LOAD_U16(pointer + 2));
+}
+
+// Point a send at the port the configured peer is listening on, when that is
+// not the port the game chose. Returns what to put back afterwards.
+PortSwap AimAtPeerPort(const uint8_t* base, uint32_t to, uint32_t to_length) {
+  if (!fable2::net::OnlineCoop() || !Ptr(to) || to_length < 8) return {};
+  const fable2::net::Peer peer = fable2::net::ConfiguredPeer();
+  const uint16_t wanted = fable2::net::PeerPort();
+  if (!peer.valid || wanted == 0) return {};
+  if (REX_LOAD_U32(to + 4) != peer.address) return {};  // not the peer
+  const uint16_t port = static_cast<uint16_t>(REX_LOAD_U16(to + 2));
+  if (port == 0 || port == wanted) return {};
+  REX_STORE_U16(to + 2, wanted);
+  return {to, port};
 }
 
 // An XNADDR: ina +0, inaOnline +4, wPortOnline +8, abEnet +10 (6 bytes),
@@ -563,8 +596,23 @@ extern "C" void Net_bind_82CFAA90(PPCContext& __restrict ctx, uint8_t* base) {
   const uint32_t length = ctx.r5.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
   const std::string address = SockAddr(base, name, length);
+  // Two instances on one machine cannot both bind 1001. With a shift set, this
+  // one binds every port that much higher; with none (every real run) nothing
+  // changes. The peer is told where to send by FABLE2_COOP_PEER_PORT.
+  PortSwap swap;
+  const uint16_t shift = fable2::net::PortShift();
+  if (shift != 0 && fable2::net::OnlineCoop()) {
+    const uint16_t port = SockAddrPort(base, name, length);
+    if (port != 0 && static_cast<uint32_t>(port) + shift <= 65535) {
+      swap = {name, port};
+      REX_STORE_U16(name + 2, static_cast<uint16_t>(port + shift));
+    }
+  }
   __imp__Net_bind_82CFAA90(ctx, base);
-  REXSYS_INFO("[net] #{} bind({:#x}, {}) -> {:#x} from {:08X}", calls, socket, address, ctx.r3.u32, lr);
+  const std::string bound = swap.at != 0 ? SockAddr(base, name, length) : address;
+  if (swap.at != 0) REX_STORE_U16(swap.at + 2, swap.original);
+  REXSYS_INFO("[net] #{} bind({:#x}, {}) -> {:#x} from {:08X}{}", calls, socket, bound,
+              ctx.r3.u32, lr, swap.at != 0 ? " [port_shift]" : "");
 }
 
 extern "C" void Net_connect_82CFAAA8(PPCContext& __restrict ctx, uint8_t* base) {
@@ -633,11 +681,16 @@ extern "C" void Net_sendto_82CFABB0(PPCContext& __restrict ctx, uint8_t* base) {
   const uint32_t to = ctx.r7.u32;
   const uint32_t to_length = ctx.r8.u32;
   const uint32_t lr = static_cast<uint32_t>(ctx.lr);
+  // The game sends at its own play port on the peer. When the peer is another
+  // instance on this machine, that port is shifted, so the destination has to
+  // follow -- and only for the configured peer, never for other traffic.
+  PortSwap swap = AimAtPeerPort(base, to, to_length);
   const std::string address = SockAddr(base, to, to_length);
   __imp__Net_sendto_82CFABB0(ctx, base);
+  if (swap.at != 0) REX_STORE_U16(swap.at + 2, swap.original);
   if (print)
-    REXSYS_INFO("[net] #{} sendto({:#x}, {} bytes, {}) -> {} from {:08X}", calls, socket, length,
-                address, ctx.r3.s32, lr);
+    REXSYS_INFO("[net] #{} sendto({:#x}, {} bytes, {}) -> {} from {:08X}{}", calls, socket, length,
+                address, ctx.r3.s32, lr, swap.at != 0 ? " [peer_port]" : "");
 }
 
 extern "C" void Net_WSASendTo_82CFABD0(PPCContext& __restrict ctx, uint8_t* base) {

@@ -107,6 +107,14 @@ endif()
 target_include_directories(fable_2 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/stb)
 
+# src/core/net_endpoint.h asks the OS which local address would reach the co-op
+# peer (a connect()ed UDP socket sends nothing; getsockname() answers). That is
+# the only socket call the host app makes of its own -- everything else goes
+# through the runtime -- and on Windows it needs ws2_32. POSIX has it in libc.
+if(WIN32)
+    target_link_libraries(fable_2 PRIVATE ws2_32)
+endif()
+
 # Stage the Xenos GPU emulation plugin next to the exe (rexglue picks the
 # per-configuration variant: rexgpu-xenosd.dll for Debug, rexgpu-xenos.dll
 # for Release). Without it the game runs with no GPU emulation.

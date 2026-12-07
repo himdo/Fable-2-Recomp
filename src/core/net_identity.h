@@ -40,6 +40,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "net_endpoint.h"  // PortShift(): what tells two instances apart
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -87,24 +89,62 @@ inline uint64_t MachineNameHash() {
   return Fnv1a(name, std::strlen(name));
 }
 
+// The identity of whoever plays at `address` on `port`.
+//
+// **It has to be a function of the endpoint, and nothing else.** A direct
+// connect has no service to exchange identities through: the invite this
+// project hands the game has to describe the peer, and the only thing it knows
+// about the peer is where it is. So the description the inviting machine
+// computes and the identity the invited machine claims for itself must come
+// out of the same arithmetic, or the host receives a handshake from a console
+// it was never told about and drops it. That is exactly what happened the
+// first time two instances were pointed at each other: this machine's identity
+// came from a hash of the *computer name*, while the invite guessed the peer's
+// from its address, and the host sat there receiving a handshake it would not
+// answer.
+//
+// The port is in it so that two instances on one machine are two consoles. On
+// two real machines both play on 1001 and the addresses differ; on one machine
+// the addresses are both loopback and the ports differ. Either way the pair is
+// unique, and either way both sides compute it the same.
+inline MachineIdentity IdentityFor(uint64_t endpoint) {
+  MachineIdentity id;
+  const uint64_t hash = Fnv1a(reinterpret_cast<const char*>(&endpoint), sizeof(endpoint));
+  id.machine_id = hash;
+  // 02 = locally administered, then five bytes of the hash.
+  id.mac[0] = 0x02;
+  for (int i = 0; i < 5; ++i) id.mac[1 + i] = static_cast<uint8_t>(hash >> (8 * i));
+  // Twenty bytes, each a different mix of the same hash, so none of it is zero.
+  for (int i = 0; i < 20; ++i) {
+    const uint64_t mixed = hash * (static_cast<uint64_t>(i) + 1) + 0x9E3779B97F4A7C15ull;
+    id.online[i] = static_cast<uint8_t>((mixed >> 32) ^ mixed) | 0x01u;
+  }
+  return id;
+}
+
+// An address and a port as one number, so the two sides hash the same bytes.
+inline uint64_t Endpoint(uint32_t address, uint16_t port) {
+  return (static_cast<uint64_t>(address) << 16) | port;
+}
+
+inline MachineIdentity IdentityFor(uint32_t address, uint16_t port) {
+  return IdentityFor(Endpoint(address, port));
+}
+
 // Built on first use and never again. Called from a guest thread, so it must
 // not be allowed to do this work twice: a function-local static is initialised
 // exactly once, with the thread-safe initialisation C++ guarantees.
+//
+// Our own endpoint is the address the routing table would use to reach the peer
+// and the port we play on. With no peer configured there is no such address, and
+// the computer name's hash stands in: nothing can be derived from it by a peer,
+// but nothing is trying to -- an unconfigured machine joins nobody, and what
+// still matters (that the identity is not the runtime's all-zero one) holds.
 inline const MachineIdentity& Identity() {
   static const MachineIdentity identity = [] {
-    MachineIdentity id;
-    const uint64_t hash = MachineNameHash();
-    id.machine_id = hash;
-    // 02 = locally administered, then five bytes of the hash.
-    id.mac[0] = 0x02;
-    for (int i = 0; i < 5; ++i) id.mac[1 + i] = static_cast<uint8_t>(hash >> (8 * i));
-    // Twenty bytes, each a different mix of the same hash, so none of it is
-    // zero and all of it is this machine's.
-    for (int i = 0; i < 20; ++i) {
-      const uint64_t mixed = hash * (static_cast<uint64_t>(i) + 1) + 0x9E3779B97F4A7C15ull;
-      id.online[i] = static_cast<uint8_t>((mixed >> 32) ^ mixed) | 0x01u;
-    }
-    return id;
+    const uint32_t own = OwnAddress();
+    if (own != 0) return IdentityFor(own, static_cast<uint16_t>(kPlayPort + PortShift()));
+    return IdentityFor(MachineNameHash());
   }();
   return identity;
 }

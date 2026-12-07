@@ -30,11 +30,12 @@
 //            +44 XNKEY    keyExchange  16 bytes, the same on both machines
 //       +80  fFromGameInvite           1
 //
-// The session id and key are derived from the peer address rather than
-// exchanged, so two machines pointed at each other agree on them without a
-// matchmaking service. That is the whole trick of a direct connect: the pair
-// of values a session is identified by can be a function of what both sides
-// already know.
+// The session id and key are derived rather than exchanged, from the pair of
+// addresses the two machines make -- sorted, so "A joins B" and "B joins A"
+// come out the same. That is the whole trick of a direct connect: the values a
+// session is identified by can be a function of what both sides already know.
+// It needs each side to know its own address, which is what
+// src/core/net_endpoint.h works out.
 //
 // Everything here is Inference where the XDK layout is concerned -- the
 // offsets are the XDK's XINVITE_INFO matched to the one field the game checks
@@ -51,6 +52,7 @@
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
 #include "net_errors.h"    // Ptr()
+#include "net_endpoint.h"  // the peer, our own address, the ports
 #include "net_identity.h"  // this machine's identity
 
 namespace fable2::net {
@@ -58,77 +60,6 @@ namespace fable2::net {
 // Fable II's title id, from the compare in Live_PumpNotifications_822CAD30
 // (and the name of the game's save folder).
 inline constexpr uint32_t kTitleId = 0x4D5307F1;
-
-// The port the game binds for play, and so the one a bare "host" means.
-inline constexpr uint16_t kDefaultPeerPort = 1000;
-
-// A peer, as [net] coop_peer spells it.
-struct Peer {
-  bool valid = false;
-  uint32_t address = 0;  // host byte order
-  uint16_t port = kDefaultPeerPort;
-};
-
-// "1.2.3.4" or "1.2.3.4:1000". Anything else is not a peer; this is a setting
-// a person types, so it says no rather than guessing.
-inline Peer ParsePeer(const std::string& text) {
-  Peer peer;
-  if (text.empty()) return peer;
-  const size_t colon = text.find(':');
-  const std::string host = colon == std::string::npos ? text : text.substr(0, colon);
-
-  uint32_t parts[4] = {};
-  size_t at = 0;
-  for (int i = 0; i < 4; ++i) {
-    if (at >= host.size() || host[at] < '0' || host[at] > '9') return peer;
-    uint32_t value = 0;
-    size_t digits = 0;
-    while (at < host.size() && host[at] >= '0' && host[at] <= '9' && digits < 3) {
-      value = value * 10 + static_cast<uint32_t>(host[at++] - '0');
-      ++digits;
-    }
-    if (value > 255) return peer;
-    parts[i] = value;
-    if (i < 3) {
-      if (at >= host.size() || host[at] != '.') return peer;
-      ++at;
-    }
-  }
-  if (at != host.size()) return peer;
-
-  peer.port = kDefaultPeerPort;
-  if (colon != std::string::npos) {
-    const std::string tail = text.substr(colon + 1);
-    if (tail.empty() || tail.size() > 5) return peer;
-    uint32_t port = 0;
-    for (char c : tail) {
-      if (c < '0' || c > '9') return peer;
-      port = port * 10 + static_cast<uint32_t>(c - '0');
-    }
-    if (port == 0 || port > 65535) return peer;
-    peer.port = static_cast<uint16_t>(port);
-  }
-
-  peer.address = (parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3];
-  peer.valid = true;
-  return peer;
-}
-
-inline Peer ConfiguredPeer() {
-  if (!fable2::config::Get().online_coop) return {};
-  return ParsePeer(fable2::config::Get().coop_peer);
-}
-
-// The session id and key both machines have to agree on, without anything to
-// agree through. Derived from the pair of addresses in a way that gives the
-// same answer on both sides: the two are sorted, so "A joins B" and "B joins
-// A" produce one session, not two.
-inline uint64_t SessionIdFor(uint32_t one, uint32_t other) {
-  const uint32_t low = one < other ? one : other;
-  const uint32_t high = one < other ? other : one;
-  // An XNKID's top nibble carries flags on a real console; keep it clear.
-  return ((static_cast<uint64_t>(low) << 32) | high) & 0x0FFFFFFFFFFFFFFFull;
-}
 
 // --- Writing the structure into guest memory --------------------------------
 //
@@ -169,13 +100,13 @@ inline void WriteXnAddr(uint32_t at, uint32_t address, uint16_t port) {
   Store32(at + 0, address);  // ina
   Store32(at + 4, address);  // inaOnline
   Store16(at + 8, port);     // wPortOnline
-  // The MAC and online id stand for the *host*: derived from its address the
-  // same way this machine's are from its own, so they are distinct, stable,
-  // and the same on both sides of the pair.
-  for (uint32_t i = 0; i < 6; ++i)
-    Store8(at + 10 + i, static_cast<uint8_t>(i == 0 ? 0x02 : (address >> (8 * (i - 1)))));
-  for (uint32_t i = 0; i < 20; ++i)
-    Store8(at + 16 + i, static_cast<uint8_t>((address >> (8 * (i % 4))) | 0x01u));
+  // The MAC and online id stand for the *peer*, and they go through exactly
+  // the same derivation the peer uses for itself (net_identity.h): its play
+  // endpoint, hashed. Anything else and the host is told about a console that
+  // never calls -- which is the shape of the bug this replaced.
+  const MachineIdentity peer_id = IdentityFor(address, PeerPort());
+  for (uint32_t i = 0; i < 6; ++i) Store8(at + 10 + i, peer_id.mac[i]);
+  for (uint32_t i = 0; i < 20; ++i) Store8(at + 16 + i, peer_id.online[i]);
 }
 
 // Fills an XINVITE_INFO for `peer` at `at`. Returns false when there is no
@@ -184,7 +115,7 @@ inline void WriteXnAddr(uint32_t at, uint32_t address, uint16_t port) {
 inline bool WriteInvite(uint32_t at, const Peer& peer) {
   if (!peer.valid || !Ptr(at) || GuestAt(at) == nullptr) return false;
   const MachineIdentity& id = Identity();
-  const uint64_t session = SessionIdFor(peer.address, static_cast<uint32_t>(id.machine_id));
+  const uint64_t session = SessionFor(peer);
 
   Store64(at + 0, id.machine_id);                 // xuidInvitee: us
   Store64(at + 8, session ^ 0xFAB1E2ull);         // xuidInviter: the host
@@ -219,19 +150,48 @@ inline int64_t NowMs() {
 
 inline std::atomic<int64_t> g_first_poll_ms{0};
 inline std::atomic<bool> g_invite_delivered{false};
+inline std::atomic<bool> g_invite_requested{false};
 
-// Called from the hook on every empty poll. True exactly once, when a peer is
-// configured and the game has been asking long enough.
+// A player chose to join: the main-menu item, or the `coop join` console
+// command. Nothing happens without one of those, unless a test asked for
+// FABLE2_COOP_AUTO_INVITE.
+inline void RequestInvite() {
+  g_invite_requested.store(true, std::memory_order_relaxed);
+}
+
+// Whether a join has already been handed over this session, so a caller can
+// say so rather than silently doing nothing.
+inline bool InviteDelivered() {
+  return g_invite_delivered.load(std::memory_order_relaxed);
+}
+
+inline bool InviteRequested() {
+  return g_invite_requested.load(std::memory_order_relaxed);
+}
+
+// Called from the hook on every empty poll. True exactly once a session: when
+// a peer is configured and a player has asked to join.
+//
+// The timer is the other way in, and it is off unless a test turns it on
+// (FABLE2_COOP_AUTO_INVITE): a scenario cannot choose a main-menu item, so
+// something has to stand in for the player. In a real session the player
+// chooses, which is the whole point of the menu item -- a game that started
+// joining someone 20 seconds after boot, every boot, would be a bug.
 inline bool ShouldDeliverInvite() {
   if (g_invite_delivered.load(std::memory_order_relaxed)) return false;
   if (!ConfiguredPeer().valid) return false;
+
   const int64_t now = NowMs();
   int64_t first = g_first_poll_ms.load(std::memory_order_relaxed);
   if (first == 0) {
     g_first_poll_ms.store(now, std::memory_order_relaxed);
-    return false;
+    first = now;
   }
-  if (now - first < kDeliverAfterMs) return false;
+
+  const bool asked = g_invite_requested.load(std::memory_order_relaxed);
+  const bool timed_out = AutoInvite() && (now - first >= kDeliverAfterMs);
+  if (!asked && !timed_out) return false;
+
   bool expected = false;
   return g_invite_delivered.compare_exchange_strong(expected, true,
                                                     std::memory_order_relaxed);

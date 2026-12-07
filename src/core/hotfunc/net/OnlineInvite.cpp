@@ -42,7 +42,5 @@ extern "C" void XLiveBase_GetAcceptedInviteInfo_82CFA080(PPCContext& __restrict 
               user, (peer.address >> 24) & 0xFF, (peer.address >> 16) & 0xFF,
               (peer.address >> 8) & 0xFF, peer.address & 0xFF, peer.port,
               fable2::net::kTitleId,
-              fable2::net::SessionIdFor(peer.address,
-                                        static_cast<uint32_t>(fable2::net::Identity().machine_id)),
-              invite_at);
+              fable2::net::SessionFor(peer), invite_at);
 }

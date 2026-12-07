@@ -92,6 +92,10 @@ rem Online co-op: the error a failed overlapped receive is reported as (src/core
 rem Online co-op: the machine identity the game is told about (src/core/net_identity.h).
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_net_identity.cpp" %CATCH_MAIN% -o "%OUT%\net-identity.exe" || exit /b 1
 "%OUT%\net-identity.exe" %RUN% || exit /b 1
+rem Online co-op: the peer, our own address and the derived session id
+rem (src/core/net_endpoint.h, src/core/net_invite.h).
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_net_endpoint.cpp" %CATCH_MAIN% -o "%OUT%\net-endpoint.exe" || exit /b 1
+"%OUT%\net-endpoint.exe" %RUN% || exit /b 1
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
