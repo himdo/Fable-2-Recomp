@@ -689,10 +689,31 @@ that notification, and the runtime refuses it. The override fills the
 | `XSESSION_INFO` | +20 | `XNKID` session id (8), the host's `XNADDR` (36), `XNKEY` (16) |
 | `fFromGameInvite` | +80 | 1 |
 
-The session id and key are derived from **both** addresses, sorted, so two
-machines pointed at each other compute the same ones without anything to agree
+The session id and key are meant to be derived from **both** machines, sorted,
+so two pointed at each other compute the same ones without anything to agree
 through -- no matchmaking service, no handshake before the handshake.
 `src/core/net_invite.h` has the layouts and that derivation.
+
+**That part does not work yet, and the loopback runs could not show it.**
+`WriteInvite` calls `SessionIdFor(peer.address, Identity().machine_id)`, and
+`machine_id` is a hash of the *computer name* (`src/core/net_identity.h`), not
+an address. So machine A computes `sorted(B's address, hash("PC-A"))` and
+machine B computes `sorted(A's address, hash("PC-B"))` -- two different session
+ids. With one machine there is only one of them, so every run so far agreed
+with itself.
+
+What it needs is the pair of *addresses*, which means a machine knowing its own
+-- and it does not: the runtime answers `XNetGetTitleXnAddr` with `127.0.0.1`,
+which phase 2b deliberately left alone. The cheap way to get it needs no
+library: a UDP socket `connect()`ed to the peer sends nothing, and
+`getsockname()` on it reports the local address the routing table would use to
+reach that peer. Resolved once at startup in host context (the way
+`InitializeGameLocales()` is) and cached, so the hook and the override stay
+free of I/O, that gives both sides `sorted(own, peer)` and the same id.
+
+Until then the two-machine case has a known reason to fail at the handshake,
+since the session id is how both ends tell which conversation a packet belongs
+to.
 
 ### Letting the association succeed
 
