@@ -12,7 +12,9 @@
 #
 # Only reads. About a second.
 
+cvar device_assignment
 cvar keyboard_gamepad_map
+cvar keyboard_gamepad_map_p2
 cvar mouse_aim_input
 cvar mouse_aim_invert_y
 cvar mouse_aim_mode

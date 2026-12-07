@@ -20,8 +20,33 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
+    /// <summary>
+    /// Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).
+    /// Numpad-only on purpose: player 2 may be sharing one keyboard with player 1, whose
+    /// map already uses WASD, the arrows and the letter keys, and a key in both maps would
+    /// drive both players at once. NumpadEnter is Start -- how player 2 joins the game.
+    /// </summary>
+    public const string DefaultKeyboardGamepadMap2 =
+        "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight," +
+        "Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y," +
+        "Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT," +
+        "NumpadEnter:Pause,NumpadStar:Select";
+
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
+    public string KeyboardGamepadMap2 { get; set; } = DefaultKeyboardGamepadMap2;
+    // Device assignment for co-op: "P1:keyboard,P2:gamepad1" etc.
+    public string DeviceAssignment { get; set; } = "P1:keyboard,P2:gamepad1";
+    // When true, player 1 and player 2 each get the device DeviceAssignment picked
+    // for them, instead of every controller mapping to player 1.
+    public bool EnableCoop { get; set; } = false;
+    // Keep player 2's device disconnected until gameplay is running, so a press on
+    // player 2's pad can never reach the front end (the black main menu).
+    public bool CoopJoinInGameOnly { get; set; } = true;
+    // Report player 2 as signed in to a profile. The runtime hosts one Xbox profile,
+    // so without this the game sees nobody behind player 2's controller and freezes
+    // on the co-op join screen waiting for an Xbox sign-in overlay that is not there.
+    public bool CoopPlayer2Profile { get; set; } = true;
     public bool MouseLook { get; set; } = true;
     // Pub games: the mouse is a cursor while a table is open (src/input/pubgame_cursor.h).
     public bool PubgameMouseCursor { get; set; } = true;
@@ -82,6 +107,24 @@ public class KeybindEntry
 /// </summary>
 public static class Fable2ConfigFile
 {
+    /// <summary>
+    /// [input] keys this launcher writes to fable2_config.toml that the game also
+    /// seeds into a same-named cvar at startup (Fable2App::OnPostInitLogging,
+    /// src/core/fable_2_app.h) -- but only while that cvar is still at its
+    /// compiled default. The ReXGlue SDK persists any cvar whose value differs
+    /// from default into fable_2.toml and reloads it before that seeding runs, so
+    /// once one of these was ever set away from default, fable_2.toml silently
+    /// outranks this file forever after. Removed from fable_2.toml whenever this
+    /// file is saved (see LauncherConfigFile.RemoveKeys), so a choice made here
+    /// always takes effect on the next launch.
+    /// </summary>
+    public static readonly string[] SeededCvarKeys =
+    {
+        "keyboard_gamepad_map", "keyboard_gamepad_map_p2", "device_assignment",
+        "mouse_look", "mouse_look_scale", "mouse_look_mode",
+        "mouse_aim_mode", "mouse_aim_sens",
+    };
+
     /// <summary>mouse_look_mode is "direct" or "stick"; anything else is "direct".</summary>
     public static string NormalizeMouseLookMode(string? mode) =>
         mode == "stick" ? "stick" : "direct";
@@ -128,6 +171,9 @@ public static class Fable2ConfigFile
         "A","B","X","Y","LB","RB","LT","RT",
         "Up","Down","Left","Right","Pause","Select","L3","R3",
         "StickUp","StickDown","StickLeft","StickRight",
+        // Right stick (camera). Player 1 normally gets this from the mouse; player 2 in
+        // co-op has no mouse, so keys are the only camera they can have.
+        "RStickUp","RStickDown","RStickLeft","RStickRight",
     };
 
     // Controller shortcuts offered for photo mode (any "A + B" combination of
@@ -164,6 +210,11 @@ public static class Fable2ConfigFile
             {
                 case "input":
                     if (key == "keyboard_gamepad_map") values.KeyboardGamepadMap = Unquote(rawValue);
+                    else if (key == "keyboard_gamepad_map_p2") values.KeyboardGamepadMap2 = Unquote(rawValue);
+                    else if (key == "device_assignment") values.DeviceAssignment = Unquote(rawValue);
+                    else if (key == "enable_coop") values.EnableCoop = ParseBool(rawValue, values.EnableCoop);
+                    else if (key == "coop_join_in_game_only") values.CoopJoinInGameOnly = ParseBool(rawValue, values.CoopJoinInGameOnly);
+                    else if (key == "coop_player2_profile") values.CoopPlayer2Profile = ParseBool(rawValue, values.CoopPlayer2Profile);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
                     else if (key == "pubgame_mouse_cursor") values.PubgameMouseCursor = ParseBool(rawValue, values.PubgameMouseCursor);
                     else if (key == "pubgame_key_map") values.PubgameKeyMap = Unquote(rawValue);
@@ -230,6 +281,11 @@ public static class Fable2ConfigFile
             // config_version is the format marker the game requires to load the file.
             ("general", "config_version", "1"),
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
+            ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
+            ("input", "device_assignment", Quote(values.DeviceAssignment)),
+            ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
+            ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
+            ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
             ("input", "pubgame_mouse_cursor", values.PubgameMouseCursor ? "true" : "false"),
             ("input", "pubgame_key_map", Quote(values.PubgameKeyMap)),

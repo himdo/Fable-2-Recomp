@@ -36,6 +36,7 @@
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 
+#include "device_routing.h"  // PromptPlayerIndex: whose device the prompts follow (src/input/)
 #include "fable2_config.h"  // [input] keyboard_gamepad_map, for the key prompts
 #include "game_locales.h"   // every string on the cards (locales.txt, Game_Difficulty_*)
 #include "hotfunc/difficulty/difficulty.h"
@@ -375,10 +376,13 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
 
   // The last input came from the keyboard or mouse (the SDK's synthetic device), as the
   // game's own prompt swap decides it (fable2_keycap_swap.h ActiveDeviceIsKeyboard).
+  // The user asked is the keyboard player (PromptPlayerIndex), which in co-op is player 2
+  // when player 1 took the pad -- these cards are opened from the keyboard, so asking the
+  // pad player's device would show a pad prompt to the person holding the keys.
   static bool KeyboardActive() {
     auto* rt = rex::Runtime::instance();
     auto* input = rt ? static_cast<rex::input::InputSystem*>(rt->input_system()) : nullptr;
-    return input && input->ActiveDeviceIsSynthetic(0);
+    return input && input->ActiveDeviceIsSynthetic(PromptPlayerIndex());
   }
 
   // The key the keyboard map ([input] keyboard_gamepad_map, "Key:Button,...") binds to

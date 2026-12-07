@@ -14,13 +14,16 @@
 
 namespace fable2::gui {
 
-// Renders a keycap for `label` at 64x64, then scales it down by `hInset` pixels
-// on the left/right and `vInset` on the top/bottom, and centres the result in a
-// fresh 64x64 0x00A2 tile. Used for the shared abyx atlas where the full 64x64
-// keycap would crowd the neighbouring buttons. The keycap (rounded rect + text)
-// is scaled as a whole, so the glyph shrinks proportionally.
-inline std::vector<uint8_t> RenderKeycapInset(const std::string& label, int hInset, int vInset, int dx = 0) {
-  const int kCap = 64;
+// Renders a keycap for `label` at `cap` x `cap`, then scales it down by
+// `hInset` pixels on the left/right and `vInset` on the top/bottom, and centres it in a
+// fresh `cap` x `cap` 0x00A2 tile, offset by `dx`/`dy`. Used for the abyx atlas
+// where the full 64x64 keycap would crowd the neighbouring buttons, and for a
+// dual prompt's cap, which moves up and left to clear the badge. The keycap
+// (rounded rect + text) is scaled as a whole, so the glyph shrinks
+// proportionally.
+inline std::vector<uint8_t> RenderKeycapInset(const std::string& label, int hInset, int vInset,
+                                              int dx = 0, int dy = 0, int cap = 64) {
+  const int kCap = cap;
   const int kW = kCap - 2 * hInset;
   const int kH = kCap - 2 * vInset;
   if (kW <= 0 || kH <= 0) return {};
@@ -79,7 +82,7 @@ inline std::vector<uint8_t> RenderKeycapInset(const std::string& label, int hIns
       const uint8_t* s = shrunk.data() + ((size_t)y * kW + x) * 4;
       if (s[0] == 0) continue;
       const int px = hInset + dx + x;
-      const int py = vInset + y;
+      const int py = vInset + dy + y;
       if (px < 0 || py < 0 || px >= kCap || py >= kCap) continue;
       int off = 4 + XenosTiledOffset(px, py, kCap);
       result[off] = s[0];
@@ -210,11 +213,120 @@ inline void CompositeLinearRegion(std::vector<uint8_t>& atlas, const uint8_t* li
       const int oa = sa + da * inv / 255;
       dst[0] = (uint8_t)oa;
       if (oa > 0) {
-        dst[1] = (uint8_t)(orp * 255 / oa);
-        dst[2] = (uint8_t)(ogp * 255 / oa);
-        dst[3] = (uint8_t)(obp * 255 / oa);
+        // orp/ogp/obp are colour x alpha and oa is that same alpha, so the
+        // straight-alpha result is the plain quotient: scaling it by 255 first
+        // overflowed the cast and turned every partly transparent pixel into a
+        // random colour (the fringe this used to leave around a soft edge).
+        dst[1] = (uint8_t)(orp / oa);
+        dst[2] = (uint8_t)(ogp / oa);
+        dst[3] = (uint8_t)(obp / oa);
       }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Dual prompts (co-op with one player on the keyboard and the other on a pad).
+//
+// One texture serves the whole shared screen, so neither version on its own
+// can be read by both players. The dual version is the keycap with the game's
+// own button art shrunk into a corner badge: the keyboard player still reads
+// the key at full size, and the pad player recognises the badge, which for the
+// face buttons is colour-coded (green A, red B, yellow Y, blue X) and stays
+// legible far below the size its letter would need.
+// ---------------------------------------------------------------------------
+
+// A rectangle in texture pixels.
+struct Rect {
+  int x = 0, y = 0, w = 0, h = 0;
+};
+
+// The bounding box of the pixels whose alpha is above `threshold`, in absolute
+// texture coordinates, or `region` itself when the region is fully below it.
+// The controller icons leave a wide transparent margin (and a soft glow)
+// around the button, which would otherwise eat most of the badge.
+inline Rect OpaqueBoundsTiled(const std::vector<uint8_t>& tiled, int atlas_w, int atlas_h,
+                              const Rect& region, int threshold) {
+  int x0 = region.x + region.w, y0 = region.y + region.h, x1 = -1, y1 = -1;
+  for (int y = region.y; y < region.y + region.h; ++y)
+    for (int x = region.x; x < region.x + region.w; ++x) {
+      if (x < 0 || y < 0 || x >= atlas_w || y >= atlas_h) continue;
+      if (tiled[4 + XenosTiledOffset(x, y, atlas_w)] <= threshold) continue;
+      x0 = std::min(x0, x); y0 = std::min(y0, y);
+      x1 = std::max(x1, x); y1 = std::max(y1, y);
+    }
+  if (x1 < x0 || y1 < y0) return region;
+  return Rect{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
+}
+
+// Shrinks a region of a tiled 0x00A2 surface into a dw x dh linear ARGB
+// buffer, straight alpha out, the colours weighted by alpha on the way.
+inline std::vector<uint8_t> ShrinkTiledRegionLinear(const std::vector<uint8_t>& tiled,
+                                                    int atlas_w, int atlas_h, const Rect& src,
+                                                    int dw, int dh) {
+  if (dw <= 0 || dh <= 0 || src.w <= 0 || src.h <= 0) return {};
+  std::vector<uint8_t> out((size_t)dw * dh * 4, 0);
+  const float sx_scale = (float)src.w / (float)dw;
+  const float sy_scale = (float)src.h / (float)dh;
+  // Average every source pixel that falls in the destination pixel's footprint
+  // (a box filter): shrinking by 2x or more, bilinear would skip most of them
+  // and the badge would alias into noise.
+  for (int y = 0; y < dh; ++y)
+    for (int x = 0; x < dw; ++x) {
+      const int sx0 = src.x + (int)(x * sx_scale);
+      const int sy0 = src.y + (int)(y * sy_scale);
+      const int sx1 = std::max(sx0 + 1, src.x + (int)((x + 1) * sx_scale));
+      const int sy1 = std::max(sy0 + 1, src.y + (int)((y + 1) * sy_scale));
+      float pmr = 0, pmg = 0, pmb = 0, pma = 0;
+      int n = 0;
+      for (int sy = sy0; sy < sy1; ++sy)
+        for (int sx = sx0; sx < sx1; ++sx) {
+          if (sx < 0 || sy < 0 || sx >= atlas_w || sy >= atlas_h) continue;
+          const uint8_t* s = tiled.data() + 4 + XenosTiledOffset(sx, sy, atlas_w);
+          const float a = s[0] / 255.0f;
+          pma += s[0];
+          pmr += s[1] * a;
+          pmg += s[2] * a;
+          pmb += s[3] * a;
+          ++n;
+        }
+      if (n == 0) continue;
+      const int A = (int)(pma / n + 0.5f);
+      uint8_t* o = out.data() + ((size_t)y * dw + x) * 4;
+      o[0] = (uint8_t)std::min(255, A);
+      if (A > 0) {
+        o[1] = (uint8_t)std::min(255.0f, pmr / n * 255.0f / A + 0.5f);
+        o[2] = (uint8_t)std::min(255.0f, pmg / n * 255.0f / A + 0.5f);
+        o[3] = (uint8_t)std::min(255.0f, pmb / n * 255.0f / A + 0.5f);
+      }
+    }
+  return out;
+}
+
+// Where the badge goes inside a prompt region: a square in the bottom-right
+// corner, `kBadgeNum` / `kBadgeDen` of the region's smaller side, so a 64x64
+// icon gets 28x28 and a 32x32 one 14x14. It stays inside the region -- on an
+// atlas, anything past the edge would land in the neighbouring cell.
+inline constexpr int kBadgeNum = 7;
+inline constexpr int kBadgeDen = 16;
+
+// How far a cap whose label would reach the badge shrinks and moves to clear
+// it (see DrawDualKeycap): an 11 px inset leaves a 42x42 cap, and a 7 px shift
+// puts it at the top left of the 64x64 tile. Both scale with the tile.
+inline constexpr int kDualCapInset = 11;
+inline constexpr int kDualCapShift = 7;
+
+inline Rect DualBadgeRect(const Rect& region) {
+  const int side = std::max(1, std::min(region.w, region.h) * kBadgeNum / kBadgeDen);
+  return Rect{region.x + region.w - side, region.y + region.h - side, side, side};
+}
+
+// Centres a box of `src`'s shape inside `box`, as large as it fits: a crop
+// that is not square keeps its proportions instead of being stretched square.
+inline Rect FitSquare(const Rect& box, const Rect& src) {
+  if (src.w <= 0 || src.h <= 0) return box;
+  const int w = src.w >= src.h ? box.w : std::max(1, box.w * src.w / src.h);
+  const int h = src.h >= src.w ? box.h : std::max(1, box.h * src.h / src.w);
+  return Rect{box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h};
 }
 
 }  // namespace fable2::gui
