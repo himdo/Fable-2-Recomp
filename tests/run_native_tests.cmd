@@ -46,7 +46,10 @@ set SDK_DEPS=-I"%SDK%\thirdparty\fmt\include" -I"%SDK%\thirdparty\simde" -I"%SDK
 
 %CXX% -I"%SDK%\include" "%~dp0native\test_clocked_audio_sink.cpp" %CATCH_MAIN% -o "%OUT%\audio.exe" || exit /b 1
 "%OUT%\audio.exe" %RUN% || exit /b 1
-%CXX% -I"%SDK%\include" "%~dp0native\test_frame_limiter.cpp" "%SDK%\src\graphics\frame_limiter.cpp" %CATCH_MAIN% -o "%OUT%\limiter.exe" || exit /b 1
+rem The SDK's frame_limiter.cpp finds the game window's monitor for its vblank
+rem clock (EnumWindows, MonitorFromWindow, ...), so it needs user32. DXGI is
+rem loaded at run time, so it needs no library here.
+%CXX% -I"%SDK%\include" "%~dp0native\test_frame_limiter.cpp" "%SDK%\src\graphics\frame_limiter.cpp" %CATCH_MAIN% -luser32 -o "%OUT%\limiter.exe" || exit /b 1
 "%OUT%\limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_present_rate_limiter.cpp" %CATCH_MAIN% -o "%OUT%\present-limiter.exe" || exit /b 1
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
