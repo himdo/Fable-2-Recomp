@@ -659,7 +659,9 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // Camera keys on top of whatever the mouse produced (see key_rx above).
     if (key_rx != 0) rx = input_detail::ClampStick(rx + key_rx);
     if (key_ry != 0) ry = input_detail::ClampStick(ry + key_ry);
+
     // Pub games: each wheel notch is one short push of the right stick (the bet).
+    // After the camera keys, so a notch is always a clean push.
     if (pub_cursor) {
       const int32_t pulse = fable2::pubgame::WheelPulse(wheel_phase_, wheel_direction_,
                                                         fable2::pubgame::State().wheel);
