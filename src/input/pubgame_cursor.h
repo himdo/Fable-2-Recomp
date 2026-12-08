@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -118,6 +119,13 @@ struct CursorState {
   // that press to a dialog's prompt, see pubgame_swf.h kFlagMouseA).
   std::atomic<bool> mouse_a{false};
   std::atomic<int32_t> wheel{0};   // notches not yet turned into pulses (+ = away from you)
+  // The game's aspect float (0x8209FE7C) as the fit-window code first wrote it at
+  // startup (0 until then, or with fit_game_to_window off). See NeedsBars.
+  std::atomic<float> startup_aspect{0.0f};
+  // The table being drawn now needs NeedsBars' letterbox (set by the
+  // PubGame_SendPadToMovie_82EEAF60 override every frame, read by TickVideo in
+  // src/core/fable2_fit_window_ui.h).
+  std::atomic<bool> bars{false};
 };
 
 // The movie's pointer stays up this long after the mouse last moved, so keyboard
@@ -134,6 +142,34 @@ inline void Stamp(int64_t now_us) { State().last_frame_us.store(now_us, std::mem
 inline bool Active(int64_t now_us) {
   const int64_t last = State().last_frame_us.load(std::memory_order_relaxed);
   return last != 0 && now_us - last < kActiveTimeoutUs;
+}
+
+// The fit-window code's first aspect write (ApplySize). Only the first one counts.
+inline void NoteStartupAspect(float aspect) {
+  float none = 0.0f;
+  State().startup_aspect.compare_exchange_strong(none, aspect, std::memory_order_relaxed);
+}
+
+// Whether a table has to be letterboxed at 16:9 instead of squeezed into the
+// window. Something the pub game draws behind the board takes its shape from the
+// game's aspect once, at startup, and never again (Reported: start at 16:9, sit
+// down, maximize to 21:9: the background beside the board is stretched; getting
+// up and sitting down again doesn't fix it; a game started wide is fine). Which
+// game code caches it is not traced yet (like the frozen-scene snapshots in
+// docs/feature/fit_window/technical.md). So once the aspect has moved away from
+// the startup one, the table is shown as the original game shows it: the 16:9
+// frame, letterboxed, the board not squeezed.
+inline bool NeedsBars(float startup_aspect, float guest_aspect) {
+  return startup_aspect > 0.0f && std::abs(guest_aspect - startup_aspect) >= 0.01f;
+}
+
+// The letterbox for this frame of a table: NeedsBars now, or it was on at this
+// same table (`seated`: a frame of it came just before). Once on, it stays until
+// the player leaves, since the table also keeps a picture from when it opened:
+// (Reported) forcing 21:9 at a table, then back to the window's own shape, left
+// a thin strip of old picture at each side until the table was reopened.
+inline bool KeepBars(bool needs_bars, bool seated, bool had_bars) {
+  return needs_bars || (seated && had_bars);
 }
 
 inline void SetMovie(bool patched, double stage_width, double stage_height) {

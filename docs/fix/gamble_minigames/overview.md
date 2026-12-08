@@ -14,7 +14,10 @@ and a 16:9 TV. On PC:
 
 ## What changes
 
-- The games stay 16:9 in the middle of a wide window.
+- The games stay 16:9 in the middle of a wide window. If the window changes shape after the game
+  started (for example a 16:9 window maximized on a wide screen), the tables show black bars at the
+  sides instead, as the original game does, because part of the table's picture keeps the shape
+  the game started with. Leaving the table goes back to the full window.
 - While a table is open the mouse points at the board with a gold pointer drawn in the game's
   style (the Windows arrow is hidden over the game). In Keystone, including the Bloodstone
   variant, pointing at a space chooses it. Moving the mouse no longer changes the bet. The pointer

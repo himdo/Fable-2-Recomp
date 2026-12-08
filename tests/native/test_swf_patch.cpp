@@ -504,6 +504,27 @@ TEST_CASE("the table's hints are clickable, triggers included") {
   CHECK(swf::Movie::Parse(m.Write()));
 }
 
+TEST_CASE("a table is letterboxed once the window leaves its startup shape") {
+  const float wide = 3440.0f / 1440.0f, tv = 16.0f / 9.0f;
+  CHECK_FALSE(pubgame::NeedsBars(0.0f, wide));   // no startup aspect (fit window off)
+  CHECK_FALSE(pubgame::NeedsBars(tv, tv));       // never resized
+  CHECK_FALSE(pubgame::NeedsBars(wide, wide));   // started wide: squeezed as before
+  CHECK_FALSE(pubgame::NeedsBars(wide, wide + 0.005f));
+  CHECK(pubgame::NeedsBars(tv, wide));           // started 16:9, maximized (Reported)
+  CHECK(pubgame::NeedsBars(wide, tv));
+  // Once on at a table, the letterbox stays until the player leaves it.
+  CHECK(pubgame::KeepBars(true, false, false));
+  CHECK(pubgame::KeepBars(false, true, true));         // back to the startup shape, still seated
+  CHECK_FALSE(pubgame::KeepBars(false, false, true));  // a new table at the startup shape
+  CHECK_FALSE(pubgame::KeepBars(false, true, false));
+  // Only the first aspect the fit-window code writes counts.
+  pubgame::State().startup_aspect.store(0.0f);
+  pubgame::NoteStartupAspect(tv);
+  pubgame::NoteStartupAspect(wide);
+  CHECK(pubgame::State().startup_aspect.load() == tv);
+  pubgame::State().startup_aspect.store(0.0f);
+}
+
 TEST_CASE("the pointer shows while the mouse is in use") {
   const int64_t now = 100'000'000;
   CHECK(pubgame::PointerShown(true, true, now - 1'000'000, now));

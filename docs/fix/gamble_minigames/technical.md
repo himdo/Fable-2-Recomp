@@ -125,7 +125,13 @@ the same folder:
   show them with `ShowLegend` as `_root["button" + n]` (n = 1..5, icon child `button` sent to a
   frame label, words in `label`), and Fortune's Tower as `_root[N + "button"]` beside
   `_root[N + "ButtonText"]` (its own big button sprites, N in A B X Y LT RT LS, words in
-  `StatusText`). All three fade them with `_alpha` and leave `_visible` alone, so a hint counts
+  `StatusText`). A hint is hit over its icon (bounding box) or over its words only:
+  `recompCursor.OverWords(clip, field)` maps the pointer (`gx/gy`) through `clip.globalToLocal`
+  and tests `textWidth` (+4 gutters, at the field's `_xscale`) placed by the field's
+  `getTextFormat().align` (a localized string can set it), within the field's `_y`/`_height`.
+  **Reported:** a first version hit-tested the whole hint clip, whose text field is much wider
+  than its word, so Odds lit up and took clicks over most of Place Bet beside it. All three fade
+  them with `_alpha` and leave `_visible` alone, so a hint counts
   from `_alpha` 50 up. Keystone and Spinnerbox map the icon's frame through `frameBits`; Fortune's
   Tower maps the name. LS (Adjust Bet) is never picked: it is no single press, and the wheel does
   it. `frameBits` now also maps the `lt` and `rt` frames to `kPickLeftTrigger` /
@@ -213,6 +219,21 @@ values made with `ProcessLoopVcall_8221FC28` + `GFxValue_Init_82EED730`, filled 
   middle. With fit-window off (the game's aspect float 0x8209FE7C stays 16/9) the presenter
   letterboxes instead, and only the cursor is mapped into the box.
 
+**Letterbox after a resize.** **Reported** (himdo, then reproduced): start at 16:9, sit at a table,
+maximize to a wide window: the movie is fitted right, but the picture beside it is stretched, and
+getting up and sitting down again doesn't fix it; a game started wide is fine. So something the
+pub game draws behind the board takes its shape from the game's aspect once, at startup. Which
+game code caches it is not traced (the same open question as the frozen-scene snapshots in
+`docs/feature/fit_window/technical.md`). Instead, the fit-window code records its first aspect
+(`pubgame::NoteStartupAspect`, from `fitwindow::ApplySize`), and while the aspect differs from it
+(`pubgame::NeedsBars`, 0.01 apart) a table is shown as the original game shows it: the override
+passes `fit = false, letterboxed = true` (board not squeezed, cursor mapped into the box) and sets
+`pubgame::State().bars`; `fitwindow::ui::TickVideo`, which already letterboxes Bink videos, turns
+`present_letterbox` on while `pubgame::Active()` and `bars`, and off when the table closes. Once on,
+the bars stay until the player leaves (`KeepBars`): **Reported:** forcing `ws aspect 21:9` at a
+table and going back to `auto` while seated left a thin strip of old picture at each side until the
+table was reopened, so the table also keeps something from when it opened.
+
 ### Input (`src/input/pubgame_cursor.h`, `keyboard_gamepad.h`, `mouse_wheel_listener.h`)
 
 While the stamp is fresh (250 ms) and `[input] pubgame_mouse_cursor` is on:
@@ -238,7 +259,12 @@ While the stamp is fresh (250 ms) and `[input] pubgame_mouse_cursor` is on:
 - `tests/native/test_swf_patch.cpp`: SWF round trip, icon plan and keycap size, keycap
   replacement, script placement, branch offsets, stored zlib, the window-to-stage mapping and fit,
   labels (normal and table), the table key map, the pointer picture, its tags and script, when it
-  shows, the board, bank, pad and slider wraps in the script, the prompt frame bits, wheel pulses.
+  shows, the board, bank, pad and slider wraps in the script, the prompt frame bits, wheel pulses,
+  the clickable table hints (PickHint, OverWords, trigger picks) and the letterbox rule
+  (NeedsBars, KeepBars, the first startup aspect).
+- `tests/Fable2.Launcher.ConfigTests`: the launcher writes and reads back `pubgame_mouse_cursor`
+  and `pubgame_key_map`; `tests/config/test_config_template.py` checks the launcher's
+  `DefaultPubgameKeyMap` against the staged config.
 - **Reported (first in-game test):** the patched movies load, hover chooses Keystone spaces and the
   16:9 fit works on a wide window; the Windows arrow, the big keycaps and the missing bank key led to
   the pointer, the keycap size rule and the table key map.
@@ -252,6 +278,12 @@ While the stamp is fresh (250 ms) and `[input] pubgame_mouse_cursor` is on:
 - **Reported (fourth in-game test):** the Esc menu and the first menu had no hover, and the first
   menu's items could no longer be clicked; the clickable prompts led to the request for words
   instead of keycaps in dialogs.
+- **Reported (review round, Release build, 3440x1440, Keystone):** the launcher's Pub games panel
+  shows, edits and saves both keys. The table hints are clickable, and after the words-only hit
+  test only the hint under the pointer turns red. Windowed 16:9 then maximized: bars, a normal
+  board, the world filling the window again after leaving; `ws aspect 21:9` at a table gives bars
+  with the cursor on the space it points at. Not checked: the hints in Fortune's Tower, a
+  non-English locale's hint words.
 - **Not yet checked in game:** the list menus' hover and clicks, words-only prompts, the prompt grow, the slider drag and wheel,
   bank hover in Spinnerbox, the table keys in all three games,
   and the stage mapping at 21:9 and 4:3. If the cursor and the highlighted space disagree, the
@@ -260,8 +292,12 @@ While the stamp is fresh (250 ms) and `[input] pubgame_mouse_cursor` is on:
 ## Known gaps
 
 - The help pages' "Controls" picture of a controller stays as it is.
-- Spinnerbox and Fortune's Tower have no spaces to hover; they get click = A, wheel = bet and the
-  keycaps.
+- Spinnerbox and Fortune's Tower have no spaces to hover; they get click = A, wheel = bet, the
+  clickable hints and the keycaps.
+- After the window's shape changes from the one the game started with, the tables are
+  letterboxed at 16:9 instead of filling the window (see "Letterbox after a resize"), until the
+  game is restarted at the new shape. The HUD's placement after such a resize is a fit-window
+  matter, not this fix.
 - The coin toss and card games testers mentioned may be other movies; not looked at.
 - **Broken letters: not this fix.** **Reported:** with `cvar pubgame_movie game` (the original
   movie, no recomp changes) the letters break as well, worse in places; it comes and goes between

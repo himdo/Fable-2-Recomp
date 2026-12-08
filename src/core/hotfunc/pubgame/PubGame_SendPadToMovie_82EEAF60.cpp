@@ -85,7 +85,16 @@ void SendCursor(PPCContext& __restrict ctx, uint8_t* base, uint32_t game) {
   // Where the cursor is on the stage, and how to keep the movie 16:9.
   const float window_aspect = s.window_aspect.load(std::memory_order_relaxed);
   const float guest_aspect = LoadGuestFloat(base, kGuestAspect);
-  const bool fit = std::fabs(guest_aspect - window_aspect) < 0.01f;
+  // After a resize away from the startup shape the table is letterboxed at 16:9
+  // (NeedsBars; TickVideo turns the presenter's letterbox on from s.bars), so the
+  // board is not squeezed and the cursor maps into the box. It stays on until the
+  // player leaves the table (KeepBars). Active() is still the previous frame's
+  // stamp here: true while this table was already open.
+  const bool bars = pg::KeepBars(
+      pg::NeedsBars(s.startup_aspect.load(std::memory_order_relaxed), guest_aspect),
+      pg::Active(pg::NowUs()), s.bars.load(std::memory_order_relaxed));
+  s.bars.store(bars, std::memory_order_relaxed);
+  const bool fit = !bars && std::fabs(guest_aspect - window_aspect) < 0.01f;
   const pg::FrameView view =
       pg::ComputeFrameView(s.nx.load(std::memory_order_relaxed), s.ny.load(std::memory_order_relaxed),
                            s.stage_width.load(), s.stage_height.load(), window_aspect, 16.0 / 9.0,
