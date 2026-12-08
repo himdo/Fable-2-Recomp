@@ -40,7 +40,9 @@
 //        open (OverlayManager.AbsorbedInput), the press of the mouse's A
 //        (kFlagMouseA) means what recompCursor.Pick finds under the cursor: a
 //        prompt's button (overlay.buttonN; its icon's frame -> frameBits), A on a
-//        list menu's line, the chip slider, or nothing; on the table it stays A.
+//        list menu's line, the chip slider, or nothing; on the table, a press on
+//        one of the hints at the bottom (recompCursor.PickHint) is that hint's
+//        button or trigger, and anywhere else it stays A.
 //        While the pointer shows, dialog prompts are words only (ShowIcons hides
 //        their icons; keys or a controller bring them back), and the one under
 //        the pointer grows;
@@ -80,6 +82,13 @@ inline constexpr uint32_t kFlagKeys = 64;    // keyboard and mouse: icons show k
 inline constexpr int32_t kPadA = 0x1000, kPadB = 0x2000, kPadX = 0x4000, kPadY = 0x8000;
 // What recompCursor.Pick returns for the bank submenu's slider bar.
 inline constexpr int32_t kPickSlider = -2;
+// What a click on a trigger prompt picks (frameBits, PickHint): above the button
+// bits, since a trigger is not a button. SetPadValue turns it into that trigger
+// pulled all the way (the movies' GamePad counts it past TRIGGER_THRESHOLD, 30).
+inline constexpr int32_t kPickLeftTrigger = 0x10000, kPickRightTrigger = 0x20000;
+inline constexpr int32_t kTriggerPulled = 255;
+// A table hint (PickHint) counts while at least this opaque (the games fade them).
+inline constexpr int32_t kHintMinAlpha = 50;
 // The colour a dialog prompt's word takes under the pointer (the dialogs' title red).
 inline constexpr int32_t kPromptHoverColor = 0x7A1414;
 // The wheel steps the bank submenu's slider by max / this (at least 1).
@@ -1325,6 +1334,148 @@ inline void BuildPick(As2Writer& f) {
   f.Op(swf::kActReturn);
 }
 
+// Fortune's Tower's table hints: _root[name + "button"] (its own big button
+// sprite, not the icon sprite) beside _root[name + "ButtonText"] (the words, a
+// clip holding the StatusText field), and what a click on each means. LS (adjust
+// the bet) is left out: it has no single press, and the wheel already does it.
+struct TowerHint {
+  const char* name;
+  int32_t value;
+};
+inline constexpr TowerHint kTowerHints[] = {
+    {"A", kPadA}, {"B", kPadB}, {"X", kPadX}, {"Y", kPadY},
+    {"LT", kPickLeftTrigger}, {"RT", kPickRightTrigger},
+};
+
+// Pushes whether the clip in `clip` is shown: clip._visible && !(clip._alpha < kHintMinAlpha).
+// The games fade their hints with _alpha and leave _visible alone.
+inline void PushHintShown(As2Writer& f, int clip) {
+  auto done = f.NewLabel();
+  GetMember(f, clip, "_visible");
+  f.Op(swf::kActPushDuplicate);
+  f.Op(swf::kActNot);
+  f.If(done);  // hidden: leaves false
+  f.Op(swf::kActPop);
+  GetMember(f, clip, "_alpha");
+  f.Push({Value::Int(kHintMinAlpha)});
+  f.Op(swf::kActLess2);
+  f.Op(swf::kActNot);
+  f.Bind(done);
+}
+
+// recompCursor.PickHint() -- r1 = _root, r2 = _global, r3 = cursor, r4 = n,
+// r5 = a hint, r6 = its value, r7 = its words.
+// What a left click at the cursor means on the table (no dialog open): the button
+// of the hint under it (the row of prompts at the bottom: Spin, Payouts, Bank,
+// Stats, ...), or 0 (the click stays A). Leaves cursor.pickHint = something with
+// a `label` text field for the hover colour (as Pick's pickPrompt), or undefined.
+//   - Keystone, Spinnerbox: _root["button" + n], n = 1..5 (the games' ShowLegend),
+//     its icon _root["button" + n].button: frameBits[icon._currentframe];
+//   - Fortune's Tower: kTowerHints (the icon or its words).
+inline void BuildPickHint(As2Writer& f) {
+  auto legends = f.NewLabel();
+  auto legend_next = f.NewLabel();
+  auto legends_done = f.NewLabel();
+  auto found = f.NewLabel();
+
+  GetMember(f, 2, "recompCursor");
+  Store(f, 3);
+  f.Push({Value::Reg(3), Value::Str("pickHint"), Value::Undefined()});
+  f.Op(swf::kActSetMember);
+
+  // for (n = 1; !(n > 5); n++)
+  f.Push({Value::Int(1)});
+  Store(f, 4);
+  f.Bind(legends);
+  f.Push({Value::Reg(4), Value::Int(5)});
+  f.Op(swf::kActGreater);
+  f.If(legends_done);
+  f.Push({Value::Reg(1), Value::Str("button"), Value::Reg(4)});
+  f.Op(swf::kActAdd2);
+  f.Op(swf::kActGetMember);
+  Store(f, 5);
+  //   if (!shown(hint)) -> next
+  PushHintShown(f, 5);
+  f.Op(swf::kActNot);
+  f.If(legend_next);
+  //   value = cursor.frameBits[hint.button._currentframe]; if undefined -> next
+  GetMember(f, 3, "frameBits");
+  GetMember(f, 5, "button");
+  f.Push({Value::Str("_currentframe")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActGetMember);
+  Store(f, 6);
+  f.Push({Value::Reg(6), Value::Undefined()});
+  f.Op(swf::kActEquals2);
+  f.If(legend_next);
+  //   if (hint.hitTest(...)) found, with the hint itself for the hover colour
+  f.Push({Value::Reg(5)});
+  HitTestCursor(f, 3);
+  f.Op(swf::kActNot);
+  f.If(legend_next);
+  f.Push({Value::Reg(3), Value::Str("pickHint"), Value::Reg(5)});
+  f.Op(swf::kActSetMember);
+  f.Jump(found);
+  f.Bind(legend_next);
+  f.Push({Value::Reg(4)});
+  f.Op(swf::kActIncrement);
+  Store(f, 4);
+  f.Jump(legends);
+  f.Bind(legends_done);
+
+  for (const TowerHint& hint : kTowerHints) {
+    auto next = f.NewLabel();
+    auto hit = f.NewLabel();
+    auto has_hover = f.NewLabel();
+    // hint = _root[name + "button"]; if (!shown(hint)) -> next
+    GetMember(f, 1, (std::string(hint.name) + "button").c_str());
+    Store(f, 5);
+    PushHintShown(f, 5);
+    f.Op(swf::kActNot);
+    f.If(next);
+    // words = _root[name + "ButtonText"]; hit on the icon or the words
+    GetMember(f, 1, (std::string(hint.name) + "ButtonText").c_str());
+    Store(f, 7);
+    f.Push({Value::Reg(5)});
+    HitTestCursor(f, 3);
+    f.If(hit);
+    f.Push({Value::Reg(7), Value::Undefined()});
+    f.Op(swf::kActEquals2);
+    f.If(next);
+    f.Push({Value::Reg(7)});
+    HitTestCursor(f, 3);
+    f.Op(swf::kActNot);
+    f.If(next);
+    f.Bind(hit);
+    // The hover colour goes on the words' field, through an object made once:
+    // if (hint.recompHint == undefined) hint.recompHint = {label: words.StatusText}
+    GetMember(f, 5, "recompHint");
+    f.Push({Value::Undefined()});
+    f.Op(swf::kActEquals2);
+    f.Op(swf::kActNot);
+    f.If(has_hover);
+    f.Push({Value::Reg(5), Value::Str("recompHint"), Value::Str("label")});
+    GetMember(f, 7, "StatusText");
+    f.Push({Value::Int(1)});
+    f.Op(swf::kActInitObject);
+    f.Op(swf::kActSetMember);
+    f.Bind(has_hover);
+    f.Push({Value::Reg(3), Value::Str("pickHint")});
+    GetMember(f, 5, "recompHint");
+    f.Op(swf::kActSetMember);
+    f.Push({Value::Int(hint.value)});
+    Store(f, 6);
+    f.Jump(found);
+    f.Bind(next);
+  }
+  f.Push({Value::Int(0)});
+  f.Op(swf::kActReturn);
+
+  f.Bind(found);
+  f.Push({Value::Reg(6)});
+  f.Op(swf::kActReturn);
+}
+
 // recompCursor.ShowIcons(om, show) -- r1 = _global, r2 = om, r3 = show (false
 // while the mouse is in use: kFlagWords), r4 = a name from the overlays,
 // r5 = an overlay, r6 = n, r7 = a prompt's icon, r8 = the overlay is a list menu,
@@ -1520,13 +1671,17 @@ inline void BuildShowIcons(As2Writer& f) {
 // (om.AbsorbedInput()), the press of the mouse's A is routed by recompCursor.Pick:
 // a prompt's button, A on a bank line, the slider (no button; the drag is done
 // in BankingSubMenu) or nothing; the choice holds until the button is released.
-// On the table the mouse's A stays A. Also grows the prompt under the pointer.
+// On the table, a press on one of the hints at the bottom (recompCursor.PickHint)
+// is that hint's button; anywhere else the mouse's A stays A. A trigger's pick
+// (kPickLeftTrigger / kPickRightTrigger) pulls that trigger instead of a button.
+// Also colours the prompt or hint under the pointer.
 inline void BuildSetPadValue(As2Writer& f) {
   auto up = f.NewLabel();
   auto held = f.NewLabel();
   auto apply = f.NewLabel();
   auto hover = f.NewLabel();
   auto no_slider = f.NewLabel();
+  auto table = f.NewLabel();
   auto set_hot = f.NewLabel();
   auto same = f.NewLabel();
   auto no_old = f.NewLabel();
@@ -1553,7 +1708,7 @@ inline void BuildSetPadValue(As2Writer& f) {
   f.Push({Value::Int(0), Value::Reg(12), Value::Str("AbsorbedInput")});
   f.Op(swf::kActCallMethod);
   f.Op(swf::kActNot);
-  f.If(held);
+  f.If(table);
   f.Push({Value::Reg(12), Value::Int(1), Value::Reg(11), Value::Str("Pick")});
   f.Op(swf::kActCallMethod);
   Store(f, 14);
@@ -1569,6 +1724,17 @@ inline void BuildSetPadValue(As2Writer& f) {
   f.Push({Value::Reg(11), Value::Str("leftTarget"), Value::Reg(14)});
   f.Op(swf::kActSetMember);
   f.Jump(held);
+  // On the table: a hint's button (PickHint), else the click stays A (leftTarget -1).
+  f.Bind(table);
+  f.Push({Value::Int(0), Value::Reg(11), Value::Str("PickHint")});
+  f.Op(swf::kActCallMethod);
+  Store(f, 14);
+  f.Push({Value::Reg(14), Value::Int(0)});
+  f.Op(swf::kActEquals2);
+  f.If(held);
+  f.Push({Value::Reg(11), Value::Str("leftTarget"), Value::Reg(14)});
+  f.Op(swf::kActSetMember);
+  f.Jump(held);
   // Up: forget the press.
   f.Bind(up);
   f.Push({Value::Reg(11), Value::Str("leftTarget"), Value::Int(-1)});
@@ -1578,7 +1744,9 @@ inline void BuildSetPadValue(As2Writer& f) {
   f.Bind(held);
   f.Push({Value::Reg(11), Value::Str("leftWas"), Value::Reg(13)});
   f.Op(swf::kActSetMember);
-  // if (held && !(leftTarget < 0)) buttons = buttons - (buttons & A) | leftTarget
+  // if (held && !(leftTarget < 0)): buttons = buttons - (buttons & A), then a
+  // trigger pick pulls that trigger (lt or rt = kTriggerPulled), any other pick
+  // is OR-ed into buttons.
   f.Push({Value::Reg(13)});
   f.Op(swf::kActNot);
   f.If(hover);
@@ -1590,7 +1758,22 @@ inline void BuildSetPadValue(As2Writer& f) {
   f.Push({Value::Reg(10), Value::Reg(10), Value::Int(kPadA)});
   f.Op(swf::kActBitAnd);
   f.Op(swf::kActSubtract);
+  Store(f, 10);
   GetMember(f, 11, "leftTarget");
+  Store(f, 14);
+  for (auto [pick, trigger_reg] : {std::pair<int32_t, int>{kPickLeftTrigger, 4},
+                                   std::pair<int32_t, int>{kPickRightTrigger, 5}}) {
+    auto other = f.NewLabel();
+    f.Push({Value::Reg(14), Value::Int(pick)});
+    f.Op(swf::kActEquals2);
+    f.Op(swf::kActNot);
+    f.If(other);
+    f.Push({Value::Int(kTriggerPulled)});
+    Store(f, trigger_reg);
+    f.Jump(hover);
+    f.Bind(other);
+  }
+  f.Push({Value::Reg(10), Value::Reg(14)});
   f.Op(swf::kActBitOr);
   Store(f, 10);
 
@@ -1609,9 +1792,10 @@ inline void BuildSetPadValue(As2Writer& f) {
   f.Op(swf::kActPop);
   f.Bind(no_dialog);
 
-  // Hover: the word of the prompt under the pointer (while a dialog is open)
-  // takes the dialogs' title red; the old one gets its colour back. Colour only,
-  // so nothing moves (a scaled prompt grew from its left edge).
+  // Hover: the word of the prompt under the pointer (a dialog's prompt, or on the
+  // table a hint from PickHint) takes the dialogs' title red; the old one gets its
+  // colour back. Colour only, so nothing moves (a scaled prompt grew from its left edge).
+  auto table_hover = f.NewLabel();
   f.Push({Value::Undefined()});
   Store(f, 14);
   PushFlag(f, 11, kFlagPointer);
@@ -1620,11 +1804,18 @@ inline void BuildSetPadValue(As2Writer& f) {
   f.Push({Value::Int(0), Value::Reg(12), Value::Str("AbsorbedInput")});
   f.Op(swf::kActCallMethod);
   f.Op(swf::kActNot);
-  f.If(set_hot);
+  f.If(table_hover);
   f.Push({Value::Reg(12), Value::Int(1), Value::Reg(11), Value::Str("Pick")});
   f.Op(swf::kActCallMethod);
   f.Op(swf::kActPop);
   GetMember(f, 11, "pickPrompt");
+  Store(f, 14);
+  f.Jump(set_hot);
+  f.Bind(table_hover);
+  f.Push({Value::Int(0), Value::Reg(11), Value::Str("PickHint")});
+  f.Op(swf::kActCallMethod);
+  f.Op(swf::kActPop);
+  GetMember(f, 11, "pickHint");
   Store(f, 14);
   f.Bind(set_hot);
   // if (prompt != cursor.hot): give the old label its colour back, colour the new one.
@@ -1848,7 +2039,8 @@ inline std::vector<uint8_t> BuildCursorScript(const std::map<std::string, int>& 
   w.Op(kActInitObject);
   w.Op(kActSetMember);
   for (auto [label, bit] : std::initializer_list<std::pair<const char*, int32_t>>{
-           {"a", kPadA}, {"b", kPadB}, {"x", kPadX}, {"y", kPadY}}) {
+           {"a", kPadA}, {"b", kPadB}, {"x", kPadX}, {"y", kPadY},
+           {"lt", kPickLeftTrigger}, {"rt", kPickRightTrigger}}) {
     const auto it = icon_frames.find(label);
     if (it == icon_frames.end()) continue;
     w.Push({Value::Str("_global")});
@@ -1871,6 +2063,20 @@ inline std::vector<uint8_t> BuildCursorScript(const std::map<std::string, int>& 
     detail::BuildPick(f);
     w.DefineFunction2("", 12, kPreloadGlobal | kSuppressThis | kSuppressArguments | kSuppressSuper,
                       {{2, "om"}}, f);
+  }
+  w.Op(kActSetMember);
+  // recompCursor.PickHint = function() {...};
+  w.Push({Value::Str("_global")});
+  w.Op(kActGetVariable);
+  w.Push({Value::Str("recompCursor")});
+  w.Op(kActGetMember);
+  w.Push({Value::Str("PickHint")});
+  {
+    As2Writer f;
+    detail::BuildPickHint(f);
+    w.DefineFunction2("", 8,
+                      kPreloadRoot | kPreloadGlobal | kSuppressThis | kSuppressArguments | kSuppressSuper,
+                      {}, f);
   }
   w.Op(kActSetMember);
   // recompCursor.ShowIcons = function(om, show) {...};

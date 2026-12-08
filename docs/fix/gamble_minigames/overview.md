@@ -27,6 +27,9 @@ and a 16:9 TV. On PC:
   "Select" prompt is hidden while you use the mouse (click the line instead) and the other one is
   centred; the pause menu shows no prompts with the mouse, since its first line resumes. On the Get Chips / Pay Debt
   slider, press or drag on the bar to set the amount, or use the wheel.
+- The row of hints at the bottom of a table (Spin, Payouts, Bank, Stats, …) can be clicked too:
+  clicking one does what its key does, and the hint under the pointer turns red. Adjust Bet is
+  the wheel, so it isn't clickable.
 - The table controls:
 
   | Key | Does |
@@ -51,19 +54,20 @@ them (the originals are untouched) and loads those when you sit down at a table.
 
 ## Settings
 
-In `fable2_config.toml`, `[input]`:
+In the launcher's Advanced options, the **Pub games** panel (or `fable2_config.toml`, `[input]`):
 
 - `pubgame_mouse_cursor` (default on). Off keeps the mouse as the camera stick at the tables, and
   the normal keys, as before.
 - `pubgame_key_map` (default `"LMB:A,RMB:B,E:X,Q:Y,F:LT"`): the table controls above, in the
   `keyboard_gamepad_map` format. A key listed here replaces what it does elsewhere, only at the
-  tables. The prompts follow it after a restart.
+  tables. The prompts follow it after a restart. In the launcher it is edited like the main
+  keybinds (click a key box, press the key); it is greyed out while the cursor is off.
 
 ## Not covered
 
 - The controller picture on the games' help "Controls" page.
-- Spinnerbox and Fortune's Tower have nothing to point at on the table; the keys, clicks and
-  wheel still work there.
+- Spinnerbox and Fortune's Tower have no board spaces to point at; the keys, the wheel and the
+  hints at the bottom work there.
 
 ## Known issue
 

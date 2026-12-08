@@ -467,6 +467,40 @@ TEST_CASE("the prompts' frames become button bits") {
   CHECK(plan->frames.count("y") == 1);
 }
 
+TEST_CASE("the table's hints are clickable, triggers included") {
+  auto has_int = [](const std::vector<uint8_t>& code, int32_t v) {
+    const uint8_t b[5] = {7, uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16), uint8_t(v >> 24)};
+    return std::search(code.begin(), code.end(), b, b + 5) != code.end();
+  };
+  const auto code = pubgame::BuildCursorScript({{"a", 101}, {"lt", 105}, {"rt", 106}});
+  const std::string text(code.begin(), code.end());
+  // Keystone and Spinnerbox: _root["button" + n] and its icon; Fortune's Tower:
+  // _root[name + "button"] and its words.
+  for (const char* s : {"PickHint", "pickHint", "_alpha", "_visible", "recompHint", "StatusText",
+                        "Abutton", "Ybutton", "LTbutton", "RTbutton", "LTButtonText",
+                        "RTButtonText"}) {
+    INFO(s);
+    CHECK(text.find(s) != std::string::npos);
+  }
+  // Adjust Bet (LS) has no single press: never a hint.
+  CHECK(text.find("LSbutton") == std::string::npos);
+  // The trigger frames map to the trigger picks, which SetPadValue turns into a pull.
+  for (int32_t v : {105, 106, pubgame::kPickLeftTrigger, pubgame::kPickRightTrigger,
+                    pubgame::kTriggerPulled, pubgame::kHintMinAlpha}) {
+    INFO(v);
+    CHECK(has_int(code, v));
+  }
+  // The picks are not button bits, and never "no pick" (< 0) or "nothing" (0).
+  for (int32_t pick : {pubgame::kPickLeftTrigger, pubgame::kPickRightTrigger}) {
+    CHECK(pick > 0);
+    CHECK((pick & (pubgame::kPadA | pubgame::kPadB | pubgame::kPadX | pubgame::kPadY)) == 0);
+  }
+  // Still one valid movie.
+  swf::Movie m = IconMovie();
+  REQUIRE(pubgame::AddCursorScript(m, {{"lt", 105}}));
+  CHECK(swf::Movie::Parse(m.Write()));
+}
+
 TEST_CASE("the pointer shows while the mouse is in use") {
   const int64_t now = 100'000'000;
   CHECK(pubgame::PointerShown(true, true, now - 1'000'000, now));

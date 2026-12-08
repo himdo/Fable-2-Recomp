@@ -119,7 +119,21 @@ the same folder:
   - over a line of an open list menu: A (hover has selected it);
   - over the bank submenu's slider bar: no button, and the drag starts;
   - else nothing (a click on the paper does nothing).
-  On the table the mouse's A stays A (place a bet, hold to raise). While the pointer shows, the
+  On the table (no dialog open) the press goes to `recompCursor.PickHint` instead: over one of
+  the hints at the bottom, that hint's button; anywhere else the mouse's A stays A (place a bet,
+  hold to raise). The hints are **Verified** in the three movies' code: Keystone and Spinnerbox
+  show them with `ShowLegend` as `_root["button" + n]` (n = 1..5, icon child `button` sent to a
+  frame label, words in `label`), and Fortune's Tower as `_root[N + "button"]` beside
+  `_root[N + "ButtonText"]` (its own big button sprites, N in A B X Y LT RT LS, words in
+  `StatusText`). All three fade them with `_alpha` and leave `_visible` alone, so a hint counts
+  from `_alpha` 50 up. Keystone and Spinnerbox map the icon's frame through `frameBits`; Fortune's
+  Tower maps the name. LS (Adjust Bet) is never picked: it is no single press, and the wheel does
+  it. `frameBits` now also maps the `lt` and `rt` frames to `kPickLeftTrigger` /
+  `kPickRightTrigger` (above the button bits), and the `SetPadValue` wrap turns those into the
+  trigger pulled to 255 (the movies' `TRIGGER_THRESHOLD` is 30) instead of a button bit, so
+  Payouts / odds (LT) and Stats (RT) work, in dialogs too. The hint under the pointer takes the
+  same red as a dialog prompt (`pickHint`; for Fortune's Tower an object `{label: StatusText}`
+  made once per hint as `recompHint`). While the pointer shows, the
   dialogs' prompts are words only (`recompCursor.ShowIcons` hides each `buttonN.button`; keys or a
   controller bring the icons back), and the word of the prompt under the pointer takes the
   dialogs' title red (`label.textColor`; a first version scaled the prompt, which grew it from
