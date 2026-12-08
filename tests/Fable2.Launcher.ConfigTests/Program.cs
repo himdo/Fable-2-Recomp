@@ -399,6 +399,8 @@ try
     {
         KeyboardGamepadMap = "LMB:X,RMB:Y,Shift:A,E:A",
         MouseLook = true,
+        PubgameMouseCursor = false,
+        PubgameKeyMap = "Space:A,Backspace:B,XMB1:Y",
         MouseLookScale = 512,
         MouseLookMode = "stick",
         MouseAimMode = "detect",
@@ -450,6 +452,10 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
+    Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
+    Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
+        "pubgame_key_map default is not DefaultPubgameKeyMap");
     Require(writtenAdv.Contains("[perf]"), "[perf] section was not written");
     Require(writtenAdv.Contains("[photo_mode]"), "[photo_mode] section was not written");
     Require(!readBack.PhotoModeEnabled, "photo_mode.enabled roundtrip failed");

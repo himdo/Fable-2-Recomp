@@ -20,13 +20,17 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
+    /// <summary>Built-in default pub game table keys, laid over the map above
+    /// (pubgame_key_map; see src/input/pubgame_cursor.h).</summary>
+    public const string DefaultPubgameKeyMap = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
+
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
     public bool MouseLook { get; set; } = true;
     // Pub games: the mouse is a cursor while a table is open (src/input/pubgame_cursor.h).
     public bool PubgameMouseCursor { get; set; } = true;
     // The keys at a pub game table, laid over KeyboardGamepadMap (same format).
-    public string PubgameKeyMap { get; set; } = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
+    public string PubgameKeyMap { get; set; } = DefaultPubgameKeyMap;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
     // speed) or "stick" (the mouse drives the right stick, like a controller).

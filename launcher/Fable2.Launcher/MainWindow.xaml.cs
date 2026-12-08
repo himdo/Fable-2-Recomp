@@ -33,8 +33,13 @@ public partial class MainWindow : Window
 
     // Advanced Options page state.
     private Fable2ConfigValues _advanced = new();
-    private readonly List<Border> _keyFields = new();
-    private readonly List<ComboBox> _buttonCombos = new();
+    // The two "host key -> guest input" editors: the normal map (keyboard_gamepad_map)
+    // and the pub game table keys (pubgame_key_map). Created on first use, after
+    // InitializeComponent has made their lists.
+    private KeybindEditor? _mainKeys;
+    private KeybindEditor? _pubgameKeys;
+    private KeybindEditor MainKeys => _mainKeys ??= new KeybindEditor(KeybindList);
+    private KeybindEditor PubgameKeys => _pubgameKeys ??= new KeybindEditor(PubgameKeybindList);
     private readonly List<(string key, CheckBox check)> _patchChecks = new();
     // (name block, description block, name key, description key, unstable) for
     // re-rendering the patch rows without touching the checkbox state.
@@ -50,6 +55,16 @@ public partial class MainWindow : Window
         public Border Border = null!;
         public TextBlock Text = null!;
         public string Value = "";
+    }
+
+    // One list of keybind rows: its panel, and the key field and button combo of
+    // each row, in order.
+    private sealed class KeybindEditor
+    {
+        public KeybindEditor(StackPanel list) => List = list;
+        public StackPanel List { get; }
+        public List<Border> KeyFields { get; } = new();
+        public List<ComboBox> ButtonCombos { get; } = new();
     }
 
     private static readonly Brush KeyIdleBackground = new SolidColorBrush(Color.FromRgb(0xF3, 0xEE, 0xE4));
@@ -169,6 +184,13 @@ public partial class MainWindow : Window
         AddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
         ResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
         HostKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionHostKeyHint");
+        PubGamesTitle.Text = Localization.GetText("Launcher_PubGames");
+        PubgameMouseCursorLabel.Text = Localization.GetText("Launcher_LabelPubgameMouseCursor");
+        PubgameMouseCursorDescription.Text = Localization.GetText("Launcher_DescriptionPubgameMouseCursor");
+        PubgameHostKeyToGuestInputLabel.Text = Localization.GetText("Launcher_FieldHostKeyToGuestInput");
+        PubgameAddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
+        PubgameResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
+        PubgameKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionPubgameKeyHint");
         MouseLookLabel.Text = Localization.GetText("Launcher_LabelMouseLook");
         MouseLookDescription.Text = Localization.GetText("Launcher_DescriptionMouseLook");
         MouseSensitivityLabel.Text = Localization.GetText("Launcher_FieldMouseSensitivity");
@@ -1136,15 +1158,18 @@ public partial class MainWindow : Window
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
             LoadPhotoMode();
-            BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
+            BuildKeybindRows(MainKeys, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
+            BuildKeybindRows(PubgameKeys, Fable2ConfigFile.ParseKeybinds(_advanced.PubgameKeyMap));
+            PubgameMouseCursorCheck.IsChecked = _advanced.PubgameMouseCursor;
+            PubgameMouseCursorChanged(PubgameMouseCursorCheck, new RoutedEventArgs());
             BuildPatchRows();
         }
         finally { _loading = false; }
         AdvancedStatusText.Text = "Editing fable2_config.toml (unsaved)";
     }
 
-    // Build one "press-to-capture host key -> guest input" row in the KeybindList.
-    private void AddKeybindRow(string key, string button)
+    // Build one "press-to-capture host key -> guest input" row in an editor's list.
+    private void AddKeybindRow(KeybindEditor editor, string key, string button)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1215,9 +1240,9 @@ public partial class MainWindow : Window
         };
         removeButton.Click += (s, e) =>
         {
-            KeybindList.Children.Remove(grid);
-            _keyFields.Remove(keyField);
-            _buttonCombos.Remove(buttonCombo);
+            editor.List.Children.Remove(grid);
+            editor.KeyFields.Remove(keyField);
+            editor.ButtonCombos.Remove(buttonCombo);
             if (ReferenceEquals(_activeKeyField, keyField)) _activeKeyField = null;
         };
 
@@ -1228,9 +1253,9 @@ public partial class MainWindow : Window
         grid.Children.Add(buttonCombo);
         grid.Children.Add(removeButton);
 
-        KeybindList.Children.Add(grid);
-        _keyFields.Add(keyField);
-        _buttonCombos.Add(buttonCombo);
+        editor.List.Children.Add(grid);
+        editor.KeyFields.Add(keyField);
+        editor.ButtonCombos.Add(buttonCombo);
     }
 
     // Enter listening mode on the host key field: the next key or mouse button
@@ -1357,31 +1382,54 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private void BuildKeybindRows(List<KeybindEntry> entries)
+    private void BuildKeybindRows(KeybindEditor editor, List<KeybindEntry> entries)
     {
-        KeybindList.Children.Clear();
-        _keyFields.Clear();
-        _buttonCombos.Clear();
-        _activeKeyField = null;
+        // Only one key field listens at a time, across both editors: drop it if
+        // it is one of the rows being replaced.
+        if (_activeKeyField != null && editor.KeyFields.Contains(_activeKeyField)) _activeKeyField = null;
+        editor.List.Children.Clear();
+        editor.KeyFields.Clear();
+        editor.ButtonCombos.Clear();
         foreach (KeybindEntry entry in entries)
-            AddKeybindRow(entry.Key, entry.Button);
+            AddKeybindRow(editor, entry.Key, entry.Button);
     }
 
     private void AddKeybindClicked(object sender, RoutedEventArgs e) =>
-        AddKeybindRow("", Fable2ConfigFile.ButtonNames[0]);
+        AddKeybindRow(MainKeys, "", Fable2ConfigFile.ButtonNames[0]);
 
     // Restore the built-in default keyboard -> gamepad map (rebuilds the rows
     // from the C++ default). The user still has to press Save to persist it.
     private void ResetKeybindsClicked(object sender, RoutedEventArgs e)
-        => BuildKeybindRows(Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap));
+        => BuildKeybindRows(MainKeys, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap));
 
-    private string CollectKeybinds()
+    private void AddPubgameKeybindClicked(object sender, RoutedEventArgs e) =>
+        AddKeybindRow(PubgameKeys, "", Fable2ConfigFile.ButtonNames[0]);
+
+    // Restore the built-in pub game table keys. Saved with the Save button.
+    private void ResetPubgameKeybindsClicked(object sender, RoutedEventArgs e)
+        => BuildKeybindRows(PubgameKeys, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultPubgameKeyMap));
+
+    // The table keys only apply with the pub game cursor on: grey them out when it is off.
+    private void PubgameMouseCursorChanged(object sender, RoutedEventArgs e)
+    {
+        if (PubgameKeysPanel == null) return;  // raised while the XAML is still loading
+        bool on = PubgameMouseCursorCheck.IsChecked == true;
+        if (!on && _activeKeyField != null && PubgameKeys.KeyFields.Contains(_activeKeyField))
+        {
+            SetKeyCaptureIdle(_activeKeyField);
+            _activeKeyField = null;
+        }
+        PubgameKeysPanel.IsEnabled = on;
+        PubgameKeysPanel.Opacity = on ? 1.0 : 0.5;
+    }
+
+    private static string CollectKeybinds(KeybindEditor editor)
     {
         var entries = new List<KeybindEntry>();
-        for (int i = 0; i < _keyFields.Count; i++)
+        for (int i = 0; i < editor.KeyFields.Count; i++)
         {
-            string key = ((KeyCaptureField)_keyFields[i].Tag!).Value;
-            string button = (_buttonCombos[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            string key = ((KeyCaptureField)editor.KeyFields[i].Tag!).Value;
+            string button = (editor.ButtonCombos[i].SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
             if (!string.IsNullOrWhiteSpace(key) || !string.IsNullOrWhiteSpace(button))
                 entries.Add(new KeybindEntry { Key = key, Button = button });
         }
@@ -1641,7 +1689,9 @@ public partial class MainWindow : Window
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
-        _advanced.KeyboardGamepadMap = CollectKeybinds();
+        _advanced.KeyboardGamepadMap = CollectKeybinds(MainKeys);
+        _advanced.PubgameMouseCursor = PubgameMouseCursorCheck.IsChecked == true;
+        _advanced.PubgameKeyMap = CollectKeybinds(PubgameKeys);
         CollectPatches();
         CollectPhotoMode();
 

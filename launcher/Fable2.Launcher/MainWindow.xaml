@@ -302,6 +302,33 @@
               </StackPanel>
             </Border>
 
+            <!-- Pub games: [input] pubgame_mouse_cursor and pubgame_key_map -->
+            <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
+              <StackPanel>
+                <TextBlock x:Name="PubGamesTitle" Text="Pub games" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="PubgameMouseCursorLabel" Text="Mouse cursor at pub game tables" FontWeight="SemiBold" />
+                <TextBlock x:Name="PubgameMouseCursorDescription" Text="At Keystone, Spinnerbox and Fortune's Tower the mouse points at the board instead of turning the camera, the wheel raises or lowers the bet, and the table keys below apply. Off: the tables use the keybinds above."
+                           FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0"
+                           TextWrapping="Wrap" />
+                <CheckBox x:Name="PubgameMouseCursorCheck" IsChecked="True" Margin="0,10,0,0"
+                          Foreground="{StaticResource TextBrush}"
+                          Checked="PubgameMouseCursorChanged" Unchecked="PubgameMouseCursorChanged" />
+                <StackPanel x:Name="PubgameKeysPanel" Margin="0,16,0,0">
+                  <TextBlock x:Name="PubgameHostKeyToGuestInputLabel" Text="HOST KEY  →  GUEST INPUT" Style="{StaticResource FieldLabel}" />
+                  <StackPanel x:Name="PubgameKeybindList" />
+                  <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button x:Name="PubgameAddBindingButton" Content="+ Add binding" Click="AddPubgameKeybindClicked"
+                            Style="{StaticResource SecondaryButton}" MinWidth="120" />
+                    <Button x:Name="PubgameResetKeybindsButton" Content="Reset to defaults" Click="ResetPubgameKeybindsClicked"
+                            Style="{StaticResource SecondaryButton}" MinWidth="150" Margin="8,0,0,0" />
+                  </StackPanel>
+                  <TextBlock x:Name="PubgameKeyHintDescription" Text="Only while a table is open. A key listed here replaces its usual job; every other key keeps it. The table prompts show these keys. Changes take effect the next time the game is launched."
+                             FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,12,0,0"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
               <StackPanel>
                 <TextBlock x:Name="MouseTitle" Text="Mouse" Style="{StaticResource SectionTitle}" />
