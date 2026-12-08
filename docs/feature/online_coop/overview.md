@@ -197,8 +197,18 @@ places they worked them out differently, so each believed the other was someone
 else. The worst of it was invisible: the one receiving simply stayed silent,
 because it had been told to expect a console that never called.
 
-What has still not happened is a second player appearing in the world. The two
-games agree on a session and talk; nobody has joined anybody yet.
+What has still not happened is a second player appearing in the world, and it
+is now clear exactly where that stops. Each game sets up a co-op session, tells
+the console to start it, and puts **its own** player in it -- and then neither
+ever makes the one call that lets the *other* person in. The console is
+supposed to answer two of those three steps with "working on it, ask me again",
+and in this runtime nothing ever finishes the job, so the game is left waiting
+for a reply that will not come.
+
+That was invisible until now for an embarrassing reason: nothing in the project
+was watching those calls, so "the game never even tries" had been written down
+several times as though it were a finding. It does try. Watching them was the
+fix, and it is in place.
 
 ## What comes next
 

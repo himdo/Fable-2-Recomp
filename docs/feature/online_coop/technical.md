@@ -1044,6 +1044,58 @@ are identical -- so the session id they agree on is the degenerate
 machines is covered by `tests/native/test_net_endpoint.cpp` rather than by this
 run.
 
+### The session layer, once something was looking at it
+
+Tracing the fourteen `Session_*` wrappers (which nothing did until now) turned
+"no session call is made" from an assumption into a measurement -- and the
+measurement says the opposite. With two peers talking, **each side makes
+exactly three calls and then stops**:
+
+```
+[net] Create(session 0x2e)          -> 0x3e5 from 82334654
+[net] Start(session 0xcafedead)     -> 0x3e5 from 82334CAC
+[net] JoinLocal(session 0xcafedead) -> 0x0   from 82334820
+```
+
+Three things in three lines:
+
+- **`0x3e5` is 997, `ERROR_IO_PENDING`** -- "started, ask again later". The
+  runtime's `xgi_app.cpp` answers message `0x000B0010` with success and writes
+  nothing; the guest wrapper still reports pending, and nothing on the host
+  side owns an `XOVERLAPPED` that could ever complete it. It is the same shape
+  as the phase 2 bug one layer down: an asynchronous operation with no
+  completion behind it.
+- **`0xcafedead` is a placeholder handle**, which is what the game then uses
+  for the next two calls. So the session object is not real, and the game does
+  not mind.
+- **`Session_JoinRemote_82CF9288` is never called.** That is the call that
+  admits a player on the *other* console, and it is the difference between two
+  connected games and a game with two players in it. Each side creates a
+  session, starts it, puts its own player in it, and stops.
+
+`82334654`, `82334CAC` and `82334820` are the three callers, all inside one
+function block -- the game's own session manager, which is where the next
+reading has to go.
+
+#### What the pending result is not
+
+The obvious guess was that the state machine above these calls was waiting for
+`Create` and `Start` to complete before it would admit anyone -- the same shape
+as the phase 2 bug. **It is not.** Both were answered `0` instead of `997`,
+both sides reported `0`, the handshake carried on exactly as before, and
+`JoinRemote` still never came. So that is ruled out, and the experiment is not
+kept: `SessionOverrides.cpp` only watches (the same decision as commit 9bae6a9,
+which recorded what the sign-in gate was not).
+
+What is left to read is the three callers -- `82334654`, `82334CAC` and
+`82334820` -- which sit together in one block: the game's own session manager.
+Something there decides there is nobody to admit, and whatever it reads to
+decide that is the next gate.
+
+So the honest statement of where this stands: **the transport works and the
+session layer does not**. Everything below `Session_*` has been brought up and
+verified between two peers; everything above it stops at a local player.
+
 ## What this change adds
 
 | File | What |
