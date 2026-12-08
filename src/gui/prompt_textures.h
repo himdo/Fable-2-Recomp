@@ -1,6 +1,7 @@
-// Builds the controller and keycap versions of every texture the game draws a
-// controller button on, and rewrites the GUI banks so each one is stored in a
-// form the live swap (src/core/fable2_keycap_swap.h) can patch in memory.
+// Builds every version (PromptMode: controller, keycap, dual) of every texture
+// the game draws a controller button on, and rewrites the GUI banks so each
+// one is stored in a form the live swap (src/core/fable2_keycap_swap.h) can
+// patch in memory.
 //
 // Which textures get keycaps: every controller icon IconLabel knows (the whole
 // icon becomes a keycap), plus the atlases in Atlases() (keycaps drawn into
@@ -122,10 +123,56 @@ inline void DrawKeycap(std::vector<uint8_t>& rgba, const TextureHeader& h,
   }
 }
 
-// Both versions of a prompt texture as full RGBA payloads (size prefix, then
-// A,R,G,B in Xenos tile order): [0] the game's art, [1] with the keycaps.
+// Glyphs in a UTF-8 label (every byte that is not a continuation byte), so an
+// arrow counts as one character and not as the three bytes that spell it.
+inline int GlyphCount(const std::string& label) {
+  int n = 0;
+  for (unsigned char c : label) n += (c & 0xC0) != 0x80;
+  return n;
+}
+
+// A dual prompt's keycap. A label that needs two rows (the d-pad and stick
+// grids) or more than two characters ("Tab", "RMB") reaches the cap's
+// bottom-right corner, which is where the badge goes, so that cap is drawn
+// smaller and pushed up and to the left -- a whole smaller label beats a
+// bigger one with its last character hidden behind the badge. A short label
+// is centred, leaves the corner free, and keeps its cap full size.
+inline void DrawDualKeycap(std::vector<uint8_t>& rgba, const TextureHeader& h,
+                           const KeycapRegion& r, const std::string& label) {
+  const bool crowded = label.find('\n') != std::string::npos || GlyphCount(label) > 2;
+  // Only a whole-icon keycap is drawn inset here: an atlas cell's cap is
+  // already inset, with the margin the badge needs (see Atlases()).
+  if (!crowded || r.style != KeycapStyle::kWhole || h.width != h.height) {
+    DrawKeycap(rgba, h, r, label);
+    return;
+  }
+  const int inset = kDualCapInset * h.width / 64;
+  const int shift = kDualCapShift * h.width / 64;
+  rgba = RenderKeycapInset(label, inset, inset, -shift, -shift, h.width);
+}
+
+// Draws one region's dual badge: the game's own art for that button, cropped
+// to what it actually draws and shrunk into the region's bottom-right corner.
+// `rgba` is the dual version with its cap already drawn and `original` the
+// untouched art, both full textures in the same layout.
+inline void DrawDualBadge(std::vector<uint8_t>& rgba, const std::vector<uint8_t>& original,
+                          const TextureHeader& h, const KeycapRegion& r) {
+  const Rect region{r.x, r.y, r.w, r.h};
+  // 24/255: above the icons' soft outer glow, so the badge crops to the button
+  // itself rather than to the glow's bounding box (which is the whole tile).
+  const Rect art = OpaqueBoundsTiled(original, h.width, h.height, region, 24);
+  const Rect badge = FitSquare(DualBadgeRect(region), art);
+  const auto shrunk = ShrinkTiledRegionLinear(original, h.width, h.height, art, badge.w, badge.h);
+  if (shrunk.size() != size_t(badge.w) * badge.h * 4) return;
+  CompositeLinearRegion(rgba, shrunk.data(), badge.w, badge.h, h.width, h.height, badge.x,
+                        badge.y);
+}
+
+// Every version of a prompt texture as full RGBA payloads (size prefix, then
+// A,R,G,B in Xenos tile order), indexed by PromptMode: [0] the game's art,
+// [1] with the keycaps, [2] the keycaps with the art as a corner badge.
 struct PromptImages {
-  std::vector<uint8_t> rgba[2];
+  std::vector<uint8_t> rgba[kPromptModeCount];
 };
 
 inline std::optional<PromptImages> DrawPromptImages(const uint8_t* payload, size_t len,
@@ -141,9 +188,16 @@ inline std::optional<PromptImages> DrawPromptImages(const uint8_t* payload, size
              original.size() != rgba_size) {
     return std::nullopt;
   }
-  images.rgba[1] = original;
-  for (const auto& [region, label] : keycaps) DrawKeycap(images.rgba[1], h, region, label);
-  if (images.rgba[1].size() != rgba_size) return std::nullopt;
+  images.rgba[kPromptKeycap] = original;
+  for (const auto& [region, label] : keycaps)
+    DrawKeycap(images.rgba[kPromptKeycap], h, region, label);
+  images.rgba[kPromptDual] = original;
+  for (const auto& [region, label] : keycaps)
+    DrawDualKeycap(images.rgba[kPromptDual], h, region, label);
+  for (const auto& [region, label] : keycaps)
+    DrawDualBadge(images.rgba[kPromptDual], images.rgba[kPromptController], h, region);
+  for (int m = 1; m < kPromptModeCount; ++m)
+    if (images.rgba[m].size() != rgba_size) return std::nullopt;
   return images;
 }
 
@@ -201,12 +255,13 @@ inline std::optional<PromptTexture> BuildTexture(const GuiTextureBank& bank,
     std::vector<uint8_t> bc3;
     if (!DecodeCompressedToBc3(src, len, h.width, h.height, bc3)) return std::nullopt;
     t.raw_bc3 = true;
-    t.payload[0] = BuildRawBc3Body(bc3);
-    t.payload[1] = BuildRawBc3Body(
-        ReencodeChangedBlocks(bc3, images->rgba[0], images->rgba[1], h.width, h.height));
-    for (int m = 0; m < 2; ++m) t.live[m] = RawBc3LiveSurface(t.payload[m], h.width);
+    t.payload[kPromptController] = BuildRawBc3Body(bc3);
+    for (int m = 1; m < kPromptModeCount; ++m)
+      t.payload[m] = BuildRawBc3Body(ReencodeChangedBlocks(
+          bc3, images->rgba[kPromptController], images->rgba[m], h.width, h.height));
+    for (int m = 0; m < kPromptModeCount; ++m) t.live[m] = RawBc3LiveSurface(t.payload[m], h.width);
   } else {
-    for (int m = 0; m < 2; ++m) {
+    for (int m = 0; m < kPromptModeCount; ++m) {
       t.payload[m] = std::move(images->rgba[m]);
       t.live[m].assign(t.payload[m].begin() + 4, t.payload[m].end());
     }

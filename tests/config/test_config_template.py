@@ -95,8 +95,9 @@ def describe_config_template():
             staged.update(section)
 
         # C# bools, ints, doubles and plain string literals are valid JSON as written. A key map
-        # default is a string constant (DefaultKeyboardGamepadMap, DefaultPubgameKeyMap), maybe
-        # joined from several literals. Only Fable2ConfigValues holds settings.
+        # default is a string constant (DefaultKeyboardGamepadMap, DefaultKeyboardGamepadMap2,
+        # DefaultPubgameKeyMap), maybe joined from several literals. Only Fable2ConfigValues
+        # holds settings.
         values_body = re.search(r"class Fable2ConfigValues\b(.*?)\n(?:public )?(?:static )?class ",
                                 launcher, re.S).group(1)
         literals = re.findall(r'public (?:bool|int|double|string) (\w+) \{ get; set; \} = '
@@ -228,8 +229,10 @@ def cvar_seeds():
     return re.findall(r'seed_cvar\("(\w+)",[^;]*?\bcfg\.(\w+)', source)
 
 
-# keyboard_gamepad_map's cvar defaults to "" on purpose: the map itself lives in the config.
-STRING_CVARS = {"keyboard_gamepad_map"}  # cvars whose default isn't compared
+# The keyboard map cvars default to "" on purpose: the maps themselves live in the config
+# (fable2_config.h's Values holds the real defaults, and Fable2App seeds them from there), so
+# main.cpp doesn't repeat a long binding string it would only drift from.
+STRING_CVARS = {"keyboard_gamepad_map", "keyboard_gamepad_map_p2"}  # defaults not compared
 
 
 def describe_cvar_defaults():
