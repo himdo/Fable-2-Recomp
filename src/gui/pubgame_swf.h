@@ -1363,6 +1363,109 @@ inline void PushHintShown(As2Writer& f, int clip) {
   f.Bind(done);
 }
 
+// recompCursor.OverWords(clip, field) -- r1 = _global, r2 = clip, r3 = field (a
+// text field in clip), r4 = cursor, r5 = the point, r6 = the words' width,
+// r7 = their alignment (0 left, 0.5 centre, 1 right), r8 = their left edge.
+// Whether the pointer is over the words of the field, not the whole field: a
+// hint's field is much wider than its word (Reported: with the field's box, the
+// Odds hint took clicks over most of Place Bet beside it). The pointer's point
+// (cursor.gx/gy) goes through clip.globalToLocal, as in Slider; the words take
+// textWidth (+4, the field's gutters) at the field's scale, placed by the
+// format's align (a localized string can set it).
+inline void BuildOverWords(As2Writer& f) {
+  auto no = f.NewLabel();
+  auto not_centre = f.NewLabel();
+  auto not_right = f.NewLabel();
+  f.Push({Value::Reg(3), Value::Undefined()});
+  f.Op(swf::kActEquals2);
+  f.If(no);
+  GetMember(f, 1, "recompCursor");
+  Store(f, 4);
+  // pt = {x: cursor.gx, y: cursor.gy}; clip.globalToLocal(pt)
+  f.Push({Value::Str("x")});
+  GetMember(f, 4, "gx");
+  f.Push({Value::Str("y")});
+  GetMember(f, 4, "gy");
+  f.Push({Value::Int(2)});
+  f.Op(swf::kActInitObject);
+  Store(f, 5);
+  f.Push({Value::Reg(5), Value::Int(1), Value::Reg(2), Value::Str("globalToLocal")});
+  f.Op(swf::kActCallMethod);
+  f.Op(swf::kActPop);
+  // w = (field.textWidth + 4) * field._xscale / 100
+  GetMember(f, 3, "textWidth");
+  f.Push({Value::Int(4)});
+  f.Op(swf::kActAdd2);
+  GetMember(f, 3, "_xscale");
+  f.Op(swf::kActMultiply);
+  f.Push({Value::Int(100)});
+  f.Op(swf::kActDivide);
+  Store(f, 6);
+  // k = align "center" -> 0.5, "right" -> 1, else 0
+  f.Push({Value::Int(0)});
+  Store(f, 7);
+  f.Push({Value::Int(0), Value::Reg(3), Value::Str("getTextFormat")});
+  f.Op(swf::kActCallMethod);
+  f.Push({Value::Str("align")});
+  f.Op(swf::kActGetMember);
+  Store(f, 8);
+  f.Push({Value::Reg(8), Value::Str("center")});
+  f.Op(swf::kActEquals2);
+  f.Op(swf::kActNot);
+  f.If(not_centre);
+  f.Push({Value::Num(0.5)});
+  Store(f, 7);
+  f.Bind(not_centre);
+  f.Push({Value::Reg(8), Value::Str("right")});
+  f.Op(swf::kActEquals2);
+  f.Op(swf::kActNot);
+  f.If(not_right);
+  f.Push({Value::Int(1)});
+  Store(f, 7);
+  f.Bind(not_right);
+  // x0 = field._x + (field._width - w) * k
+  GetMember(f, 3, "_x");
+  GetMember(f, 3, "_width");
+  f.Push({Value::Reg(6)});
+  f.Op(swf::kActSubtract);
+  f.Push({Value::Reg(7)});
+  f.Op(swf::kActMultiply);
+  f.Op(swf::kActAdd2);
+  Store(f, 8);
+  // inside x0 .. x0 + w and field._y .. field._y + field._height
+  GetMember(f, 5, "x");
+  f.Push({Value::Reg(8)});
+  f.Op(swf::kActLess2);
+  f.If(no);
+  GetMember(f, 5, "x");
+  f.Push({Value::Reg(8), Value::Reg(6)});
+  f.Op(swf::kActAdd2);
+  f.Op(swf::kActGreater);
+  f.If(no);
+  GetMember(f, 5, "y");
+  GetMember(f, 3, "_y");
+  f.Op(swf::kActLess2);
+  f.If(no);
+  GetMember(f, 5, "y");
+  GetMember(f, 3, "_y");
+  GetMember(f, 3, "_height");
+  f.Op(swf::kActAdd2);
+  f.Op(swf::kActGreater);
+  f.If(no);
+  f.Push({Value::Bool(true)});
+  f.Op(swf::kActReturn);
+  f.Bind(no);
+  f.Push({Value::Bool(false)});
+  f.Op(swf::kActReturn);
+}
+
+// Pushes cursor.OverWords(clip, clip[field]) for the cursor in `cursor` and the clip in `clip`.
+inline void PushOverWords(As2Writer& f, int cursor, int clip, const char* field) {
+  GetMember(f, clip, field);
+  f.Push({Value::Reg(clip), Value::Int(2), Value::Reg(cursor), Value::Str("OverWords")});
+  f.Op(swf::kActCallMethod);
+}
+
 // recompCursor.PickHint() -- r1 = _root, r2 = _global, r3 = cursor, r4 = n,
 // r5 = a hint, r6 = its value, r7 = its words.
 // What a left click at the cursor means on the table (no dialog open): the button
@@ -1408,11 +1511,16 @@ inline void BuildPickHint(As2Writer& f) {
   f.Push({Value::Reg(6), Value::Undefined()});
   f.Op(swf::kActEquals2);
   f.If(legend_next);
-  //   if (hint.hitTest(...)) found, with the hint itself for the hover colour
-  f.Push({Value::Reg(5)});
+  //   over its icon (hint.button, bounding box) or its words (hint.label, OverWords):
+  //   found, with the hint itself for the hover colour
+  auto legend_hit = f.NewLabel();
+  GetMember(f, 5, "button");
   HitTestCursor(f, 3);
+  f.If(legend_hit);
+  PushOverWords(f, 3, 5, "label");
   f.Op(swf::kActNot);
   f.If(legend_next);
+  f.Bind(legend_hit);
   f.Push({Value::Reg(3), Value::Str("pickHint"), Value::Reg(5)});
   f.Op(swf::kActSetMember);
   f.Jump(found);
@@ -1442,8 +1550,7 @@ inline void BuildPickHint(As2Writer& f) {
     f.Push({Value::Reg(7), Value::Undefined()});
     f.Op(swf::kActEquals2);
     f.If(next);
-    f.Push({Value::Reg(7)});
-    HitTestCursor(f, 3);
+    PushOverWords(f, 3, 7, "StatusText");
     f.Op(swf::kActNot);
     f.If(next);
     f.Bind(hit);
@@ -2077,6 +2184,19 @@ inline std::vector<uint8_t> BuildCursorScript(const std::map<std::string, int>& 
     w.DefineFunction2("", 8,
                       kPreloadRoot | kPreloadGlobal | kSuppressThis | kSuppressArguments | kSuppressSuper,
                       {}, f);
+  }
+  w.Op(kActSetMember);
+  // recompCursor.OverWords = function(clip, field) {...};
+  w.Push({Value::Str("_global")});
+  w.Op(kActGetVariable);
+  w.Push({Value::Str("recompCursor")});
+  w.Op(kActGetMember);
+  w.Push({Value::Str("OverWords")});
+  {
+    As2Writer f;
+    detail::BuildOverWords(f);
+    w.DefineFunction2("", 9, kPreloadGlobal | kSuppressThis | kSuppressArguments | kSuppressSuper,
+                      {{2, "clip"}, {3, "field"}}, f);
   }
   w.Op(kActSetMember);
   // recompCursor.ShowIcons = function(om, show) {...};

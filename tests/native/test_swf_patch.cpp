@@ -476,7 +476,10 @@ TEST_CASE("the table's hints are clickable, triggers included") {
   const std::string text(code.begin(), code.end());
   // Keystone and Spinnerbox: _root["button" + n] and its icon; Fortune's Tower:
   // _root[name + "button"] and its words.
+  // A hint is its icon's box or its words' width (OverWords), never the whole text
+  // field, which is much wider than its word.
   for (const char* s : {"PickHint", "pickHint", "_alpha", "_visible", "recompHint", "StatusText",
+                        "OverWords", "getTextFormat", "align", "center", "right", "textWidth",
                         "Abutton", "Ybutton", "LTbutton", "RTbutton", "LTButtonText",
                         "RTButtonText"}) {
     INFO(s);
