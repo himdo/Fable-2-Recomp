@@ -506,6 +506,19 @@ prefer_performance_cores = false
 # Default: false
 preload_game_data = false
 
+[audio]
+# Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
+# surround. "auto" folds it to stereo when the sound device reports 2 channels
+# or fewer, and sends 5.1 otherwise. "stereo" always folds it to stereo, which
+# keeps the centre and rear channels in the left and right ears. Use it when
+# voices or sounds behind the camera go missing on a device that reports
+# surround but only plays front left and right: a "7.1" gaming headset with
+# its virtual surround off, or a TV or monitor's own speakers over HDMI (#263,
+# docs/fix/prologue_dialogue_silent/). "surround" always sends 5.1. Read at
+# start-up.
+# Default: "auto"
+output_channels = "auto"
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour

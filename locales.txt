@@ -61,6 +61,18 @@
   en = Aim button held
   pt-br = Botão de mira pressionado (credit: Matheus Lima)
 
+[Launcher_AudioOutputAuto]
+  en = Auto: stereo on stereo devices, 5.1 on surround devices
+
+[Launcher_AudioOutputStereo]
+  en = Stereo: always mix down to left and right
+
+[Launcher_AudioOutputSurround]
+  en = Surround: always send 5.1
+
+[Launcher_AudioTitle]
+  en = Audio
+
 [Launcher_BackToLauncher]
   en = Back to launcher
   pt-br = Voltar ao launcher (credit: Matheus Lima)
@@ -112,6 +124,9 @@
 [Launcher_DescriptionAntiAliasing]
   en = Optional edge smoothing. Higher internal scales also provide supersampling.
   pt-br = Suavização de bordas opcional. Resoluções internas maiores também fazem supersampling. (credit: Matheus Lima)
+
+[Launcher_DescriptionAudioOutput]
+  en = The game mixes 5.1 surround. If voices or sounds behind the camera go missing on a headset or TV that reports surround but only plays left and right (a 7.1 headset with virtual surround off, TV speakers over HDMI), choose Stereo. Takes effect the next time the game is launched.
 
 [Launcher_DescriptionCameraMode]
   en = Direct has no top speed and stops when the mouse stops. Target lock and cutscenes still use the stick. Stick turns like a controller, with its top speed.
@@ -284,6 +299,9 @@
 [Launcher_FieldAntiAliasing]
   en = ANTI-ALIASING (POST-PROCESS)
   pt-br = ANTI-SERRILHADO (PÓS-PROCESSAMENTO) (credit: Matheus Lima)
+
+[Launcher_FieldAudioOutput]
+  en = OUTPUT
 
 [Launcher_FieldCameraMode]
   en = CAMERA MODE

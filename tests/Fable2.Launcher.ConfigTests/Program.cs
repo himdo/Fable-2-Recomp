@@ -417,6 +417,7 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
         PhotoModeScreenshotKey = "P",
@@ -451,6 +452,9 @@ try
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(writtenAdv.Contains("[perf]"), "[perf] section was not written");
+    Require(readBack.OutputChannels == "stereo", "audio.output_channels roundtrip failed");
+    Require(writtenAdv.Contains("[audio]") && writtenAdv.Contains("output_channels = \"stereo\""),
+        "[audio] output_channels was not written as a TOML string");
     Require(writtenAdv.Contains("[photo_mode]"), "[photo_mode] section was not written");
     Require(!readBack.PhotoModeEnabled, "photo_mode.enabled roundtrip failed");
     Require(readBack.PhotoModeToggleKey == "F7", "photo_mode.toggle_key roundtrip failed");
@@ -509,6 +513,15 @@ try
     Require(aimContent.Contains("mouse_aim_invert_y = true"), "the unmanaged mouse_aim_invert_y line was changed");
     File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"always\"\n");
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
+    // [audio] output_channels: read in any case, like the game; unknown values
+    // and a missing key fall back to "auto".
+    string audioPath = Path.Combine(testDirectory, "fable2_config_audio.toml");
+    File.WriteAllText(audioPath, "config_version = 1\n[audio]\noutput_channels = \"Stereo\"\n");
+    Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "stereo", "output_channels was not read in any case");
+    File.WriteAllText(audioPath, "config_version = 1\n[audio]\noutput_channels = \"quad\"\n");
+    Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "unknown output_channels did not fall back to auto");
+    File.WriteAllText(audioPath, "config_version = 1\n");
+    Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "a missing output_channels did not default to auto");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
     // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,

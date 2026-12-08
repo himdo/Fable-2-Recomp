@@ -358,6 +358,13 @@ class Fable2App : public rex::ReXApp {
                                   fable2::config::Get().gpu_frame_sync ? "true" : "false")) {
       REXSYS_WARN("[fable2-config] gpu_sync_at_frame_start cvar missing (SDK without it?)");
     }
+    // [audio] output_channels (docs/fix/prologue_dialogue_silent/). The SDL audio
+    // driver reads it when the guest registers its render client, after this.
+    if (rex::cvar::GetFlagSource("audio_output_channels") == rex::cvar::Source::kDefault &&
+        !rex::cvar::SetFlagByName("audio_output_channels",
+                                  fable2::config::Get().output_channels)) {
+      REXSYS_WARN("[fable2-config] audio_output_channels cvar missing (SDK without it?)");
+    }
     // The fast memexport readback hands the guest the previous draw's output, so
     // moving geometry uses stale data and flickers. With both shaders on the CPU
     // nothing is left to read back in testing, so the exact path costs nothing.

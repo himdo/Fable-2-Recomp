@@ -223,6 +223,9 @@ public partial class MainWindow : Window
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
         HotFuncYieldDescription.Text = Localization.GetText("Launcher_DescriptionHotFuncYield");
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
+        AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
+        AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
+        AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
         EnablePhotoModeLabel.Text = Localization.GetText("Launcher_LabelEnablePhotoMode");
         EnablePhotoModeDescription.Text = Localization.GetText("Launcher_DescriptionEnablePhotoMode");
         ToggleKeyLabel.Text = Localization.GetText("Launcher_FieldToggleKey");
@@ -255,6 +258,12 @@ public partial class MainWindow : Window
             ["rmb"] = "Launcher_AimModeRmb",
             ["detect"] = "Launcher_AimModeDetect",
             ["off"] = "Launcher_AimModeOff",
+        });
+        SetComboItemTexts(AudioOutputCombo, new Dictionary<string, string>
+        {
+            ["auto"] = "Launcher_AudioOutputAuto",
+            ["stereo"] = "Launcher_AudioOutputStereo",
+            ["surround"] = "Launcher_AudioOutputSurround",
         });
 
         // Patch rows (built by BuildPatchRows): refresh the text in place so the
@@ -1178,6 +1187,7 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
+            SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             LoadPhotoMode();
             LoadDeviceAssignment();
             _binds1 ??= new KeybindEditor(KeybindList);
@@ -2007,6 +2017,7 @@ public partial class MainWindow : Window
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
+        _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();
         CollectPhotoMode();
 

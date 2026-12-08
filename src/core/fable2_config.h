@@ -334,6 +334,10 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
+  // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
+  // keeps "auto".
+  std::string output_channels = "auto";
 };
 
 // Load the config from `path`.
