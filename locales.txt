@@ -240,6 +240,12 @@
   en = Player 2's own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game.
   pt-br = As teclas do próprio jogador 2. O mouse fica com o jogador 1, então mapeie a câmera em teclas se o jogador 2 precisar de uma. NumpadEnter é o Start — o botão que o jogador 2 aperta para entrar quando você já está no jogo. (credit: Matheus Lima)
 
+[Launcher_DescriptionPubgameKeyHint]
+  en = Only while a table is open. A key listed here replaces its usual job; every other key keeps it. The table prompts show these keys. Changes take effect the next time the game is launched.
+
+[Launcher_DescriptionPubgameMouseCursor]
+  en = At Keystone, Spinnerbox and Fortune's Tower the mouse points at the board instead of turning the camera, the wheel raises or lowers the bet, and the table keys below apply. Off: the tables use the keybinds above.
+
 [Launcher_DescriptionScreenshotFolder]
   en = Relative to fable_2.exe, or a full path.
   pt-br = Relativa ao fable_2.exe, ou um caminho completo. (credit: Matheus Lima)
@@ -429,6 +435,9 @@
   en = Mouse look (camera)
   pt-br = Câmera no mouse (credit: Matheus Lima)
 
+[Launcher_LabelPubgameMouseCursor]
+  en = Mouse cursor at pub game tables
+
 [Launcher_LabelVerticalSync]
   en = Vertical synchronization
   pt-br = Sincronização vertical (credit: Matheus Lima)
@@ -545,6 +554,8 @@
 [Launcher_PresetUltra]
   en = Ultra
   pt-br = Ultra (credit: Matheus Lima)
+[Launcher_PubGames]
+  en = Pub games
 [Launcher_QuickPresets]
   en = Quick presets
   pt-br = Predefinições rápidas (credit: Matheus Lima)

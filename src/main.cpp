@@ -106,6 +106,21 @@ REXCVAR_DEFINE_BOOL(mouse_look_diag, false, "Input",
                     "exe: every input poll, camera updates from `f2 mouse trace`, "
                     "and a per-second summary (see src/input/mouse_diag.h). "
                     "Default comes from fable2_config.toml [input] mouse_look_diag.");
+REXCVAR_DEFINE_BOOL(pubgame_mouse_cursor, true, "Input",
+                    "Pub games: the mouse points at the board while a table is open "
+                    "(hover a Keystone space to choose it, keys from pubgame_key_map, "
+                    "wheel = bet). See src/input/pubgame_cursor.h. Default comes from "
+                    "fable2_config.toml [input] pubgame_mouse_cursor.");
+REXCVAR_DEFINE_STRING(pubgame_key_map, "LMB:A,RMB:B,E:X,Q:Y,F:LT", "Input",
+                      "Pub games: the keys at a table, laid over keyboard_gamepad_map "
+                      "(same format; a key listed here replaces its usual job). The "
+                      "tables' prompts are built from it at startup. Default comes from "
+                      "fable2_config.toml [input] pubgame_key_map.");
+REXCVAR_DEFINE_STRING(pubgame_movie, "auto", "Debug",
+                      "Pub games, for checks: the movie a table loads. auto = the recomp's "
+                      "(keys.swf, which shows keycaps or Xbox art by device), game = the "
+                      "original game.swf, pads / keys = that one. Read when a table opens. "
+                      "Not in the config file.");
 // Direct mouse camera (src/input/mouse_direct.h, scripts/recomp/mouse_direct.lua).
 REXCVAR_DEFINE_STRING(mouse_look_mode, "direct", "Input",
                       "How the mouse turns the camera: \"direct\" (the gameplay camera "

@@ -56,6 +56,8 @@ public partial class MainWindow : Window
 
     private KeybindEditor? _binds1;
     private KeybindEditor? _binds2;
+    // The pub game table keys (pubgame_key_map), laid over player 1's map at a table.
+    private KeybindEditor? _pubgameKeys;
 
     // Co-op device assignment: "keyboard" or "gamepad1".."gamepad4" per player.
     private string _player1Device = "keyboard";
@@ -191,6 +193,13 @@ public partial class MainWindow : Window
         AddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
         ResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
         HostKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionHostKeyHint");
+        PubGamesTitle.Text = Localization.GetText("Launcher_PubGames");
+        PubgameMouseCursorLabel.Text = Localization.GetText("Launcher_LabelPubgameMouseCursor");
+        PubgameMouseCursorDescription.Text = Localization.GetText("Launcher_DescriptionPubgameMouseCursor");
+        PubgameHostKeyToGuestInputLabel.Text = Localization.GetText("Launcher_FieldHostKeyToGuestInput");
+        PubgameAddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
+        PubgameResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
+        PubgameKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionPubgameKeyHint");
 
         // The co-op panel and player 2's keybind panel. The XAML keeps the English text so the
         // designer shows something; these assignments are what the launcher actually displays.
@@ -1194,6 +1203,10 @@ public partial class MainWindow : Window
             _binds2 ??= new KeybindEditor(KeybindList2);
             BuildKeybindRows(_binds1, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
             BuildKeybindRows(_binds2, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap2));
+            _pubgameKeys ??= new KeybindEditor(PubgameKeybindList);
+            BuildKeybindRows(_pubgameKeys, Fable2ConfigFile.ParseKeybinds(_advanced.PubgameKeyMap));
+            PubgameMouseCursorCheck.IsChecked = _advanced.PubgameMouseCursor;
+            PubgameMouseCursorChanged(PubgameMouseCursorCheck, new RoutedEventArgs());
             BuildPatchRows();
         }
         finally { _loading = false; }
@@ -1743,6 +1756,32 @@ public partial class MainWindow : Window
         if (_binds2 != null) BuildKeybindRows(_binds2, new List<KeybindEntry>());
     }
 
+    private void AddPubgameKeybindClicked(object sender, RoutedEventArgs e)
+    {
+        if (_pubgameKeys != null) AddKeybindRow(_pubgameKeys, "", Fable2ConfigFile.ButtonNames[0]);
+    }
+
+    // Restore the built-in pub game table keys. Saved with the Save button.
+    private void ResetPubgameKeybindsClicked(object sender, RoutedEventArgs e)
+    {
+        if (_pubgameKeys != null)
+            BuildKeybindRows(_pubgameKeys, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultPubgameKeyMap));
+    }
+
+    // The table keys only apply with the pub game cursor on: grey them out when it is off.
+    private void PubgameMouseCursorChanged(object sender, RoutedEventArgs e)
+    {
+        if (PubgameKeysPanel == null) return;  // raised while the XAML is still loading
+        bool on = PubgameMouseCursorCheck.IsChecked == true;
+        if (!on && _activeKeyField != null && _pubgameKeys?.KeyFields.Contains(_activeKeyField) == true)
+        {
+            SetKeyCaptureIdle(_activeKeyField);
+            _activeKeyField = null;
+        }
+        PubgameKeysPanel.IsEnabled = on;
+        PubgameKeysPanel.Opacity = on ? 1.0 : 0.5;
+    }
+
     private static string CollectKeybinds(KeybindEditor? editor)
     {
         if (editor == null) return "";
@@ -2013,6 +2052,8 @@ public partial class MainWindow : Window
         // file can never be replaced by an empty string from a list that was never built.
         if (_binds1 != null) _advanced.KeyboardGamepadMap = CollectKeybinds(_binds1);
         if (_binds2 != null) _advanced.KeyboardGamepadMap2 = CollectKeybinds(_binds2);
+        if (_pubgameKeys != null) _advanced.PubgameKeyMap = CollectKeybinds(_pubgameKeys);
+        _advanced.PubgameMouseCursor = PubgameMouseCursorCheck.IsChecked == true;
         _advanced.EnableCoop = EnableCoopCheck.IsChecked == true;
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";

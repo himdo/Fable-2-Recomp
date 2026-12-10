@@ -63,6 +63,12 @@ struct Values {
   // Mouse-look diagnostics to fable2_mouse.log (src/input/mouse_diag.h).
   // Seeds the mouse_look_diag cvar; `f2 mouse diag on|off` changes it live.
   bool mouse_look_diag = false;
+  // Pub games: mouse cursor, hover to choose, wheel bets (src/input/pubgame_cursor.h).
+  // Seeds the pubgame_mouse_cursor cvar.
+  bool pubgame_mouse_cursor = true;
+  // The keys at a table, laid over keyboard_gamepad_map (pubgame::TableKeyMap).
+  // Seeds the pubgame_key_map cvar and picks the tables' keycap prompts.
+  std::string pubgame_key_map = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
   // Direct mouse camera (src/input/mouse_direct.h). Seed the cvars of the same
   // names; `f2 mouse mode|sens|invert|smooth` change them live.
   std::string mouse_look_mode = "direct";  // "direct" or "stick"

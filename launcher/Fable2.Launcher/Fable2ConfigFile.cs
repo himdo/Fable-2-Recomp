@@ -20,6 +20,10 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
+    /// <summary>Built-in default pub game table keys, laid over the map above
+    /// (pubgame_key_map; see src/input/pubgame_cursor.h).</summary>
+    public const string DefaultPubgameKeyMap = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
+
     /// <summary>
     /// Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).
     /// Numpad-only on purpose: player 2 may be sharing one keyboard with player 1, whose
@@ -48,6 +52,10 @@ public class Fable2ConfigValues
     // on the co-op join screen waiting for an Xbox sign-in overlay that is not there.
     public bool CoopPlayer2Profile { get; set; } = true;
     public bool MouseLook { get; set; } = true;
+    // Pub games: the mouse is a cursor while a table is open (src/input/pubgame_cursor.h).
+    public bool PubgameMouseCursor { get; set; } = true;
+    // The keys at a pub game table, laid over KeyboardGamepadMap (same format).
+    public string PubgameKeyMap { get; set; } = DefaultPubgameKeyMap;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
     // speed) or "stick" (the mouse drives the right stick, like a controller).
@@ -228,6 +236,8 @@ public static class Fable2ConfigFile
                     else if (key == "coop_join_in_game_only") values.CoopJoinInGameOnly = ParseBool(rawValue, values.CoopJoinInGameOnly);
                     else if (key == "coop_player2_profile") values.CoopPlayer2Profile = ParseBool(rawValue, values.CoopPlayer2Profile);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
+                    else if (key == "pubgame_mouse_cursor") values.PubgameMouseCursor = ParseBool(rawValue, values.PubgameMouseCursor);
+                    else if (key == "pubgame_key_map") values.PubgameKeyMap = Unquote(rawValue);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
                     else if (key == "mouse_aim_mode") values.MouseAimMode = NormalizeMouseAimMode(Unquote(rawValue));
@@ -300,6 +310,8 @@ public static class Fable2ConfigFile
             ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
             ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
+            ("input", "pubgame_mouse_cursor", values.PubgameMouseCursor ? "true" : "false"),
+            ("input", "pubgame_key_map", Quote(values.PubgameKeyMap)),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
             ("input", "mouse_aim_mode", Quote(NormalizeMouseAimMode(values.MouseAimMode))),

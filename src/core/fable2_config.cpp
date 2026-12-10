@@ -128,6 +128,23 @@ mouse_look_window_ms = 0
 # Default: false
 mouse_look_diag = false
 
+# Pub games (Keystone, Spinnerbox, Fortune's Tower): while a table is open the
+# mouse points at the board instead of turning the camera. Hovering a Keystone
+# space chooses it, the keys follow pubgame_key_map and the wheel raises or
+# lowers the bet. false = the mouse stays the right stick and the keys follow
+# keyboard_gamepad_map, as in the rest of the game.
+# Default: true
+pubgame_mouse_cursor = true
+
+# The keys at a pub game table (with pubgame_mouse_cursor on), in the
+# keyboard_gamepad_map format. Each key listed here replaces what that key does
+# in keyboard_gamepad_map; every other key keeps its usual job. The default:
+# left click places a bet (A), right click lowers it or goes back (B), E moves
+# on to the inside bets (X), Q opens the bank (Y) and F shows the odds (LT).
+# The prompts at the tables show these keys.
+# Default: "LMB:A,RMB:B,E:X,Q:Y,F:LT"
+pubgame_key_map = "LMB:A,RMB:B,E:X,Q:Y,F:LT"
+
 # How the mouse turns the camera. "direct": the gameplay camera turns by a
 # fixed angle per count of mouse movement, with no top speed and no coasting
 # after the mouse stops (target lock, cutscenes and other cameras still get the
@@ -704,6 +721,11 @@ bool Load(const std::filesystem::path& path) {
     values.mouse_look_diag =
         Read<bool>(input_table, "input", "mouse_look_diag", "boolean",
                    values.mouse_look_diag);
+    values.pubgame_mouse_cursor =
+        Read<bool>(input_table, "input", "pubgame_mouse_cursor", "boolean",
+                   values.pubgame_mouse_cursor);
+    values.pubgame_key_map = Read<std::string>(input_table, "input", "pubgame_key_map", "string",
+                                               values.pubgame_key_map);
     {
       std::string mode = Read<std::string>(input_table, "input", "mouse_look_mode", "string",
                                            values.mouse_look_mode);
