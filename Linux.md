@@ -2,8 +2,8 @@
 
 The game builds as a native x86-64 Linux executable and renders with Vulkan.
 It is not Proton or Wine. Linux support is new: there is no launcher yet, so
-setup is done from a terminal, and you need a controller (see
-[Known limitations](#known-limitations)).
+setup is done from a terminal. Keyboard and mouse work; a controller is
+optional (see [Known limitations](#known-limitations)).
 
 Tested on Nobara 44 (KDE Plasma, Wayland) with a Ryzen 5 7600 and an RTX 3060
 Ti on the NVIDIA proprietary driver: intro, new game, the opening chapters,
@@ -156,9 +156,12 @@ on Linux: start-up can then stall on a white window.
 
 ## Known limitations
 
-- **You need a controller.** Keyboard and mouse controls, and the keyboard
-  shortcuts (photo mode keys, the F5 Lua runner, the F9 console), are
-  Windows-only for now.
+- **Keyboard and mouse work** (the `keyboard_gamepad_map`, mouse look and
+  the host shortcuts: photo mode keys, the F5 Lua runner, the F9 console),
+  but a controller is still the comfortable way to play: the "controller
+  priority" option that ignores the mouse while a controller is used has no
+  effect on Linux, because the direct controller read behind it (XInput) is
+  Windows-only.
 - **No launcher.** Extraction and settings are done by hand (steps 3 and
   "Settings" above).
 - **Some D3D12 renderer fixes are not on Vulkan yet:** skipping depth

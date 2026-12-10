@@ -60,6 +60,7 @@
 #include "fable2_config.h"
 #include "fable2_frame_capture.h"
 #include "hotfunc/difficulty/difficulty.h"  // the difficulty cards read the pad here
+#include "host_keys.h"  // host key reads (Win32 / SDL3)
 #include "host_pad.h"
 #include "mouse_look.h"
 #include "photo_mode_state.h"
@@ -527,12 +528,7 @@ inline void take_screenshot() {
 
 // --- Input ------------------------------------------------------------------------------
 inline bool key_down(int vk) {
-#ifdef _WIN32
-  return (GetAsyncKeyState(vk) & 0x8000) != 0;
-#else
-  (void)vk;
-  return false;
-#endif
+  return hostkeys::KeyHeld(static_cast<uint16_t>(vk));
 }
 
 inline Pad merged_pad() {
