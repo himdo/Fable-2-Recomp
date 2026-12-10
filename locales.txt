@@ -240,6 +240,9 @@
   en = Player 2's own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game.
   pt-br = As teclas do próprio jogador 2. O mouse fica com o jogador 1, então mapeie a câmera em teclas se o jogador 2 precisar de uma. NumpadEnter é o Start — o botão que o jogador 2 aperta para entrar quando você já está no jogo. (credit: Matheus Lima)
 
+[Launcher_DescriptionPreloadGameData]
+  en = Play first reads the game data (about 6.6 GB) into RAM, so the game loads new areas without disk hitches. Helps most on a hard disk or USB drive.
+
 [Launcher_DescriptionPubgameKeyHint]
   en = Only while a table is open. A key listed here replaces its usual job; every other key keeps it. The table prompts show these keys. Changes take effect the next time the game is launched.
 
@@ -435,6 +438,9 @@
   en = Mouse look (camera)
   pt-br = Câmera no mouse (credit: Matheus Lima)
 
+[Launcher_LabelPreloadGameData]
+  en = Preload game data
+
 [Launcher_LabelPubgameMouseCursor]
   en = Mouse cursor at pub game tables
 
@@ -527,6 +533,10 @@
 [Launcher_PlayFableII]
   en = Play Fable II
   pt-br = Jogar Fable II (credit: Matheus Lima)
+[Launcher_PreloadingGameData]
+  en = Loading game data into RAM… {0} / {1} GB
+[Launcher_PreparingGame]
+  en = Preparing game
 [Launcher_PresetBalanced]
   en = Balanced
   pt-br = Equilibrado (credit: Matheus Lima)

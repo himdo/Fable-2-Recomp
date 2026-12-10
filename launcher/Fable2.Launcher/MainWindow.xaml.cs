@@ -232,6 +232,8 @@ public partial class MainWindow : Window
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
         HotFuncYieldDescription.Text = Localization.GetText("Launcher_DescriptionHotFuncYield");
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
+        PreloadGameDataLabel.Text = Localization.GetText("Launcher_LabelPreloadGameData");
+        PreloadGameDataDescription.Text = Localization.GetText("Launcher_DescriptionPreloadGameData");
         AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
         AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
         AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
@@ -739,11 +741,12 @@ public partial class MainWindow : Window
                 _preloading = true;
                 LaunchButton.IsEnabled = false;
                 ExtractButton.IsEnabled = false;
-                ConfigStateText.Text = "Preparing game";
+                ConfigStateText.Text = Localization.GetText("Launcher_PreparingGame");
                 IReadOnlyList<string> files = GameDataPreloader.Files(plan.GameRoot);
                 await Task.Run(() => GameDataPreloader.Read(files, (done, total) =>
-                    Dispatcher.BeginInvoke(() => StatusText.Text =
-                        $"Loading game data into RAM… {done / 1073741824.0:0.0} / {total / 1073741824.0:0.0} GB")));
+                    Dispatcher.BeginInvoke(() => StatusText.Text = Localization.GetText(
+                        "Launcher_PreloadingGameData", (done / 1073741824.0).ToString("0.0"),
+                        (total / 1073741824.0).ToString("0.0")))));
             }
             var startInfo = new ProcessStartInfo
             {

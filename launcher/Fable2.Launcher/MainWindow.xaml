@@ -502,8 +502,8 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel>
-                    <TextBlock Text="Preload game data" FontWeight="SemiBold" />
-                    <TextBlock Text="Play first reads the game data (about 6.6 GB) into RAM, so the game loads new areas without disk hitches. Helps most on a hard disk or USB drive."
+                    <TextBlock x:Name="PreloadGameDataLabel" Text="Preload game data" FontWeight="SemiBold" />
+                    <TextBlock x:Name="PreloadGameDataDescription" Text="Play first reads the game data (about 6.6 GB) into RAM, so the game loads new areas without disk hitches. Helps most on a hard disk or USB drive."
                                FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
                                TextWrapping="Wrap" />
                   </StackPanel>
