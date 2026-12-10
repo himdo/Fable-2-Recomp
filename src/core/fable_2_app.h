@@ -715,6 +715,20 @@ class Fable2App : public rex::ReXApp {
   // src/core/xex_verify.h). A previously verified file is skipped via the
   // cache/default.xex.sha256 marker; a mismatch aborts with a dialog that
   // shows how to check the hash yourself.
+  // The startup error paths (missing/wrong content, broken config) end here,
+  // after a message box. Shut the runtime down first: the OnLoadXexImage
+  // errors run after the runtime is fully set up (window, GPU plugin and the
+  // GPU command worker all alive), and a bare std::exit would run the static
+  // destructors while that worker is still running -- a shutdown race that
+  // used to SIGSEGV during exit (status 139 after the dialog). Runtime::
+  // Shutdown joins the worker. The earlier hooks (OnConfigurePaths, the
+  // config load) run before the runtime exists; the null check makes the
+  // helper a plain exit there, exactly as before.
+  [[noreturn]] void FatalExitAfterDialog() {
+    if (auto* rt = rex::Runtime::instance()) rt->Shutdown();
+    std::exit(1);
+  }
+
   void OnLoadXexImage(std::string& xex_image) override {
     // Self-heal the guest VFS index before the title runs: the game indexes
     // all of data/ from data/dir.manifest, and a missing entry means the
@@ -795,7 +809,7 @@ class Fable2App : public rex::ReXApp {
              xex.string(), xex.string()});
         REXSYS_ERROR("[xex-verify] {}", msg);
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
-        std::exit(1);
+        FatalExitAfterDialog();
       }
       case fable2::xexverify::Result::ReadFailed:
       default:
@@ -809,7 +823,7 @@ class Fable2App : public rex::ReXApp {
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error,
             fable2::menu::ResolveGameTextNarrow(
                 "Game_ErrorDialog_HashReadFailed", fable2::menu::LastGuestLocale()));
-        std::exit(1);
+        FatalExitAfterDialog();
         break;
     }
     const auto root = game_data_root();
@@ -820,7 +834,7 @@ class Fable2App : public rex::ReXApp {
       rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error,
           fable2::menu::ResolveGameTextNarrow(
               "Game_ErrorDialog_IncompleteContent", fable2::menu::LastGuestLocale()));
-      std::exit(1);
+      FatalExitAfterDialog();
     }
   }
 
@@ -857,7 +871,7 @@ class Fable2App : public rex::ReXApp {
         const std::string msg = fable2::menu::ResolveGameTextF(
             "Game_ErrorDialog_MissingXex", fable2::menu::LastGuestLocale(), {exe_dir.string()});
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
-        std::exit(1);
+        FatalExitAfterDialog();
       }
     }
 
@@ -871,7 +885,7 @@ class Fable2App : public rex::ReXApp {
           "Game_ErrorDialog_MissingDataFolder", fable2::menu::LastGuestLocale(),
           {paths.game_data_root.string()});
       rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
-      std::exit(1);
+      FatalExitAfterDialog();
     }
 
     // Keep saves and caches inside the exe's own folder (self-contained).

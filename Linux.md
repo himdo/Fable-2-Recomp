@@ -109,7 +109,8 @@ From the repository root:
 `run.sh` starts the game with `--game_data_root` set to the repository root,
 which is where step 3 put the game files. Any extra arguments are passed on
 to the game. If the game exits with an error, `run.sh` shows the path of the
-newest log.
+newest log. Startup errors the game shows as a dialog on Windows (missing
+content, a broken settings file) now appear as a native dialog on Linux too.
 
 To get a double-clickable launcher, run `./run.sh --make-shortcut` once. It
 writes `Fable II.desktop` in the repository root; copy it to your desktop or
