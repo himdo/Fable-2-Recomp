@@ -78,16 +78,46 @@
       <Setter Property="Background" Value="#FFF3EEE4" />
       <Setter Property="Padding" Value="10,7" />
     </Style>
-    <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
+    <!-- The hover/selected states go on the item itself: the item template
+         paints its root from the item's own Background/Foreground, and the
+         /template/ ContentPresenter variants did not match in 11.3, leaving
+         the selected item on the dark panel behind the popup. -->
+    <Style Selector="ComboBoxItem:pointerover">
       <Setter Property="Background" Value="#FFE4C982" />
       <Setter Property="Foreground" Value="#FF17130B" />
     </Style>
-    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="#FFC69A46" />
+    <Style Selector="ComboBoxItem:selected">
+      <!-- The same colour as hover: the darker gold made the selected item
+           read as near-black on the dark panels. -->
+      <Setter Property="Background" Value="#FFE4C982" />
       <Setter Property="Foreground" Value="#FF17130B" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="ComboBoxItem:disabled">
+      <Setter Property="Foreground" Value="#FF8A9992" />
+    </Style>
 
+    <!-- The combo's own hover/press highlight (the template's
+         HighlightBackground part) gets the same colour as the dropdown
+         items' hover/selected state, so every highlight matches. -->
+    <Style Selector="ComboBox:pointerover /template/ Border#HighlightBackground">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
+    <!-- The free-text half of the controller-shortcut field: the same cream
+         palette as the combos, so it never shows the theme's translucent
+         default on the dark panels. -->
+    <Style Selector="TextBox">
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="#FF172020" />
+      <Setter Property="Background" Value="#FFF3EEE4" />
+      <Setter Property="BorderBrush" Value="#557C6A48" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="CheckBox">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
       <Setter Property="FontSize" Value="14" />
