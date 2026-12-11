@@ -13,6 +13,8 @@
     <SolidColorBrush x:Key="MutedTextBrush" Color="#FF9DA8A3" />
     <SolidColorBrush x:Key="AccentBrush" Color="#FFC69A46" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#FFE0B55A" />
+    <!-- Dark gray background for disabled controls (buttons, combos, boxes). -->
+    <SolidColorBrush x:Key="DisabledBackgroundBrush" Color="#FF3A4145" />
   </Application.Resources>
 
   <Application.Styles>
@@ -122,6 +124,47 @@
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
       <Setter Property="FontSize" Value="14" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Disabled elements (buttons, combos, text boxes) get a flat dark gray
+         background instead of their normal fill. These must stay last: when
+         several styles set the same property, the style declared later in
+         Application.Styles wins, so a :disabled style placed above the plain
+         ComboBox/TextBox styles would lose to their Background setters. -->
+    <Style Selector="Button:disabled">
+      <Setter Property="Background" Value="{StaticResource DisabledBackgroundBrush}" />
+    </Style>
+    <Style Selector="ComboBox:disabled">
+      <Setter Property="Background" Value="{StaticResource DisabledBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="#66FFFFFF" />
+      <Setter Property="Foreground" Value="#FF8A9992" />
+    </Style>
+    <!-- The ComboBox template paints its selector box from the theme's own
+         Border#Background part (#33000000 when disabled), not from the
+         control's Background, so the part needs the same override. -->
+    <Style Selector="ComboBox:disabled /template/ Border#Background">
+      <Setter Property="Background" Value="{StaticResource DisabledBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="#66FFFFFF" />
+    </Style>
+    <Style Selector="TextBox:disabled">
+      <Setter Property="Background" Value="{StaticResource DisabledBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="#66FFFFFF" />
+      <Setter Property="Foreground" Value="#FF8A9992" />
+    </Style>
+    <!-- Disabled checkboxes: muted label and a dark gray check box, so they
+         read as disabled instead of staying at full strength. The label text
+         is painted by the template's PART_ContentPresenter, whose foreground
+         the theme pins to 40% black when disabled, so it needs its own
+         override; MutedTextBrush keeps it readable on the dark panels. -->
+    <Style Selector="CheckBox:disabled">
+      <Setter Property="Foreground" Value="#FF8A9992" />
+    </Style>
+    <Style Selector="CheckBox:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+    </Style>
+    <Style Selector="CheckBox:disabled /template/ Border#NormalRectangle">
+      <Setter Property="Background" Value="{StaticResource DisabledBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="#66FFFFFF" />
     </Style>
 
   </Application.Styles>
