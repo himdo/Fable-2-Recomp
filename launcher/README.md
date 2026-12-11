@@ -1,5 +1,9 @@
 # Windows launcher
 
+The Linux launcher lives in `Fable2.Launcher.Avalonia` (same settings UI on
+Avalonia over the same logic files; `./build.sh launcher` builds it, see
+`docs/feature/linux-launcher/`). This one is the WPF original.
+
 A .NET 8 WPF settings launcher for verified GOTY USA/Europe and German GOTY
 dumps. It validates the original XEX and content markers, then checks the
 native build descriptor. Unknown revisions and known mixed retail/TU1 content

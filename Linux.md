@@ -130,7 +130,7 @@ Everything the game writes goes next to the executable, in
 
 ## Settings
 
-There is no launcher on Linux yet, so settings are set by hand. Each setting
+Settings are set by hand or with the launcher below. Each setting
 can be given on the command line (`./run.sh --name=value`) or written as
 `name = value` in `out/build/linux-amd64-release/fable_2.toml` (create the
 file if it does not exist). The command line takes priority.
@@ -163,8 +163,11 @@ on Linux: start-up can then stall on a white window.
   priority" option that ignores the mouse while a controller is used has no
   effect on Linux, because the direct controller read behind it (XInput) is
   Windows-only.
-- **No launcher.** Extraction and settings are done by hand (steps 3 and
-  "Settings" above).
+- **The launcher is new and has no package yet.** `./build.sh launcher`
+  builds it (needs the .NET 8 SDK); move `out/tests/launcher-build/Fable2Launcher`
+  next to the game build and run it. There is no Linux release zip yet, so
+  its in-place update opens the release page, and extraction is still also
+  possible by hand (step 3).
 - **Some D3D12 renderer fixes are not on Vulkan yet:** skipping depth
   transfers (`skip_depth_clear_transfers`), the frame-start GPU sync
   (`gpu_sync_at_frame_start`) and the dog-fur depth bias. The log reports

@@ -1,0 +1,88 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Fable2Launcher.App">
+  <!-- The launcher's palette and control styles, ported from the WPF App.xaml
+       (launcher/Fable2.Launcher/App.xaml). Same colours, same light dropdowns
+       on the dark theme. Avalonia expresses the WPF triggers as pseudo-class
+       selectors (:pointerover, :selected, :disabled). -->
+  <Application.Resources>
+    <SolidColorBrush x:Key="PanelBrush" Color="#DB121A1C" />
+    <SolidColorBrush x:Key="PanelBorderBrush" Color="#3AFFFFFF" />
+    <SolidColorBrush x:Key="TextBrush" Color="#FFF4E8D2" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#FF9DA8A3" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#FFC69A46" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#FFE0B55A" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <Style Selector="Button">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <!-- Every button style dims when disabled (the WPF triggers). -->
+    <Style Selector="Button:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <!-- The WPF App.xaml's PrimaryButton / SecondaryButton / PresetButton
+         styles, as Avalonia class selectors. Avalonia has no Style.BasedOn
+         chain that survives XAML compilation here, so .preset repeats the
+         secondary setters and adds the preset sizing. -->
+    <Style Selector="Button.primary">
+      <Setter Property="Foreground" Value="#FF17130B" />
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="24,12" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.primary:pointerover">
+      <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+    </Style>
+    <Style Selector="Button.secondary">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Background" Value="#332E3B3A" />
+      <Setter Property="BorderBrush" Value="#667E8D86" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.preset">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Background" Value="#332E3B3A" />
+      <Setter Property="BorderBrush" Value="#667E8D86" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="MinWidth" Value="98" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="#FF172020" />
+      <Setter Property="Background" Value="#FFF3EEE4" />
+      <Setter Property="BorderBrush" Value="#557C6A48" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Foreground" Value="#FF172020" />
+      <Setter Property="Background" Value="#FFF3EEE4" />
+      <Setter Property="Padding" Value="10,7" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFC69A46" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+  </Application.Styles>
+</Application>

@@ -287,7 +287,7 @@ try
     Require(!GameCompatibilityInspector.Classify(extra.Hash, _ => true, _ => false,
         [extra with { CodeGroup = "unverified" }]).Supported, "unvalidated guest-code group accepted");
 
-    File.WriteAllText(Path.Combine(testDirectory, "fable_2.exe"), "synthetic fixture, not an executable");
+    File.WriteAllText(Path.Combine(testDirectory, UpgradePaths.Game), "synthetic fixture, not an executable");
     string descriptorPath = Path.Combine(testDirectory, "fable2_build.json");
     // Marker predicates: every required file present, but never the version's
     // own reject markers, so classification cannot fall into "mixed content".
@@ -333,11 +333,11 @@ try
     Directory.CreateDirectory(buildFolder);
     Directory.CreateDirectory(gameFolder);
     Directory.CreateDirectory(emptyBuildFolder);
-    File.WriteAllText(Path.Combine(buildFolder, "fable_2.exe"), "synthetic fixture, not an executable");
+    File.WriteAllText(Path.Combine(buildFolder, UpgradePaths.Game), "synthetic fixture, not an executable");
     var defaultEdition = new GameCompatibility("Default edition detected", "Supported.", true, GameVersions.DefaultProfile);
 
     GameLaunchPlan launchPlan = GameLaunchPlanner.Create(buildFolder, gameFolder, defaultEdition);
-    Require(launchPlan.Executable == Path.Combine(Path.GetFullPath(buildFolder), "fable_2.exe"), "launch plan does not run the build folder's fable_2.exe");
+    Require(launchPlan.Executable == Path.Combine(Path.GetFullPath(buildFolder), UpgradePaths.Game), "launch plan does not run the build folder's game executable");
     Require(launchPlan.WorkingDirectory == Path.GetFullPath(buildFolder), "launch plan does not start in the build folder");
     Require(launchPlan.GameRoot == Path.GetFullPath(gameFolder), "launch plan does not point at the game folder");
     Require(launchPlan.Arguments.SequenceEqual(new[] { "--game_data_root=" + Path.GetFullPath(gameFolder) }),
@@ -355,7 +355,7 @@ try
     RequireThrowsMessage(() => GameLaunchPlanner.Create(buildFolder, gameFolder, supportedWithoutProfile),
         "No profile for this build.", "game without a profile was launched, or its reason was not shown");
     RequireThrowsMessage(() => GameLaunchPlanner.Create(emptyBuildFolder, gameFolder, defaultEdition),
-        "fable_2.exe was not found", "missing fable_2.exe was not reported");
+        "was not found", "missing game executable was not reported");
 
     // Inspect: the check the launcher runs on the selected game folder.
     GameCompatibility emptyFolder = GameCompatibilityInspector.Inspect(gameFolder);
