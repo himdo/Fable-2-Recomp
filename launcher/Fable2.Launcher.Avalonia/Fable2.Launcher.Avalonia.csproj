@@ -21,6 +21,9 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.2" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.2" />
+    <!-- The base control templates (dropdowns, check marks, menus,
+         scrollbars). A separate package in Avalonia 11. -->
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.2" />
   </ItemGroup>
 
   <ItemGroup>

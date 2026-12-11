@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fl="using:Avalonia.Themes.Fluent"
              x:Class="Fable2Launcher.App">
   <!-- The launcher's palette and control styles, ported from the WPF App.xaml
        (launcher/Fable2.Launcher/App.xaml). Same colours, same light dropdowns
@@ -15,6 +16,10 @@
   </Application.Resources>
 
   <Application.Styles>
+    <!-- The control templates (dropdown popups, check marks, menu items,
+         scrollbars) come from FluentTheme; the styles below override the
+         parts the WPF App.xaml styled. Without it the controls render bare. -->
+    <fl:FluentTheme />
     <Style Selector="Button">
       <Setter Property="Cursor" Value="Hand" />
     </Style>
