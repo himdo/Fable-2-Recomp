@@ -296,6 +296,7 @@
                     <StackPanel Margin="0,0,12,0">
                       <TextBlock x:Name="Player1DeviceLabel" Text="Player 1 Device" Classes="field-label" />
                       <ComboBox x:Name="Player1DeviceCombo" SelectionChanged="Player1DeviceChanged"
+                                DropDownOpened="GamepadComboDropDownOpened"
                                 VerticalContentAlignment="Center">
                         <ComboBoxItem>Keyboard &amp; Mouse</ComboBoxItem>
                         <ComboBoxItem>Gamepad 1</ComboBoxItem>
@@ -307,6 +308,7 @@
                     <StackPanel Grid.Column="1">
                       <TextBlock x:Name="Player2DeviceLabel" Text="Player 2 Device" Classes="field-label" />
                       <ComboBox x:Name="Player2DeviceCombo" SelectionChanged="Player2DeviceChanged"
+                                DropDownOpened="GamepadComboDropDownOpened"
                                 VerticalContentAlignment="Center">
                         <ComboBoxItem>Keyboard &amp; Mouse</ComboBoxItem>
                         <ComboBoxItem>Gamepad 1</ComboBoxItem>
@@ -557,7 +559,15 @@
                 </Grid>
                 <StackPanel Margin="0,12,0,0">
                   <TextBlock x:Name="ControllerShortcutLabel" Text="CONTROLLER SHORTCUT" Classes="field-label" />
-                  <ComboBox x:Name="PhotoModeGamepadCombo" />
+                  <!-- Avalonia 11.3's ComboBox is not editable, so the WPF
+                       editable combo becomes a free-text box plus the known
+                       shortcuts as a picker: picking one fills the box, and
+                       the box keeps whatever was typed (or hand-edited). -->
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBox x:Name="PhotoModeGamepadText" Width="220" />
+                    <ComboBox x:Name="PhotoModeGamepadCombo" Width="150"
+                              SelectionChanged="PhotoModeGamepadComboChanged" />
+                  </StackPanel>
                   <TextBlock x:Name="ControllerShortcutDescription" Text="Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture &gt; Record Shortcut)."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0"
                              TextWrapping="Wrap" />

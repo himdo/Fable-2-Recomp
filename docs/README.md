@@ -34,7 +34,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | Feature | Status | Commits | Summary |
 | --- | --- | --- | --- |
 | [ai_assisted_naming](feature/ai_assisted_naming/overview.md) | no commit yet (research only) | — | What 2026 research says about AI agents naming functions, and the project's AI disclosure |
-| [brazilian_portuguese](feature/brazilian_portuguese/overview.md) | merged | 449a9f0 (#242) | Install or remove a Brazilian Portuguese text pack from the Windows launcher and select it in the game |
+| [brazilian_portuguese](feature/brazilian_portuguese/overview.md) | merged | 449a9f0 (#242) | Install or remove a Brazilian Portuguese text pack from the launcher and select it in the game |
 | [console_commands](feature/console_commands/overview.md) | merged | 4f0afe5 (#127) | The `f2` developer console and its command reference |
 | [console_screenshot](feature/console_screenshot/overview.md) | merged | 0c0593a (#265) | A console `shot` command that saves the game's frame as a PNG, in Release builds and in scenarios; all screenshots (photo mode too) now have the window's shape instead of a squeezed 16:9 |
 | [cut_content](feature/cut_content/overview.md) | no commit yet (research only) | — | Cut-content leads ranked by evidence: the Singing Sword's scripts are on the disc; website and CE unlocks already ship |
@@ -47,7 +47,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [guest_patches](feature/guest_patches/overview.md) | merged | cab738b, #208, #210, #226, #228 | Xenia-style guest patches, mid-asm hook patches and their `[patches]` switches |
 | [legal_and_distribution](feature/legal_and_distribution/overview.md) | research; its proposed test merged | 1a5bc57 (#250) | Late-2026 recomp takedowns, the no-game-data distribution rules, and the test that git tracks no game files |
 | [localization](feature/localization/overview.md) | merged | 57dfcbf (#273) | Key-id based strings in a single `locales.txt`, with an English fallback, per-string credit/human tracking and a launcher top-bar selector |
-| [linux-launcher](feature/linux-launcher/overview.md) | open (branch fix/linux-keyboard-controls) | — | The settings launcher on Linux: an Avalonia port of the WPF launcher over the same logic (graphics, presets, co-op, keybinds, patches, photo mode, ISO extraction, locale selector, PT-BR pack, updates), built by `./build.sh launcher` into a double-clickable executable to move next to the game |
+| [linux-launcher](feature/linux-launcher/overview.md) | open (branch fix/linux-keyboard-controls) | — | The settings launcher unified on Avalonia for Windows and Linux (the WPF UI retired): graphics, presets, co-op, keybinds, patches, photo mode, ISO extraction, locale selector, PT-BR pack and updates, built by `build.cmd launcher` / `./build.sh launcher` into a double-clickable executable to move next to the game |
 | [manifest_naming_check](feature/manifest_naming_check/overview.md) | merged | 2f46d83 (#249) | A CI check that new and renamed manifest names follow the naming rules and have a comment |
 | [mouse_aim](feature/mouse_aim/overview.md) | merged | 49c70ab (#183) | The mouse moves the ranged aim reticle; highlight release |
 | [mouse_camera](feature/mouse_camera/overview.md) | merged | 80e8361 (#177); follow-ups c5c80ff (#189), aae1116 (#227) | Direct mouse camera: a fixed angle per count, no stick top speed or coast |

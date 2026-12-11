@@ -1286,6 +1286,19 @@ public partial class MainWindow : Window
     // A null count means the platform could not be reached at all, so the
     // items keep the plain "Gamepad N" label rather than claiming "not connected"
     // about pads nothing was able to look for.
+    // The WPF launcher relabels the device dropdowns when they open, so the
+    // connected/not-connected state is current (Windows: the only place the
+    // count is known; elsewhere the labels are already plain).
+    private void GamepadComboDropDownOpened(object? sender, EventArgs e) => RefreshGamepadConnectionLabels();
+
+    // Picking a known controller shortcut fills the free-text box; the box
+    // remains the value that is saved.
+    private void PhotoModeGamepadComboChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (PhotoModeGamepadCombo.SelectedItem is string value)
+            PhotoModeGamepadText.Text = value;
+    }
+
     private void RefreshGamepadConnectionLabels()
     {
         int? connectedCount = ConnectedGamepads.GetConnectedCount();
@@ -2039,7 +2052,11 @@ public partial class MainWindow : Window
         FillKeyCombo(PhotoModeScreenshotKeyCombo, _advanced.PhotoModeScreenshotKey);
         if (PhotoModeGamepadCombo.Items.Count == 0)
             foreach (string combo in Fable2ConfigFile.PhotoModeGamepadToggles) PhotoModeGamepadCombo.Items.Add(combo);
-        PhotoModeGamepadCombo.SelectedItem = _advanced.PhotoModeGamepadToggle;
+        PhotoModeGamepadText.Text = _advanced.PhotoModeGamepadToggle;
+        // A hand-edited value that is not one of the known shortcuts still
+        // shows up in the picker, like the WPF editable combo kept it.
+        if (PhotoModeGamepadCombo.Items.Contains(_advanced.PhotoModeGamepadToggle))
+            PhotoModeGamepadCombo.SelectedItem = _advanced.PhotoModeGamepadToggle;
         PhotoModeMoveSpeedBox.Text = Fable2ConfigFile.FormatDouble(_advanced.PhotoModeMoveSpeed);
         PhotoModeMouseSensitivityBox.Text = Fable2ConfigFile.FormatDouble(_advanced.PhotoModeMouseSensitivity);
         PhotoModeMaxDistanceBox.Text = Fable2ConfigFile.FormatDouble(_advanced.PhotoModeMaxDistance);
@@ -2059,7 +2076,7 @@ public partial class MainWindow : Window
         _advanced.PhotoModeEnabled = PhotoModeEnabledCheck.IsChecked == true;
         if (PhotoModeToggleKeyCombo.SelectedItem is string toggleKey) _advanced.PhotoModeToggleKey = toggleKey;
         if (PhotoModeScreenshotKeyCombo.SelectedItem is string shotKey) _advanced.PhotoModeScreenshotKey = shotKey;
-        string pad = (PhotoModeGamepadCombo.SelectedItem as string ?? "").Trim();
+        string pad = PhotoModeGamepadText.Text.Trim();
         _advanced.PhotoModeGamepadToggle = pad.Length == 0 ? "Off" : pad;
         _advanced.PhotoModeMoveSpeed = ReadDoubleBox(PhotoModeMoveSpeedBox, _advanced.PhotoModeMoveSpeed, 0.1, 1000.0);
         _advanced.PhotoModeMouseSensitivity =

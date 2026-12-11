@@ -136,7 +136,7 @@ can be given on the command line (`./run.sh --name=value`) or written as
 file if it does not exist). The command line takes priority.
 
 **60 fps.** The game locks itself to 30 fps by default. These are the same
-values the Windows launcher writes for a 60 fps limit:
+values the launcher writes for a 60 fps limit:
 
 ```toml
 frame_limit = 60

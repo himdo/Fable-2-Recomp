@@ -108,17 +108,20 @@ try
     Require(LauncherConfigFile.ReadValues(tablePath)["vsync"] == "false", "root value not loaded");
     Console.WriteLine("Graphics options, anti-aliasing and table preservation passed.");
 
-    string appXaml = Path.Combine(AppContext.BaseDirectory, "TestData", "App.xaml");
-    XNamespace xamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-    var styles = XDocument.Load(appXaml).Descendants(xamlNamespace + "Style").ToList();
-    var textStyle = styles.Single(style => (string?)style.Attribute("TargetType") == "TextBlock");
-    Require(!textStyle.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground"),
-        "global TextBlock foreground overrides dropdown text inheritance");
-    foreach (string control in new[] { "ComboBox", "ComboBoxItem" })
+    // The launcher's theme (App.axaml): the dropdown contrast styles must
+    // stay, and no global TextBlock style may force a foreground (that would
+    // override the dropdowns' own colours, the regression the WPF test caught).
+    string appXaml = Path.Combine(AppContext.BaseDirectory, "TestData", "App.axaml");
+    XNamespace axaml = "https://github.com/avaloniaui";
+    var styles = XDocument.Load(appXaml).Descendants(axaml + "Style").ToList();
+    Require(!styles.Any(style => ((string?)style.Attribute("Selector"))?.Contains("TextBlock") == true &&
+                                 style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground")),
+        "a global TextBlock style would override the dropdown text colours");
+    foreach (string selector in new[] { "ComboBox", "ComboBoxItem" })
     {
-        var style = styles.Single(style => (string?)style.Attribute("TargetType") == control);
-        Require(style.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == "#FF172020"), "dropdown foreground regression");
-        Require(style.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Background" && (string?)setter.Attribute("Value") == "#FFF3EEE4"), "dropdown background regression");
+        var style = styles.Single(style => (string?)style.Attribute("Selector") == selector);
+        Require(style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == "#FF172020"), "dropdown foreground regression");
+        Require(style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Background" && (string?)setter.Attribute("Value") == "#FFF3EEE4"), "dropdown background regression");
     }
     Console.WriteLine("Dropdown text inheritance and contrast styles passed.");
 

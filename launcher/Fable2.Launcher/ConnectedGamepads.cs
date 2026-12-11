@@ -1,4 +1,4 @@
-#if WINDOWS
+#if WINDOWS_GAMING
 using Windows.Gaming.Input;
 #endif
 
@@ -26,7 +26,7 @@ public static class ConnectedGamepads
     /// </summary>
     public static int? GetConnectedCount()
     {
-#if WINDOWS
+#if WINDOWS_GAMING
         try
         {
             return Gamepad.Gamepads.Count;
@@ -53,7 +53,8 @@ public static class ConnectedGamepads
     /// </summary>
     public static bool TrySubscribe(Action onChanged)
     {
-#if WINDOWS
+#if WINDOWS_GAMING
+
         try
         {
             Gamepad.GamepadAdded += (s, e) => onChanged();

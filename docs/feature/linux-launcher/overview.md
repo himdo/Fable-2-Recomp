@@ -2,6 +2,15 @@
 
 **Status:** branch fix/linux-keyboard-controls (launcher commits), not merged · **Last checked against:** d67618c
 
+> **Update — one launcher for both platforms.** The WPF launcher and the
+> Avalonia port were combined into a single `launcher/Fable2.Launcher`
+> Avalonia project that builds for Windows (`build.cmd launcher`) and Linux
+> (`./build.sh launcher`). Everything the WPF launcher did is in it, including
+> the connected-gamepad labels and the free-text controller-shortcut field
+> (a text box plus a shortcut picker, since Avalonia has no editable combo).
+> The WPF files are gone; the settings, extraction, co-op, keybind, patch,
+> photo-mode, language-pack and update behaviour is unchanged.
+
 ## What players saw
 
 On Windows, Fable II ships a launcher: a settings window for graphics,

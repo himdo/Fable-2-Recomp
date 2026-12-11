@@ -12,11 +12,11 @@
 # The result is a double-clickable Fable2Launcher executable in
 # out/tests/launcher-build — the same output folder the Windows launcher
 # publishes to. Move it next to the fable_2 build (by hand or with a package
-# command) and it manages that folder: like the Windows launcher, it defaults
+# command) and it manages that folder: like on Windows, it defaults
 # to its own folder as the game location.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PROJECT="$ROOT/launcher/Fable2.Launcher.Avalonia/Fable2.Launcher.Avalonia.csproj"
+PROJECT="$ROOT/launcher/Fable2.Launcher/Fable2.Launcher.csproj"
 OUTPUT="$ROOT/out/tests/launcher-build"
 
 MODE="${1:-self-contained}"

@@ -22,6 +22,6 @@
     <Compile Include="..\..\launcher\Fable2.Launcher\Texts\Localization.cs" Link="Texts\Localization.cs" />
     <Compile Include="..\..\launcher\Fable2.Launcher\Constants\GraphicsOptions.cs" Link="GraphicsOptions.cs" />
     <Compile Include="..\..\constants\GameVersions.cs" Link="GameVersions.cs" />
-    <None Include="..\..\launcher\Fable2.Launcher\App.xaml" Link="TestData\App.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\launcher\Fable2.Launcher\App.axaml" Link="TestData\App.axaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

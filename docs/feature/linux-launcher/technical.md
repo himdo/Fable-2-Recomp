@@ -2,6 +2,29 @@
 
 **Status:** branch fix/linux-keyboard-controls (launcher commits), not merged · **Last checked against:** d67618c
 
+> **Update — combined into one launcher.** The two frontends were merged:
+> the WPF UI was retired and `launcher/Fable2.Launcher` is now a single
+> Avalonia project for Windows and Linux (`net8.0-windows10.0.19041.0` with
+> `EnableWindowsTargeting`; `build.cmd launcher` and `./build.sh launcher`
+> publish it). What the rest of this document describes as "the Avalonia
+> port, WPF stays the Windows UI" is now the one UI. The WPF-only gaps were
+> closed first:
+>
+> - **Gamepad dropdown relabelling**: Avalonia 11.3 *does* have
+>   `ComboBox.DropDownOpened`/`DropDownClosed` (capital "Down" — an earlier
+>   search missed it), so `GamepadComboDropDownOpened` ports over unchanged.
+> - **Free-text controller shortcut**: Avalonia has no editable ComboBox, so
+>   the WPF editable combo becomes a free-text `TextBox` plus a picker
+>   `ComboBox` of the known shortcuts; picking fills the box, the box keeps
+>   typed or hand-edited values, and a custom value is added to the picker's
+>   list (the same path WPF used for unknown keys).
+> - **`Windows.Gaming.Input`**: the `-windows` TFM defines `WINDOWS` for
+>   every RID, which made the Linux build load the WinRT API-set DLLs at run
+>   time. `ConnectedGamepads` now gates on `WINDOWS_GAMING`, defined only for
+>   a win-* RID or a build on Windows.
+> - The ConfigTests theme assertion reads `App.axaml` (Selector-based styles)
+>   instead of the WPF `App.xaml` (TargetType styles).
+
 ## Goal
 
 The settings launcher (`launcher/Fable2.Launcher`, .NET 8 WPF) was Windows
