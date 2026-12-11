@@ -41,6 +41,14 @@ else
     exit 1
 fi
 
+# The publish overwrites the executable, and Linux refuses to write to a
+# running one (ETXTBSY, "Text file busy"), so stop a running instance first.
+if pgrep -x Fable2Launcher >/dev/null 2>&1; then
+    echo "Stopping the running Fable2Launcher so the publish can overwrite it..."
+    pkill -x Fable2Launcher || true
+    sleep 1
+fi
+
 if [ "$SELF_CONTAINED" = true ]; then
     "$DOTNET" publish "$PROJECT" -c Release -r linux-x64 --self-contained true \
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
