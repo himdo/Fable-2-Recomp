@@ -51,6 +51,7 @@
 
 #include "fable2_console_replies.h"
 #include "fable2_f5_lua.h"
+#include "host_keys.h"  // host key reads (Win32 / SDL3); also pulled in by fable2_f5_lua.h
 #include "fable2_fit_window.h"
 #include "fable2_gui_lua.h"
 #include "fable2_config.h"  // high_tick_rate (aim timeout in `mouse` status)
@@ -2363,20 +2364,16 @@ inline void run_lua_line(const std::string& line, PPCContext& ctx, uint8_t* base
 // F9 (game window focused) toggles pause, so the moment to stop can be picked
 // by hand. Edge-detected; checked every frame and while paused.
 inline void poll_pause_key() {
-#ifdef _WIN32
   static bool prev = false;
-  const bool down = (GetAsyncKeyState(0x78 /* VK_F9 */) & 0x8000) != 0;
+  const bool down = fable2::hostkeys::KeyHeld(VK_F9);
   const bool edge = down && !prev;
   prev = down;
   if (!edge) return;
-  DWORD pid = 0;
-  GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-  if (pid != GetCurrentProcessId()) return;
+  if (!fable2::hostkeys::AppFocused()) return;
   State& s = S();
   s.paused = !s.paused;
   s.step_frames = 0;
   out("pause", s.paused ? "paused (F9)" : "running (F9)");
-#endif
 }
 
 // Host commands that work while the game thread is held: they only read or

@@ -108,17 +108,20 @@ try
     Require(LauncherConfigFile.ReadValues(tablePath)["vsync"] == "false", "root value not loaded");
     Console.WriteLine("Graphics options, anti-aliasing and table preservation passed.");
 
-    string appXaml = Path.Combine(AppContext.BaseDirectory, "TestData", "App.xaml");
-    XNamespace xamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-    var styles = XDocument.Load(appXaml).Descendants(xamlNamespace + "Style").ToList();
-    var textStyle = styles.Single(style => (string?)style.Attribute("TargetType") == "TextBlock");
-    Require(!textStyle.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground"),
-        "global TextBlock foreground overrides dropdown text inheritance");
-    foreach (string control in new[] { "ComboBox", "ComboBoxItem" })
+    // The launcher's theme (App.axaml): the dropdown contrast styles must
+    // stay, and no global TextBlock style may force a foreground (that would
+    // override the dropdowns' own colours, the regression the WPF test caught).
+    string appXaml = Path.Combine(AppContext.BaseDirectory, "TestData", "App.axaml");
+    XNamespace axaml = "https://github.com/avaloniaui";
+    var styles = XDocument.Load(appXaml).Descendants(axaml + "Style").ToList();
+    Require(!styles.Any(style => ((string?)style.Attribute("Selector"))?.Contains("TextBlock") == true &&
+                                 style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground")),
+        "a global TextBlock style would override the dropdown text colours");
+    foreach (string selector in new[] { "ComboBox", "ComboBoxItem" })
     {
-        var style = styles.Single(style => (string?)style.Attribute("TargetType") == control);
-        Require(style.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == "#FF172020"), "dropdown foreground regression");
-        Require(style.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Background" && (string?)setter.Attribute("Value") == "#FFF3EEE4"), "dropdown background regression");
+        var style = styles.Single(style => (string?)style.Attribute("Selector") == selector);
+        Require(style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == "#FF172020"), "dropdown foreground regression");
+        Require(style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Background" && (string?)setter.Attribute("Value") == "#FFF3EEE4"), "dropdown background regression");
     }
     Console.WriteLine("Dropdown text inheritance and contrast styles passed.");
 
@@ -287,7 +290,7 @@ try
     Require(!GameCompatibilityInspector.Classify(extra.Hash, _ => true, _ => false,
         [extra with { CodeGroup = "unverified" }]).Supported, "unvalidated guest-code group accepted");
 
-    File.WriteAllText(Path.Combine(testDirectory, "fable_2.exe"), "synthetic fixture, not an executable");
+    File.WriteAllText(Path.Combine(testDirectory, UpgradePaths.Game), "synthetic fixture, not an executable");
     string descriptorPath = Path.Combine(testDirectory, "fable2_build.json");
     // Marker predicates: every required file present, but never the version's
     // own reject markers, so classification cannot fall into "mixed content".
@@ -333,11 +336,11 @@ try
     Directory.CreateDirectory(buildFolder);
     Directory.CreateDirectory(gameFolder);
     Directory.CreateDirectory(emptyBuildFolder);
-    File.WriteAllText(Path.Combine(buildFolder, "fable_2.exe"), "synthetic fixture, not an executable");
+    File.WriteAllText(Path.Combine(buildFolder, UpgradePaths.Game), "synthetic fixture, not an executable");
     var defaultEdition = new GameCompatibility("Default edition detected", "Supported.", true, GameVersions.DefaultProfile);
 
     GameLaunchPlan launchPlan = GameLaunchPlanner.Create(buildFolder, gameFolder, defaultEdition);
-    Require(launchPlan.Executable == Path.Combine(Path.GetFullPath(buildFolder), "fable_2.exe"), "launch plan does not run the build folder's fable_2.exe");
+    Require(launchPlan.Executable == Path.Combine(Path.GetFullPath(buildFolder), UpgradePaths.Game), "launch plan does not run the build folder's game executable");
     Require(launchPlan.WorkingDirectory == Path.GetFullPath(buildFolder), "launch plan does not start in the build folder");
     Require(launchPlan.GameRoot == Path.GetFullPath(gameFolder), "launch plan does not point at the game folder");
     Require(launchPlan.Arguments.SequenceEqual(new[] { "--game_data_root=" + Path.GetFullPath(gameFolder) }),
@@ -355,7 +358,7 @@ try
     RequireThrowsMessage(() => GameLaunchPlanner.Create(buildFolder, gameFolder, supportedWithoutProfile),
         "No profile for this build.", "game without a profile was launched, or its reason was not shown");
     RequireThrowsMessage(() => GameLaunchPlanner.Create(emptyBuildFolder, gameFolder, defaultEdition),
-        "fable_2.exe was not found", "missing fable_2.exe was not reported");
+        "was not found", "missing game executable was not reported");
 
     // Inspect: the check the launcher runs on the selected game folder.
     GameCompatibility emptyFolder = GameCompatibilityInspector.Inspect(gameFolder);

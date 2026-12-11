@@ -1,8 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Fable 2 launcher: one Avalonia UI for Windows and Linux over the
+       shared platform-neutral logic files — the same ones
+       tests/Fable2.Launcher.ConfigTests test. build.cmd launcher and
+       build.sh launcher publish it next to the game build; the exe manages
+       whichever folder it is moved into. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- The 10.0.19041 version brings the Windows SDK projections, so
+         ConnectedGamepads can use Windows.Gaming.Input; EnableWindowsTargeting
+         lets the same project build on Linux (./build.sh launcher). -->
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Fable2Launcher</AssemblyName>
@@ -10,14 +19,37 @@
     <Product>Fable 2 Recompiled</Product>
     <ApplicationIcon>..\..\assets\app-icon.ico</ApplicationIcon>
     <RootNamespace>Fable2Launcher</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <!-- The TFM above defines WINDOWS for every RID, but ConnectedGamepads
+       must only use Windows.Gaming.Input when the target really is Windows
+       (its WinRT types need the Windows API-set DLLs at run time). Define a
+       separate symbol for that: a win-* RID, or a build on Windows without
+       an explicit RID. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86' Or '$(RuntimeIdentifier)' == 'win-arm64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">
+    <DefineConstants>$(DefineConstants);WINDOWS_GAMING</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.2" />
+    <!-- The base control templates (dropdowns, check marks, menus,
+         scrollbars). A separate package in Avalonia 11. -->
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Everything else in this directory compiles by default: the UI
+         (Program.cs, App.axaml.cs, MainWindow.axaml.cs, MsgBox.cs) and the
+         shared logic (config, upgrades, extraction, localization, ...). -->
     <Compile Include="..\..\constants\GameVersions.cs" Link="Constants\GameVersions.cs" />
-    <!-- Reusable Xbox 360 disc reader/extractor (GDFX + ISO 9660 + STFS), shared
-         with tools/x360extract. Consumed as a project reference; produces X360ExtractCore.dll. -->
+    <!-- Reusable Xbox 360 disc reader/extractor (GDFX + ISO 9660 + STFS),
+         shared with tools/x360extract. -->
     <ProjectReference Include="..\..\tools\x360extract\lib\X360Extract.Core.csproj" />
-    <Resource Include="..\..\assets\app-icon.png" Link="Assets\app-icon.png" />
+    <AvaloniaResource Include="..\..\assets\app-icon.png" Link="Assets\app-icon.png" />
     <!-- Translation strings: one plain-text file, copied next to the exe. -->
     <Content Include="..\..\locales.txt" Link="locales.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
 </Project>

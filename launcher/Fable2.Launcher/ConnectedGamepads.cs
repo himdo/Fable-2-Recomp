@@ -1,4 +1,6 @@
+#if WINDOWS_GAMING
 using Windows.Gaming.Input;
+#endif
 
 namespace Fable2Launcher;
 
@@ -24,6 +26,7 @@ public static class ConnectedGamepads
     /// </summary>
     public static int? GetConnectedCount()
     {
+#if WINDOWS_GAMING
         try
         {
             return Gamepad.Gamepads.Count;
@@ -32,6 +35,13 @@ public static class ConnectedGamepads
         {
             return null;
         }
+#else
+        // No Linux equivalent wired up yet (the game counts pads through SDL,
+        // which the launcher does not link). Null keeps the plain "Gamepad N"
+        // labels rather than claiming "not connected" about pads nothing
+        // looked for -- the same contract as an unreachable Windows.Gaming.Input.
+        return null;
+#endif
     }
 
     /// <summary>
@@ -43,6 +53,8 @@ public static class ConnectedGamepads
     /// </summary>
     public static bool TrySubscribe(Action onChanged)
     {
+#if WINDOWS_GAMING
+
         try
         {
             Gamepad.GamepadAdded += (s, e) => onChanged();
@@ -53,5 +65,8 @@ public static class ConnectedGamepads
         {
             return false;
         }
+#else
+        return false;
+#endif
     }
 }

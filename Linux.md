@@ -2,8 +2,8 @@
 
 The game builds as a native x86-64 Linux executable and renders with Vulkan.
 It is not Proton or Wine. Linux support is new: there is no launcher yet, so
-setup is done from a terminal, and you need a controller (see
-[Known limitations](#known-limitations)).
+setup is done from a terminal. Keyboard and mouse work; a controller is
+optional (see [Known limitations](#known-limitations)).
 
 Tested on Nobara 44 (KDE Plasma, Wayland) with a Ryzen 5 7600 and an RTX 3060
 Ti on the NVIDIA proprietary driver: intro, new game, the opening chapters,
@@ -109,7 +109,8 @@ From the repository root:
 `run.sh` starts the game with `--game_data_root` set to the repository root,
 which is where step 3 put the game files. Any extra arguments are passed on
 to the game. If the game exits with an error, `run.sh` shows the path of the
-newest log.
+newest log. Startup errors the game shows as a dialog on Windows (missing
+content, a broken settings file) now appear as a native dialog on Linux too.
 
 To get a double-clickable launcher, run `./run.sh --make-shortcut` once. It
 writes `Fable II.desktop` in the repository root; copy it to your desktop or
@@ -129,13 +130,13 @@ Everything the game writes goes next to the executable, in
 
 ## Settings
 
-There is no launcher on Linux yet, so settings are set by hand. Each setting
+Settings are set by hand or with the launcher below. Each setting
 can be given on the command line (`./run.sh --name=value`) or written as
 `name = value` in `out/build/linux-amd64-release/fable_2.toml` (create the
 file if it does not exist). The command line takes priority.
 
 **60 fps.** The game locks itself to 30 fps by default. These are the same
-values the Windows launcher writes for a 60 fps limit:
+values the launcher writes for a 60 fps limit:
 
 ```toml
 frame_limit = 60
@@ -156,11 +157,17 @@ on Linux: start-up can then stall on a white window.
 
 ## Known limitations
 
-- **You need a controller.** Keyboard and mouse controls, and the keyboard
-  shortcuts (photo mode keys, the F5 Lua runner, the F9 console), are
-  Windows-only for now.
-- **No launcher.** Extraction and settings are done by hand (steps 3 and
-  "Settings" above).
+- **Keyboard and mouse work** (the `keyboard_gamepad_map`, mouse look and
+  the host shortcuts: photo mode keys, the F5 Lua runner, the F9 console),
+  but a controller is still the comfortable way to play: the "controller
+  priority" option that ignores the mouse while a controller is used has no
+  effect on Linux, because the direct controller read behind it (XInput) is
+  Windows-only.
+- **The launcher is new and has no package yet.** `./build.sh launcher`
+  builds it (needs the .NET 8 SDK); move `out/tests/launcher-build/Fable2Launcher`
+  next to the game build and run it. There is no Linux release zip yet, so
+  its in-place update opens the release page, and extraction is still also
+  possible by hand (step 3).
 - **Some D3D12 renderer fixes are not on Vulkan yet:** skipping depth
   transfers (`skip_depth_clear_transfers`), the frame-start GPU sync
   (`gpu_sync_at_frame_start`) and the dog-fur depth bias. The log reports

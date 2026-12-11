@@ -4,7 +4,7 @@ Guidance for Claude Code (and anyone else) working in this repository.
 
 ## What this is
 
-A static recompilation of Fable II (Xbox 360) on the ReXGlue SDK. `rexglue codegen` turns the guest PowerPC code in `default.xex` into C++ under `generated/default/`, driven by `fable_2_manifest.toml`. This repo adds the host app, hooks, patches, input, diagnostics, a WPF launcher and tooling.
+A static recompilation of Fable II (Xbox 360) on the ReXGlue SDK. `rexglue codegen` turns the guest PowerPC code in `default.xex` into C++ under `generated/default/`, driven by `fable_2_manifest.toml`. This repo adds the host app, hooks, patches, input, diagnostics, an Avalonia launcher (Windows and Linux) and tooling.
 
 Game content (`default.xex`, `data/`) is supplied by the user and never committed. `generated/` (except `generated/rexglue.cmake`) and `out/` are build output.
 
@@ -20,7 +20,7 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 | `src/core/fable2_config.{h,cpp}`, `config/fable2_config.toml` | User config (`[patches]`, `[input]`, `[perf]`, ...) |
 | `src/input/` | Keyboard/mouse pad, mouse look and aim |
 | `src/lua/` | Recomp Lua scripts, staged into `data/scripts/recomp/` |
-| `launcher/` | WPF launcher (.NET 8) |
+| `launcher/` | Avalonia launcher (.NET 8, Windows and Linux) |
 | `thirdparty/rexglue-sdk` | The SDK fork (`himdo/rexglue-sdk`), the only SDK the build uses |
 | `tools/` | Build, packaging and debugging scripts; `tools/playtest/` builds a branch on a tester's PC |
 | `tests/` | Python, launcher and native tests (`tests/README.md`) |

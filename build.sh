@@ -9,6 +9,9 @@
 #   ./build.sh                 build the full recompiled executable (Release)
 #   ./build.sh -debug [t]      build as Debug instead of Release
 #   ./build.sh -clean          wipe the build dir for the config
+#   ./build.sh launcher        build the launcher (self-contained by default;
+#                              needs only the .NET SDK, like build.cmd launcher)
+#   ./build.sh launcher-dev    build the small framework-dependent launcher
 #   ./build.sh <target>        build any other CMake target
 #
 # Needs default.xex in the project root (see README "How to extract").
@@ -21,14 +24,24 @@ ROOT="$PWD"
 CONFIG=Release
 TARGET=fable_2
 CLEAN=0
+LAUNCHER_MODE=
 for arg in "$@"; do
     case "$arg" in
         -debug|-d) CONFIG=Debug ;;
         -release|-r) CONFIG=Release ;;
         -clean|-c) CLEAN=1 ;;
+        launcher) LAUNCHER_MODE=self-contained ;;
+        launcher-dev) LAUNCHER_MODE=framework-dependent ;;
         *) TARGET="$arg" ;;
     esac
 done
+
+# The launcher only needs the .NET SDK, not the much larger C++ toolchain
+# (mirrors build.cmd launcher / launcher-dev). Self-contained is the default
+# so the published executable needs no .NET install.
+if [ -n "$LAUNCHER_MODE" ]; then
+    exec "$ROOT/launcher/build-launcher.sh" "$LAUNCHER_MODE"
+fi
 PRESET="linux-amd64-$(echo "$CONFIG" | tr '[:upper:]' '[:lower:]')"
 BUILD="$ROOT/out/build/$PRESET"
 
