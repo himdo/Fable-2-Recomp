@@ -562,12 +562,15 @@
                   <!-- Avalonia 11.3's ComboBox is not editable, so the WPF
                        editable combo becomes a free-text box plus the known
                        shortcuts as a picker: picking one fills the box, and
-                       the box keeps whatever was typed (or hand-edited). -->
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBox x:Name="PhotoModeGamepadText" Width="220" />
-                    <ComboBox x:Name="PhotoModeGamepadCombo" Width="150"
+                       the box keeps whatever was typed (or hand-edited). The
+                       text box fills the remaining width of the panel; the
+                       picker keeps a fixed width. -->
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBox x:Name="PhotoModeGamepadText" Grid.Column="0" />
+                    <ComboBox x:Name="PhotoModeGamepadCombo" Grid.Column="1" Width="150"
+                              Margin="6,0,0,0"
                               SelectionChanged="PhotoModeGamepadComboChanged" />
-                  </StackPanel>
+                  </Grid>
                   <TextBlock x:Name="ControllerShortcutDescription" Text="Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture &gt; Record Shortcut)."
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0"
                              TextWrapping="Wrap" />

@@ -61,6 +61,11 @@
       <Setter Property="MinWidth" Value="98" />
     </Style>
     <Style Selector="ComboBox">
+      <!-- FluentTheme defaults the ComboBox to HorizontalAlignment=Left, so
+           it sizes to the selected text. The WPF combos filled their column,
+           so stretch them: the selector box fills its span. Locally set
+           alignments (the locale picker's Right) still win. -->
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Height" Value="38" />
       <Setter Property="Padding" Value="10,4" />
       <Setter Property="FontSize" Value="14" />

@@ -40,6 +40,8 @@ internal static class MsgBox
             Content = new StackPanel { Children = { text, ok } },
         };
         ok.Click += (_, _) => dialog.Close();
-        dialog.ShowDialog(owner);
+        // ShowDialog only has the owner overload; a null owner is fine (the
+        // dialog centres on screen, set above).
+        dialog.ShowDialog(owner!);
     }
 }
