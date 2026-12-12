@@ -33,6 +33,11 @@ What is left at startup is the game's own content: its first frame fades in
 from white over about half a second, and the Lionhead logo video is white by
 design (`[patches] skip_intro_videos` skips the boot logo videos).
 
+The startup work that is not needed for the first frames — building the
+keyboard-prompt textures and the pub-game movies — now happens on a background
+thread while the engine initializes, so the first content appears roughly
+0.2 seconds sooner.
+
 ## What players need to do
 
 Nothing.

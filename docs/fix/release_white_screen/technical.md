@@ -113,6 +113,23 @@ What is still white at startup, by measurement:
 - Video #1's start varies from +1.3 s to +5.0 s across runs (guest boot work
   after the first content frame); the first content frame itself is stable.
 
+## Shortening the host init: the async GUI-bank build
+
+The pre-content phase also includes ~950 ms of host init before the first
+present. Measured with startup marks: ~294 ms of that was synchronous GUI work
+at the end of `OnPreSetup` — `BuildPromptTextures` (47 keycap prompt textures:
+font rasterisation + BC3 re-encode, 225 ms, of which one texture alone is
+46 ms) and `BuildMovies` (three pub-game SWFs, 69 ms). Their first consumers
+are much later: `OnConfigureFonts` (the photo-mode button icons come from
+`gui_textures.bnk`, ~500 ms in) and the `OnLoadXexImage` manifest heal (~860 ms).
+
+Both now run on a `std::async` thread started in `OnPreSetup` and are joined
+(`gui_build_.wait()`) at the first consumer, so an early exit still waits for
+them. Measured over 3 runs: first present 900 -> ~700 ms, first guest content
+frame 1131 -> ~950 ms, first guest Yield 1208 -> ~1020 ms. The remaining
+pre-content time is runtime/Vulkan init, the XEX load, and the guest's own
+white first frame plus its reveal wipe (~470 ms of guest content).
+
 ## Verification
 
 - 10-run harness per configuration: launch with `console/in.txt` shot commands
