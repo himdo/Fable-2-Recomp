@@ -25,6 +25,14 @@ Those two libraries (`rexcore`, `rexruntime`) now build with `-O3` but without
 inlining, on clang. The Release build starts its first video in 1-6 seconds,
 like the Debug build, and the window shows content right away.
 
+A follow-up removed the last white flash: while the game boots it hands the
+host blank (not-yet-drawn) frames, and on NVIDIA those read back white, so the
+window flashed white for a fraction of a second before the first real frame.
+The host now shows its black clear until the game has actually drawn something.
+What is left at startup is the game's own content: its first frame fades in
+from white over about half a second, and the Lionhead logo video is white by
+design (`[patches] skip_intro_videos` skips the boot logo videos).
+
 ## What players need to do
 
 Nothing.

@@ -85,6 +85,34 @@ observed with clang.
 Result: 10/10 runs start the first video at +1-6 s (mostly +2-4 s, matching
 the Debug build), with real content in the 4 s captures in most runs.
 
+## The remaining white: blank guest-output frames
+
+After the `-fno-inline` fix a short white phase remained between the first
+present and the first content frame. Mechanism: while the guest boots it posts
+blank (never-rendered) mailbox frames; those images have undefined contents
+and read back white on NVIDIA/Vulkan, so the host presented white over the
+swapchain's black clear. The present path even carries
+`assert_true(ever_successfully_refreshed)` for exactly this, but NDEBUG
+compiled it out. Measured: the first content frame always lands ~230-250 ms
+after the first present (10/10 runs, independent of when video #1 starts), so
+this flash was short but real.
+
+Fix: the Vulkan presenter now skips drawing a never-refreshed guest-output
+image on both the present and the capture path, showing the swapchain's black
+clear until the guest has drawn at least once. The flash is black instead of
+white. D3D12 (Windows) needs no change — its resources zero-init to black and
+the flash was only ever seen on the Vulkan path.
+
+What is still white at startup, by measurement:
+
+- The guest's own first refreshed frame is white, with the scene revealing
+  over a diagonal wipe (~0.5 s). Both builds do this; it is guest content.
+- Video #2 of the boot queue is `lionhead_logo.bik`, a near-white video
+  (~5 s). Game content; `[patches] skip_intro_videos` skips the whole boot
+  video queue (microsoft_logo.bik + lionhead_logo.bik) if a player wants.
+- Video #1's start varies from +1.3 s to +5.0 s across runs (guest boot work
+  after the first content frame); the first content frame itself is stable.
+
 ## Verification
 
 - 10-run harness per configuration: launch with `console/in.txt` shot commands
