@@ -1,6 +1,6 @@
 # Linux Debug and profiler builds: overview
 
-**Status:** branch fix/linux-wayland-whitescreen, no commit yet · **Last checked against:** a6ba107
+**Status:** open (branch fix/linux-wayland-whitescreen; SDK branch fix/release-white-screen) · **Last checked against:** a6ba107
 
 ## What players saw
 

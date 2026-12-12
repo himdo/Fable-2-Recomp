@@ -39,6 +39,7 @@
 #include "fable2_fit_window.h"
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
+#include "fable2_startup_log.h"
 #include "prompt_textures.h"
 #include "pubgame_movies.h"
 // #include "fable2_deadbeef_overlay.h"
@@ -154,6 +155,7 @@ class Fable2App : public rex::ReXApp {
   //   --gpu_plugin=xenos            D3D12 (default)
   //   --gpu_plugin=xenos-vulkan     Vulkan
   void OnPreSetup(rex::RuntimeConfig& config) override {
+    fable2::startup::Mark("OnPreSetup");
     // Co-op: switch off the SDK's primary-slot remap, which swaps whichever pad
     // just pressed a button into guest user 0 (xam_input.cpp). That is the right
     // behaviour for single-player -- it is what keeps the main menu from going
@@ -239,6 +241,7 @@ class Fable2App : public rex::ReXApp {
   }
 
   void OnPostSetup() override {
+    fable2::startup::Mark("OnPostSetup");
     fable2::branding::Apply(window());
     // Swap the title when the guest language is detected during a menu rebuild.
     // The guest reports its locale on the guest thread; the window call itself
@@ -507,6 +510,7 @@ class Fable2App : public rex::ReXApp {
   // Plain settings are read via fable2::config::Get(); settings that back a
   // cvar are seeded into it below so the console/overlay keep working.
   void OnPostInitLogging() override {
+    fable2::startup::Mark("OnPostInitLogging");
     // This describes the linked build, not a guarantee about DLLs replaced later.
     REXSYS_INFO("[native-build] configuration={} linked_sdk={}",
                 FABLE2_NATIVE_CONFIGURATION, FABLE2_NATIVE_SDK);
@@ -698,6 +702,7 @@ class Fable2App : public rex::ReXApp {
   // Each patch is switched on by a [patches] key in fable2_config.toml
   // (loaded earlier, in OnPostInitLogging).
   void OnPostLoadXexImage() override {
+    fable2::startup::Mark("OnPostLoadXexImage");
     fable2::patches::ApplyAll(runtime()->memory(), PPCImageConfig);
     // [patches] shadow_*_bias (docs/feature/shadow_quality/).
     fable2::patches::ApplySunShadowBias(runtime()->memory());
@@ -730,6 +735,7 @@ class Fable2App : public rex::ReXApp {
   }
 
   void OnLoadXexImage(std::string& xex_image) override {
+    fable2::startup::Mark("OnLoadXexImage (enter)");
     // Self-heal the guest VFS index before the title runs: the game indexes
     // all of data/ from data/dir.manifest, and a missing entry means the
     // guest sees null (crashes at startup). Content migrated with an
@@ -836,6 +842,7 @@ class Fable2App : public rex::ReXApp {
               "Game_ErrorDialog_IncompleteContent", fable2::menu::LastGuestLocale()));
       FatalExitAfterDialog();
     }
+    fable2::startup::Mark("OnLoadXexImage (done)");
   }
 
   // Self-contained layout: everything lives next to the executable.

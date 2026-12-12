@@ -21,7 +21,14 @@
 
 // Batched NtYieldExecution (see header).
 #include "hotfunc/hotfunc_yield.h"
+#include "fable2_startup_log.h"
 extern "C" void Yield_82CBD098(PPCContext& __restrict ctx, uint8_t* base) {
+	// Startup timing: the first guest yield marks the guest code running.
+	static bool startup_first = true;
+	if (startup_first) {
+		startup_first = false;
+		fable2::startup::Mark("first guest Yield (guest code running)");
+	}
 	REX_FUNC_PROLOGUE();
 	uint32_t ea{};
 	// mflr r12
