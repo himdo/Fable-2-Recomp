@@ -98,7 +98,6 @@
 //     if (thresholdMet) { /* indirect call via vtable */ } else YieldAndCheckThreshold();
 //   }
 #include "fable_2_pch.h"
-#include "fable2_startup_log.h"
 
 extern "C" void CallActivePlayerMethod_821A11E8(PPCContext& ctx, uint8_t* base);
 extern "C" void ConstructRefCounted_8222CF18(PPCContext& ctx, uint8_t* base);
@@ -1047,12 +1046,6 @@ static __attribute__((noinline)) void check_loop_backedge(PPCContext& ctx, uint8
 	ctx.cr6.compare<uint32_t>(ctx.r9.u32, 0, ctx.xer);
 }
 extern "C" void ProcessGameFrame_82276C30(PPCContext& __restrict ctx, uint8_t* base) {
-	// Startup timing: the first guest frame (see fable2_startup_log.h).
-	static bool startup_first_frame = true;
-	if (startup_first_frame) {
-		startup_first_frame = false;
-		fable2::startup::Mark("first guest frame (ProcessGameFrame)");
-	}
 	REX_FUNC_PROLOGUE();
 	uint32_t ea{};
 
