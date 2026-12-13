@@ -21,6 +21,7 @@
 #include <format>
 #include <fstream>
 #include <sstream>
+#include <future>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -140,6 +141,12 @@ class Fable2App : public rex::ReXApp {
                                                &remote_pad_enabled_};
 #endif  // FABLE2_REMOTE_CONTROL
 
+  // The keycap prompt textures and pub-game movies (OnPreSetup), built on a
+  // background thread: ~300 ms of font rendering and SWF parsing that the
+  // first consumer (OnConfigureFonts, then the manifest heal) does not need
+  // until ~500 ms in. Joined, not detached, so an early exit still waits.
+  std::future<void> gui_build_;
+
   // Photo mode settings panel (src/core/photo_mode_dialog.h). Created in
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
   std::unique_ptr<fable2::photomode::PhotoModeDialog> photo_dialog_;
@@ -224,18 +231,22 @@ class Fable2App : public rex::ReXApp {
       return system;  // C++14 unique_ptr<Derived> -> unique_ptr<Base>
     };
 
-    // Keyboard keycap prompts (src/gui/prompt_textures.h). Needs the config and
-    // game_data_root, and must rewrite the GUI banks before the game reads them.
-    fable2::keycap::Instance().SetTextures(fable2::gui::BuildPromptTextures(
-        game_data_root(), fable2::config::Get().keyboard_gamepad_map,
-        fable2::config::Get().mouse_look));
-    // The pub games' movies with keycap prompts, the mouse cursor and the 16:9
-    // fit (src/gui/pubgame_movies.h). Before the manifest heal (OnLoadXexImage),
-    // so the new files are listed on the first start.
-    fable2::pubgame::BuildMovies(game_data_root(), fable2::config::Get().keyboard_gamepad_map,
-                                 fable2::config::Get().pubgame_key_map,
-                                 fable2::config::Get().mouse_look,
-                                 fable2::config::Get().pubgame_mouse_cursor);
+    // Keyboard keycap prompts (src/gui/prompt_textures.h) and the pub games'
+    // movies with keycap prompts, the mouse cursor and the 16:9 fit
+    // (src/gui/pubgame_movies.h). Needs the config and game_data_root, must
+    // rewrite the GUI banks before the game reads them, and the pub-game files
+    // must exist before the manifest heal (OnLoadXexImage) lists them. None of
+    // that is needed for ~300 ms, so build it off the startup critical path
+    // and join at the first consumer (OnConfigureFonts / OnLoadXexImage).
+    gui_build_ = std::async(std::launch::async, [this] {
+      fable2::keycap::Instance().SetTextures(fable2::gui::BuildPromptTextures(
+          game_data_root(), fable2::config::Get().keyboard_gamepad_map,
+          fable2::config::Get().mouse_look));
+      fable2::pubgame::BuildMovies(game_data_root(), fable2::config::Get().keyboard_gamepad_map,
+                                   fable2::config::Get().pubgame_key_map,
+                                   fable2::config::Get().mouse_look,
+                                   fable2::config::Get().pubgame_mouse_cursor);
+    });
   }
 
   void OnPostSetup() override {
@@ -730,6 +741,8 @@ class Fable2App : public rex::ReXApp {
   }
 
   void OnLoadXexImage(std::string& xex_image) override {
+    // The pub-game movie files must exist before the manifest heal lists them.
+    if (gui_build_.valid()) gui_build_.wait();
     // Self-heal the guest VFS index before the title runs: the game indexes
     // all of data/ from data/dir.manifest, and a missing entry means the
     // guest sees null (crashes at startup). Content migrated with an
@@ -919,6 +932,9 @@ class Fable2App : public rex::ReXApp {
   // The game's own menu typeface (large / normal / small) for the photo mode
   // menu, read from the user's game data (data/language/<lang>/fonts/*.bft).
   void OnConfigureFonts(ImFontAtlas* atlas) override {
+    // The button icons below come from gui_textures.bnk, which the background
+    // keycap build may be rewriting. Wait for it before reading.
+    if (gui_build_.valid()) gui_build_.wait();
     namespace gf = fable2::gamefont;
     std::vector<std::filesystem::path> roots;
     if (!game_data_root().empty()) roots.push_back(game_data_root());

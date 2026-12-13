@@ -91,8 +91,9 @@ number of parallel jobs, for example `CMAKE_BUILD_PARALLEL_LEVEL=8 ./build.sh`.
 | Command | Effect |
 |---|---|
 | `./build.sh` | Release build |
-| `./build.sh -debug` | Debug build (not yet tested on Linux) |
+| `./build.sh -debug` | Debug build in `out/build/linux-amd64-debug` (remote-control server on port 8791) |
 | `./build.sh -clean` | Delete the build directory for the selected configuration |
+| `./build.sh fable_2_profiler` | Profiler build: Release (-O3) + symbols, in `out/build/linux-amd64-release-profiling` (mirrors `build.cmd -release fable_2_profiler`; do not combine with `-debug` — that keeps the build type Debug) |
 | `./build.sh <target>` | Build a different CMake target |
 
 The result is `out/build/linux-amd64-release/fable_2`, with
