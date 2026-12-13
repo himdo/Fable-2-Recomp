@@ -15,6 +15,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | --- | --- | --- | --- |
 | [alt_tab_script_crash](fix/alt_tab_script_crash/overview.md) | merged | c5c80ff (#189), 266f181 (#195) | Crash after alt-tab: the direct mouse camera started a game script from the render thread |
 | [amd_gpu_hang](fix/amd_gpu_hang/overview.md) | merged | SDK 0fe6654 (rexglue-sdk#29), pin in 2df8825 (#158) | RX 7000/9000 GPU hang in Wraithmarsh: negative relative constant index read 4 GB away |
+| [fortunes_tower_hint_overlap](fix/fortunes_tower_hint_overlap/overview.md) | open (branch fix/fortunes-tower-hint-overlap) | — | Fortune's Tower drew "Adjust Bet" under "Take Offer": a long fade-in on the hint outlived the deal's fade-out; the patched movie now lets the newest fade on a clip win |
 | [fps_cap](fix/fps_cap/overview.md) | merged | 73d89b0, 62b4db2, d28da25 (#143), e0c69c0 (#135) | The game's 30 FPS lock, and vsync presenting at refresh + 30 |
 | [gamble_minigames](fix/gamble_minigames/overview.md) | not merged yet | — | Pub gambling games on PC: kept 16:9, a mouse pointer with hover and click on the board, menus and dialogs, keycap prompts that switch with the device, table controls in `[input] pubgame_key_map` |
 | [high_tick_rate_side_effects](fix/high_tick_rate_side_effects/overview.md) | no commit yet (research only) | — | Job minigames and other tick-counted timers run fast with High Tick Rate; per-system plan |
