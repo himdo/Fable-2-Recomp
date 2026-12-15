@@ -36,6 +36,7 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 | `build.cmd launcher` | Launcher only | .NET 8 |
 | `build.cmd package` | Release + launcher + zip in `out\dist` | Same as the Release build |
 | `./build.sh` | Linux Release build in `out/build/linux-amd64-release` (see `Linux.md`) | Linux, Clang 20 + lld, Ninja, CMake ≥ 3.25, game files |
+| `./build.sh package` | Release + launcher + a tarball and an AppImage in `out/dist` (see `Linux.md`) | Same as the Linux build, plus .NET 8, and `appimagetool` for the AppImage |
 | `python tools/generate_game_versions.py --check` | Checks the generated version constants | Python, any OS |
 | `python tools/check_manifest_names.py --base origin/master` | Checks that the manifest entries a branch adds or renames follow the naming rules | Python, git, any OS |
 | `python -m pytest` | Python tests (`pip install -r tests/requirements.txt` first) | Python 3.11+, any OS |

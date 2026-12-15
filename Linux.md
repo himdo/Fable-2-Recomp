@@ -129,6 +129,32 @@ Everything the game writes goes next to the executable, in
 | `fable2_config.toml` | Recomp settings (see the README). |
 | `fable_2.toml` | Optional ReXGlue settings file (see below). |
 
+## 6. Package a release
+
+```bash
+./build.sh package
+```
+
+This builds the Release game and the launcher, then writes the release
+archives and `SHA256SUMS` to `out/dist`, exactly as `build.cmd package` does on
+Windows. The version comes from `git describe --tags`, so package from a release
+tag, and only the files listed in `tools/package_release.py` are packaged.
+
+Linux writes the same folder twice, which is what RecompLauncher asks for on
+that system:
+
+| File | Contents |
+|---|---|
+| `Fable_2_recomp_v<version>_linux.tar.gz` | The game, the runtime, the GPU plugin, the launcher, `recomplauncher.json`, the README, the licences, `fable2_config.toml`, `locales.txt`, the recomp Lua scripts and the keycap fonts. |
+| `Fable_2_recomp_v<version>_linux.AppImage` | That same folder plus an `AppRun` that runs `fable_2` beside itself. Needs `appimagetool`; without it the step prints that it skipped the image and the tarball is still the whole release. |
+
+There is no symbols archive: CMake adds `-g` for Windows Release only, so a
+Linux Release build carries no separate debug info.
+
+RecompLauncher unpacks the AppImage and runs `AppRun` from a plain folder, so
+the game finds its files beside the script and writes to `RECOMPLAUNCHER_DATA`
+(see `src/core/fable2_data_root.h`) rather than next to itself.
+
 ## Settings
 
 Settings are set by hand or with the launcher below. Each setting
@@ -164,11 +190,14 @@ on Linux: start-up can then stall on a white window.
   priority" option that ignores the mouse while a controller is used has no
   effect on Linux, because the direct controller read behind it (XInput) is
   Windows-only.
-- **The launcher is new and has no package yet.** `./build.sh launcher`
+- **The launcher is new and has no update path yet.** `./build.sh launcher`
   builds it (needs the .NET 8 SDK); move `out/tests/launcher-build/Fable2Launcher`
-  next to the game build and run it. There is no Linux release zip yet, so
-  its in-place update opens the release page, and extraction is still also
-  possible by hand (step 3).
+  next to the game build and run it, or use `./build.sh package`, which builds
+  both and writes the release archives. Its in-place update looks for a
+  `Fable_2_recomp_v<version>_linux.zip` on the release and opens the release
+  page instead when there is none, because Linux ships a `.tar.gz` (see
+  "Packaging a release" below); extraction is still also possible by hand
+  (step 3).
 - **Some D3D12 renderer fixes are not on Vulkan yet:** skipping depth
   transfers (`skip_depth_clear_transfers`), the frame-start GPU sync
   (`gpu_sync_at_frame_start`) and the dog-fur depth bias. The log reports

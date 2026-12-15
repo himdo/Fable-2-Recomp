@@ -13,6 +13,7 @@ Now every release carries `recomplauncher.json`, and the game fits its rules:
 - **Your settings.** The game's page shows the settings this project already has: resolution, internal resolution, window mode, V-Sync, frame rate, texture filtering, anti-aliasing, mouse look and its sensitivity, audio output, the intro videos and the interface rate. Changing one there is the same as changing it in `Fable2Launcher.exe`.
 - **Your saves.** Saved in the game's data folder, where RecompLauncher backs them up and syncs them, and one button on the game's page opens that folder. The logs go there too, and the newest one travels with a crash report.
 - **Updates.** RecompLauncher brings every new release; the game's own "Update to x.y.z" button stays out of the way when it does.
+- **Both systems.** The release's file names a program for Windows *and* for Linux, and `./build.sh package` now writes the Linux release the way RecompLauncher expects it: the game folder as a `.tar.gz`, and an AppImage of that same folder for the players who want a single file (`build.sh` skips the image with a note when `appimagetool` isn't installed).
 
 ## What's different now
 

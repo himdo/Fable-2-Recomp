@@ -49,11 +49,15 @@ def load_json(path):
 
 
 def packaged_programs():
-    """The program files a release ships (tools/package_release.py)."""
+    """The program names a release ships, on every system (tools/package_release.py).
+    recomplauncher.json lists a program per system and the launcher runs the one
+    built for the player's PC, so both systems' names count as packaged.
+    """
     spec = importlib.util.spec_from_file_location("package_release", ROOT / "tools/package_release.py")
     packager = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(packager)
-    return set(packager.BUILD_FILES) | {"Fable2Launcher.exe"}
+    names = set(packager.WINDOWS.build_files) | set(packager.LINUX.build_files)
+    return names | {Path(packager.WINDOWS.launcher).name, Path(packager.LINUX.launcher).name}
 
 
 def staged_config():

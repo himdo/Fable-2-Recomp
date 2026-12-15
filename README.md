@@ -1,7 +1,5 @@
 # Fable 2 — ReXGlue Recompiled Project
 
-<a href="https://recomplauncher.com/game/fable-2-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
-
 First and for most this project was made to test the capabilities of local and open source AI. This project was made using Qwen3.8 27b. After about an hour it got the game running. Then after a large amount of human trial and error I was able to get enough of the functions mapped to be able to complete the game. I currently do not consider this to be fully complete as I have yet to 100% the game. The sha256 of the iso that started this project is: "685a0d3bea9718812f17bcd155907a5359a548b6d3d8342dd2a6c944f45e35ff" and its the Fable 2 GOTY for USA and Europe.
 
 Recompilation of Fable 2 (Xbox 360, title ID 4D5307F1) using the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.10.0, with the SDK built from [the project's fork](https://github.com/himdo/rexglue-sdk). Guest PPC code is statically recompiled to C++ at build time by `rexglue codegen`, driven by `fable_2_manifest.toml`.
@@ -593,6 +591,12 @@ already installed upgrade themselves from it: they need exactly one
 checksums that packaging writes into the zip's `fable2_build.json`. A zip that
 was repacked by hand, or a release with a second `windows` zip, still works
 for a manual download, but the launcher then only links to the release page.
+
+On Linux, `./build.sh package` writes the same list of files twice: a
+`Fable_2_recomp_v<version>_linux.tar.gz` and an
+`Fable_2_recomp_v<version>_linux.AppImage` of that same folder (the AppImage
+needs `appimagetool`, and is skipped with a note without it). That pair is what
+RecompLauncher installs from; see `Linux.md`, "Package a release".
 
 ## Vulkan renderer
 

@@ -16,7 +16,7 @@ Four parts, each small:
 
 | Part | What | Where |
 | --- | --- | --- |
-| The file | `recomplauncher.json` at the repo root, packaged into every release | `recomplauncher.json`, `tools/package_release.py` |
+| The file | `recomplauncher.json` at the repo root, packaged into every release, on every system | `recomplauncher.json`, `tools/package_release.py`, `build.sh package` |
 | The setup step | A windowless mode of the launcher: `Fable2Launcher.exe --prepare --game=<copy> --out=<folder>` | `launcher/Fable2.Launcher/PrepareStep.cs`, `Program.cs` |
 | One data path | Saves, caches, both config files and the logs follow `RECOMPLAUNCHER_DATA` | `src/core/fable2_data_root.h`, `src/core/fable_2_app.h` |
 | No second updater | The launcher's own update check stands down under RecompLauncher | `launcher/Fable2.Launcher/MainWindow.axaml.cs` |
@@ -26,10 +26,10 @@ Four parts, each small:
 ```json
 "inputs": [ { "id": "game", "formats": [{ "type": "file" }, { "type": "folder" }],
               "check": { "file": "default.xex", "xdvdfs": "default.xex" } } ],
-"prepare": { "program": ["Fable2Launcher.exe"],
+"prepare": { "program": ["Fable2Launcher.exe", "Fable2Launcher"],
              "args": ["--prepare", "--game={input:game}", "--out={data}/game"],
              "done": ["{data}/game/default.xex"], "keeps_copy": true },
-"start":   { "program": ["fable_2.exe"], "args": ["--game_data_root={data}/game"] },
+"start":   { "program": ["fable_2.exe", "fable_2"], "args": ["--game_data_root={data}/game"] },
 "saves":   ["{data}/saves"]
 ```
 
@@ -37,6 +37,7 @@ Four parts, each small:
 - **The setup step** copies the game's files into `{data}/game`. This is the game's own extraction, not a new one: `PrepareStep` calls `DiscExtraction`, the same class the **Extract from ISO** button drives, on the same X360Extract library, so its output matches `x360extract` byte for byte. It is hash-gated the same way too — `default.xex` comes out first, `GameCompatibilityInspector.CheckHash` decides, and a disc the project refuses costs 21 MB instead of a 6.3 GB extraction.
 - **`keeps_copy: true` with `done`.** Every new release runs the setup step again. When `{data}/game` is already complete and its marker says this step version made it, the step prints `progress 1 …` and exits 0 without the player's copy, which is exactly the run RecompLauncher makes when it leaves the `--game` argument out. The marker is `.fable2-content.json` (format version, the copy it came from, the SHA-256 of `default.xex`); its format number is the step's own build version, *not* the release's, so a release that changes nothing here never re-copies 6.3 GB.
 - **`start`** passes `--game_data_root={data}/game`, a cvar the game already had (README, "Optional command-line overrides"). `OnConfigurePaths` also falls back to `{data}/game` on its own when the executable's folder has no `default.xex`, so a player who skipped Easy Setup — and so starts `fable_2.exe` with no arguments — still gets the game.
+- **A program per system.** Both lists name the Linux program after the Windows one, and RecompLauncher runs the first one built for the player's PC. The game and the launcher are the same programs on both systems (the launcher is the same C# project published for `linux-x64`), so nothing else differs; `tests/test_recomplauncher_json.py` checks every name against what packaging actually ships.
 - **Settings** are the ones the project's own launcher shows, split the way the game splits them: the SDK's cvar file `fable_2.toml` (config id `graphics`: resolution, internal resolution, window, V-Sync, frame rate, texture filtering, anti-aliasing, renderer) and the recomp's own `fable2_config.toml` (config id `main`: mouse look and its sensitivity, audio output, intro videos, the interface rate). `defaults` are the values the game really starts with, read from the SDK's `REXCVAR_DEFINE`s and `config/fable2_config.toml`; `tests/test_recomplauncher_json.py` checks both.
 - **`looks`** names `gpu_plugin`, because the game draws with D3D12 (`xenos`) or Vulkan (`xenos-vulkan`) and the launcher picks its filters from the API it finds.
 - **No `system`, no `dumps`, no `ids`, no `retroachievements`, no `games`** — see *Choices*.
@@ -64,6 +65,23 @@ inline std::filesystem::path Resolve(const std::filesystem::path& exe_dir) {
 
 RecompLauncher's rule: nothing may replace files under it while it runs. The only updater in the project is `Fable2Launcher.exe`'s GitHub check, and RecompLauncher starts `fable_2.exe`, not the launcher. The check now stands down when `RECOMPLAUNCHER=1` is set (it is set for the setup step too), so the update button stays hidden however the launcher gets started.
 
+### Packaging it, on both systems (`package_release.py`, `build.sh package`)
+
+A file that is only in the repository never reaches a player, so the packaging step gained the Linux half it was missing — `./build.sh package` (mirroring `build.cmd package`) builds the game, the launcher and the archives.
+
+`package_release.py` is now driven by a `Platform` record per system, which is the one place that knows a build folder's file names:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| Build folder | `out/build/win-amd64-release` | `out/build/linux-amd64-release` |
+| Programs | `fable_2.exe`, `Fable2Launcher.exe` | `fable_2`, `Fable2Launcher` |
+| Libraries | `rexruntime.dll`, `rexgpu-xenos.dll` | `librexruntime.so`, `librexgpu-xenos.so` |
+| Archives | `…_windows.zip` + `…_symbols.zip` | `…_linux.tar.gz` + `…_linux.AppImage` |
+
+The file list, the licences, the fonts, `locales.txt`, `fable2_config.toml` and `recomplauncher.json` are shared, and so is the stamped `fable2_build.json`. Linux writes the folder twice, because that is RecompLauncher's rule for the system: a tarball and an AppImage of the same folder. The AppImage is an AppDir with `AppRun` — which runs `fable_2` beside itself, since RecompLauncher unpacks the image and `APPIMAGE` is never set — the `.desktop` file and the icon, and needs `appimagetool`; without it the step prints that it skipped the image, and the tarball is still the whole release. **No symbols archive on Linux**: CMake adds `-g` for Windows Release only, so there is no separate debug info to ship (`CMakeLists.txt`).
+
+**Inference:** the names keep the project's own `Fable_2_recomp_v<version>_<system>` pattern rather than RecompLauncher's `MyRecomp-v1.2.0-Linux-x64.tar.xz` example, which also names the processor. The project ships one x86-64 build per system and the Windows zip has been named this way for eight releases, so the deviation is recorded here instead; adding `_x64` is a one-line change to `Platform` if the launcher's picker ever asks for it.
+
 ## Choices worth recording
 
 - **A setup step instead of the launcher's own `extract`.** An input can ask RecompLauncher to unpack an XDVDFS image itself (`"extract": "xdvdfs"`). This project already has a hash-gated extractor with a per-disc content check and a clear reason for a disc it refuses (`GameCompatibilityInspector`), so the step reuses it rather than teaching the launcher a second way to read the disc. **Inference**: it costs a 6.3 GB copy of an already-extracted folder; the launcher's own unpack might not.
@@ -79,7 +97,8 @@ RecompLauncher's rule: nothing may replace files under it while it runs. The onl
   - the file validates against RecompLauncher's own `recomplauncher.schema.json` (draft 2020-12, no errors);
   - `build.cmd -release fable_2` builds; `tests\run_native_tests.cmd` passes, including the new `test_data_root.cpp`;
   - the launcher builds and its tests pass (`dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release`, including the new `PrepareStepTests`);
-  - `python -m pytest` passes (705 → 742: the new file test and the packaging test's updated file list);
+  - `python -m pytest` passes (705 → 750: the new file test, the Linux packaging tests and the packaging test's updated file list);
   - **in the running game, with `RECOMPLAUNCHER_DATA` set to a fresh folder** (a Release build, the GOTY USA/Europe disc's content, `tools/scenarios/smoke.txt`): the game boots, loads a save and reports its Lua state correctly, and the run writes `saves/`, `cache/`, `logs/` and `fable2_config.toml` into that folder and nothing into the build folder's. The first attempt failed for the right reason — the save was still in the build folder, so slot 1 looked empty — and passed once the save was copied in, which is the move the data folder is for.
 - **Not verified:** RecompLauncher itself. No copy of it was run here, so the Easy Setup screen, the settings page and the save backups are untested against the real launcher; the settings' `Section/Key` form and the `keeps_copy` rerun are the two most likely to need a fix after a real run. The step's *disc* path was not run either (it needs a disc image), only its folder path and its reporting.
+- **Not run:** `./build.sh package`. This checkout is Windows, so the Linux half of the packaging is tested through the tool's own tests (`tests/tools/test_package_release.py` builds a fake Linux build folder and checks the tarball's names, the carried-over file modes, the skipped symbols and the AppDir's contents) but not by running it on a Linux machine. The AppImage step is tested against a stand-in for `appimagetool`, so the image itself has never been produced or unpacked here.
 - **Not tested:** the game's behaviour for a player who does not use RecompLauncher (`RECOMPLAUNCHER_DATA` unset) is unchanged by construction: every path resolves to the executable's own folder, which `test_data_root.cpp` covers and the unchanged code paths carry.

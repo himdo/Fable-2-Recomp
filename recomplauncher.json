@@ -12,14 +12,14 @@
     }
   ],
   "prepare": {
-    "program": ["Fable2Launcher.exe"],
+    "program": ["Fable2Launcher.exe", "Fable2Launcher"],
     "args": ["--prepare", "--game={input:game}", "--out={data}/game"],
     "done": ["{data}/game/default.xex"],
     "keeps_copy": true,
     "label": "Copying the game files out of your disc"
   },
   "start": {
-    "program": ["fable_2.exe"],
+    "program": ["fable_2.exe", "fable_2"],
     "args": ["--game_data_root={data}/game"]
   },
   "config": [
