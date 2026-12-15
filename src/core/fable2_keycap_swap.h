@@ -1,10 +1,10 @@
-// Live swap of button prompts between controller icons and keyboard keycaps,
-// following guest user 0's most recent input device.
+// Live swap of button prompts between controller icons, keyboard keycaps and
+// the dual version that carries both (co-op with one player on each).
 //
-// The prompt textures (src/gui/prompt_textures.h) come in two versions. A
-// bank read hook serves the version for the current mode whenever the game
-// loads one, and a worker thread patches textures already in memory when the
-// mode changes, dropping the GPU's copy so it re-uploads.
+// The prompt textures (src/gui/prompt_textures.h) come in one version per
+// PromptMode. A bank read hook serves the version for the current mode
+// whenever the game loads one, and a worker thread patches textures already in
+// memory when the mode changes, dropping the GPU's copy so it re-uploads.
 //
 // Threading: the textures are fixed once Init runs. The read hook (a game
 // thread) only touches each slot's atomic flags; the worker owns the address
@@ -40,6 +40,8 @@
 #endif
 
 #include "../gui/prompt_texture.h"
+#include "../input/device_routing.h"  // the co-op device assignment picks the mode
+#include "fable2_config.h"            // enable_coop
 #include "keycap_texture_scan.h"
 
 namespace fable2::keycap {
@@ -82,11 +84,10 @@ class KeycapSwap {
     if (enabled_) rex::system::RexSetXFilePostReadHook(&KeycapSwap::OnFileReadHook);
   }
 
-  // Call once per frame. Switches to keycaps when the latest input came from a
-  // synthetic (keyboard/mouse) device, to controller icons otherwise.
-  void UpdateFromActiveDevice() {
+  // Call once per frame; switches the prompts to TargetMode().
+  void UpdatePromptMode() {
     if (!enabled_) return;
-    const int target = ActiveDeviceIsKeyboard() ? 1 : 0;
+    const int target = TargetMode();
     if (target == mode_.load()) return;
     {
       std::lock_guard lock(worker_mutex_);
@@ -96,7 +97,9 @@ class KeycapSwap {
     worker_cv_.notify_one();
   }
 
-  bool keyboard_mode() const { return mode_.load() != 0; }
+  // Whether the prompts currently name keys at all (keycaps, or the dual
+  // version that carries a key and a button side by side).
+  bool keyboard_mode() const { return mode_.load() != gui::kPromptController; }
 
   ~KeycapSwap() {
     {
@@ -130,7 +133,30 @@ class KeycapSwap {
   static bool ActiveDeviceIsKeyboard() {
     auto* rt = rex::Runtime::instance();
     auto* input = rt ? static_cast<rex::input::InputSystem*>(rt->input_system()) : nullptr;
-    return input && input->ActiveDeviceIsSynthetic(0);
+    return input && input->ActiveDeviceIsSynthetic(fable2::PromptPlayerIndex());
+  }
+
+  // Which version of the prompts belongs on screen.
+  //
+  // One texture serves the whole screen, and Fable 2's co-op shares one, so
+  // when the two players are on different kinds of device neither the keycaps
+  // nor the controller icons can be read by both: that is what kPromptDual is
+  // for. Both players on the same kind need no compromise.
+  //
+  // In co-op this follows the launcher's device assignment and not whoever
+  // pressed something last, so a pad player and a keyboard player can't flip
+  // the prompts back and forth under each other mid-fight -- each flip is a
+  // patch of every prompt in guest memory, and a rescan of it for any texture
+  // whose address isn't cached. A player who enables co-op but plays alone
+  // keeps the badge for the device they assigned to player 2; nothing else
+  // changes for them.
+  static int TargetMode() {
+    if (fable2::config::Get().enable_coop) {
+      const fable2::Assignment assignment = fable2::CurrentAssignment();
+      return gui::PromptModeForPlayers(assignment.player[0].keyboard,
+                                       assignment.player[1].keyboard);
+    }
+    return ActiveDeviceIsKeyboard() ? gui::kPromptKeycap : gui::kPromptController;
   }
 
   static bool IsTextureBank(const char* path) {
@@ -246,7 +272,8 @@ class KeycapSwap {
     }
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::steady_clock::now() - started).count();
-    Log(std::string(to ? "keyboard" : "controller") + ": patched " + std::to_string(patched) +
+    const char* names[gui::kPromptModeCount] = {"controller", "keyboard", "dual"};
+    Log(std::string(names[to]) + ": patched " + std::to_string(patched) +
         " copies (" + std::to_string(cache_hits) + " cached, " + std::to_string(off_screen) +
         " textures not on screen) in " + std::to_string(ms) + " ms");
   }
@@ -255,12 +282,13 @@ class KeycapSwap {
   std::unique_ptr<SlotFlags[]> flags_;
   rex::memory::Memory* memory_ = nullptr;
   bool enabled_ = false;
-  std::atomic<int> mode_{0};  // 0: controller, 1: keyboard and mouse
+  std::atomic<int> mode_{gui::kPromptController};  // a gui::PromptMode
 
   std::thread worker_;
   std::mutex worker_mutex_;
   std::condition_variable worker_cv_;
-  int applied_mode_ = 0;  // the mode the textures in memory show (worker_mutex_)
+  // The mode the textures in memory show (worker_mutex_).
+  int applied_mode_ = gui::kPromptController;
   bool stop_ = false;     // (worker_mutex_)
 };
 

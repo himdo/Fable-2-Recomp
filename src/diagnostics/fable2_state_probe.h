@@ -136,8 +136,39 @@ inline bool page_ok(const void* p) {
          (m.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY |
                        PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)) != 0;
 #else
-  (void)p;
-  return true;
+  // /proc/self/maps lookup, cached for 100 ms: the probe thread reads guest
+  // memory from its own thread, and the arena at kArena is not mapped until
+  // the runtime initialises it, so every read must be guarded (the stub that
+  // always returned true segfaulted in fe_flag_hunt's memcpy). aread() calls
+  // this once per 4 KB chunk, so the parse must not run every time.
+  struct Range { uintptr_t lo, hi; int prot; };
+  static std::mutex mu;
+  static std::vector<Range> ranges;
+  static int64_t parsed_at = 0;
+  const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+  std::lock_guard<std::mutex> lock(mu);
+  const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                          std::chrono::steady_clock::now().time_since_epoch())
+                          .count();
+  if (ranges.empty() || now - parsed_at > 100) {
+    ranges.clear();
+    if (FILE* f = std::fopen("/proc/self/maps", "r")) {
+      char line[1024];
+      while (std::fgets(line, sizeof line, f)) {
+        unsigned long lo = 0, hi = 0;
+        char perms[8] = {};
+        if (std::sscanf(line, "%lx-%lx %7s", &lo, &hi, perms) == 3) {
+          int prot = (perms[0] == 'r' ? 1 : 0) | (perms[1] == 'w' ? 2 : 0);
+          ranges.push_back({lo, hi, prot});
+        }
+      }
+      std::fclose(f);
+    }
+    parsed_at = now;
+  }
+  for (const Range& r : ranges)
+    if (a >= r.lo && a < r.hi) return (r.prot & 3) != 0;  // r-- or rw-
+  return false;
 #endif
 }
 

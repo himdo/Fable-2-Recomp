@@ -1,14 +1,15 @@
 # Texture Export Tool
 
-Exports original and edited PNG images for every GUI texture modified by the
-keycap prompts (`PlanKeycaps` and `DrawPromptImages` in `src/gui/prompt_textures.h`),
-using the default key map.
+Exports a PNG per version (`gui::PromptMode`) of every GUI texture modified by
+the keycap prompts (`PlanKeycaps` and `DrawPromptImages` in
+`src/gui/prompt_textures.h`), using the default key map.
 
 ## What It Does
 
 Reads the game's texture and header banks from `data/art/gui/`, decodes each
 modified texture, applies the same keycap replacements the game would use, and
-writes side-by-side PNG comparisons to `tools/texture_export/out/`.
+writes side-by-side PNG comparisons to `tools/texture_export/out/`. This is how
+a change to the prompt art is checked without launching the game.
 
 Textures exported:
 
@@ -18,9 +19,12 @@ Textures exported:
 | `abyx.tex` | 256×256 | A/B/Y/X face buttons (top + second row) |
 | `frames_elements.tex` | 512×512 | B keycap at (46,193), A keycap at (13,372) |
 
-Output naming: `<folder>_<leaf>_original.png` and `<folder>_<leaf>_edited.png`
-per texture, e.g. `Controller_icon_button_a`, `24x24_leftbutton` or
-`frames_frames_elements`, so the 64×64 and 32×32 icon tiers don't collide.
+Output naming: `<folder>_<leaf>_<version>.png` per texture, where `<version>`
+is `original` (the game's own art), `edited` (the keycap) or `dual` (the keycap
+with the art as a corner badge, which is what co-op shows when one player is on
+the keyboard and the other on a pad). For example `Controller_icon_button_a`,
+`24x24_leftbutton` or `frames_frames_elements`, so the 64×64 and 32×32 icon
+tiers don't collide.
 
 ## Prerequisites
 
@@ -46,14 +50,26 @@ Produces `tools\texture_export\texture_export.exe`.
 
 ## Run
 
-Run from the repo root (the tool reads `data/art/gui/` using a relative path):
+Both paths the tool reads are relative to the **current directory**, not to the
+exe: the banks at `data/art/gui/`, and the font the keycap text is drawn with,
+at `assets/fonts/Google Sans/GoogleSans-VariableFont_GRAD,opsz,wght.ttf`. A
+staged game root has both, so run it from there:
 
 ```
-cd <repo root>
-tools\texture_export\texture_export.exe
+cd out\build\win-amd64-release
+..\..\..\tools\texture_export\texture_export.exe
 ```
 
-Output goes to `tools/texture_export/out/` (created automatically).
+Without the banks the tool stops and says so; without the font it carries on
+and every keycap comes out blank, which is worth knowing before reading the
+output as a regression.
+
+Output goes to `tools/texture_export/out/` under that directory (created
+automatically). A bank an earlier run of the game has already rewritten still
+works — it keeps the controller version — but the untouched pair is
+`gui_textures.bnk.orig` / `gui_texture_headers.bnk.orig` next to it, and
+copying those two over the plain names in a scratch folder is the way to be
+sure the "original" column really is the game's own art.
 
 ## Keyboard Mapping
 

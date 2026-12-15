@@ -127,9 +127,11 @@ class GamepadDriver final : public rex::input::InputDriver {
   }
 
   // Synthetic device id. MUST NOT collide with the SDL driver's sequential
-  // ids (they start at 1) or the keyboard driver's 1<<60 (see
+  // ids (they start at 1) or the keyboard driver's 1<<60 / 1<<58 (see
   // src/input/keyboard_gamepad.h): InputSystem::DriverForDevice() resolves an id by
-  // first match.
+  // first match. The console's own pad passes 1<<62 instead (fable_2_app.h);
+  // co-op routes both to player 1 by "synthetic and not a keyboard pad"
+  // (src/input/device_routing.h).
   static constexpr DeviceId kDefaultDeviceId{1ull << 61};
   DeviceId device_id_;
 

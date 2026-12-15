@@ -19,6 +19,8 @@ You need your own Fable 2 GOTY disc image (`.iso`) and about 7 GB of free space.
 
 **Need help?** Ask on the [Discord](https://discord.gg/8TQUZpPNeR). To compile the game yourself, see [Building](#building).
 
+**Testing an unreleased version?** The [playtest scripts](tools/playtest/README.md) install the build tools and build any branch from your own disc image, without any programming.
+
 # Current and planned features
 
 Original GOTY USA/Europe and German GOTY dumps are supported by the default

@@ -76,6 +76,27 @@ config_version = 1
 #   Up:Up,Down:Down,Left:Left,Right:Right
 keyboard_gamepad_map = "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,Q:LT,Tab:RB,R:RT,Z:LB,B:B,W:StickUp,S:StickDown,A:StickLeft,D:StickRight,Escape:Pause,M:Select,Up:Up,Down:Down,Left:Left,Right:Right"
 
+# Player 2 keyboard -> guest gamepad map (co-op only): same format as
+# keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+# The default is numpad-only on purpose: player 2 may be sharing one keyboard
+# with player 1, whose map already uses WASD, the arrows and the letter keys,
+# and one key in both maps would drive both players at once. The launcher's
+# "Player 2 keyboard" panel flags any key the two maps share.
+# NumpadEnter is Start -- the button player 2 presses to join the game.
+# Default: the numpad layout below
+keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight,Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y,Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT,NumpadEnter:Pause,NumpadStar:Select"
+
+# Device assignment for co-op: which device each player uses. "keyboard" uses
+# that player's own map above (keyboard_gamepad_map for player 1,
+# keyboard_gamepad_map_p2 for player 2), so "P1:keyboard,P2:keyboard" is a
+# valid two-players-one-keyboard setup. "gamepad1"-"gamepad4" pick a physical
+# pad by connection order ("gamepad1" = the first pad to connect).
+# Example: player 1 on the first pad, player 2 on the keyboard
+#   device_assignment = "P1:gamepad1,P2:keyboard"
+# Only read when enable_coop is true.
+# Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
+device_assignment = "P1:keyboard,P2:gamepad1"
+
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
 # Default: true
@@ -106,6 +127,23 @@ mouse_look_window_ms = 0
 # turns it on without a restart.
 # Default: false
 mouse_look_diag = false
+
+# Pub games (Keystone, Spinnerbox, Fortune's Tower): while a table is open the
+# mouse points at the board instead of turning the camera. Hovering a Keystone
+# space chooses it, the keys follow pubgame_key_map and the wheel raises or
+# lowers the bet. false = the mouse stays the right stick and the keys follow
+# keyboard_gamepad_map, as in the rest of the game.
+# Default: true
+pubgame_mouse_cursor = true
+
+# The keys at a pub game table (with pubgame_mouse_cursor on), in the
+# keyboard_gamepad_map format. Each key listed here replaces what that key does
+# in keyboard_gamepad_map; every other key keeps its usual job. The default:
+# left click places a bet (A), right click lowers it or goes back (B), E moves
+# on to the inside bets (X), Q opens the bank (Y) and F shows the odds (LT).
+# The prompts at the tables show these keys.
+# Default: "LMB:A,RMB:B,E:X,Q:Y,F:LT"
+pubgame_key_map = "LMB:A,RMB:B,E:X,Q:Y,F:LT"
 
 # How the mouse turns the camera. "direct": the gameplay camera turns by a
 # fixed angle per count of mouse movement, with no top speed and no coasting
@@ -165,6 +203,35 @@ mouse_aim_invert_y = false
 # left stick (1..4096; 256 = 1x, the same units as mouse_look_scale).
 # Default: 256
 mouse_aim_scale = 256
+
+# Enable co-op: player 1 and player 2 each get exactly the device
+# device_assignment picked for them, instead of every controller driving
+# player 1. false = the original single-player routing, and the rest of the
+# co-op settings are inert.
+# Default: false
+enable_coop = false
+
+# Keep player 2's device disconnected until a game is actually running, so a
+# press on player 2's pad can never reach the front end -- which is what turns
+# the main menu black. Player 2 connects within a quarter of a second of the
+# world coming up and stays connected through menus, dialogue, loading screens
+# and the co-op join screen, until the game returns to the main menu.
+# false = player 2 is connected everywhere (the behaviour before this gate
+# existed); only worth trying if the gate ever fails to notice gameplay, in
+# which case please say so in a bug report.
+# Default: true
+coop_join_in_game_only = true
+
+# Report player 2 as signed in to a profile while a game is running. This
+# runtime hosts exactly one Xbox profile, so without this the game sees
+# "nobody" behind player 2's controller: the co-op join screen can only offer
+# to open the Xbox sign-in overlay, which does not exist here, and the game
+# freezes waiting for it. true = player 2 shares player 1's profile, which is
+# also what the screen's "use player 1's heroes" option does. Never applied in
+# the main menu. false = the pre-fix behaviour (no profile for player 2); the
+# freeze itself stays fixed either way.
+# Default: true
+coop_player2_profile = true
 
 # Direct mouse-to-camera look: apply mouse movement straight to the active
 # camera's orientation (desktop-FPS style, no stick rate cap) instead of
@@ -481,6 +548,31 @@ idle_yield_sleep_us = -1
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
 
+# Preload Game Data: read every file in the game's data folder once at start-up,
+# so Windows keeps it in its file cache and later loads (new areas, streaming)
+# come from RAM instead of the disk. Helps most when the game is on a hard disk
+# or a USB drive, where a slow read shows up as a hitch. Needs enough free RAM
+# for the data (about 6.6 GB); when memory is short, Windows simply drops the
+# cached files again. Pressing Play in the launcher reads the data first, with
+# a progress bar, and then starts the game; starting fable_2.exe directly reads
+# it in the background at a very low disk priority instead.
+# false = read files only when the game asks for them (original behaviour).
+# Default: false
+preload_game_data = false
+
+[audio]
+# Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
+# surround. "auto" folds it to stereo when the sound device reports 2 channels
+# or fewer, and sends 5.1 otherwise. "stereo" always folds it to stereo, which
+# keeps the centre and rear channels in the left and right ears. Use it when
+# voices or sounds behind the camera go missing on a device that reports
+# surround but only plays front left and right: a "7.1" gaming headset with
+# its virtual surround off, or a TV or monitor's own speakers over HDMI (#263,
+# docs/fix/prologue_dialogue_silent/). "surround" always sends 5.1. Read at
+# start-up.
+# Default: "auto"
+output_channels = "auto"
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour
@@ -583,8 +675,8 @@ bool Load(const std::filesystem::path& path) {
 
   // Warn about unknown top-level sections (usually a typo or a file written
   // for a newer build).
-  static constexpr std::array<std::string_view, 5> kKnownSections = {
-      "general", "input", "patches", "perf", "photo_mode"};
+  static constexpr std::array<std::string_view, 6> kKnownSections = {
+      "general", "input", "patches", "perf", "audio", "photo_mode"};
   for (const auto& [key, value] : root) {
     const bool known =
         std::ranges::find(kKnownSections, key.str()) != kKnownSections.end();
@@ -607,6 +699,12 @@ bool Load(const std::filesystem::path& path) {
     values.keyboard_gamepad_map = Read<std::string>(
         input_table, "input", "keyboard_gamepad_map", "string",
         std::string{kDefaultKeyboardGamepadMap});
+    values.keyboard_gamepad_map_p2 = Read<std::string>(
+        input_table, "input", "keyboard_gamepad_map_p2", "string",
+        values.keyboard_gamepad_map_p2);
+    values.device_assignment = Read<std::string>(
+        input_table, "input", "device_assignment", "string",
+        values.device_assignment);
     // Defaults come from Values itself (single source of truth).
     values.mouse_look =
         Read<bool>(input_table, "input", "mouse_look", "boolean",
@@ -623,6 +721,11 @@ bool Load(const std::filesystem::path& path) {
     values.mouse_look_diag =
         Read<bool>(input_table, "input", "mouse_look_diag", "boolean",
                    values.mouse_look_diag);
+    values.pubgame_mouse_cursor =
+        Read<bool>(input_table, "input", "pubgame_mouse_cursor", "boolean",
+                   values.pubgame_mouse_cursor);
+    values.pubgame_key_map = Read<std::string>(input_table, "input", "pubgame_key_map", "string",
+                                               values.pubgame_key_map);
     {
       std::string mode = Read<std::string>(input_table, "input", "mouse_look_mode", "string",
                                            values.mouse_look_mode);
@@ -660,6 +763,14 @@ bool Load(const std::filesystem::path& path) {
                                            values.mouse_aim_invert_y);
     values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
         input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
+                                    values.enable_coop);
+    values.coop_join_in_game_only =
+        Read<bool>(input_table, "input", "coop_join_in_game_only", "boolean",
+                   values.coop_join_in_game_only);
+    values.coop_player2_profile =
+        Read<bool>(input_table, "input", "coop_player2_profile", "boolean",
+                   values.coop_player2_profile);
     values.direct_mouse_look =
         Read<bool>(input_table, "input", "direct_mouse_look", "boolean",
                    values.direct_mouse_look);
@@ -814,6 +925,23 @@ bool Load(const std::filesystem::path& path) {
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+    values.preload_game_data = Read<bool>(
+        perf_table, "perf", "preload_game_data", "boolean",
+        values.preload_game_data);
+  }
+  const toml::path audio_path{"audio"};
+  const auto audio = root[audio_path];
+  if (audio.is_table()) {
+    std::string mode = Read<std::string>(*audio.as_table(), "audio", "output_channels", "string",
+                                         values.output_channels);
+    for (auto& c : mode) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (mode == "auto" || mode == "stereo" || mode == "surround") {
+      values.output_channels = mode;
+    } else {
+      REXSYS_WARN("[fable2-config] [audio] output_channels = \"{}\" is not auto, stereo or "
+                  "surround; using auto",
+                  mode);
+    }
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];

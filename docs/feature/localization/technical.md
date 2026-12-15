@@ -1,6 +1,6 @@
 # Key-id string localization
 
-**Status:** open PR · **Commits:** — · **Last checked against:** 7863041 (master, before this PR)
+**Status:** merged · **Commits:** 57dfcbf (#273) · **Last checked against:** 0c0593a
 
 ## Goal
 

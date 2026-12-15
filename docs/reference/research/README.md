@@ -21,13 +21,13 @@ For Fable II specifically, the best candidates are code- and Lua-level QoL fixes
 | [feature/player_complaints](../../feature/player_complaints/technical.md) | 2008–2009 complaints by area, and what the recomp already does |
 | [feature/qol_candidates](../../feature/qol_candidates/technical.md) | Reasonable (R1–R19) and out-of-scope (U1–U10) fixes and features |
 | [feature/cut_content](../../feature/cut_content/technical.md) | Cut-content leads ranked by evidence, and what to search first |
-| `feature/difficulty_settings` (on branch `feature/game-difficulty`) | Not split out here: the difficulty work on that branch is further along than this research and issue #214, and already has its own pair |
+| [feature/difficulty_settings](../../feature/difficulty_settings/technical.md) | Not split out here: the difficulty work (merged in #257) went further than this research and issue #214, and has its own pair |
 | [feature/function_mapping](../../feature/function_mapping/technical.md) | Lessons from PR #238, evidence levels E0–E5, techniques, session template, metrics, mapping priorities |
 | [fix/player_reports](../../fix/player_reports/technical.md) | Open reports: i7-3770/AVX2 crash, slow menus, Android textures, AMD driver, notification black screen |
 
 ## What to investigate next (prioritised)
 
-1. Land the difficulty work (branch `feature/game-difficulty`) with every hooked function named at E3/E4 and one scenario per multiplier, and bring issue #214 up to date with the branch's multipliers (decision 6), which replace the issue's table.
+1. Follow up the difficulty work merged in #257: check every hooked function is named at E3/E4, add one scenario per multiplier, and bring issue #214 up to date with its multipliers (decision 6), which replace the issue's table.
 2. Map timers and tick scheduling, then fix the 2x side effects per system, keeping the job-meter sampling benefit. ([high_tick_rate_side_effects](../../fix/high_tick_rate_side_effects/technical.md))
 3. Profile the inventory/GUI path behind the menu lag, and name its functions. ([qol_candidates](../../feature/qol_candidates/technical.md), R1)
 4. Find out why the i7-3770 crashes. Master's build turns on no AVX or AVX2, so the research's AVX2 explanation is in doubt; ask for the crash log first. ([player_reports](../../fix/player_reports/technical.md))

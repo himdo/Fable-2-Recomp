@@ -3,6 +3,10 @@
 // The "// Hand-tuned override" first line makes tools/make_hotfunc_overrides.py
 // skip this file; re-run that script to regenerate the literal reference copy.
 //
+// Guest-behaviour-identical to the generated copy, plus one host-side line:
+// it tells the co-op gate that the game is going back to the front end (see
+// the call at the top of the function). That touches no guest state.
+//
 // Behavior-identical to the generated copy: same guest RAM reads/writes (both
 // reads of [0x834A5B6C] stay separate - the setup calls may mutate it), same
 // call order/args/guest return addresses, same r1/r3-r5/r12/r29/r30/r31/ctr-
@@ -43,6 +47,8 @@
 //   }
 
 #include "fable_2_pch.h"
+
+#include "coop_gate.h"  // the co-op gate's "back to the front end" signal
 
 extern "C" void CopyAssign_RefCounted2_82265160(PPCContext& ctx, uint8_t* base);
 extern "C" void DestructRefCounted_82214F08(PPCContext& ctx, uint8_t* base);
@@ -88,6 +94,15 @@ HOTFUNC_ALWAYS_INLINE void gstore32(u32 addr, u8* base, u32 v) {
 
 extern "C" void Game_QuitToFrontEnd_8233CAC8(PPCContext& __restrict ctx, uint8_t* base) {
   REX_FUNC_PROLOGUE();
+
+  // Co-op (src/input/coop_gate.h): this is the game's one way into the
+  // front-end transition, so it is where player 2 stops existing. The gate
+  // keeps player 2's device connected through everything else that covers
+  // the world -- menus, dialogue, the co-op join screen itself -- and relies
+  // on this call to disconnect it again before the main menu, which a
+  // non-primary guest user must not be able to drive. Host-side state only:
+  // two relaxed atomic stores, no guest memory and no I/O.
+  fable2::coop::NoteLeftGameplay();
 
   // --- Guest prologue: mflr r12; bl 0x82ca2bec (save r29-r31 + lr); stwu r1,-128(r1) ---
   const u32 entry_sp = ctx.r1.u32;
