@@ -9,6 +9,8 @@
 #   ./build.sh                 build the full recompiled executable (Release)
 #   ./build.sh -debug [t]      build as Debug instead of Release
 #   ./build.sh -clean          wipe the build dir for the config
+#   ./build.sh fable_2_profiler  Release (-O3) + symbols and frame pointers,
+#                              for profilers (mirrors build.cmd fable_2_profiler)
 #   ./build.sh launcher        build the launcher (self-contained by default;
 #                              needs only the .NET SDK, like build.cmd launcher)
 #   ./build.sh launcher-dev    build the small framework-dependent launcher
@@ -25,6 +27,7 @@ CONFIG=Release
 TARGET=fable_2
 CLEAN=0
 LAUNCHER_MODE=
+PROFILER=0
 for arg in "$@"; do
     case "$arg" in
         -debug|-d) CONFIG=Debug ;;
@@ -32,6 +35,7 @@ for arg in "$@"; do
         -clean|-c) CLEAN=1 ;;
         launcher) LAUNCHER_MODE=self-contained ;;
         launcher-dev) LAUNCHER_MODE=framework-dependent ;;
+        fable_2_profiler) PROFILER=1; TARGET=fable_2 ;;
         *) TARGET="$arg" ;;
     esac
 done
@@ -43,6 +47,12 @@ if [ -n "$LAUNCHER_MODE" ]; then
     exec "$ROOT/launcher/build-launcher.sh" "$LAUNCHER_MODE"
 fi
 PRESET="linux-amd64-$(echo "$CONFIG" | tr '[:upper:]' '[:lower:]')"
+if [ "$PROFILER" = 1 ]; then
+    # Profiler build (mirrors the win-amd64-release-profiling preset):
+    # Release (-O3 -DNDEBUG) + symbols + frame pointers for clean profiler
+    # stacks. NO_PE_CLEAN is a Windows-only option but passed for parity.
+    PRESET="linux-amd64-release-profiling"
+fi
 BUILD="$ROOT/out/build/$PRESET"
 
 if [ "$CLEAN" = 1 ]; then
@@ -106,6 +116,14 @@ if [ ! -f /usr/include/X11/extensions/scrnsaver.h ]; then
     SDL_ARGS+=(-DSDL_X11_XSCRNSAVER=OFF)
 fi
 
+EXTRA_ARGS=()
+if [ "$PROFILER" = 1 ]; then
+    EXTRA_ARGS+=(
+        -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g" -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -g" \
+        -DFABLE2_PROFILER_FRIENDLY=ON -DFABLE2_NO_PE_CLEAN=ON
+    )
+fi
+
 configure() {
     cmake -S "$ROOT" -B "$BUILD" -G Ninja \
         -DCMAKE_BUILD_TYPE="$CONFIG" \
@@ -113,6 +131,7 @@ configure() {
         -DCMAKE_C_FLAGS="-march=x86-64-v2" -DCMAKE_CXX_FLAGS="-march=x86-64-v2" \
         -DREXSDK_DIR="$SDKSRC" \
         -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF \
+        "${EXTRA_ARGS[@]}" \
         "${SDL_ARGS[@]}"
 }
 
