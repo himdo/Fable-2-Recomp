@@ -84,6 +84,9 @@ rem f2 console replies: which ones fail a remote `console` request, and the drop
 rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 %CXX% -I"%ROOT%\src\diagnostics" "%~dp0native\test_frame_aspect.cpp" %CATCH_MAIN% -o "%OUT%\frame-aspect.exe" || exit /b 1
 "%OUT%\frame-aspect.exe" %RUN% || exit /b 1
+rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's folder).
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_data_root.cpp" %CATCH_MAIN% -o "%OUT%\data-root.exe" || exit /b 1
+"%OUT%\data-root.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1

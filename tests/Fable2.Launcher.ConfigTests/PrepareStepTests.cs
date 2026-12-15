@@ -1,0 +1,201 @@
+using Fable2Launcher;
+
+/// <summary>
+/// The windowless setup step RecompLauncher runs (recomplauncher.json's
+/// "prepare"): its arguments, the folder it copies a game into, the marker it
+/// leaves so a later run can skip the work, and the reasons it reports for a
+/// copy it cannot use.
+///
+/// The disc path itself needs a real ISO and the 21 MB default.xex of a known
+/// version, so these tests use a folder as the copy and a stand-in for the
+/// content check (PrepareStep.UseInspectorForTest). Everything else is the real
+/// code path, writing into a temporary folder.
+/// </summary>
+internal static class PrepareStepTests
+{
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Require(int code, string message)
+    {
+        if (code != 0) throw new InvalidOperationException(message + $" (exit code {code})");
+    }
+
+    /// <summary>A folder that looks like an extracted disc: default.xex and data/.</summary>
+    private static string MakeCopy(string root)
+    {
+        string source = Path.Combine(root, "copy");
+        Directory.CreateDirectory(Path.Combine(source, "data", "language"));
+        File.WriteAllText(Path.Combine(source, "default.xex"), "the game's code");
+        File.WriteAllText(Path.Combine(source, "data", "gold_version.txt"), "gold");
+        File.WriteAllText(Path.Combine(source, "data", "language", "en.babel"), "text");
+        return source;
+    }
+
+    private static GameCompatibility AlwaysSupported(string folder) =>
+        new("Test disc", "A disc this test says is supported.", true, "goty-us-eu");
+
+    private static GameCompatibility Unsupported(string folder) =>
+        new("Unknown XEX build", "Unknown default.xex SHA-256: 0000. This project only accepts validated builds.", false);
+
+    public static void Run(string root)
+    {
+        Directory.CreateDirectory(root);
+        PrepareStep.UseInspectorForTest(AlwaysSupported);
+        try
+        {
+            Arguments();
+            CopiesTheGameIn(root);
+            RunsAgainWithoutTheCopy(root);
+            ReportsAWrongCopy(root);
+            Markers(root);
+        }
+        finally
+        {
+            PrepareStep.UseInspectorForTest(null);
+        }
+        Console.WriteLine("RecompLauncher setup step passed.");
+    }
+
+    // ---- the arguments ----
+
+    private static void Arguments()
+    {
+        Check(PrepareStep.Wanted(["--prepare"]), "--prepare was not seen");
+        Check(!PrepareStep.Wanted([]), "no arguments should not ask for the step");
+        Check(!PrepareStep.Wanted(["--game=x"]), "a copy alone should not ask for the step");
+        Check(PrepareStep.Wanted(["fable_2.exe", "--prepare"]), "--prepare was not seen after another argument");
+
+        string[] arguments = ["--prepare", "--game=C:\\games\\fable.iso", "--out=D:\\data\\game"];
+        Check(PrepareStep.Option(arguments, "--game") == "C:\\games\\fable.iso", "--game=value was not read");
+        Check(PrepareStep.Option(arguments, "--out") == "D:\\data\\game", "--out=value was not read");
+        Check(PrepareStep.Option(["--game", "a.iso"], "--game") == "a.iso", "--game value was not read");
+        Check(PrepareStep.Option(["--out=D:\\"], "--game") is null, "a missing option should be null");
+        Check(PrepareStep.Option(["--game="], "--game") is null, "an empty value should be null");
+    }
+
+    // ---- a folder as the player's copy ----
+
+    private static void CopiesTheGameIn(string root)
+    {
+        string source = MakeCopy(Path.Combine(root, "copies"));
+        string folder = Path.Combine(root, "data", "game");
+        var output = new StringWriter();
+
+        int code = PrepareStep.Run(["--prepare", $"--game={source}", $"--out={folder}"], output);
+        Require(code, "copying an extracted folder failed");
+        Check(File.ReadAllText(Path.Combine(folder, "default.xex")) == "the game's code", "default.xex was not copied");
+        Check(File.ReadAllText(Path.Combine(folder, "data", "language", "en.babel")) == "text",
+            "the data folder was not copied");
+        Check(PrepareStep.IsReady(folder), "the output folder is not ready");
+
+        PrepareStep.Marker? marker = PrepareStep.ReadMarker(folder);
+        Check(marker is not null, "no marker was written");
+        Check(marker!.Format == PrepareStep.Format, "the marker's format is not this step's");
+        Check(Path.GetFullPath(marker.Source!) == Path.GetFullPath(source), "the marker does not name the copy");
+        Check(marker.XexSha256!.Length == 64, "the marker has no SHA-256 of default.xex");
+
+        string text = output.ToString();
+        Check(text.Contains("progress 0."), "no progress line was printed");
+        Check(text.Contains("progress 1.00"), "the step did not finish on progress 1");
+        Check(!text.Contains("wrong-input"), "a good copy was reported as wrong");
+
+        // The same copy again: nothing to copy a second time.
+        var again = new StringWriter();
+        Require(PrepareStep.Run(["--prepare", $"--game={source}", $"--out={folder}"], again),
+            "setting up the same copy twice failed");
+        // The step's strings come from locales.txt, so the test reads the same file.
+        Check(again.ToString().Contains(Localization.GetText("Launcher_PrepareStep_AlreadySetUp")),
+            "the same copy was copied a second time");
+
+        // A changed copy is copied again, over what is there.
+        File.WriteAllText(Path.Combine(source, "data", "gold_version.txt"), "gold, later");
+        var changed = new StringWriter();
+        Require(PrepareStep.Run(["--prepare", $"--game={source}", $"--out={folder}"], changed),
+            "setting up a changed copy failed");
+        Check(changed.ToString().Contains(Localization.GetText("Launcher_PrepareStep_Copying")),
+            "a changed copy was skipped");
+        Check(File.ReadAllText(Path.Combine(folder, "data", "gold_version.txt")) == "gold, later",
+            "the changed file was not copied");
+    }
+
+    // ---- the run after an update, with the copy left out ----
+
+    private static void RunsAgainWithoutTheCopy(string root)
+    {
+        string source = MakeCopy(Path.Combine(root, "copies"));
+        string folder = Path.Combine(root, "data", "game");
+        Require(PrepareStep.Run(["--prepare", $"--game={source}", $"--out={folder}"], new StringWriter()),
+            "the first setup failed");
+
+        var output = new StringWriter();
+        int code = PrepareStep.Run(["--prepare", $"--out={folder}"], output);
+        Require(code, "the second setup failed without the copy");
+        Check(output.ToString().Contains("progress 1.00"), "a set-up game should report progress 1");
+
+        // A folder with no game in it, and one this step's version never made.
+        string empty = Path.Combine(root, "data", "empty");
+        Directory.CreateDirectory(empty);
+        var wrong = new StringWriter();
+        Check(PrepareStep.Run(["--prepare", $"--out={empty}"], wrong) == 1, "an empty folder should fail");
+        Check(wrong.ToString().Contains("wrong-input game "), "an empty folder should reopen the copy row");
+
+        File.WriteAllText(Path.Combine(folder, PrepareStep.MarkerName), "{\"format\": 0}\n");
+        Check(PrepareStep.Run(["--prepare", $"--out={folder}"], new StringWriter()) == 1,
+            "files an older step made should be copied again");
+    }
+
+    // ---- a copy the project does not accept ----
+
+    private static void ReportsAWrongCopy(string root)
+    {
+        PrepareStep.UseInspectorForTest(Unsupported);
+        try
+        {
+            string source = MakeCopy(Path.Combine(root, "copies"));
+            string bad = Path.Combine(root, "bad");
+            string nowhere = Path.Combine(root, "nope");
+            var output = new StringWriter();
+
+            Check(PrepareStep.Run(["--prepare", $"--game={source}", $"--out={bad}"], output) == 1,
+                "an unsupported disc should fail");
+            Check(output.ToString().Contains("wrong-input game "), "the reason was not reported as wrong-input");
+
+            var missing = new StringWriter();
+            Check(PrepareStep.Run(["--prepare", $"--game={nowhere}", $"--out={bad}"], missing) == 1,
+                "a path that isn't there should fail");
+        }
+        finally
+        {
+            PrepareStep.UseInspectorForTest(AlwaysSupported);
+        }
+    }
+
+    // ---- the marker ----
+
+    private static void Markers(string root)
+    {
+        string folder = Path.Combine(root, "markers");
+        Directory.CreateDirectory(folder);
+        Check(PrepareStep.ReadMarker(folder) is null, "a missing marker should read as null");
+
+        PrepareStep.WriteMarker(folder, new PrepareStep.Marker
+        {
+            Format = PrepareStep.Format,
+            Source = "some/where",
+            SourceBytes = 12,
+            SourceWriteTime = 637000000000000000,
+            XexSha256 = "ab",
+        });
+        PrepareStep.Marker? read = PrepareStep.ReadMarker(folder);
+        Check(read is { Format: 1, Source: "some/where", SourceBytes: 12, SourceWriteTime: 637000000000000000,
+                      XexSha256: "ab" }, "the marker did not survive a round trip");
+
+        File.WriteAllText(Path.Combine(folder, PrepareStep.MarkerName), "not json\n");
+        Check(PrepareStep.ReadMarker(folder) is null, "a broken marker should read as null");
+        Check(!File.ReadAllText(Path.Combine(folder, PrepareStep.MarkerName)).Contains('\ufeff'),
+            "the marker should carry no byte order mark");
+    }
+}

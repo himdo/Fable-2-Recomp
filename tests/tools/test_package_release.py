@@ -27,6 +27,7 @@ def inputs(tmp_path):
         folders.root / "thirdparty/tomlplusplus/LICENSE": "toml++ licence",
         folders.root / "config/fable2_config.toml": "repo config",
         folders.root / "locales.txt": "repo locales",
+        folders.root / "recomplauncher.json": "{\"format\": 1}",
         folders.root / "assets/fonts/Google Sans/GoogleSans.ttf": "keycap font",
         folders.root / "assets/fonts/Google Sans/OFL.txt": "font licence",
         folders.launcher: "launcher",
@@ -82,15 +83,18 @@ def describe_package():
             config = archive.read("Fable 2 1.6.0/fable2_config.toml").decode()
             build_info = json.loads(archive.read("Fable 2 1.6.0/fable2_build.json"))
             locales = archive.read("Fable 2 1.6.0/locales.txt").decode()
+            # RecompLauncher reads the file from the top of the release, beside the program.
+            launcher_file = json.loads(archive.read("Fable 2 1.6.0/recomplauncher.json"))
 
         assert names == {f"Fable 2 1.6.0/{name}" for name in (
             "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "fable2_build.json", "Fable2Launcher.exe",
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
-            "data/scripts/recomp/F5.lua",
+            "recomplauncher.json", "data/scripts/recomp/F5.lua",
             "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt")}
         assert config == "repo config"
         assert locales == "repo locales"
+        assert launcher_file == {"format": 1}
         assert build_info["profiles"] == ["goty"]
         assert build_info["version"] == "1.6.0"
 

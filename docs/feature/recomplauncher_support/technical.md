@@ -1,0 +1,85 @@
+# RecompLauncher support: technical notes
+
+**Status:** open (branch `feature/recomplauncher`) · **Commits:** — · **Last checked against:** 3cd2ad3
+
+Labels: **Verified** means read in the repo or measured with the tool. **Inference** means reasoned, not tested.
+
+## Goal
+
+[Issue #244](https://github.com/himdo/Fable-2-Recomp/issues/244): players run this game through [RecompLauncher](https://recomplauncher.com), which installs a release as a folder it moves, updates, backs up and uninstalls. Everything it does for the player comes from one file in the release, `recomplauncher.json`: what the player's copy is, the setup step that turns it into game files, the program Play starts, the settings the game's page shows, and where the saves are.
+
+The project had none. The gap was not only the file: the game and the launcher wrote everything next to their executable, and RecompLauncher hands a game **one** data path (`RECOMPLAUNCHER_DATA`, its `{data}` folder) for everything it makes, so that a backup, a cloud save or an update carries exactly the player's own data.
+
+## Design
+
+Four parts, each small:
+
+| Part | What | Where |
+| --- | --- | --- |
+| The file | `recomplauncher.json` at the repo root, packaged into every release | `recomplauncher.json`, `tools/package_release.py` |
+| The setup step | A windowless mode of the launcher: `Fable2Launcher.exe --prepare --game=<copy> --out=<folder>` | `launcher/Fable2.Launcher/PrepareStep.cs`, `Program.cs` |
+| One data path | Saves, caches, both config files and the logs follow `RECOMPLAUNCHER_DATA` | `src/core/fable2_data_root.h`, `src/core/fable_2_app.h` |
+| No second updater | The launcher's own update check stands down under RecompLauncher | `launcher/Fable2.Launcher/MainWindow.axaml.cs` |
+
+### The file
+
+```json
+"inputs": [ { "id": "game", "formats": [{ "type": "file" }, { "type": "folder" }],
+              "check": { "file": "default.xex", "xdvdfs": "default.xex" } } ],
+"prepare": { "program": ["Fable2Launcher.exe"],
+             "args": ["--prepare", "--game={input:game}", "--out={data}/game"],
+             "done": ["{data}/game/default.xex"], "keeps_copy": true },
+"start":   { "program": ["fable_2.exe"], "args": ["--game_data_root={data}/game"] },
+"saves":   ["{data}/saves"]
+```
+
+- **The copy.** A `.iso`, or a folder already extracted from one: the same two the game's own launcher accepts (README, "How to extract"). The check is `default.xex` on the disc image and in a folder, like the FIFA World Cup 2014 example in RecompLauncher's docs. See *Choices* for why there are no `ids` or `dumps`.
+- **The setup step** copies the game's files into `{data}/game`. This is the game's own extraction, not a new one: `PrepareStep` calls `DiscExtraction`, the same class the **Extract from ISO** button drives, on the same X360Extract library, so its output matches `x360extract` byte for byte. It is hash-gated the same way too — `default.xex` comes out first, `GameCompatibilityInspector.CheckHash` decides, and a disc the project refuses costs 21 MB instead of a 6.3 GB extraction.
+- **`keeps_copy: true` with `done`.** Every new release runs the setup step again. When `{data}/game` is already complete and its marker says this step version made it, the step prints `progress 1 …` and exits 0 without the player's copy, which is exactly the run RecompLauncher makes when it leaves the `--game` argument out. The marker is `.fable2-content.json` (format version, the copy it came from, the SHA-256 of `default.xex`); its format number is the step's own build version, *not* the release's, so a release that changes nothing here never re-copies 6.3 GB.
+- **`start`** passes `--game_data_root={data}/game`, a cvar the game already had (README, "Optional command-line overrides"). `OnConfigurePaths` also falls back to `{data}/game` on its own when the executable's folder has no `default.xex`, so a player who skipped Easy Setup — and so starts `fable_2.exe` with no arguments — still gets the game.
+- **Settings** are the ones the project's own launcher shows, split the way the game splits them: the SDK's cvar file `fable_2.toml` (config id `graphics`: resolution, internal resolution, window, V-Sync, frame rate, texture filtering, anti-aliasing, renderer) and the recomp's own `fable2_config.toml` (config id `main`: mouse look and its sensitivity, audio output, intro videos, the interface rate). `defaults` are the values the game really starts with, read from the SDK's `REXCVAR_DEFINE`s and `config/fable2_config.toml`; `tests/test_recomplauncher_json.py` checks both.
+- **`looks`** names `gpu_plugin`, because the game draws with D3D12 (`xenos`) or Vulkan (`xenos-vulkan`) and the launcher picks its filters from the API it finds.
+- **No `system`, no `dumps`, no `ids`, no `retroachievements`, no `games`** — see *Choices*.
+
+### The setup step (`PrepareStep.cs`)
+
+`Program.Main` checks for `--prepare` before Avalonia starts, so the step is a console program with no window, no dialogs and no input, and its exit code is the only thing it returns. It prints `progress <0..1> <text>` lines (throttled to one per whole percent, so a 6.3 GB copy prints a handful) and, for a copy it cannot use, `wrong-input game <reason>` with exit 1 — which is what reopens the copy row in Easy Setup with a reason the player can act on. Reasons come from `locales.txt` (`Launcher_PrepareStep_*`), like every other string this project adds.
+
+A folder copy is a plain recursive copy with the same progress reporting (`ExtractionProgress`), because the output folder must hold everything the game needs and the game must play without the player's copy. It overwrites rather than merges, which is what a re-copy after a changed disc has to do.
+
+It also seeds `{data}/fable2_config.toml` from the release's copy once, so the player's settings file is the commented one the project ships instead of a stub RecompLauncher wrote first.
+
+### One data path (`fable2_data_root.h`)
+
+```cpp
+inline std::filesystem::path Resolve(const std::filesystem::path& exe_dir) {
+  if (const char* env = std::getenv("RECOMPLAUNCHER_DATA"); env != nullptr) { ... }
+  return exe_dir;
+}
+```
+
+`Fable2App::OnConfigurePaths` uses it for `user_data_root` (`{data}/saves`) and `cache_root` (`{data}/cache`), and for `config_path` (`{data}/fable_2.toml`, the same file name the SDK would have picked); `OnPostInitLogging` for `fable2_config.toml`; and a new `OnConfigureLogging` override for the log folder. Unset, every one of those is what it was before, so a player who runs the game by hand, or through `Fable2Launcher.exe`, sees no change — the self-contained layout in `fable_2_app.h` still holds.
+
+### No second updater
+
+RecompLauncher's rule: nothing may replace files under it while it runs. The only updater in the project is `Fable2Launcher.exe`'s GitHub check, and RecompLauncher starts `fable_2.exe`, not the launcher. The check now stands down when `RECOMPLAUNCHER=1` is set (it is set for the setup step too), so the update button stays hidden however the launcher gets started.
+
+## Choices worth recording
+
+- **A setup step instead of the launcher's own `extract`.** An input can ask RecompLauncher to unpack an XDVDFS image itself (`"extract": "xdvdfs"`). This project already has a hash-gated extractor with a per-disc content check and a clear reason for a disc it refuses (`GameCompatibilityInspector`), so the step reuses it rather than teaching the launcher a second way to read the disc. **Inference**: it costs a 6.3 GB copy of an already-extracted folder; the launcher's own unpack might not.
+- **No `ids`, so no Verified Copies badge yet.** For Xbox 360 the check is the title ID from `default.xex`'s header. Only the USA/Europe one is known here (`4D5307F1`, in the save paths and the docs); the five other accepted discs have no title ID recorded anywhere in the repository, and a list of one would refuse the others. `dumps` needs a Redump CRC32, which is not in the repository either. Both are one-line additions when the numbers are known.
+- **No `system`.** Nothing in the repository states an oldest Windows version or a D3D12 feature level, and the guide says not to invent values. The page shows no system requirements until one is written down.
+- **No `retroachievements`.** That field is for a game that signs in to RetroAchievements itself; an Xbox 360 recomp on ReXGlue uses the game's own achievements (already working: `saves/achievements/4D5307F1.toml`), which is Recomp Achievements' business, not this file's.
+- **No `games`, no editions.** One game, one release.
+- **`Fable2Launcher.exe` stays in the release, named as it is.** RecompLauncher is told which program starts the game (`start.program`), so the launcher beside it is never taken for the game; renaming it would break the launcher's own in-place upgrade, which looks for its own name and its `fable2_build.json`.
+
+## What was verified, and what wasn't
+
+- **Verified:**
+  - the file validates against RecompLauncher's own `recomplauncher.schema.json` (draft 2020-12, no errors);
+  - `build.cmd -release fable_2` builds; `tests\run_native_tests.cmd` passes, including the new `test_data_root.cpp`;
+  - the launcher builds and its tests pass (`dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release`, including the new `PrepareStepTests`);
+  - `python -m pytest` passes (705 → 742: the new file test and the packaging test's updated file list);
+  - **in the running game, with `RECOMPLAUNCHER_DATA` set to a fresh folder** (a Release build, the GOTY USA/Europe disc's content, `tools/scenarios/smoke.txt`): the game boots, loads a save and reports its Lua state correctly, and the run writes `saves/`, `cache/`, `logs/` and `fable2_config.toml` into that folder and nothing into the build folder's. The first attempt failed for the right reason — the save was still in the build folder, so slot 1 looked empty — and passed once the save was copied in, which is the move the data folder is for.
+- **Not verified:** RecompLauncher itself. No copy of it was run here, so the Easy Setup screen, the settings page and the save backups are untested against the real launcher; the settings' `Section/Key` form and the `keeps_copy` rerun are the two most likely to need a fix after a real run. The step's *disc* path was not run either (it needs a disc image), only its folder path and its reporting.
+- **Not tested:** the game's behaviour for a player who does not use RecompLauncher (`RECOMPLAUNCHER_DATA` unset) is unchanged by construction: every path resolves to the executable's own folder, which `test_data_root.cpp` covers and the unchanged code paths carry.

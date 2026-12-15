@@ -30,6 +30,12 @@ WinRT runtime.
 
 - `Program.cs`, `App.axaml(.cs)`, `MainWindow.axaml(.cs)`, `MsgBox.cs` — the
   Avalonia UI. `MsgBox` replaces WPF's `MessageBox.Show`.
+- `PrepareStep.cs` — the one argument that skips the UI: RecompLauncher runs
+  `Fable2Launcher.exe --prepare --game=<copy> --out=<folder>` as a windowless
+  setup step, and `Program.Main` runs that and exits before Avalonia starts
+  (`recomplauncher.json`, issue #244). It copies the game's files out of the
+  player's disc image with `DiscExtraction`, the same code the **Extract from
+  ISO** button uses.
 - The platform-neutral logic (config files, release upgrade, update checker,
   disc extraction, game compatibility, launch plan, localization) lives in
   this same directory and is consumed directly by

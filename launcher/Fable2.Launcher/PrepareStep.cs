@@ -1,0 +1,403 @@
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Fable2Launcher;
+
+/// <summary>
+/// The windowless setup step RecompLauncher runs before it starts the game (the
+/// <c>prepare</c> step of <c>recomplauncher.json</c>, issue #244):
+///
+/// <code>Fable2Launcher.exe --prepare --game=&lt;the player's copy&gt; --out=&lt;folder&gt;</code>
+///
+/// The copy is the player's GOTY disc image, or a folder already extracted from
+/// one. Either way the step puts the game's files (default.xex, data/ and the
+/// rest of the disc) in <c>--out</c> — RecompLauncher's <c>{data}/game</c> — and
+/// writes a marker beside them saying what they were made from. The disc path
+/// is the same code the "Extract from ISO" button uses (DiscExtraction, the
+/// X360Extract library), so its output matches that tool byte for byte, and it
+/// is hash-gated the same way: a disc this project does not support costs one
+/// 21 MB default.xex, not a 6.3 GB extraction.
+///
+/// It never opens a window and never asks anything; everything comes from its
+/// arguments and the environment (RecompLauncher's guide: no dialogs, no input,
+/// UTF-8 output, exit 0 when it worked):
+///
+/// - <c>progress &lt;0..1&gt; &lt;text&gt;</c> lines go to stdout as it goes;
+/// - a copy the project does not support prints <c>wrong-input game &lt;reason&gt;</c>
+///   and exits 1, so Easy Setup reopens that row with the reason;
+/// - it runs again after every release. With the files in place and a marker
+///   from this step version it prints <c>progress 1 …</c> and exits 0. That
+///   second run usually has no <c>--game</c> at all (the step keeps its copy),
+///   which is handled.
+/// </summary>
+public static class PrepareStep
+{
+    /// <summary>
+    /// Bump when what the step writes changes, so a folder an older version made
+    /// is copied again instead of taken as finished. The release's own version is
+    /// not used: a release that changes nothing here must not re-copy 6.3 GB.
+    /// </summary>
+    public const int Format = 1;
+
+    /// <summary>The marker the step writes in its output folder.</summary>
+    public const string MarkerName = ".fable2-content.json";
+
+    private const string XexName = "default.xex";
+    private const string DataFolder = "data";
+
+    // The XEX is written under this name first, so a disc the project refuses
+    // never clobbers a default.xex that is already in place (the same rule the
+    // Extract from ISO button follows).
+    private const string TempXexName = "default_new.xex";
+
+    /// <summary>true when these arguments ask for the setup step.</summary>
+    public static bool Wanted(IReadOnlyList<string> args) =>
+        args.Any(argument => string.Equals(argument, "--prepare", StringComparison.OrdinalIgnoreCase));
+
+    // Test seam: the content check the step runs on the folder it is given and
+    // the folder it wrote (GameCompatibilityInspector.Inspect by default), so a
+    // test does not need a 21 MB default.xex of a known version.
+    private static Func<string, GameCompatibility>? _inspector;
+
+    public static void UseInspectorForTest(Func<string, GameCompatibility>? inspector) => _inspector = inspector;
+
+    private static GameCompatibility Inspect(string folder) =>
+        (_inspector ?? GameCompatibilityInspector.Inspect)(folder);
+
+    /// <summary>
+    /// One option's value: <c>--name=value</c>, or <c>--name value</c>. Null when
+    /// it isn't there or is empty. RecompLauncher passes the copy as one argument
+    /// (<c>--game={input:game}</c>) so it can leave the whole argument out when
+    /// the step keeps its copy, so both shapes are accepted.
+    /// </summary>
+    public static string? Option(IReadOnlyList<string> args, string name)
+    {
+        for (int index = 0; index < args.Count; index++)
+        {
+            string argument = args[index];
+            if (!argument.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) continue;
+            string value = argument[(name.Length + 1)..].Trim();
+            return value.Length == 0 ? null : value;
+        }
+        for (int index = 0; index < args.Count - 1; index++)
+        {
+            if (!string.Equals(args[index], name, StringComparison.OrdinalIgnoreCase)) continue;
+            string value = args[index + 1].Trim();
+            return value.Length == 0 ? null : value;
+        }
+        return null;
+    }
+
+    /// <summary>The output folder holds the game's files: default.xex and data/.</summary>
+    public static bool IsReady(string folder) =>
+        File.Exists(Path.Combine(folder, XexName)) && Directory.Exists(Path.Combine(folder, DataFolder));
+
+    /// <summary>What the step made, so a later run can tell whether it must redo it.</summary>
+    public sealed class Marker
+    {
+        public int Format { get; set; }
+        public string? Source { get; set; }
+        public long SourceBytes { get; set; }
+        /// <summary>The copy's newest write time in UTC ticks: its own for a disc
+        /// image, the newest file inside it for a folder. Together with the size it
+        /// says whether the copy this folder was made from is the one on disk now.</summary>
+        public long SourceWriteTime { get; set; }
+        public string? XexSha256 { get; set; }
+    }
+
+    public static Marker? ReadMarker(string folder)
+    {
+        string path = Path.Combine(folder, MarkerName);
+        if (!File.Exists(path)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<Marker>(File.ReadAllText(path));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public static void WriteMarker(string folder, Marker marker) =>
+        File.WriteAllText(Path.Combine(folder, MarkerName),
+            JsonSerializer.Serialize(marker, new JsonSerializerOptions { WriteIndented = true }) + "\n",
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+    /// <summary>Run the step. Returns the exit code RecompLauncher reads.</summary>
+    public static int Run(IReadOnlyList<string> args, TextWriter? output = null)
+    {
+        TextWriter log = output ?? Console.Out;
+        try
+        {
+            // The launcher reads what the step prints as UTF-8.
+            Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException)
+        {
+            // A redirected handle with no encoding of its own: the text is UTF-8 anyway.
+        }
+
+        var progress = new StepLog(log);
+        string? copy = Option(args, "--game");
+        string folder = Option(args, "--out") ?? Path.Combine(AppContext.BaseDirectory, "game");
+
+        try
+        {
+            progress.Write(0.0, Localization.GetText("Launcher_PrepareStep_Checking"));
+            return copy is null
+                ? WithoutCopy(folder, progress)
+                : Directory.Exists(copy)
+                    ? FromFolder(copy, folder, progress)
+                    : File.Exists(copy)
+                        ? FromDisc(copy, folder, progress)
+                        : progress.WrongInput(Localization.GetText("Launcher_PrepareStep_WrongCopy"));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                              or InvalidDataException or JsonException)
+        {
+            // The player reads the last lines first, so the reason goes last.
+            progress.Write(1.0, exception.Message);
+            return 1;
+        }
+    }
+
+    // RecompLauncher runs the step again with the copy left out (it keeps one).
+    private static int WithoutCopy(string folder, StepLog progress)
+    {
+        Marker? marker = ReadMarker(folder);
+        if (!IsReady(folder))
+            return progress.WrongInput(Localization.GetText("Launcher_PrepareStep_MissingFiles"));
+        if (marker is null || marker.Format != Format)
+            return progress.WrongInput(Localization.GetText("Launcher_PrepareStep_OlderFiles"));
+        progress.Write(1.0, Localization.GetText("Launcher_PrepareStep_AlreadySetUp"));
+        return 0;
+    }
+
+    // A folder the player already extracted: checked, then copied in.
+    private static int FromFolder(string source, string folder, StepLog progress)
+    {
+        GameCompatibility compatibility = Inspect(source);
+        if (!compatibility.Supported) return progress.WrongInput(compatibility.Message);
+
+        Marker? marker = ReadMarker(folder);
+        if (IsReady(folder) && marker is not null && marker.Format == Format &&
+            SameSource(marker, source))
+        {
+            progress.Write(1.0, Localization.GetText("Launcher_PrepareStep_AlreadySetUp"));
+            return 0;
+        }
+
+        progress.Write(0.05, Localization.GetText("Launcher_PrepareStep_Copying"));
+        CopyContents(source, folder, progress);
+        return Finish(source, folder, progress);
+    }
+
+    // A disc image: default.xex first, so an unsupported disc costs 21 MB.
+    private static int FromDisc(string image, string folder, StepLog progress)
+    {
+        // The same copy as the last run's: nothing to extract again.
+        Marker? marker = ReadMarker(folder);
+        if (IsReady(folder) && marker is not null && marker.Format == Format &&
+            SameSource(marker, image))
+        {
+            progress.Write(1.0, Localization.GetText("Launcher_PrepareStep_AlreadySetUp"));
+            return 0;
+        }
+
+        using DiscExtraction disc = DiscExtraction.Open(image, _ => { });
+        Directory.CreateDirectory(folder);
+        var tracked = new ExtractionProgress(disc.Plan.ToList());
+        tracked.Changed += _ => progress.Track(tracked);
+        string tempXex = Path.Combine(folder, TempXexName);
+        string hash = disc.ExtractXex(folder, _ => { }, tracked, TempXexName);
+        progress.Write(0.02, Localization.GetText("Launcher_PrepareStep_CheckingDisc"));
+        (bool ok, string message) = GameCompatibilityInspector.CheckHash(hash);
+        if (!ok)
+        {
+            try { File.Delete(tempXex); } catch (IOException) { /* best effort */ }
+            return progress.WrongInput(message);
+        }
+
+        File.Move(tempXex, Path.Combine(folder, XexName), overwrite: true);
+        progress.Write(0.05, Localization.GetText("Launcher_PrepareStep_Copying"));
+        (int files, long bytes) = disc.ExtractRemaining(folder, _ => { }, tracked);
+        progress.Write(0.9, Localization.GetText("Launcher_PrepareStep_CopiedFiles", files,
+            DiscExtraction.FormatSize(bytes)));
+        return Finish(image, folder, progress);
+    }
+
+    // Both roads end here: check what was written, seed the player's settings
+    // files and record what the folder was made from.
+    private static int Finish(string source, string folder, StepLog progress)
+    {
+        GameCompatibility compatibility = Inspect(folder);
+        if (!compatibility.Supported) return progress.WrongInput(compatibility.Message);
+
+        SeedConfigFiles();
+        (long bytes, long writeTime) = SourceIdentity(source);
+        WriteMarker(folder, new Marker
+        {
+            Format = Format,
+            Source = Path.GetFullPath(source),
+            SourceBytes = bytes,
+            SourceWriteTime = writeTime,
+            XexSha256 = Sha256Of(Path.Combine(folder, XexName)),
+        });
+        progress.Write(1.0, Localization.GetText("Launcher_PrepareStep_Ready"));
+        return 0;
+    }
+
+    /// <summary>
+    /// RecompLauncher's <c>{data}</c> is where the game reads and writes its
+    /// settings from now on (src/core/fable2_data_root.h), so give the player
+    /// the release's commented copy of it to start from. Once, and only when the
+    /// launcher set the variable.
+    /// </summary>
+    private static void SeedConfigFiles()
+    {
+        string? data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+        if (string.IsNullOrWhiteSpace(data)) return;
+        string target = Path.Combine(data!, "fable2_config.toml");
+        if (File.Exists(target)) return;
+        string source = Path.Combine(AppContext.BaseDirectory, "fable2_config.toml");
+        if (!File.Exists(source)) return;
+        Directory.CreateDirectory(data!);
+        File.Copy(source, target);
+    }
+
+    // Is the copy on disk now the one this folder was made from? Its path, its
+    // size and its newest write time: a disc image is one file, a folder is
+    // judged by the newest file inside it.
+    private static bool SameSource(Marker marker, string source)
+    {
+        if (!string.Equals(marker.Source, Path.GetFullPath(source), PathComparison())) return false;
+        (long bytes, long writeTime) = SourceIdentity(source);
+        return marker.SourceBytes == bytes && marker.SourceWriteTime == writeTime;
+    }
+
+    private static StringComparison PathComparison() =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static (long Bytes, long WriteTime) SourceIdentity(string source)
+    {
+        if (File.Exists(source))
+        {
+            FileInfo file = new(source);
+            return (file.Length, file.LastWriteTimeUtc.Ticks);
+        }
+        long bytes = 0;
+        long newest = 0;
+        foreach (string entry in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            FileInfo file = new(entry);
+            bytes += file.Length;
+            newest = Math.Max(newest, file.LastWriteTimeUtc.Ticks);
+        }
+        return (bytes, newest);
+    }
+
+    private static string Sha256Of(string path)
+    {
+        using FileStream input = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant();
+    }
+
+    // ---- copying a folder -------------------------------------------------
+
+    private static void CopyContents(string source, string folder, StepLog progress)
+    {
+        Directory.CreateDirectory(folder);
+        var plan = Directory.EnumerateFileSystemEntries(source)
+            .Select(entry => new RootItem(Path.GetFileName(entry), Directory.Exists(entry),
+                SubtreeBytes(entry)))
+            .ToList();
+        var tracked = new ExtractionProgress(plan);
+        tracked.Changed += _ => progress.Track(tracked);
+        foreach (string entry in Directory.EnumerateFileSystemEntries(source))
+            CopyEntry(source, entry, folder, tracked);
+    }
+
+    private static void CopyEntry(string source, string from, string to, ExtractionProgress tracked)
+    {
+        string relative = Path.GetRelativePath(source, from).Replace('\\', '/');
+        string target = Path.Combine(to, Path.GetFileName(from));
+        if (Directory.Exists(from))
+        {
+            Directory.CreateDirectory(target);
+            tracked.SetPhase("Copying " + Path.GetFileName(from));
+            foreach (string child in Directory.EnumerateFileSystemEntries(from))
+                CopyEntry(source, child, target, tracked);
+            return;
+        }
+
+        long size = new FileInfo(from).Length;
+        using (FileStream input = File.OpenRead(from))
+        using (FileStream output = File.Create(target))
+        {
+            byte[] buffer = new byte[1 << 20];
+            long written = 0;
+            int read;
+            while ((read = input.Read(buffer)) > 0)
+            {
+                output.Write(buffer, 0, read);
+                written += read;
+                tracked.OnFileChunk(relative, written, size);
+            }
+        }
+        tracked.OnFileCompleted(relative, size);
+    }
+
+    private static long SubtreeBytes(string entry)
+    {
+        if (!Directory.Exists(entry)) return new FileInfo(entry).Length;
+        return Directory.EnumerateFiles(entry, "*", SearchOption.AllDirectories)
+            .Sum(file => new FileInfo(file).Length);
+    }
+
+    /// <summary>
+    /// Turns ExtractionProgress into <c>progress</c> lines, one per whole
+    /// percent, so a 6.3 GB copy prints a handful of lines instead of one per
+    /// chunk.
+    /// </summary>
+    private sealed class StepLog
+    {
+        private readonly TextWriter _output;
+        private readonly TextWriter _errors;
+        private int _lastPercent = -1;
+
+        public StepLog(TextWriter output, TextWriter? errors = null)
+        {
+            _output = output;
+            _errors = errors ?? output;
+        }
+
+        /// <summary>One line per whole percent of an extraction or a copy.</summary>
+        public void Track(ExtractionProgress progress)
+        {
+            int percent = (int)Math.Floor(progress.Percent);
+            if (percent == _lastPercent) return;
+            _lastPercent = percent;
+            Write(progress.Percent / 100.0, progress.Phase);
+        }
+
+        public void Write(double fraction, string text)
+        {
+            fraction = Math.Clamp(fraction, 0.0, 1.0);
+            _output.WriteLine("progress " +
+                fraction.ToString("0.00", CultureInfo.InvariantCulture) + " " + text);
+            _output.Flush();
+        }
+
+        /// <summary>The row Easy Setup reopens, with the reason the copy is wrong.</summary>
+        public int WrongInput(string reason)
+        {
+            _errors.WriteLine("wrong-input game " + reason);
+            Write(1.0, reason);
+            return 1;
+        }
+    }
+}

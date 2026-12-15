@@ -67,6 +67,10 @@ def release_files(root, build, launcher):
     # Same rationale for the string file: the repo copy is the source of truth,
     # and the game build stages its own copy next to fable_2.exe.
     files["locales.txt"] = require(root / "locales.txt")
+    # RecompLauncher reads this from the top of the release, next to the program
+    # (its "Where the file goes" rule: a file only in the repo never reaches a
+    # player). Issue #244.
+    files["recomplauncher.json"] = require(root / "recomplauncher.json")
     # dir.manifest stays out: the real one comes from the disc, and the game lists these scripts itself.
     scripts = sorted((build / "data/scripts/recomp").glob("*.lua"))
     if not scripts:

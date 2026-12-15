@@ -1,0 +1,206 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "himdo/Fable-2-Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Fable II GOTY disc image (.iso), or the folder it was extracted to.",
+      "help": "GOTY: USA/Europe, German, French, Italian, Russian or Spanish. The setup copies the game files out of it once (about 6.3 GB).",
+      "formats": [{ "type": "file" }, { "type": "folder" }],
+      "check": { "file": "default.xex", "xdvdfs": "default.xex" }
+    }
+  ],
+  "prepare": {
+    "program": ["Fable2Launcher.exe"],
+    "args": ["--prepare", "--game={input:game}", "--out={data}/game"],
+    "done": ["{data}/game/default.xex"],
+    "keeps_copy": true,
+    "label": "Copying the game files out of your disc"
+  },
+  "start": {
+    "program": ["fable_2.exe"],
+    "args": ["--game_data_root={data}/game"]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/fable2_config.toml" }]
+    },
+    {
+      "id": "graphics",
+      "format": "toml",
+      "file": [{ "path": "{data}/fable_2.toml" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "output_resolution",
+      "label": "Resolution",
+      "help": "How large the game's window is. 720p is the console's own size.",
+      "in": "graphics",
+      "choices": [
+        { "label": "720p", "set": { "resolution": "\"\"", "window_width": "1280", "window_height": "720" } },
+        { "label": "1080p", "set": { "resolution": "\"\"", "window_width": "1920", "window_height": "1080" } },
+        { "label": "1440p", "set": { "resolution": "\"\"", "window_width": "2560", "window_height": "1440" } },
+        { "label": "4K", "set": { "resolution": "\"\"", "window_width": "3840", "window_height": "2160" } },
+        { "label": "Automatic", "set": { "resolution": "\"\"", "window_width": "0", "window_height": "0" } }
+      ],
+      "defaults": { "resolution": "\"\"", "window_width": "0", "window_height": "0" }
+    },
+    {
+      "id": "render_scale",
+      "label": "Internal resolution",
+      "help": "What the game draws at before it is fitted to the window. 1x is the console's own 720p.",
+      "in": "graphics",
+      "choices": [
+        { "label": "1x — 720p", "set": { "resolution_scale": "1" } },
+        { "label": "2x — 1440p", "set": { "resolution_scale": "2" } },
+        { "label": "3x — 4K", "set": { "resolution_scale": "3" } },
+        { "label": "4x — 5K", "set": { "resolution_scale": "4" } }
+      ],
+      "defaults": { "resolution_scale": "1" }
+    },
+    {
+      "id": "display_mode",
+      "label": "Window",
+      "help": "Borderless fullscreen fills the screen and lets you switch apps quickly. Exclusive gives the game the screen to itself.",
+      "in": "graphics",
+      "choices": [
+        { "label": "Windowed", "set": { "fullscreen": "false", "fullscreen_exclusive": "false" } },
+        { "label": "Borderless fullscreen", "set": { "fullscreen": "true", "fullscreen_exclusive": "false" } },
+        { "label": "Exclusive fullscreen", "set": { "fullscreen": "true", "fullscreen_exclusive": "true" } }
+      ],
+      "defaults": { "fullscreen": "true", "fullscreen_exclusive": "false" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "help": "Waits for the display, so there is no tearing. Off lets the frame rate go past it.",
+      "in": "graphics",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "frame_rate",
+      "label": "Frame rate",
+      "help": "The game holds cutscenes and many menus at the console's rate; a cap above 60 lifts that and is experimental.",
+      "in": "graphics",
+      "choices": [
+        { "label": "30 FPS", "set": { "frame_limit": "30", "guest_vblank_pacing": "true" } },
+        { "label": "60 FPS", "set": { "frame_limit": "60", "guest_vblank_pacing": "true" } },
+        { "label": "120 FPS", "set": { "frame_limit": "120", "guest_vblank_pacing": "true" } },
+        { "label": "240 FPS", "set": { "frame_limit": "240", "guest_vblank_pacing": "true" } },
+        { "label": "Unlimited", "set": { "frame_limit": "0", "guest_vblank_pacing": "false" } }
+      ],
+      "defaults": { "frame_limit": "0", "guest_vblank_pacing": "true" }
+    },
+    {
+      "id": "anisotropic",
+      "label": "Texture filtering",
+      "help": "Keeps roads, fences and text sharp at a slant. Costs very little.",
+      "in": "graphics",
+      "choices": [
+        { "label": "Game's own", "set": { "anisotropic_override": "-1" } },
+        { "label": "1x", "set": { "anisotropic_override": "1" } },
+        { "label": "2x", "set": { "anisotropic_override": "2" } },
+        { "label": "4x", "set": { "anisotropic_override": "3" } },
+        { "label": "8x", "set": { "anisotropic_override": "4" } },
+        { "label": "16x", "set": { "anisotropic_override": "5" } }
+      ],
+      "defaults": { "anisotropic_override": "3" }
+    },
+    {
+      "id": "anti_aliasing",
+      "label": "Anti-aliasing",
+      "help": "A post-process smooths the edges of everything on screen. FXAA Extreme is softer and costs more.",
+      "in": "graphics",
+      "choices": [
+        { "label": "Off — the game's own", "set": { "swap_post_effect": "\"none\"" } },
+        { "label": "FXAA", "set": { "swap_post_effect": "\"fxaa\"" } },
+        { "label": "FXAA Extreme", "set": { "swap_post_effect": "\"fxaa_extreme\"" } }
+      ],
+      "defaults": { "swap_post_effect": "\"none\"" }
+    },
+    {
+      "id": "mouse_look",
+      "label": "Mouse look",
+      "help": "Off: the camera only moves with a controller. Direct: the mouse turns the camera exactly as far as you move it. Stick: the mouse drives the camera like a controller's right stick.",
+      "choices": [
+        { "label": "Off", "set": { "input/mouse_look": "false", "input/mouse_look_mode": "\"direct\"" } },
+        { "label": "Direct", "set": { "input/mouse_look": "true", "input/mouse_look_mode": "\"direct\"" } },
+        { "label": "Stick", "set": { "input/mouse_look": "true", "input/mouse_look_mode": "\"stick\"" } }
+      ],
+      "defaults": { "input/mouse_look": "true", "input/mouse_look_mode": "\"direct\"" }
+    },
+    {
+      "id": "mouse_sensitivity",
+      "label": "Mouse sensitivity",
+      "help": "How far the camera turns per inch of mouse movement.",
+      "slider": { "key": "input/mouse_look_scale", "min": 64, "max": 1024, "step": 64, "format": "%g" },
+      "defaults": { "input/mouse_look_scale": "256" }
+    },
+    {
+      "id": "audio_output",
+      "label": "Audio output",
+      "help": "Use Stereo when voices or sounds behind the hero go missing on your headset or TV speakers.",
+      "choices": [
+        { "label": "Automatic", "set": { "audio/output_channels": "\"auto\"" } },
+        { "label": "Stereo", "set": { "audio/output_channels": "\"stereo\"" } },
+        { "label": "Surround", "set": { "audio/output_channels": "\"surround\"" } }
+      ],
+      "defaults": { "audio/output_channels": "\"auto\"" }
+    },
+    {
+      "id": "intro_videos",
+      "label": "Intro videos",
+      "help": "Skip the Microsoft and Lionhead logos at boot.",
+      "choices": [
+        { "label": "Play them", "set": { "patches/skip_intro_videos": "false" } },
+        { "label": "Skip them", "set": { "patches/skip_intro_videos": "true" } }
+      ],
+      "defaults": { "patches/skip_intro_videos": "false" }
+    },
+    {
+      "id": "tick_rate",
+      "label": "Interface rate",
+      "help": "High doubles how often the game updates its own timers, which makes menus and input feel sharper. Both keys go together.",
+      "choices": [
+        { "label": "As on the console", "set": { "patches/high_tick_rate": "false", "patches/higher_hf_tick_rate": "false" } },
+        { "label": "High", "set": { "patches/high_tick_rate": "true", "patches/higher_hf_tick_rate": "true" } }
+      ],
+      "defaults": { "patches/high_tick_rate": "false", "patches/higher_hf_tick_rate": "false" }
+    },
+    {
+      "id": "renderer",
+      "label": "Renderer",
+      "help": "Vulkan is newer and works on more graphics cards; D3D12 is the one the game was tested with.",
+      "in": "graphics",
+      "group": "Advanced",
+      "choices": [
+        { "label": "D3D12", "set": { "gpu_plugin": "\"xenos\"" } },
+        { "label": "Vulkan", "set": { "gpu_plugin": "\"xenos-vulkan\"" } }
+      ],
+      "defaults": { "gpu_plugin": "\"xenos\"" }
+    }
+  ],
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "looks": { "graphics_key": "gpu_plugin", "in": "graphics" },
+  "saves": ["{data}/saves"],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "game": [{ "path": "{data}/game" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "help": "Your save files, one folder per hero.", "open": "saves" },
+    { "id": "logs", "label": "Open Logs Folder", "help": "The game's logs; the newest one goes with a crash report.", "open": "logs" }
+  ],
+  "exit_codes": {
+    "1": "The game stopped before it could start. Its log in the Logs folder says why."
+  }
+}

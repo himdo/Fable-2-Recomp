@@ -17,6 +17,7 @@
     <Compile Include="..\..\launcher\Fable2.Launcher\BrazilianPortuguesePack.cs" Link="BrazilianPortuguesePack.cs" />
     <Compile Include="..\..\launcher\Fable2.Launcher\GameLaunchPlan.cs" Link="GameLaunchPlan.cs" />
     <Compile Include="..\..\launcher\Fable2.Launcher\DiscExtraction.cs" Link="DiscExtraction.cs" />
+    <Compile Include="..\..\launcher\Fable2.Launcher\PrepareStep.cs" Link="PrepareStep.cs" />
     <Compile Include="..\..\launcher\Fable2.Launcher\UpdateChecker.cs" Link="UpdateChecker.cs" />
     <Compile Include="..\..\launcher\Fable2.Launcher\ReleaseUpgrade.cs" Link="ReleaseUpgrade.cs" />
     <Compile Include="..\..\launcher\Fable2.Launcher\Texts\Localization.cs" Link="Texts\Localization.cs" />

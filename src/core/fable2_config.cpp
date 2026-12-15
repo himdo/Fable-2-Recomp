@@ -39,10 +39,11 @@ R"TOML_EOF(# ===================================================================
 # fable2_config.toml - Fable 2 recomp user configuration
 # =============================================================================
 #
-# Loaded by fable_2.exe on every launch, from the directory the exe lives in.
-# If the file is missing, the game recreates it at startup with these
-# defaults (the embedded template in src/core/fable2_config.cpp must stay in sync
-# with this file).
+# Loaded by fable_2.exe on every launch: from the directory the exe lives in,
+# or from the folder RecompLauncher passes as RECOMPLAUNCHER_DATA when it
+# started the game (src/core/fable2_data_root.h). If the file is missing, the
+# game recreates it at startup with these defaults (the embedded template in
+# src/core/fable2_config.cpp must stay in sync with this file).
 #
 # - Human-readable TOML: # starts a comment, sections are [bracketed].
 # - Missing keys are fine: the game falls back to its built-in defaults.
