@@ -1,6 +1,6 @@
 # Fortune's Tower: two table hints drawn on top of each other: technical notes
 
-**Status:** open (branch `fix/fortunes-tower-hint-overlap`) · **Commits:** — · **Last checked against:** a6ba107
+**Status:** open PR #289 (branch `fix/fortunes-tower-hint-overlap`) · **Commits:** — · **Last checked against:** 3cd2ad3
 
 Labels: **Verified** (read in the movie's code), **Reported** (seen by a tester, not reproduced
 here), **Inference** (reasoned, not checked).
@@ -73,6 +73,7 @@ ends up.
 - The real movie, patched by a scratch driver that calls `AddCursorScript`, disassembled with
   `tools/swf_as2_dump.py`: both wraps land on `_global.Fade.prototype` behind the
   `WizardsTower` check, and the branches go where they should.
-- **Not yet checked in game:** sitting down, clicking through the first menu and dealing at once;
-  dealing right after a hand ends, after the bank or the tips; that the other hints (A, B, Y,
-  triggers) still fade as before.
+- **In game (2026-12-15, delta4o):** Windows 11, Release build of 2db55e1 (this branch with
+  `master` at 3cd2ad3), Direct3D 12, with keyboard and mouse and with a controller. "Adjust Bet"
+  no longer stays under "Take Offer", and nothing else looked wrong.
+- **Not checked:** the Linux build, where the overlap was reported.
