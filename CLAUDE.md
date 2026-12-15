@@ -91,6 +91,8 @@ Rules:
 
 **Game versions.** After editing `constants/game_versions.json`, run `python tools/generate_game_versions.py` and commit the regenerated files in the same commit.
 
+**The project's own description (`.recomp.json`).** A small JSON file at the repo root that lists of recomps and decomps read instead of guessing from the README: recomp.board (<https://recomp.fyi>), spec <https://recomp.fyi/spec>, schema <https://recomp.fyi/schema/v1.json>. It carries the game, the disc revisions the project accepts, the type, the status, where it runs, the toolchain, the maintainers and what the project would welcome help with. A stale file is worse than none, so a PR that changes what the project *is* or *where it runs* updates it in the same PR: a new status, a disc profile that becomes supported or is dropped (plus `PROFILE_REGIONS` in `tests/test_recomp_json.py`, which ties the two files together), a release package for another platform, a maintainer joining or leaving. See `docs/feature/recomp_board_file/`.
+
 **Files.**
 
 - `.cmd` and `.bat` files are checked out with CRLF (`.gitattributes`). Many sources are CRLF in a Windows checkout too. Edit with tools that keep line endings; Git Bash `sed -i` silently converts CRLF to LF.
