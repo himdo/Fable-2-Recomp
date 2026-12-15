@@ -56,12 +56,17 @@
 #include <rex/ui/color_grade.h>
 #include <rex/ui/presenter.h>
 
+#include "coop_gate.h"  // co-op: publish "gameplay is running" for device routing
 #include "fable2_config.h"
 #include "fable2_frame_capture.h"
+#include "hotfunc/difficulty/difficulty.h"  // the difficulty cards read the pad here
+#include "host_keys.h"  // host key reads (Win32 / SDL3)
 #include "host_pad.h"
 #include "job_meter_host.h"
 #include "mouse_look.h"
 #include "photo_mode_state.h"
+#include "game_locales.h"
+#include "world_thread.h"
 #include "fable2_func_trace.h"
 
 #ifdef _WIN32
@@ -72,7 +77,11 @@ namespace fable2::photomode {
 
 namespace detail {
 
-// Guest addresses.
+// Guest addresses. The functions are named in fable_2_manifest.toml
+// ("Photo mode game calls"): LuaDebug_SetDrawGUI_823AC520,
+// LuaDebug_SetShouldDrawWorldIcons_823AC5B8,
+// LuaTiming_SetTimeOfDayAbsolute_8249A790, Theme_UpdateLighting_822BD510 and
+// Theme_Update_8218EB30.
 constexpr uint32_t kHub = 0x83496920;                 // *kHub + 12 = game
 constexpr uint32_t kDrawGuiFlag = 0x8331930E;         // byte SetDrawGUI writes
 constexpr uint32_t kIconsRoot = 0x834968A4;           // world-icons state root
@@ -506,12 +515,13 @@ inline void take_screenshot() {
   std::thread([presenter, file]() {
     const auto r = framecapture::CaptureGuestOutputToPng(presenter, file.string());
     if (r.ok) {
-      set_status("Saved " + file.filename().string() + " (" + std::to_string(r.width) + "x" +
-                 std::to_string(r.height) + ")");
+      set_status(fable2::menu::ResolveGameTextNarrow(
+          "Game_PhotoMode_Toast_Saved", fable2::menu::LastGuestLocale()));
       log_line("screenshot saved: " + file.string() + " " + std::to_string(r.width) + "x" +
                std::to_string(r.height) + (r.looked_black ? " (looks black)" : ""));
     } else {
-      set_status("Screenshot failed: " + r.error);
+      set_status(fable2::menu::ResolveGameTextF(
+          "Game_PhotoMode_Toast_Failed", fable2::menu::LastGuestLocale(), {r.error}));
       log_line("screenshot failed: " + r.error);
     }
   }).detach();
@@ -519,12 +529,7 @@ inline void take_screenshot() {
 
 // --- Input ------------------------------------------------------------------------------
 inline bool key_down(int vk) {
-#ifdef _WIN32
-  return (GetAsyncKeyState(vk) & 0x8000) != 0;
-#else
-  (void)vk;
-  return false;
-#endif
+  return hostkeys::KeyHeld(static_cast<uint16_t>(vk));
 }
 
 inline Pad merged_pad() {
@@ -912,9 +917,13 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
 // updates (every guest function entered, in order, to fable2_func_trace.log),
 // running each one even while photo mode has the world frozen.
 inline void on_world_update(PPCContext& ctx, uint8_t* base) {
-  // Work that must run on the world's thread between updates (the console's
-  // Lua pump install). It restores ctx itself.
-  if (world_thread_hook()) world_thread_hook()(ctx, base);
+  // Work that must run on the world's thread between updates: every host
+  // RunScript (console::service_world_thread). It restores ctx itself. The
+  // scope is what lets f5lua::run_external run (see world_thread.h).
+  if (world_thread_hook()) {
+    const fable2::worldthread::ServiceScope in_service;
+    world_thread_hook()(ctx, base);
+  }
   if (trace_world_request().load() > 0) {
     const int left = trace_world_request().fetch_sub(1);
     char buf[64];
@@ -1151,7 +1160,10 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
 }
 
 // --- Pad read (guest thread): r3 = user, r4 = X_INPUT_STATE, returns r3 = 0 ok. ---------
-inline void on_pad_read(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32_t result) {
+// The difficulty cards (src/core/difficulty_dialog.h) read the pad here too, and the
+// New Game start they hold back runs from here (it needs this thread and ctx).
+inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t state_ptr,
+                        uint32_t result) {
   using namespace detail;
   State& g = st();
   diag_pad_reads().fetch_add(1, std::memory_order_relaxed);
@@ -1223,14 +1235,16 @@ inline void on_pad_read(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32
       g.rebind_peak |= all;
     } else if (g.rebind_peak != 0) {
       set_pad_toggle(g.rebind_peak);
-      set_status("Shortcut set to " + PadComboName(g.rebind_peak));
+      set_status(fable2::menu::ResolveGameTextF(
+          "Game_PhotoMode_Toast_ShortcutSet", fable2::menu::LastGuestLocale(), {PadComboName(g.rebind_peak)}));
       log_line(("shortcut recorded: " + PadComboName(g.rebind_peak)).c_str());
       g.rebind_peak = 0;
       g.rebind_armed = false;
       pad_rebinding().store(false);
     }
     if (pad_rebinding().load() && now_ms() - pad_rebind_started_ms().load() > 10000) {
-      set_status("Shortcut unchanged");
+      set_status(fable2::menu::ResolveGameTextNarrow(
+          "Game_PhotoMode_Toast_ShortcutUnchanged", fable2::menu::LastGuestLocale()));
       g.rebind_peak = 0;
       g.rebind_armed = false;
       pad_rebinding().store(false);
@@ -1246,13 +1260,15 @@ inline void on_pad_read(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32
     g.toggle_prev[u] = all;
   }
 
+  const bool difficulty_blank = u == 0 && fable2::difficulty::OnPadRead(ctx, base, all, p.lx);
+
   if (g.suppress_pad && !active()) {
     const bool neutral = p.buttons == 0 && p.lt < 30 && p.rt < 30 && std::abs(int(p.lx)) < 7849 &&
                          std::abs(int(p.ly)) < 7849 && std::abs(int(p.rx)) < 8689 &&
                          std::abs(int(p.ry)) < 8689;
     if (neutral) g.suppress_pad = false;
   }
-  if (active() || g.suppress_pad) {
+  if (active() || g.suppress_pad || difficulty_blank) {
     REX_STORE_U16(state_ptr + 4, 0);
     REX_STORE_U8(state_ptr + 6, 0);
     REX_STORE_U8(state_ptr + 7, 0);
@@ -1267,6 +1283,38 @@ inline void on_pad_read(uint8_t* base, uint32_t user, uint32_t state_ptr, uint32
 
 // --- Strong overrides of the recompiled functions --------------------------------------------
 extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
+  // Co-op gate (src/input/coop_gate.h): publish whether the world state is on
+  // top of the game-state stack. The first time it is, a game is running, and
+  // player 2's device starts existing; before that (the front end) it does
+  // not, so a press on their pad can never reach Fable 2's front end and turn
+  // the main menu black. The gate deliberately does NOT disconnect player 2
+  // again when something covers the world -- the co-op join screen is one of
+  // those somethings -- only when the game goes back to the front end or this
+  // update stops being pumped altogether.
+  //
+  // Sampled whenever co-op is on, not only when the device gate is: the same
+  // signal decides whether player 2 is reported to the guest as signed in
+  // (src/core/coop_signin.h), and that must not depend on
+  // coop_join_in_game_only.
+  //
+  // Throttled, because world_is_top() calls two guest virtuals; at this
+  // interval the cost is nil and player 2 still connects within a quarter of a
+  // second of the world coming up. world_is_top() clobbers ctx, so it is
+  // sampled before the hook runs, while r3 is still the GameWorldState `this`,
+  // and ctx is restored afterwards.
+  if (fable2::config::Get().enable_coop) {
+    constexpr int64_t kSampleIntervalMs = 250;
+    static int64_t last_sample_ms = 0;
+    const int64_t now = fable2::coop::NowMs();
+    if (now - last_sample_ms >= kSampleIntervalMs) {
+      last_sample_ms = now;
+      const uint32_t self = ctx.r3.u32;
+      const PPCContext saved = ctx;
+      const bool top = fable2::photomode::detail::world_is_top(ctx, base, self);
+      ctx = saved;
+      fable2::coop::NoteWorldSample(top, now);
+    }
+  }
   fable2::photomode::on_world_update(ctx, base);
 }
 
@@ -1283,7 +1331,7 @@ extern "C" void InputGetPadState_822B2D60(PPCContext& ctx, uint8_t* base) {
   const uint32_t state_ptr = ctx.r4.u32;
   __imp__InputGetPadState_822B2D60(ctx, base);
   const uint32_t result = ctx.r3.u32;
-  fable2::photomode::on_pad_read(base, user, state_ptr, result);
+  fable2::photomode::on_pad_read(ctx, base, user, state_ptr, result);
   // After photo mode, which blanks the pad while it is open: the job meter
   // sees exactly the input the game gets (src/gui/job_meter_host.h).
   fable2::jobmeter::OnPadRead(base, user, state_ptr, result);

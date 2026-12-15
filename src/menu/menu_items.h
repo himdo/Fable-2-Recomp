@@ -10,7 +10,8 @@ namespace fable2::menu {
 struct MenuItem {
   // Unique item name the game passes back when the item is chosen.
   std::string_view id;
-  // Key into kLabels (menu_labels.h).
+  // Key into locales.txt (namespaced Game_<ID>), resolved per build against
+  // the guest's active locale: requested -> en -> raw id.
   std::string_view label;
   void (*activate)();
 };
@@ -20,7 +21,7 @@ void SetQuitHandler(std::function<void()> handler);
 void QuitGame();
 
 inline constexpr MenuItem kMainMenuItems[] = {
-    {"RecompQuit", "quit", QuitGame},
+    {"RecompQuit", "Game_QuitMenuItem", QuitGame},
 };
 
 }  // namespace fable2::menu

@@ -1,0 +1,23 @@
+# Time of day: does `time <hour>` set it, and can it be put back?
+#
+# Timing.GetTimeOfDay() is the fraction of a day (`time 12` reads 0.5), but
+# Timing.SetTimeOfDay() takes the clock as hours.minutes: 19.30 is 19:30, and
+# 19.5 is 19:50 (measured in the game, minutes truncated). So the old time is
+# put back as floor(h) + minutes / 100. Time is stopped while it checks, so the
+# values are exact; putting it back is exact to the minute (1/1440 of a day).
+#
+# Needs a loaded save: run smoke.txt first (it boots), or load one by hand.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/time.txt
+#
+# Fails when the time of day isn't 0.5 after `time 12`, isn't back afterwards,
+# or a Timing call fails. Ends with time running again at the old time of day.
+# A few seconds.
+
+lua __f2_tod = Timing.GetTimeOfDay()
+stoptime on
+time 12
+lua assert(math.abs(Timing.GetTimeOfDay() - 0.5) < 0.001, "time 12 did not set the time of day to 0.5")
+lua Timing.SetTimeOfDay(math.floor(__f2_tod * 24) + (__f2_tod * 24 % 1) * 60 / 100)
+lua assert(math.abs(Timing.GetTimeOfDay() - __f2_tod) < 0.001, "the old time of day was not put back")
+stoptime off
+lua __f2_tod = nil

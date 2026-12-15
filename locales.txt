@@ -1,0 +1,1138 @@
+# Fable 2 Recompiled — translation strings.
+#
+# One section per key. Each locale line carries the string for that locale,
+# and optionally its credit and human flag in a trailing "(...)" suffix:
+#
+#   [Game_QuitMenuItem]
+#     en = Quit
+#     de-de = Beenden (credit: ..., human)
+#
+# Suffix keys:
+#   credit = who did the translation (or "credit: <name>")
+#   human = true (default; human-translated) or false (machine-translated / Google-translated)
+# English lines usually stay plain: the source text defaults to
+# "Fable 2 Recompiled", human. Use that credit for translations; other
+# locales may credit their own maker.
+#
+# Lines starting with "#" or ";" are comments. Blank lines are ignored.
+# Keys use the <Project>_<IDSTRING> syntax (Project is Launcher or Game).
+# A key missing from a locale falls back to English, then to the raw id.
+#
+# [game-locales] lists the game's known locales (informational — the game's
+# own locale catalogue, not the launcher's renderable strings).
+#
+# 
+
+# [display-names] lists the display name shown for each known locale.
+[display-names]
+  en = English
+  en-uk = English (UK)
+  pt-br = Português (Brasil)
+  de-de = Deutsch (Deutschland)
+  cs-cz = Čeština
+  es-es = Español (España)
+  fr-fr = Français
+  hu-hu = Magyar
+  it-it = Italiano
+  ja-jp = 日本語
+  ko-kr = 한국어
+  pl-pl = Polski
+  ru-ru = Русский
+  sk-sk = Slovenčina
+  zh-cht = 繁體中文
+  es-la = Español (Latam)
+
+[Launcher_AdvancedOptions]
+  en = Advanced Options
+  pt-br = Opções avançadas (credit: Matheus Lima)
+[Launcher_AimModeBoth]
+  en = Aim button held and aiming
+  pt-br = Botão de mira pressionado e o jogo mirando (credit: Matheus Lima)
+
+[Launcher_AimModeDetect]
+  en = Whenever the game is aiming
+  pt-br = Sempre que o jogo estiver mirando (credit: Matheus Lima)
+
+[Launcher_AimModeOff]
+  en = Off: the mouse never moves the reticle
+  pt-br = Desligado: o mouse nunca move a mira (credit: Matheus Lima)
+
+[Launcher_AimModeRmb]
+  en = Aim button held
+  pt-br = Botão de mira pressionado (credit: Matheus Lima)
+
+[Launcher_AudioOutputAuto]
+  en = Auto: stereo on stereo devices, 5.1 on surround devices
+
+[Launcher_AudioOutputStereo]
+  en = Stereo: always mix down to left and right
+
+[Launcher_AudioOutputSurround]
+  en = Surround: always send 5.1
+
+[Launcher_AudioTitle]
+  en = Audio
+
+[Launcher_BackToLauncher]
+  en = Back to launcher
+  pt-br = Voltar ao launcher (credit: Matheus Lima)
+[Launcher_ButtonAddBinding]
+  en = + Add binding
+  pt-br = + Adicionar tecla (credit: Matheus Lima)
+
+[Launcher_ButtonChooseGameFolder]
+  en = Choose game folder…
+  pt-br = Escolher pasta do jogo… (credit: Matheus Lima)
+
+[Launcher_ButtonClearBindings]
+  en = Clear
+  pt-br = Limpar (credit: Matheus Lima)
+
+[Launcher_ButtonResetKeybinds]
+  en = Reset to defaults
+  pt-br = Restaurar padrões (credit: Matheus Lima)
+
+[Launcher_CameraModeDirect]
+  en = Direct: a fixed turn per mouse movement
+  pt-br = Direto: um giro fixo por movimento do mouse (credit: Matheus Lima)
+
+[Launcher_CameraModeStick]
+  en = Stick: the mouse acts as the right stick
+  pt-br = Analógico: o mouse age como o analógico direito (credit: Matheus Lima)
+
+[Launcher_Cancel]
+  en = Cancel
+  pt-br = Cancelar (credit: Matheus Lima)
+[Launcher_ChoosePack]
+  en = Choose Dio Carvalho's Fable II PT-BR pack
+  pt-br = Escolher o pacote PT-BR de Fable II do Dio Carvalho (credit: Matheus Lima)
+[Launcher_ConfigurationReady]
+  en = Configuration ready
+  pt-br = Configuração pronta (credit: Matheus Lima)
+[Launcher_Coop]
+  en = Co-op
+  pt-br = Cooperativo (credit: Matheus Lima)
+
+[Launcher_DescriptionAim]
+  en = When the mouse moves the aim reticle instead of the camera. A controller aims as before.
+  pt-br = Quando o mouse move a mira em vez da câmera. Com um controle, a mira funciona como antes. (credit: Matheus Lima)
+
+[Launcher_DescriptionAimSensitivity]
+  en = Sideways reticle movement per mouse count. Up/down follows the screen shape.
+  pt-br = Movimento lateral da mira por unidade de movimento do mouse. O vertical acompanha o formato da tela. (credit: Matheus Lima)
+
+[Launcher_DescriptionAntiAliasing]
+  en = Optional edge smoothing. Higher internal scales also provide supersampling.
+  pt-br = Suavização de bordas opcional. Resoluções internas maiores também fazem supersampling. (credit: Matheus Lima)
+
+[Launcher_DescriptionAudioOutput]
+  en = The game mixes 5.1 surround. If voices or sounds behind the camera go missing on a headset or TV that reports surround but only plays left and right (a 7.1 headset with virtual surround off, TV speakers over HDMI), choose Stereo. Takes effect the next time the game is launched.
+
+[Launcher_DescriptionCameraMode]
+  en = Direct has no top speed and stops when the mouse stops. Target lock and cutscenes still use the stick. Stick turns like a controller, with its top speed.
+  pt-br = O modo direto não tem velocidade máxima e para quando o mouse para. A trava de alvo e as cutscenes continuam usando o analógico. O modo analógico gira como um controle, com a velocidade máxima dele. (credit: Matheus Lima)
+
+[Launcher_DescriptionControllerShortcut]
+  en = Pick one, or type buttons joined with + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). Photo mode can also record one (Capture > Record Shortcut).
+  pt-br = Escolha um, ou digite botões unidos por + (Guide, A, B, X, Y, LB, RB, Start, Back, L3, R3, Up, Down, Left, Right). O modo foto também pode gravar um (Captura > Gravar atalho). (credit: Matheus Lima)
+
+[Launcher_DescriptionCoop]
+  en = Two players on one screen, each with their own keyboard or gamepad. Player 2 stays disconnected until you are in the game, so a stray press can never reach the main menu.
+  pt-br = Dois jogadores na mesma tela, cada um com seu teclado ou controle. O jogador 2 fica desconectado até você estar no jogo, então um aperto acidental nunca chega ao menu principal. (credit: Matheus Lima)
+
+[Launcher_DescriptionCoopJoinInGame]
+  en = Recommended. Turning this off lets player 2's device drive the front end, which Fable II cannot handle — the main menu goes black.
+  pt-br = Recomendado. Desligar isto deixa o dispositivo do jogador 2 comandar o menu inicial, o que o Fable II não suporta — o menu principal fica preto. (credit: Matheus Lima)
+
+[Launcher_DescriptionEnablePhotoMode]
+  en = Freeze the world, fly a free camera, add filters and take screenshots. Off = its keys and controller shortcut do nothing.
+  pt-br = Congela o mundo, libera uma câmera livre, adiciona filtros e tira capturas de tela. Desligado = as teclas e o atalho no controle não fazem nada. (credit: Matheus Lima)
+
+[Launcher_DescriptionGuestFpsLimit]
+  en = Requires the matching runtime. VSync may impose a lower limit; gameplay timing above 60 FPS is not fully verified.
+  pt-br = Exige o runtime correspondente. O VSync pode impor um limite menor; o ritmo do jogo acima de 60 FPS não foi totalmente verificado. (credit: Matheus Lima)
+
+[Launcher_DescriptionHostFpsLimit]
+  en = Caps how often frames reach your display, without slowing the game. Requires the matching runtime.
+  pt-br = Limita com que frequência os quadros chegam à sua tela, sem deixar o jogo mais lento. Exige o runtime correspondente. (credit: Matheus Lima)
+
+[Launcher_DescriptionHostKeyHint]
+  en = Click a host-key box, then press the key or mouse button you want to bind (Esc cancels). Changes are saved to fable2_config.toml and take effect the next time the game is launched.
+  pt-br = Clique numa caixa de tecla e aperte a tecla ou o botão do mouse que quer mapear (Esc cancela). As mudanças são salvas em fable2_config.toml e valem na próxima vez que o jogo for iniciado. (credit: Matheus Lima)
+
+[Launcher_DescriptionHotFuncYield]
+  en = Hot-function yield batching. 1 = original (yield every call); larger = fewer context switches; 0 = never yield.
+  pt-br = Agrupamento de cessões nas funções quentes. 1 = original (cede a cada chamada); maior = menos trocas de contexto; 0 = nunca cede. (credit: Matheus Lima)
+
+[Launcher_DescriptionInternalScale]
+  en = Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory.
+  pt-br = Resoluções internas maiores melhoram as bordas da geometria e os alvos de renderização. Usam bem mais memória de GPU. (credit: Matheus Lima)
+
+[Launcher_DescriptionMaxDistance]
+  en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
+  pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
+
+[Launcher_DescriptionMouseLook]
+  en = Turn the camera with the mouse. Disable to keep the cursor free.
+  pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchDisableMotionBlur]
+  en = Zero the camera's full-screen motion blur amount each frame.
+  pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchDisableMsaa]
+  en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
+  pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchGuiEveryHfTick]
+  en = Update subtitles and HUD text every HF tick instead of every LF tick.
+  pt-br = Atualiza legendas e textos do HUD a cada tick HF em vez de a cada tick LF. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchHardcoreSaving]
+  en = New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.
+  pt-br = Novo jogo: a carta Hardcore começa com o salvamento travado (salva só ao sair, sem recarregar). Y na carta muda isso. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchHeroDogTextureReadback]
+  en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
+  pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchHighTickRate]
+  en = Double the LF tick from 15 to 30 Hz (Xenia "High Tick Rate").
+  pt-br = Dobra o tick LF de 15 para 30 Hz (o "High Tick Rate" do Xenia). (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchHigherHfTickRate]
+  en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
+  pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchInterpolation]
+  en = Keep cloth (capes, coats) in step with the drawn body.
+  pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchMeterJudgeAtPress]
+  en = Jobs and held expressions judge a press where the dot was when you pressed. Same difficulty.
+
+[Launcher_DescriptionPatchMeterSmoothDot]
+  en = Jobs and held expressions: the meter's dot moves every frame instead of in steps.
+
+[Launcher_DescriptionPatchRealtimeTextureMorphing]
+  en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
+  pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto). (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchSkipIntroVideos]
+  en = Skip the Microsoft and Lionhead logo videos at boot.
+  pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchUnlockCe]
+  en = Force-grant the Collectors Edition chest content at save load.
+  pt-br = Concede à força o conteúdo do baú da Collectors Edition ao carregar o save. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchUnlockWebsite]
+  en = Force-grant the Fable 2 website items at save load.
+  pt-br = Concede à força os itens do site do Fable 2 ao carregar o save. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatches]
+  en = Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched.
+  pt-br = Patches no nível do recomp (hooks mid-asm). Valem na próxima vez que o jogo for iniciado. (credit: Matheus Lima)
+
+[Launcher_DescriptionPlayer1BindingsUnused]
+  en = Player 1 is on {0}, so these bindings are not in use. The mouse and the F4/F5 and photo-mode keys keep working.
+  pt-br = O jogador 1 está usando {0}, então estas teclas não estão em uso. O mouse e as teclas F4/F5 e do modo foto continuam funcionando. (credit: Matheus Lima)
+
+[Launcher_DescriptionPlayer2UsesTheseBindings]
+  en = Player 2 is the only one on the keyboard, so these are player 2's keys and mouse. Player 2 joins by pressing the key bound to Pause/Start.
+  pt-br = O jogador 2 é o único no teclado, então estas são as teclas e o mouse dele. Ele entra no jogo apertando a tecla mapeada em Pause/Start. (credit: Matheus Lima)
+
+[Launcher_DescriptionPlayer2Keybinds]
+  en = Player 2's own keys. The mouse stays with player 1, so bind the camera to keys if player 2 needs one. NumpadEnter is Start — the button player 2 presses to join once you are in the game.
+  pt-br = As teclas do próprio jogador 2. O mouse fica com o jogador 1, então mapeie a câmera em teclas se o jogador 2 precisar de uma. NumpadEnter é o Start — o botão que o jogador 2 aperta para entrar quando você já está no jogo. (credit: Matheus Lima)
+
+[Launcher_DescriptionPreloadGameData]
+  en = Play first reads the game data (about 6.6 GB) into RAM, so the game loads new areas without disk hitches. Helps most on a hard disk or USB drive.
+
+[Launcher_DescriptionPubgameKeyHint]
+  en = Only while a table is open. A key listed here replaces its usual job; every other key keeps it. The table prompts show these keys. Changes take effect the next time the game is launched.
+
+[Launcher_DescriptionPubgameMouseCursor]
+  en = At Keystone, Spinnerbox and Fortune's Tower the mouse points at the board instead of turning the camera, the wheel raises or lowers the bet, and the table keys below apply. Off: the tables use the keybinds above.
+
+[Launcher_DescriptionScreenshotFolder]
+  en = Relative to fable_2.exe, or a full path.
+  pt-br = Relativa ao fable_2.exe, ou um caminho completo. (credit: Matheus Lima)
+
+[Launcher_DescriptionVerticalSync]
+  en = Synchronizes display pacing; may limit FPS below the selected cap.
+  pt-br = Sincroniza o ritmo de exibição; pode limitar o FPS abaixo do teto escolhido. (credit: Matheus Lima)
+
+[Launcher_DeviceGamepad]
+  en = Gamepad {0}
+  pt-br = Controle {0} (credit: Matheus Lima)
+
+[Launcher_DeviceGamepadConnected]
+  en = Gamepad {0} (connected)
+  pt-br = Controle {0} (conectado) (credit: Matheus Lima)
+
+[Launcher_DeviceGamepadNotConnected]
+  en = Gamepad {0} (not connected)
+  pt-br = Controle {0} (não conectado) (credit: Matheus Lima)
+
+[Launcher_DeviceKeyboardMouse]
+  en = Keyboard & Mouse
+  pt-br = Teclado e Mouse (credit: Matheus Lima)
+
+[Launcher_DisplayModeBorderless]
+  en = Borderless fullscreen
+  pt-br = Tela cheia sem bordas (credit: Matheus Lima)
+
+[Launcher_DisplayModeExclusive]
+  en = Exclusive fullscreen
+  pt-br = Tela cheia exclusiva (credit: Matheus Lima)
+
+[Launcher_DisplayModeWindowed]
+  en = Windowed
+  pt-br = Em janela (credit: Matheus Lima)
+
+[Launcher_EffectiveQuality]
+  en = Effective quality
+  pt-br = Qualidade efetiva (credit: Matheus Lima)
+[Launcher_ExtractAnyways]
+  en = Extract Anyways
+  pt-br = Extrair mesmo assim (credit: Matheus Lima)
+[Launcher_ExtractFromISO]
+  en = Extract from ISO
+  pt-br = Extrair do ISO (credit: Matheus Lima)
+[Launcher_ExtractingFromISO]
+  en = Extracting from ISO
+  pt-br = Extraindo do ISO (credit: Matheus Lima)
+[Launcher_FieldAim]
+  en = AIM (RANGED WEAPONS)
+  pt-br = MIRA (ARMAS DE LONGO ALCANCE) (credit: Matheus Lima)
+
+[Launcher_FieldAimSensitivity]
+  en = AIM SENSITIVITY
+  pt-br = SENSIBILIDADE DA MIRA (credit: Matheus Lima)
+
+[Launcher_FieldAntiAliasing]
+  en = ANTI-ALIASING (POST-PROCESS)
+  pt-br = ANTI-SERRILHADO (PÓS-PROCESSAMENTO) (credit: Matheus Lima)
+
+[Launcher_FieldAudioOutput]
+  en = OUTPUT
+
+[Launcher_FieldCameraMode]
+  en = CAMERA MODE
+  pt-br = MODO DA CÂMERA (credit: Matheus Lima)
+
+[Launcher_FieldControllerShortcut]
+  en = CONTROLLER SHORTCUT
+  pt-br = ATALHO NO CONTROLE (credit: Matheus Lima)
+
+[Launcher_FieldDisplayMode]
+  en = DISPLAY MODE
+  pt-br = MODO DE EXIBIÇÃO (credit: Matheus Lima)
+
+[Launcher_FieldGuestFpsLimit]
+  en = GUEST FPS LIMIT
+  pt-br = LIMITE DE FPS DO JOGO (credit: Matheus Lima)
+
+[Launcher_FieldHostFpsLimit]
+  en = HOST FPS LIMIT
+  pt-br = LIMITE DE FPS DO PC (credit: Matheus Lima)
+
+[Launcher_FieldHostKeyToGuestInput]
+  en = HOST KEY  →  GUEST INPUT
+  pt-br = TECLA DO PC  →  BOTÃO DO JOGO (credit: Matheus Lima)
+
+[Launcher_FieldHotFuncYieldEvery]
+  en = HOTFUNC YIELD EVERY
+  pt-br = CEDER A CADA (HOTFUNC) (credit: Matheus Lima)
+
+[Launcher_FieldInternalRenderScale]
+  en = INTERNAL RENDER SCALE
+  pt-br = RESOLUÇÃO INTERNA DE RENDERIZAÇÃO (credit: Matheus Lima)
+
+[Launcher_FieldMouseSensitivity]
+  en = MOUSE SENSITIVITY
+  pt-br = SENSIBILIDADE DO MOUSE (credit: Matheus Lima)
+
+[Launcher_FieldOutputResolution]
+  en = OUTPUT RESOLUTION
+  pt-br = RESOLUÇÃO DE SAÍDA (credit: Matheus Lima)
+
+[Launcher_FieldPhotoModeMaxDistance]
+  en = MAX DISTANCE (M)
+  pt-br = DISTÂNCIA MÁXIMA (M) (credit: Matheus Lima)
+
+[Launcher_FieldPhotoModeMoveSpeed]
+  en = MOVE SPEED (M/S)
+  pt-br = VELOCIDADE DE MOVIMENTO (M/S) (credit: Matheus Lima)
+
+[Launcher_FieldPlayer1Device]
+  en = Player 1 Device
+  pt-br = Dispositivo do jogador 1 (credit: Matheus Lima)
+
+[Launcher_FieldPlayer2Device]
+  en = Player 2 Device
+  pt-br = Dispositivo do jogador 2 (credit: Matheus Lima)
+
+[Launcher_FieldScreenshotFolder]
+  en = SCREENSHOT FOLDER
+  pt-br = PASTA DAS CAPTURAS (credit: Matheus Lima)
+
+[Launcher_FieldScreenshotKey]
+  en = SCREENSHOT KEY
+  pt-br = TECLA DE CAPTURA (credit: Matheus Lima)
+
+[Launcher_FieldTextureFiltering]
+  en = TEXTURE FILTERING
+  pt-br = FILTRAGEM DE TEXTURAS (credit: Matheus Lima)
+
+[Launcher_FieldToggleKey]
+  en = TOGGLE KEY
+  pt-br = TECLA DE ATIVAÇÃO (credit: Matheus Lima)
+
+[Launcher_GameLaunched]
+  en = Fable II launched.
+  pt-br = Fable II iniciado. (credit: Matheus Lima)
+[Launcher_GameLocation]
+  en = Game location
+  pt-br = Local do jogo (credit: Matheus Lima)
+[Launcher_GameRunning]
+  en = Game running
+  pt-br = Jogo em execução (credit: Matheus Lima)
+[Launcher_Graphics]
+  en = Graphics
+  pt-br = Gráficos (credit: Matheus Lima)
+[Launcher_HintCoopDevices]
+  en = Player 1 on {0}, player 2 on {1}. Once you are in the game, player 2 joins by pressing {2}.
+  pt-br = Jogador 1: {0}. Jogador 2: {1}. Quando você estiver no jogo, o jogador 2 entra apertando {2}. (credit: Matheus Lima)
+
+[Launcher_HintCoopJoinKeyUnbound]
+  en = a key bound to Pause/Start
+  pt-br = uma tecla mapeada em Pause/Start (credit: Matheus Lima)
+
+[Launcher_HintCoopOff]
+  en = Off: every controller and the keyboard drive player 1, as before.
+  pt-br = Desligado: todos os controles e o teclado comandam o jogador 1, como antes. (credit: Matheus Lima)
+
+[Launcher_HintCoopSharedKeyboard]
+  en = Both players share the keyboard, so their maps must not use the same key.
+  pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla. (credit: Matheus Lima)
+
+[Launcher_KeybindsKeyboardMouse]
+  en = Keyboard & Mouse Controls
+  pt-br = Controles de Teclado e Mouse (credit: Matheus Lima)
+[Launcher_KeybindsPlayer1KeyboardMouse]
+  en = Player 1 Keyboard & Mouse
+  pt-br = Teclado e Mouse do jogador 1 (credit: Matheus Lima)
+[Launcher_KeybindsPlayer2Keyboard]
+  en = Player 2 Keyboard
+  pt-br = Teclado do jogador 2 (credit: Matheus Lima)
+
+[Launcher_LabelCoopJoinInGame]
+  en = Connect player 2 only once you are in the game
+  pt-br = Conectar o jogador 2 só quando você estiver no jogo (credit: Matheus Lima)
+
+[Launcher_LabelEnableCoop]
+  en = Enable co-op
+  pt-br = Ativar cooperativo (credit: Matheus Lima)
+
+[Launcher_LabelEnablePhotoMode]
+  en = Enable photo mode
+  pt-br = Ativar modo foto (credit: Matheus Lima)
+
+[Launcher_LabelMouseLook]
+  en = Mouse look (camera)
+  pt-br = Câmera no mouse (credit: Matheus Lima)
+
+[Launcher_LabelPreloadGameData]
+  en = Preload game data
+
+[Launcher_LabelPubgameMouseCursor]
+  en = Mouse cursor at pub game tables
+
+[Launcher_LabelVerticalSync]
+  en = Vertical synchronization
+  pt-br = Sincronização vertical (credit: Matheus Lima)
+
+[Launcher_MergeLocales]
+  en = Merge Locales
+  pt-br = Mesclar idiomas (credit: Matheus Lima)
+[Launcher_MergePortuguesePack]
+  en = Merge Brazilian Portuguese
+  pt-br = Mesclar português do Brasil (credit: Matheus Lima)
+[Launcher_Mouse]
+  en = Mouse
+  pt-br = Mouse (credit: Matheus Lima)
+[Launcher_NotNow]
+  en = Not now
+  pt-br = Agora não (credit: Matheus Lima)
+[Launcher_NotReadyToLaunch]
+  en = Not ready to launch
+  pt-br = Ainda não dá para iniciar (credit: Matheus Lima)
+[Launcher_NotSelected]
+  en = Not selected
+  pt-br = Não selecionado (credit: Matheus Lima)
+[Launcher_OriginalGameFiles]
+  en = ORIGINAL GAME FILES
+  pt-br = ARQUIVOS ORIGINAIS DO JOGO (credit: Matheus Lima)
+[Launcher_PatchDisableMotionBlur]
+  en = Disable Motion Blur
+  pt-br = Desativar desfoque de movimento (credit: Matheus Lima)
+
+[Launcher_PatchDisableMsaa]
+  en = Disable MSAA
+  pt-br = Desativar MSAA (credit: Matheus Lima)
+
+[Launcher_PatchGuiEveryHfTick]
+  en = GUI Every HF Tick
+  pt-br = GUI a cada tick HF (credit: Matheus Lima)
+
+[Launcher_PatchHardcoreSaving]
+  en = Hardcore Saving
+  pt-br = Salvamento hardcore (credit: Matheus Lima)
+
+[Launcher_PatchHeroDogTextureReadback]
+  en = Hero/Dog Texture Readback
+  pt-br = Leitura das texturas do herói/cão (credit: Matheus Lima)
+
+[Launcher_PatchHighTickRate]
+  en = High Tick Rate
+  pt-br = Taxa de tick alta (credit: Matheus Lima)
+
+[Launcher_PatchHigherHfTickRate]
+  en = Higher HF Tick Rate
+  pt-br = Taxa de tick HF mais alta (credit: Matheus Lima)
+
+[Launcher_PatchInterpolation]
+  en = Interpolation
+  pt-br = Interpolação (credit: Matheus Lima)
+
+[Launcher_PatchMeterJudgeAtPress]
+  en = Judge Meter At Press
+
+[Launcher_PatchMeterSmoothDot]
+  en = Smooth Meter Dot
+
+[Launcher_PatchRealtimeTextureMorphing]
+  en = Realtime Texture Morphing
+  pt-br = Morphing de texturas em tempo real (credit: Matheus Lima)
+
+[Launcher_PatchSkipIntroVideos]
+  en = Skip Intro Videos
+  pt-br = Pular vídeos de abertura (credit: Matheus Lima)
+
+[Launcher_PatchUnlockCe]
+  en = Unlock Collectors Edition
+  pt-br = Liberar conteúdo da Collectors Edition (credit: Matheus Lima)
+
+[Launcher_PatchUnlockWebsite]
+  en = Unlock Website Items
+  pt-br = Liberar itens do site (credit: Matheus Lima)
+
+[Launcher_PatchUnstable]
+  en = (unstable)
+  pt-br = (instável) (credit: Matheus Lima)
+
+[Launcher_Patches]
+  en = Patches
+  pt-br = Patches (credit: Matheus Lima)
+[Launcher_Performance]
+  en = Performance
+  pt-br = Desempenho (credit: Matheus Lima)
+[Launcher_PhotoMode]
+  en = Photo Mode
+  pt-br = Modo foto (credit: Matheus Lima)
+[Launcher_PlayFableII]
+  en = Play Fable II
+  pt-br = Jogar Fable II (credit: Matheus Lima)
+[Launcher_PreloadingGameData]
+  en = Loading game data into RAM… {0} / {1} GB
+[Launcher_PreparingGame]
+  en = Preparing game
+[Launcher_PresetBalanced]
+  en = Balanced
+  pt-br = Equilibrado (credit: Matheus Lima)
+[Launcher_PresetDescriptionBalanced]
+  en = 1440p internal rendering with 8× anisotropic filtering, presented at 1080p.
+  pt-br = Renderização interna em 1440p com filtragem anisotrópica 8×, exibida em 1080p. (credit: Matheus Lima)
+[Launcher_PresetDescriptionDefault]
+  en = Choose a preset or tune every option above.
+  pt-br = Escolha uma predefinição ou ajuste cada opção acima. (credit: Matheus Lima)
+[Launcher_PresetDescriptionEnhanced]
+  en = True 4K internal rendering with 16× anisotropic filtering. Recommended for modern GPUs.
+  pt-br = Renderização interna em 4K real com filtragem anisotrópica 16×. Recomendado para GPUs modernas. (credit: Matheus Lima)
+[Launcher_PresetDescriptionOriginal]
+  en = Original Xbox 360 rendering: 720p internal and game-controlled texture filtering.
+  pt-br = Renderização original do Xbox 360: 720p internos e filtragem de texturas controlada pelo jogo. (credit: Matheus Lima)
+[Launcher_PresetDescriptionUltra]
+  en = 5K internal supersampling down to 4K. Experimental and very GPU-memory intensive.
+  pt-br = Supersampling interno em 5K reduzido para 4K. Experimental e muito pesado para a memória da GPU. (credit: Matheus Lima)
+[Launcher_PresetEnhanced]
+  en = Enhanced
+  pt-br = Aprimorado (credit: Matheus Lima)
+[Launcher_PresetOriginal]
+  en = Original
+  pt-br = Original (credit: Matheus Lima)
+[Launcher_PresetUltra]
+  en = Ultra
+  pt-br = Ultra (credit: Matheus Lima)
+[Launcher_PubGames]
+  en = Pub games
+[Launcher_QuickPresets]
+  en = Quick presets
+  pt-br = Predefinições rápidas (credit: Matheus Lima)
+[Launcher_ReleaseNotes]
+  en = Release notes
+  pt-br = Notas da versão (credit: Matheus Lima)
+[Launcher_RemovePortuguesePack]
+  en = Remove Brazilian Portuguese
+  pt-br = Remover português do Brasil (credit: Matheus Lima)
+[Launcher_SaveAdvancedSettings]
+  en = Save advanced settings
+  pt-br = Salvar opções avançadas (credit: Matheus Lima)
+[Launcher_SaveSettings]
+  en = Save settings
+  pt-br = Salvar configurações (credit: Matheus Lima)
+[Launcher_Saved]
+  en = Saved {0}.
+  pt-br = {0} salvo. (credit: Matheus Lima)
+[Launcher_SettingsLoaded]
+  en = Settings loaded
+  pt-br = Configurações carregadas (credit: Matheus Lima)
+[Launcher_SettingsSaved]
+  en = Settings saved
+  pt-br = Configurações salvas (credit: Matheus Lima)
+[Launcher_Stop]
+  en = Stop
+  pt-br = Parar (credit: Matheus Lima)
+[Launcher_Subtitle]
+  en = RECOMP LAUNCHER
+[Launcher_Title]
+  en = Fable 2 Recompiled — Launcher
+[Launcher_TooltipClearPlayer2Bindings]
+  en = Remove every player 2 binding (turns the keyboard off for player 2)
+  pt-br = Remove todas as teclas do jogador 2 (desliga o teclado para ele) (credit: Matheus Lima)
+
+[Launcher_UnsavedChanges]
+  en = Unsaved changes
+  pt-br = Alterações não salvas (credit: Matheus Lima)
+[Launcher_UpdateNow]
+  en = Update now
+  pt-br = Atualizar agora (credit: Matheus Lima)
+[Launcher_Version]
+  en = Version {0}
+  pt-br = Versão {0} (credit: Matheus Lima)
+
+[Launcher_WarningSharedKey]
+  en = {0} is bound for both players, so it will move both heroes at once.
+  pt-br = {0} está mapeada para os dois jogadores, então vai mover os dois heróis ao mesmo tempo. (credit: Matheus Lima)
+
+[Launcher_WarningSharedKeys]
+  en = These keys are bound for both players and will move both heroes at once: {0}.
+  pt-br = Estas teclas estão mapeadas para os dois jogadores e vão mover os dois heróis ao mesmo tempo: {0}. (credit: Matheus Lima)
+
+[Game_WindowTitle]
+  en = Fable 2 Recompiled
+
+[Game_QuitMenuItem]
+  en = Quit
+  pt-br = Sair (credit: lguscouto (github), human)
+
+[Game_PhotoMode_Toast_Saved]
+  en = Photo Saved
+
+[Game_PhotoMode_Toast_Failed]
+  en = Screenshot failed: {0}
+
+[Game_PhotoMode_Toast_ShortcutSet]
+  en = Shortcut set to {0}
+
+[Game_PhotoMode_Toast_ShortcutUnchanged]
+  en = Shortcut unchanged
+
+[Game_ErrorDialog_HashMismatch]
+  en = default.xex hash mismatch\n\nThis build only supports verified original GOTY executables.\nThe XEX in the selected game folder is not supported.\n\nFile:     {0}\nActual:   {1}\nExpected: {2}\n\nYou can check the hash yourself in a Windows terminal:\n  certutil -hashfile "{3}" SHA256\n(PowerShell: Get-FileHash "{4}" -Algorithm SHA256)\n\nSelect a complete matching GOTY dump and start again.\nDo not mix an XEX from another version with these game files.
+
+[Game_ErrorDialog_HashReadFailed]
+  en = default.xex could not be read. Check the selected game folder and file permissions.
+
+[Game_ErrorDialog_IncompleteContent]
+  en = Incomplete or mixed GOTY content. Select an original matching GOTY dump; do not replace its XEX with another version.
+
+[Game_ErrorDialog_MissingXex]
+  en = default.xex was not found next to fable_2.exe ({0}).\n\nStage the game content there (the build does this automatically) or pass --game_data_root=<path>.
+
+[Game_ErrorDialog_MissingDataFolder]
+  en = The data folder was not found in {0}.
+
+[Game_ErrorDialog_ConfigParseFailed]
+  en = fable2_config.toml could not be parsed\n\n{0}\n\nFile: {1}\nThe game will continue with built-in defaults. Fix the file (or delete it to recreate the defaults) and start again.
+
+# Photo mode (menus, items, poses, filters). English defaults to Fable 2 Recompiled.
+[Game_PhotoMode_BurstPhotos]
+  en = {0} photos
+[Game_PhotoMode_CameraKeys]
+  en = WASD Move    Q / E Down, Up    Right Mouse Look
+[Game_PhotoMode_Cancel]
+  en = Cancel
+[Game_PhotoMode_Change]
+  en = Change
+[Game_PhotoMode_Choose]
+  en = Choose
+[Game_PhotoMode_Desc_Bloom]
+  en = The glow around bright light.
+[Game_PhotoMode_Desc_BloomThreshold]
+  en = How bright something must be to glow.
+[Game_PhotoMode_Desc_BlurFalloff]
+  en = How gradually things blur outside the sharp zone.
+[Game_PhotoMode_Desc_BlurStrength]
+  en = How strong the blur is.
+[Game_PhotoMode_Desc_Brightness]
+  en = Lift or lower the mid tones, keeping black and white.
+[Game_PhotoMode_Desc_Burst]
+  en = How many photos to take in a row.
+[Game_PhotoMode_Desc_BurstInterval]
+  en = The time between photos in a burst.
+[Game_PhotoMode_Desc_CameraSpeed]
+  en = How fast the camera flies. Hold the left stick in (or Shift) to go faster.
+[Game_PhotoMode_Desc_CinemaBars]
+  en = Widescreen bars to frame the shot. Never in the photo.
+[Game_PhotoMode_Desc_Contrast]
+  en = The difference between light and dark.
+[Game_PhotoMode_Desc_ControllerShortcut]
+  en = The controller buttons that open and close photo mode.
+[Game_PhotoMode_Desc_DepthOfField]
+  en = Blur what is nearer or further than the point you focus on.
+[Game_PhotoMode_Desc_EdgeShadow]
+  en = A second, softer darkening around the edges.
+[Game_PhotoMode_Desc_Exposure]
+  en = Brighten or darken the whole picture.
+[Game_PhotoMode_Desc_FieldOfView]
+  en = Zoom the lens. Lower values bring distant things closer.
+[Game_PhotoMode_Desc_FilmTexture]
+  en = The game's own film overlay.
+[Game_PhotoMode_Desc_Filter]
+  en = A colour look for the whole picture. Fine-tune it with the settings below.
+[Game_PhotoMode_Desc_FilterStrength]
+  en = How strongly the filter is applied.
+[Game_PhotoMode_Desc_FocusDistance]
+  en = How far from the camera things are sharpest.
+[Game_PhotoMode_Desc_Fog]
+  en = Haze in the distance.
+[Game_PhotoMode_Desc_FramingGuide]
+  en = Lines to help you compose. Never in the photo.
+[Game_PhotoMode_Desc_GroundMist]
+  en = Mist lying low on the ground.
+[Game_PhotoMode_Desc_HideTheHUD]
+  en = Hide the health bar, minimap and other on-screen information.
+[Game_PhotoMode_Desc_HideWorldMarkers]
+  en = Hide the glowing quest and interaction markers in the world.
+[Game_PhotoMode_Desc_LevelTheHorizon]
+  en = Remove any roll.
+[Game_PhotoMode_Desc_LookSpeed]
+  en = How fast the camera turns.
+[Game_PhotoMode_Desc_MoonGlow]
+  en = The glow around the moon.
+[Game_PhotoMode_Desc_OpenPhotoFolder]
+  en = Show your photos in Explorer.
+[Game_PhotoMode_Desc_PauseTheWorld]
+  en = Freeze people, creatures, water and time while you frame the shot.
+[Game_PhotoMode_Desc_Pose]
+  en = Pick one of your hero's expressions from the cards. Resting on a card plays it on your hero; the world runs for the hold time, then freezes again.
+[Game_PhotoMode_Desc_PoseHold]
+  en = How long the world runs after a pose before it freezes again. Longer catches later moments of the pose.
+[Game_PhotoMode_Desc_RecordShortcut]
+  en = Hold the controller buttons you want, then let go of them.
+[Game_PhotoMode_Desc_ReplayPose]
+  en = Play the last pose again.
+[Game_PhotoMode_Desc_ResetCamera]
+  en = Put the camera back where photo mode started.
+[Game_PhotoMode_Desc_ResetColour]
+  en = No filter, and every colour setting back to the game's own.
+[Game_PhotoMode_Desc_ResetLight]
+  en = Back to the game's own lighting.
+[Game_PhotoMode_Desc_Roll]
+  en = Tilt the camera to one side.
+[Game_PhotoMode_Desc_Saturation]
+  en = How strong the colours are. 0 is black and white.
+[Game_PhotoMode_Desc_SelfTimer]
+  en = Wait before taking the photo.
+[Game_PhotoMode_Desc_SetTheTimeOfDay]
+  en = Choose the hour yourself instead of the game's clock.
+[Game_PhotoMode_Desc_SharpDepth]
+  en = How deep the sharp zone around the focus point is.
+[Game_PhotoMode_Desc_SoftLens]
+  en = Blur the whole picture.
+[Game_PhotoMode_Desc_Stars]
+  en = How bright the stars are at night.
+[Game_PhotoMode_Desc_Sun]
+  en = How bright the sun's disc is.
+[Game_PhotoMode_Desc_SunBeams]
+  en = Shafts of light from the sun.
+[Game_PhotoMode_Desc_TakePhoto]
+  en = Saved as a PNG in the screenshots folder next to the game.
+[Game_PhotoMode_Desc_TimeOfDay]
+  en = Dawn, midday, dusk or the middle of the night.
+[Game_PhotoMode_Desc_Tint]
+  en = Shift towards green or magenta.
+[Game_PhotoMode_Desc_UndoLastChange]
+  en = Put back the setting you changed last.
+[Game_PhotoMode_Desc_Vignette]
+  en = Darken the corners of the picture.
+[Game_PhotoMode_Desc_Warmth]
+  en = Cooler blue or warmer orange light.
+[Game_PhotoMode_DoF_AsInTheGame]
+  en = As in the Game
+[Game_PhotoMode_DoF_Focus]
+  en = Focus
+[Game_PhotoMode_Exit]
+  en = Exit
+[Game_PhotoMode_Filter_BlackAndWhite]
+  en = Black and White
+[Game_PhotoMode_Filter_BleachBypass]
+  en = Bleach Bypass
+[Game_PhotoMode_Filter_CoolNight]
+  en = Cool Night
+[Game_PhotoMode_Filter_CrossProcess]
+  en = Cross-Process
+[Game_PhotoMode_Filter_Cyanotype]
+  en = Cyanotype
+[Game_PhotoMode_Filter_Dreamy]
+  en = Dreamy
+[Game_PhotoMode_Filter_Dusk]
+  en = Dusk
+[Game_PhotoMode_Filter_FadedFilm]
+  en = Faded Film
+[Game_PhotoMode_Filter_GoldenHour]
+  en = Golden Hour
+[Game_PhotoMode_Filter_HighKey]
+  en = High Key
+[Game_PhotoMode_Filter_Kodachrome]
+  en = Kodachrome
+[Game_PhotoMode_Filter_LowKey]
+  en = Low Key
+[Game_PhotoMode_Filter_Matte]
+  en = Matte
+[Game_PhotoMode_Filter_Noir]
+  en = Noir
+[Game_PhotoMode_Filter_Original]
+  en = Original
+[Game_PhotoMode_Filter_Pastel]
+  en = Pastel
+[Game_PhotoMode_Filter_Polaroid]
+  en = Polaroid
+[Game_PhotoMode_Filter_Sepia]
+  en = Sepia
+[Game_PhotoMode_Filter_TealAndOrange]
+  en = Teal and Orange
+[Game_PhotoMode_Filter_Vintage]
+  en = Vintage
+[Game_PhotoMode_Filter_Vivid]
+  en = Vivid
+[Game_PhotoMode_Guide_Centre]
+  en = Centre
+[Game_PhotoMode_Guide_RuleOfThirds]
+  en = Rule of Thirds
+[Game_PhotoMode_Guide_ThirdsAndCentre]
+  en = Thirds and Centre
+[Game_PhotoMode_HideMenu]
+  en = Hide Menu
+[Game_PhotoMode_Hold]
+  en = Hold
+[Game_PhotoMode_Label_Bloom]
+  en = Bloom
+[Game_PhotoMode_Label_BloomThreshold]
+  en = Bloom Threshold
+[Game_PhotoMode_Label_BlurFalloff]
+  en = Blur Falloff
+[Game_PhotoMode_Label_BlurStrength]
+  en = Blur Strength
+[Game_PhotoMode_Label_Brightness]
+  en = Brightness
+[Game_PhotoMode_Label_Burst]
+  en = Burst
+[Game_PhotoMode_Label_BurstInterval]
+  en = Burst Interval
+[Game_PhotoMode_Label_CameraSpeed]
+  en = Camera Speed
+[Game_PhotoMode_Label_CinemaBars]
+  en = Cinema Bars
+[Game_PhotoMode_Label_Contrast]
+  en = Contrast
+[Game_PhotoMode_Label_ControllerShortcut]
+  en = Controller Shortcut
+[Game_PhotoMode_Label_DepthOfField]
+  en = Depth of Field
+[Game_PhotoMode_Label_EdgeShadow]
+  en = Edge Shadow
+[Game_PhotoMode_Label_Exposure]
+  en = Exposure
+[Game_PhotoMode_Label_FieldOfView]
+  en = Field of View
+[Game_PhotoMode_Label_FilmTexture]
+  en = Film Texture
+[Game_PhotoMode_Label_Filter]
+  en = Filter
+[Game_PhotoMode_Label_FilterStrength]
+  en = Filter Strength
+[Game_PhotoMode_Label_FocusDistance]
+  en = Focus Distance
+[Game_PhotoMode_Label_Fog]
+  en = Fog
+[Game_PhotoMode_Label_FramingGuide]
+  en = Framing Guide
+[Game_PhotoMode_Label_GroundMist]
+  en = Ground Mist
+[Game_PhotoMode_Label_HideTheHUD]
+  en = Hide the HUD
+[Game_PhotoMode_Label_HideWorldMarkers]
+  en = Hide World Markers
+[Game_PhotoMode_Label_LevelTheHorizon]
+  en = Level the Horizon
+[Game_PhotoMode_Label_LookSpeed]
+  en = Look Speed
+[Game_PhotoMode_Label_MoonGlow]
+  en = Moon Glow
+[Game_PhotoMode_Label_OpenPhotoFolder]
+  en = Open Photo Folder
+[Game_PhotoMode_Label_PauseTheWorld]
+  en = Pause the World
+[Game_PhotoMode_Label_Pose]
+  en = Pose
+[Game_PhotoMode_Label_PoseHold]
+  en = Pose Hold
+[Game_PhotoMode_Label_Rain]
+  en = Rain
+[Game_PhotoMode_Label_RecordShortcut]
+  en = Record Shortcut
+[Game_PhotoMode_Label_ReplayPose]
+  en = Replay Pose
+[Game_PhotoMode_Label_ResetCamera]
+  en = Reset Camera
+[Game_PhotoMode_Label_ResetColour]
+  en = Reset Colour
+[Game_PhotoMode_Label_ResetLight]
+  en = Reset Light
+[Game_PhotoMode_Label_Roll]
+  en = Roll
+[Game_PhotoMode_Label_Saturation]
+  en = Saturation
+[Game_PhotoMode_Label_SelfTimer]
+  en = Self-Timer
+[Game_PhotoMode_Label_SetTheTimeOfDay]
+  en = Set the Time of Day
+[Game_PhotoMode_Label_SharpDepth]
+  en = Sharp Depth
+[Game_PhotoMode_Label_Snow]
+  en = Snow
+[Game_PhotoMode_Label_SoftLens]
+  en = Soft Lens
+[Game_PhotoMode_Label_Stars]
+  en = Stars
+[Game_PhotoMode_Label_Sun]
+  en = Sun
+[Game_PhotoMode_Label_SunBeams]
+  en = Sun Beams
+[Game_PhotoMode_Label_TakePhoto]
+  en = Take Photo
+[Game_PhotoMode_Label_TimeOfDay]
+  en = Time of Day
+[Game_PhotoMode_Label_Tint]
+  en = Tint
+[Game_PhotoMode_Label_UndoLastChange]
+  en = Undo Last Change
+[Game_PhotoMode_Label_Vignette]
+  en = Vignette
+[Game_PhotoMode_Label_Warmth]
+  en = Warmth
+[Game_PhotoMode_MultiplierNote]
+  en = 1.00x is how the game has it.
+[Game_PhotoMode_Neutral]
+  en = Neutral
+[Game_PhotoMode_None]
+  en = None
+[Game_PhotoMode_Off]
+  en = Off
+[Game_PhotoMode_On]
+  en = On
+[Game_PhotoMode_Page_Camera]
+  en = Camera
+[Game_PhotoMode_Page_Capture]
+  en = Capture
+[Game_PhotoMode_Page_Colour]
+  en = Colour
+[Game_PhotoMode_Page_Hero]
+  en = Hero
+[Game_PhotoMode_Page_Lens]
+  en = Lens
+[Game_PhotoMode_Page_Light]
+  en = Light
+[Game_PhotoMode_Page_World]
+  en = World
+[Game_PhotoMode_PoseTitle]
+  en = Poses
+[Game_PhotoMode_Pose_Apologise]
+  en = Apologise
+[Game_PhotoMode_Pose_Beg]
+  en = Beg
+[Game_PhotoMode_Pose_Belch]
+  en = Belch
+[Game_PhotoMode_Pose_BloodlustRoar]
+  en = Bloodlust Roar
+[Game_PhotoMode_Pose_BlowKiss]
+  en = Blow Kiss
+[Game_PhotoMode_Pose_Chicken]
+  en = Chicken
+[Game_PhotoMode_Pose_ComeBackToMine]
+  en = Come Back to Mine
+[Game_PhotoMode_Pose_Dance]
+  en = Dance
+[Game_PhotoMode_Pose_Extort]
+  en = Extort
+[Game_PhotoMode_Pose_FakeOut]
+  en = Fake-Out
+[Game_PhotoMode_Pose_Fart]
+  en = Fart
+[Game_PhotoMode_Pose_Follow]
+  en = Follow
+[Game_PhotoMode_Pose_Gift]
+  en = Gift
+[Game_PhotoMode_Pose_Growl]
+  en = Growl
+[Game_PhotoMode_Pose_HatMoustacheHeadband]
+  en = Hat, Moustache, Headband
+[Game_PhotoMode_Pose_HeroicPose]
+  en = Heroic Pose
+[Game_PhotoMode_Pose_Insult]
+  en = Insult
+[Game_PhotoMode_Pose_Kiss]
+  en = Kiss
+[Game_PhotoMode_Pose_KissMyAss]
+  en = Kiss My Ass
+[Game_PhotoMode_Pose_Laugh]
+  en = Laugh
+[Game_PhotoMode_Pose_PickUpLine]
+  en = Pick-Up Line
+[Game_PhotoMode_Pose_PlayDead]
+  en = Play Dead
+[Game_PhotoMode_Pose_PointAndLaugh]
+  en = Point and Laugh
+[Game_PhotoMode_Pose_ScaryLaugh]
+  en = Scary Laugh
+[Game_PhotoMode_Pose_SexyPose]
+  en = Sexy Pose
+[Game_PhotoMode_Pose_Slap]
+  en = Slap
+[Game_PhotoMode_Pose_SockPuppet]
+  en = Sock Puppet
+[Game_PhotoMode_Pose_Threaten]
+  en = Threaten
+[Game_PhotoMode_Pose_ThumbsDown]
+  en = Thumbs Down
+[Game_PhotoMode_Pose_ThumbsUp]
+  en = Thumbs Up
+[Game_PhotoMode_Pose_Trophy]
+  en = Trophy
+[Game_PhotoMode_Pose_VictoryArmPump]
+  en = Victory Arm Pump
+[Game_PhotoMode_Pose_VulgarThrust]
+  en = Vulgar Thrust
+[Game_PhotoMode_Pose_Wait]
+  en = Wait
+[Game_PhotoMode_Pose_Whistle]
+  en = Whistle
+[Game_PhotoMode_Pose_Worship]
+  en = Worship
+[Game_PhotoMode_RebindHint]
+  en = Hold the buttons for the new shortcut, then let go
+[Game_PhotoMode_RebindKeep]
+  en = Nothing pressed for 10 seconds keeps the current one
+[Game_PhotoMode_ShowMenu]
+  en = Show Menu
+[Game_PhotoMode_Single]
+  en = Single
+[Game_PhotoMode_Title]
+  en = Photo Mode
+
+# Difficulty settings: the cards, the Options > Game row and the save slot label.
+[Game_Difficulty_Title]
+  en = Difficulty
+[Game_Difficulty_NewGameTitle]
+  en = How hard shall the tale be?
+[Game_Difficulty_NewGameHint]
+  en = You can change Easy, Medium and Hard later. Hardcore is for good.
+[Game_Difficulty_DebugHint]
+  en = Debug (F8): every level can be picked here, Hardcore and Hardcore+ too.
+[Game_Difficulty_Level_Easy]
+  en = Easy
+[Game_Difficulty_Level_Medium]
+  en = Medium
+[Game_Difficulty_Level_Hard]
+  en = Hard
+[Game_Difficulty_Level_Hardcore]
+  en = Hardcore
+[Game_Difficulty_Level_HardcorePlus]
+  en = Hardcore+
+[Game_Difficulty_Subtitle_Easy]
+  en = Little Sparrow
+[Game_Difficulty_Subtitle_Medium]
+  en = Hero of Albion
+[Game_Difficulty_Subtitle_Hard]
+  en = GuildMaster
+[Game_Difficulty_Subtitle_Hardcore]
+  en = Archon's Heir
+[Game_Difficulty_Card_Original]
+  en = The original game\nEvery value as it\nalways was
+[Game_Difficulty_Factor_Gold]
+  en = Gold earned x{0}
+[Game_Difficulty_Factor_Prices]
+  en = Prices x{0}
+[Game_Difficulty_Factor_EnemyDamage]
+  en = Enemy damage x{0}
+[Game_Difficulty_Factor_EnemyHealth]
+  en = Enemy health x{0}
+[Game_Difficulty_Factor_Xp]
+  en = XP x{0}
+[Game_Difficulty_Card_ChosenOnce]
+  en = Chosen once, for good
+[Game_Difficulty_Card_Current]
+  en = Current
+[Game_Difficulty_Card_CurrentLevel]
+  en = Current: {0}
+[Game_Difficulty_Saving_OnQuit]
+  en = Saving: only on quit
+[Game_Difficulty_Saving_OnQuitHint]
+  en = No Save and Continue, no Quit without saving, no reloading. Closing the game saves first.
+[Game_Difficulty_Saving_Original]
+  en = Saving: as in the original
+[Game_Difficulty_Saving_OriginalHint]
+  en = Save and Continue, Quit without saving and the reload box all stay.
+[Game_Difficulty_Prompt_Choose]
+  en = Choose
+[Game_Difficulty_Prompt_Back]
+  en = Back
+[Game_Difficulty_Prompt_SavingOnQuit]
+  en = Saving: on quit only
+[Game_Difficulty_Prompt_SavingNormal]
+  en = Saving: normal
+[Game_Difficulty_Closing_Title]
+  en = Hardcore: saving before the game closes
+[Game_Difficulty_Closing_Hint]
+  en = It waits until the game can save. Close again after 15 s to quit without saving.
+
+[game-locales]
+  cs-cz
+  de-de
+  en-uk
+  es-es
+  fr-fr
+  hu-hu
+  it-it
+  ja-jp
+  ko-kr
+  pl-pl
+  ru-ru
+  sk-sk
+  zh-cht
+  es-la
+  pt-br

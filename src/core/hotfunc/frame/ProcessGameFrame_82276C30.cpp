@@ -63,7 +63,7 @@
 //         if (self->osFlag) {               // new/advanced entity
 //           t = timebase;
 //           if (entity_elapsed > threshold) {
-//             Construct(); InitializeGameEntity();
+//             Construct(); Game_QuitToFrontEnd();
 //           }
 //         }
 //         if (advanceOk) { t = timebase; /* advance-timing math */ }
@@ -103,7 +103,7 @@ extern "C" void CallActivePlayerMethod_821A11E8(PPCContext& ctx, uint8_t* base);
 extern "C" void ConstructRefCounted_8222CF18(PPCContext& ctx, uint8_t* base);
 extern "C" void DispatchFrameCallback_821A6010(PPCContext& ctx, uint8_t* base);
 extern "C" void DispatchOsNotifications_82185080(PPCContext& ctx, uint8_t* base);
-extern "C" void InitializeGameEntity_8233CAC8(PPCContext& ctx, uint8_t* base);
+extern "C" void Game_QuitToFrontEnd_8233CAC8(PPCContext& ctx, uint8_t* base);
 extern "C" void LazyInitSubsystemA_8217FD08(PPCContext& ctx, uint8_t* base);
 extern "C" void LazyInitSubsystemB_822C6C60(PPCContext& ctx, uint8_t* base);
 extern "C" void PollAndProcessOsNotifications_8229A9D8(PPCContext& ctx, uint8_t* base);
@@ -122,7 +122,7 @@ extern "C" void __savefpr_21(PPCContext& ctx, uint8_t* base);
 extern "C" void __savegprlr_14(PPCContext& ctx, uint8_t* base);
 extern "C" void sub_82198860(PPCContext& ctx, uint8_t* base);
 extern "C" void sub_821EE858(PPCContext& ctx, uint8_t* base);
-extern "C" void sub_82278C90(PPCContext& ctx, uint8_t* base);
+extern "C" void GameFrame_HfTickUpdate_82278C90(PPCContext& ctx, uint8_t* base);
 extern "C" void sub_822A9B20(PPCContext& ctx, uint8_t* base);
 extern "C" void sub_822C1FB8(PPCContext& ctx, uint8_t* base);
 extern "C" void sub_822C93C0(PPCContext& ctx, uint8_t* base);
@@ -580,7 +580,7 @@ static __attribute__((noinline)) void process_frame_work(PPCContext& ctx, uint8_
 	ctx.r3.u64 = ctx.r31.u64;
 	// bl 0x8233cac8
 	ctx.lr = 0x82276EAC;
-	InitializeGameEntity_8233CAC8(ctx, base);
+	Game_QuitToFrontEnd_8233CAC8(ctx, base);
 	}
 	}
 	// addi r3,r1,128
@@ -953,7 +953,7 @@ static __attribute__((noinline)) void process_frame_work(PPCContext& ctx, uint8_
 	ctx.f2.f64 = ctx.f28.f64;
 	// bl 0x82278c90
 	ctx.lr = 0x82277188;
-	sub_82278C90(ctx, base);
+	GameFrame_HfTickUpdate_82278C90(ctx, base);
 	// lwz r3,27108(r18)
 	ctx.r3.u64 = GV32(ctx.r18.u32 + 27108);
 	// mr r28,r29

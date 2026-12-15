@@ -1,0 +1,16 @@
+# Lua round trips: 100 Lua commands in a row, each answered in time.
+#
+# Every Lua command is a game script started on the world thread
+# (console::service_world_thread). Starting one from the wrong thread once
+# corrupted the game's Lua and crashed the game (#189,
+# docs/fix/alt_tab_script_crash/). This runs that path 100 times.
+#
+# Needs a loaded save: run smoke.txt first (it boots), or load one by hand.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/lua_round_trips.txt
+#
+# Fails when a command gets no reply within 30 s ("[lua] ERR no reply ..."),
+# Lua reports an error, or the game crashes (the runner then times out,
+# exit 2). Changes nothing in the save. Under a minute.
+
+repeat 100 money
+info

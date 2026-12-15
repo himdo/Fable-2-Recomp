@@ -11,6 +11,7 @@
 // still runs), so a hand edit can never wedge the launch.
 
 #include "fable2_config.h"
+#include "game_locales.h"
 
 #include <array>
 #include <cctype>
@@ -75,6 +76,27 @@ config_version = 1
 #   Up:Up,Down:Down,Left:Left,Right:Right
 keyboard_gamepad_map = "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,Q:LT,Tab:RB,R:RT,Z:LB,B:B,W:StickUp,S:StickDown,A:StickLeft,D:StickRight,Escape:Pause,M:Select,Up:Up,Down:Down,Left:Left,Right:Right"
 
+# Player 2 keyboard -> guest gamepad map (co-op only): same format as
+# keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+# The default is numpad-only on purpose: player 2 may be sharing one keyboard
+# with player 1, whose map already uses WASD, the arrows and the letter keys,
+# and one key in both maps would drive both players at once. The launcher's
+# "Player 2 keyboard" panel flags any key the two maps share.
+# NumpadEnter is Start -- the button player 2 presses to join the game.
+# Default: the numpad layout below
+keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight,Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y,Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT,NumpadEnter:Pause,NumpadStar:Select"
+
+# Device assignment for co-op: which device each player uses. "keyboard" uses
+# that player's own map above (keyboard_gamepad_map for player 1,
+# keyboard_gamepad_map_p2 for player 2), so "P1:keyboard,P2:keyboard" is a
+# valid two-players-one-keyboard setup. "gamepad1"-"gamepad4" pick a physical
+# pad by connection order ("gamepad1" = the first pad to connect).
+# Example: player 1 on the first pad, player 2 on the keyboard
+#   device_assignment = "P1:gamepad1,P2:keyboard"
+# Only read when enable_coop is true.
+# Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
+device_assignment = "P1:keyboard,P2:gamepad1"
+
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
 # Default: true
@@ -106,6 +128,23 @@ mouse_look_window_ms = 0
 # Default: false
 mouse_look_diag = false
 
+# Pub games (Keystone, Spinnerbox, Fortune's Tower): while a table is open the
+# mouse points at the board instead of turning the camera. Hovering a Keystone
+# space chooses it, the keys follow pubgame_key_map and the wheel raises or
+# lowers the bet. false = the mouse stays the right stick and the keys follow
+# keyboard_gamepad_map, as in the rest of the game.
+# Default: true
+pubgame_mouse_cursor = true
+
+# The keys at a pub game table (with pubgame_mouse_cursor on), in the
+# keyboard_gamepad_map format. Each key listed here replaces what that key does
+# in keyboard_gamepad_map; every other key keeps its usual job. The default:
+# left click places a bet (A), right click lowers it or goes back (B), E moves
+# on to the inside bets (X), Q opens the bank (Y) and F shows the odds (LT).
+# The prompts at the tables show these keys.
+# Default: "LMB:A,RMB:B,E:X,Q:Y,F:LT"
+pubgame_key_map = "LMB:A,RMB:B,E:X,Q:Y,F:LT"
+
 # How the mouse turns the camera. "direct": the gameplay camera turns by a
 # fixed angle per count of mouse movement, with no top speed and no coasting
 # after the mouse stops (target lock, cutscenes and other cameras still get the
@@ -133,6 +172,66 @@ mouse_look_invert_y = false
 # camera then keeps turning briefly after the mouse stops.
 # Default: 0.0
 mouse_look_direct_smoothing = 0.0
+
+# When the mouse moves the ranged aim reticle instead of the camera (WASD then
+# stops moving it). "both": the aim button (any key bound to pad Y) is held
+# and the game is aiming. "rmb": the aim button alone. "detect": the game
+# aiming alone. "off": the mouse never moves the reticle. A real controller
+# aims as before in every mode.
+# Default: "both"
+mouse_aim_mode = "both"
+
+# How the mouse moves the reticle. "direct": the movement is added straight to
+# the game's aim cursor, so the reticle moves exactly as far as the mouse, with
+# no top speed, deadzone or smoothing. "stick": the mouse drives the left stick
+# through the game's own stick handling (about a 30% deadzone and a top speed).
+# Default: "direct"
+mouse_aim_input = "direct"
+
+# Direct aim: sideways reticle movement per count of mouse movement (the aim
+# box is about -0.8..0.8). Up/down is this times the game's aspect ratio times
+# mouse_aim_y_ratio, so both ways move at the same speed on screen at 1.
+# Default: 0.0007 and 1.0
+mouse_aim_sens = 0.0007
+mouse_aim_y_ratio = 1.0
+
+# Direct aim: true = moving the mouse up moves the reticle down.
+# Default: false
+mouse_aim_invert_y = false
+
+# Stick aim (mouse_aim_input = "stick"): sensitivity while the mouse drives the
+# left stick (1..4096; 256 = 1x, the same units as mouse_look_scale).
+# Default: 256
+mouse_aim_scale = 256
+
+# Enable co-op: player 1 and player 2 each get exactly the device
+# device_assignment picked for them, instead of every controller driving
+# player 1. false = the original single-player routing, and the rest of the
+# co-op settings are inert.
+# Default: false
+enable_coop = false
+
+# Keep player 2's device disconnected until a game is actually running, so a
+# press on player 2's pad can never reach the front end -- which is what turns
+# the main menu black. Player 2 connects within a quarter of a second of the
+# world coming up and stays connected through menus, dialogue, loading screens
+# and the co-op join screen, until the game returns to the main menu.
+# false = player 2 is connected everywhere (the behaviour before this gate
+# existed); only worth trying if the gate ever fails to notice gameplay, in
+# which case please say so in a bug report.
+# Default: true
+coop_join_in_game_only = true
+
+# Report player 2 as signed in to a profile while a game is running. This
+# runtime hosts exactly one Xbox profile, so without this the game sees
+# "nobody" behind player 2's controller: the co-op join screen can only offer
+# to open the Xbox sign-in overlay, which does not exist here, and the game
+# freezes waiting for it. true = player 2 shares player 1's profile, which is
+# also what the screen's "use player 1's heroes" option does. Never applied in
+# the main menu. false = the pre-fix behaviour (no profile for player 2); the
+# freeze itself stays fixed either way.
+# Default: true
+coop_player2_profile = true
 
 # Direct mouse-to-camera look: apply mouse movement straight to the active
 # camera's orientation (desktop-FPS style, no stick rate cap) instead of
@@ -252,6 +351,23 @@ high_tick_rate = false
 # Default: false
 higher_hf_tick_rate = false
 
+# GUI every HF tick: subtitles and HUD text update on every HF tick instead
+# of every LF tick (15 Hz in the original), so at 30 Hz, or 60 Hz with
+# higher_hf_tick_rate. Their timers already use real time, so speed is
+# unchanged. The log shows "[gui-every-hf-tick]".
+# false = text updates on LF ticks only (original).
+# Default: true
+gui_every_hf_tick = true
+# Interpolation (smoothing): cloth follows the body as it is drawn. The bodies
+# that push cloth around are blended between the last two animation poses at
+# the moment being drawn, the way the game already draws characters, instead
+# of jumping on every LF tick. Capes and coats also move with the body as drawn
+# instead of being jolted on every tick. The log shows "[interpolation]".
+# false = cloth colliders update on LF ticks only, and cloth is jolted on every
+# tick (original).
+# Default: true
+interpolation = true
+
 # Disable Motion Blur (mid-asm hook fable2_hook_disable_motion_blur): the
 # camera's full-screen motion blur amount (what scripts set via Camera.SetBlur)
 # is zeroed on its way to the renderer each frame. The camera's own value is
@@ -277,6 +393,16 @@ meter_judge_at_press = true
 # in game, switches it while the game runs. false = original.
 # Default: true
 meter_smooth_dot = true
+
+# Disable MSAA (override of InitRenderSettings_8238DE58, the render settings
+# setup): the game sets up its main render targets with 2x multisample
+# anti-aliasing (mode 2 at +156, next to the 1120x720 render size). This sets
+# mode 1, as the Xenia "Disable MSAA" patch for this executable does
+# (li r9,2 -> li r9,1 at 0x8238DF3C). Much less GPU work on the emulated EDRAM;
+# edges are jaggier. Takes effect at start-up. Also in the F4 settings menu
+# (Patches). false = original 2x MSAA.
+# Default: false
+disable_msaa = false
 
 # Realtime Texture Morphing (mid-asm hook fable2_hook_realtime_texture_morphing):
 # the hero's and dog's morphed skin textures are rendered straight into their
@@ -309,6 +435,55 @@ hero_dog_texture_readback = false
 # Default: true
 dog_fur_depth_bias = true
 
+# Shadow Receiver Stability: sun shadow edges can slide along walls and roofs
+# while the camera moves. The game builds the matrix that maps each screen
+# pixel to its spot in the shadow map with a slightly inconsistent camera
+# forward direction; this rebuilds that one term from the camera's other two
+# axes, separately for the near and the far shadow map. No effect on cost.
+# Some motion of distant shadow edges remains (the game's coarse far filter).
+# false = the game's own matrix.
+# Default: true
+shadow_near_receiver_uv = true
+shadow_far_receiver_uv = true
+
+# Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
+# small noise texture rotates from pixel to pixel. The game picks the rotation
+# per console pixel, so at a resolution_scale above 1 one rotation covers
+# several screen pixels (3x3 at scale 3) and shadow edges look blotchy. This
+# picks it per screen pixel instead (shadow pass 0F99810F072BF0FC, constants
+# c47.zw times the resolution scale), which turns the grain into a smooth soft
+# edge; at scale 1 nothing changes. Seeds the SDK cvar
+# pixel_shader_constant_overrides. false = grain at console-pixel size.
+# Default: true
+shadow_fine_grain = true
+
+# Shadow Filter Radius: how far that softening reaches for nearby shadows
+# (characters, the ground near the camera), as a factor of the game's own
+# radius (c77.x of the same pass). Lower is sharper: 0.75 is sharper but still
+# soft; below about 0.5 edges can turn jagged and flat surfaces can show dark
+# stripes. Distant shadows use a separate fixed filter and don't change.
+# Range: above 0 up to 4. 1.0 = the game's radius.
+# Default: 1.0
+shadow_filter_radius = 1.0
+
+# Sun Shadow Bias: how far the sun shadow maps push each shadow caster away
+# from the surfaces it shades, for the near map (up to about 20 m) and the far
+# map (beyond that, to about 45 m). The constant part is a fixed depth distance;
+# the slope part adds more on surfaces at an angle to the sun. Less bias keeps
+# more contact shadow (under eaves, railings and fence posts), but too little
+# shows as shadow acne: speckle that crawls over lit ground. Each value can be
+# set on its own. The best values depend on the renderer's depth offset mode:
+# these defaults were tuned with the SDK cvar
+# depth_float24_absolute_polygon_offset on. With it off (the default host
+# render target path), shadow_near_constant_bias = 0.002 with the game's other
+# values stops the midday road flicker.
+# The game's own values: 0.001, 0.005, 2, 5 (in the order below).
+# Default: 0.0005, 0.0005, 1.5, 4.0
+shadow_near_constant_bias = 0.0005
+shadow_far_constant_bias = 0.0005
+shadow_near_slope_bias = 1.5
+shadow_far_slope_bias = 4.0
+
 # Terrain Tessellation on CPU (SDK cvar terrain_tess_cpu): compute the terrain's
 # tessellation factors on the CPU so the game does not wait every frame for the
 # GPU to read them back. The draw still runs on the GPU. D3D12 only.
@@ -340,6 +515,15 @@ faster_render_targets = true
 # Default: true
 gpu_frame_sync = true
 
+# Hardcore Saving (docs/feature/difficulty_settings/): where the Hardcore card's saving
+# switch starts on the New Game difficulty cards (Y changes it there). With it on, a
+# Hardcore hero saves on quit only: the pause Save box keeps only Save and Quit, the
+# leave-area reload box is gone, and closing the window saves and quits first. It is
+# chosen once per hero and kept in the save; this key only changes new heroes.
+# false = the switch starts off (Hardcore saves as in the original).
+# Default: false
+hardcore_saving = false
+
 [perf]
 # NtYieldExecution batching for the hot-function overrides (see
 # src/core/hotfunc/hotfunc_yield.h): every Nth guest yield does the real
@@ -357,6 +541,55 @@ hotfunc_yield_every = 1
 # FPS indoors with nothing missing on screen in testing.
 # false = trust the write tracking. Default: false
 refresh_gpu_memory_each_frame = false
+
+# Idle yield sleep, in microseconds. Some guest threads wait for each other
+# by calling NtYieldExecution in a tight loop, which pins a CPU core at 100%
+# even when the game is idle (menus, loading, videos). When a thread yields
+# back to back with no work in between, it sleeps this long per yield
+# instead. The game's frame limiter, which busy-waits for the rest of every
+# frame, sleeps the same amount between polls. 0 = never sleep (original
+# behaviour). -1 = the platform default: 0 (off) on Windows, 100 elsewhere.
+# On Windows (10 version 1803 and later) the sleep uses a high-resolution
+# timer whose shortest sleep is about 500 microseconds, so smaller values
+# behave like 500 there and the frame limiter can wake up to ~0.5 ms late;
+# that is why it is off by default on Windows. On older Windows it has no
+# effect.
+# Default: -1
+idle_yield_sleep_us = -1
+
+# Prefer Performance Cores (Windows): on a CPU with performance and efficiency
+# cores (Intel 12th gen and later), run the game only on the performance cores.
+# Windows 10 has no Thread Director, so the game's main or render thread can
+# land on an efficiency core and miss frames; on an i5-13600K that showed up as
+# hitches on the title screen and in busy areas. Read at start-up. Does nothing
+# on a CPU whose cores are all of one kind, or on Linux.
+# false = let Windows place the threads (original behaviour). Default: false
+prefer_performance_cores = false
+
+# Preload Game Data: read every file in the game's data folder once at start-up,
+# so Windows keeps it in its file cache and later loads (new areas, streaming)
+# come from RAM instead of the disk. Helps most when the game is on a hard disk
+# or a USB drive, where a slow read shows up as a hitch. Needs enough free RAM
+# for the data (about 6.6 GB); when memory is short, Windows simply drops the
+# cached files again. Pressing Play in the launcher reads the data first, with
+# a progress bar, and then starts the game; starting fable_2.exe directly reads
+# it in the background at a very low disk priority instead.
+# false = read files only when the game asks for them (original behaviour).
+# Default: false
+preload_game_data = false
+
+[audio]
+# Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
+# surround. "auto" folds it to stereo when the sound device reports 2 channels
+# or fewer, and sends 5.1 otherwise. "stereo" always folds it to stereo, which
+# keeps the centre and rear channels in the left and right ears. Use it when
+# voices or sounds behind the camera go missing on a device that reports
+# surround but only plays front left and right: a "7.1" gaming headset with
+# its virtual surround off, or a TV or monitor's own speakers over HDMI (#263,
+# docs/fix/prologue_dialogue_silent/). "surround" always sends 5.1. Read at
+# start-up.
+# Default: "auto"
+output_channels = "auto"
 
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
@@ -451,21 +684,17 @@ bool Load(const std::filesystem::path& path) {
     REXSYS_ERROR("[fable2-config] {} failed to parse at line {}, column {}: {}",
                  path.string(), err.source().begin.line, err.source().begin.column,
                  err.description());
-    const std::string msg = std::format(
-        "fable2_config.toml could not be parsed\n\n"
-        "{}\n\n"
-        "File: {}\n"
-        "The game will continue with built-in defaults. Fix the file (or "
-        "delete it to recreate the defaults) and start again.",
-        err.description(), path.string());
+    const std::string msg = fable2::menu::ResolveGameTextF(
+        "Game_ErrorDialog_ConfigParseFailed", fable2::menu::LastGuestLocale(),
+        {err.description(), path.string()});
     rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
     return false;
   }
 
   // Warn about unknown top-level sections (usually a typo or a file written
   // for a newer build).
-  static constexpr std::array<std::string_view, 5> kKnownSections = {
-      "general", "input", "patches", "perf", "photo_mode"};
+  static constexpr std::array<std::string_view, 6> kKnownSections = {
+      "general", "input", "patches", "perf", "audio", "photo_mode"};
   for (const auto& [key, value] : root) {
     const bool known =
         std::ranges::find(kKnownSections, key.str()) != kKnownSections.end();
@@ -488,6 +717,12 @@ bool Load(const std::filesystem::path& path) {
     values.keyboard_gamepad_map = Read<std::string>(
         input_table, "input", "keyboard_gamepad_map", "string",
         std::string{kDefaultKeyboardGamepadMap});
+    values.keyboard_gamepad_map_p2 = Read<std::string>(
+        input_table, "input", "keyboard_gamepad_map_p2", "string",
+        values.keyboard_gamepad_map_p2);
+    values.device_assignment = Read<std::string>(
+        input_table, "input", "device_assignment", "string",
+        values.device_assignment);
     // Defaults come from Values itself (single source of truth).
     values.mouse_look =
         Read<bool>(input_table, "input", "mouse_look", "boolean",
@@ -504,6 +739,11 @@ bool Load(const std::filesystem::path& path) {
     values.mouse_look_diag =
         Read<bool>(input_table, "input", "mouse_look_diag", "boolean",
                    values.mouse_look_diag);
+    values.pubgame_mouse_cursor =
+        Read<bool>(input_table, "input", "pubgame_mouse_cursor", "boolean",
+                   values.pubgame_mouse_cursor);
+    values.pubgame_key_map = Read<std::string>(input_table, "input", "pubgame_key_map", "string",
+                                               values.pubgame_key_map);
     {
       std::string mode = Read<std::string>(input_table, "input", "mouse_look_mode", "string",
                                            values.mouse_look_mode);
@@ -519,6 +759,36 @@ bool Load(const std::filesystem::path& path) {
     values.mouse_look_direct_smoothing =
         Read<double>(input_table, "input", "mouse_look_direct_smoothing", "number",
                      values.mouse_look_direct_smoothing);
+    {
+      std::string mode = Read<std::string>(input_table, "input", "mouse_aim_mode", "string",
+                                           values.mouse_aim_mode);
+      for (auto& c : mode) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      if (mode == "off" || mode == "rmb" || mode == "detect" || mode == "both") {
+        values.mouse_aim_mode = mode;
+      }
+    }
+    {
+      std::string input = Read<std::string>(input_table, "input", "mouse_aim_input", "string",
+                                            values.mouse_aim_input);
+      for (auto& c : input) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      if (input == "direct" || input == "stick") values.mouse_aim_input = input;
+    }
+    values.mouse_aim_sens = Read<double>(input_table, "input", "mouse_aim_sens", "number",
+                                         values.mouse_aim_sens);
+    values.mouse_aim_y_ratio = Read<double>(input_table, "input", "mouse_aim_y_ratio", "number",
+                                            values.mouse_aim_y_ratio);
+    values.mouse_aim_invert_y = Read<bool>(input_table, "input", "mouse_aim_invert_y", "boolean",
+                                           values.mouse_aim_invert_y);
+    values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
+        input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
+                                    values.enable_coop);
+    values.coop_join_in_game_only =
+        Read<bool>(input_table, "input", "coop_join_in_game_only", "boolean",
+                   values.coop_join_in_game_only);
+    values.coop_player2_profile =
+        Read<bool>(input_table, "input", "coop_player2_profile", "boolean",
+                   values.coop_player2_profile);
     values.direct_mouse_look =
         Read<bool>(input_table, "input", "direct_mouse_look", "boolean",
                    values.direct_mouse_look);
@@ -592,6 +862,12 @@ bool Load(const std::filesystem::path& path) {
     values.higher_hf_tick_rate =
         Read<bool>(patches_table, "patches", "higher_hf_tick_rate", "boolean",
                    values.higher_hf_tick_rate);
+    values.gui_every_hf_tick =
+        Read<bool>(patches_table, "patches", "gui_every_hf_tick", "boolean",
+                   values.gui_every_hf_tick);
+    values.interpolation =
+        Read<bool>(patches_table, "patches", "interpolation", "boolean",
+                   values.interpolation);
     values.disable_motion_blur =
         Read<bool>(patches_table, "patches", "disable_motion_blur", "boolean",
                    values.disable_motion_blur);
@@ -601,6 +877,8 @@ bool Load(const std::filesystem::path& path) {
     values.meter_smooth_dot =
         Read<bool>(patches_table, "patches", "meter_smooth_dot", "boolean",
                    values.meter_smooth_dot);
+    values.disable_msaa =
+        Read<bool>(patches_table, "patches", "disable_msaa", "boolean", values.disable_msaa);
     values.realtime_texture_morphing =
         Read<bool>(patches_table, "patches", "realtime_texture_morphing", "boolean",
                    values.realtime_texture_morphing);
@@ -610,6 +888,35 @@ bool Load(const std::filesystem::path& path) {
     values.dog_fur_depth_bias =
         Read<bool>(patches_table, "patches", "dog_fur_depth_bias", "boolean",
                    values.dog_fur_depth_bias);
+    values.shadow_near_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_near_receiver_uv", "boolean",
+                   values.shadow_near_receiver_uv);
+    values.shadow_far_receiver_uv =
+        Read<bool>(patches_table, "patches", "shadow_far_receiver_uv", "boolean",
+                   values.shadow_far_receiver_uv);
+    values.shadow_fine_grain =
+        Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
+                   values.shadow_fine_grain);
+    values.shadow_filter_radius = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_filter_radius", "number",
+                     values.shadow_filter_radius));
+    if (!(values.shadow_filter_radius > 0.0f && values.shadow_filter_radius <= 4.0f)) {
+      REXSYS_WARN("[fable2-config] patches.shadow_filter_radius {} is outside (0, 4]; using 1.0",
+                  values.shadow_filter_radius);
+      values.shadow_filter_radius = 1.0f;
+    }
+    values.shadow_near_constant_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_near_constant_bias", "number",
+                     values.shadow_near_constant_bias));
+    values.shadow_far_constant_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_far_constant_bias", "number",
+                     values.shadow_far_constant_bias));
+    values.shadow_near_slope_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_near_slope_bias", "number",
+                     values.shadow_near_slope_bias));
+    values.shadow_far_slope_bias = static_cast<float>(
+        Read<double>(patches_table, "patches", "shadow_far_slope_bias", "number",
+                     values.shadow_far_slope_bias));
     values.terrain_tess_cpu =
         Read<bool>(patches_table, "patches", "terrain_tess_cpu", "boolean",
                    values.terrain_tess_cpu);
@@ -619,6 +926,9 @@ bool Load(const std::filesystem::path& path) {
     values.gpu_frame_sync =
         Read<bool>(patches_table, "patches", "gpu_frame_sync", "boolean",
                    values.gpu_frame_sync);
+    values.hardcore_saving =
+        Read<bool>(patches_table, "patches", "hardcore_saving", "boolean",
+                   values.hardcore_saving);
     values.faster_render_targets =
         Read<bool>(patches_table, "patches", "faster_render_targets", "boolean",
                    values.faster_render_targets);
@@ -633,6 +943,29 @@ bool Load(const std::filesystem::path& path) {
     values.refresh_gpu_memory_each_frame = Read<bool>(
         perf_table, "perf", "refresh_gpu_memory_each_frame", "boolean",
         values.refresh_gpu_memory_each_frame);
+    values.idle_yield_sleep_us = static_cast<int32_t>(Read<int64_t>(
+        perf_table, "perf", "idle_yield_sleep_us", "integer",
+        values.idle_yield_sleep_us));
+    values.prefer_performance_cores = Read<bool>(
+        perf_table, "perf", "prefer_performance_cores", "boolean",
+        values.prefer_performance_cores);
+    values.preload_game_data = Read<bool>(
+        perf_table, "perf", "preload_game_data", "boolean",
+        values.preload_game_data);
+  }
+  const toml::path audio_path{"audio"};
+  const auto audio = root[audio_path];
+  if (audio.is_table()) {
+    std::string mode = Read<std::string>(*audio.as_table(), "audio", "output_channels", "string",
+                                         values.output_channels);
+    for (auto& c : mode) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (mode == "auto" || mode == "stereo" || mode == "surround") {
+      values.output_channels = mode;
+    } else {
+      REXSYS_WARN("[fable2-config] [audio] output_channels = \"{}\" is not auto, stereo or "
+                  "surround; using auto",
+                  mode);
+    }
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];
@@ -681,8 +1014,7 @@ bool Load(const std::filesystem::path& path) {
 
 const Values& Get() { return g_values; }
 
-bool SavePhotoModeGamepadToggle(const std::string& combo) {
-  g_values.photo_mode_gamepad_toggle = combo;
+bool SaveSetting(std::string_view section, std::string_view key, std::string_view toml_value) {
   if (g_path.empty()) return false;
   std::string text;
   {
@@ -690,14 +1022,15 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
     if (!in) return false;
     text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   }
-  const std::string line = "gamepad_toggle = \"" + combo + "\"";
+  const std::string header = "[" + std::string(section) + "]";
+  const std::string line = std::string(key) + " = " + std::string(toml_value);
   const std::string eol = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-  // Find the [photo_mode] section and, inside it, the gamepad_toggle line.
-  size_t sec = text.find("\n[photo_mode]");
-  if (sec == std::string::npos && text.rfind("[photo_mode]", 0) == 0) sec = 0;
+  // Find the section and, inside it, the key's line.
+  size_t sec = text.find("\n" + header);
+  if (sec == std::string::npos && text.rfind(header, 0) == 0) sec = 0;
   if (sec == std::string::npos) {
     if (!text.empty() && text.back() != '\n') text += eol;
-    text += eol + "[photo_mode]" + eol + line + eol;
+    text += eol + header + eol + line + eol;
   } else {
     const size_t body = text.find('\n', sec + 1);
     size_t end = body == std::string::npos ? text.size() : text.find("\n[", body);
@@ -709,11 +1042,16 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
       if (le == std::string::npos) le = text.size();
       const std::string_view l(text.data() + pos, le - pos);
       const size_t k = l.find_first_not_of(" \t");
-      if (k != std::string_view::npos && l.substr(k).rfind("gamepad_toggle", 0) == 0) {
-        const size_t cut = (le > pos && text[le - 1] == '\r') ? le - 1 : le;
-        text.replace(pos, cut - pos, line);
-        replaced = true;
-        break;
+      if (k != std::string_view::npos) {
+        // The key itself, not a longer key that starts with it.
+        const std::string_view rest = l.substr(k);
+        const size_t after = rest.find_first_not_of(" \t", key.size());
+        if (rest.rfind(key, 0) == 0 && after != std::string_view::npos && rest[after] == '=') {
+          const size_t cut = (le > pos && text[le - 1] == '\r') ? le - 1 : le;
+          text.replace(pos, cut - pos, line);
+          replaced = true;
+          break;
+        }
       }
       pos = le + 1;
     }
@@ -725,8 +1063,18 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
   std::ofstream out(g_path, std::ios::binary | std::ios::trunc);
   if (!out) return false;
   out << text;
-  REXSYS_INFO("[fable2-config] photo_mode.gamepad_toggle = \"{}\" saved to {}", combo, g_path.string());
+  REXSYS_INFO("[fable2-config] {}.{} = {} saved to {}", section, key, toml_value, g_path.string());
   return bool(out);
+}
+
+bool SavePhotoModeGamepadToggle(const std::string& combo) {
+  g_values.photo_mode_gamepad_toggle = combo;
+  return SaveSetting("photo_mode", "gamepad_toggle", "\"" + combo + "\"");
+}
+
+bool SaveDisableMsaa(bool disable) {
+  g_values.disable_msaa = disable;
+  return SaveSetting("patches", "disable_msaa", disable ? "true" : "false");
 }
 
 const char* DefaultTemplate() { return kTemplate; }

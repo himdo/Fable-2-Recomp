@@ -22,7 +22,7 @@
 // freeze, unfreeze, trace, status, hosthelp, cvars, dumpmem; v6 adds cvar,
 // history, again, repeat, every, autoexec, peekf, pokef, freezef, peekstr,
 // findstr, findf, fill, scan; v11 adds widescreen (ws), pause and step; v12 adds mouse
-// (diag, trace, inject) and pad rstick. Addresses are Xbox 360 guest
+// (diag, trace, inject) and pad rstick; shot saves a screenshot. Addresses are Xbox 360 guest
 // virtual addresses (hex, with or without 0x); values are big-endian as in the game.
 
 #pragma once
@@ -32,6 +32,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -39,20 +40,28 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "fable2_console_replies.h"
 #include "fable2_f5_lua.h"
+#include "host_keys.h"  // host key reads (Win32 / SDL3); also pulled in by fable2_f5_lua.h
 #include "fable2_fit_window.h"
 #include "fable2_gui_lua.h"
+#include "fable2_config.h"  // high_tick_rate (aim timeout in `mouse` status)
+#include "mouse_aim.h"
 #include "mouse_diag.h"
 #include "mouse_direct.h"
+#include "mouse_stick.h"
 #include "remote_input_state.h"
 #include "photo_mode_state.h"
+#include "fable2_frame_capture.h"  // `shot` (photo mode's PNG capture)
 #include "fable2_ui_events.h"
 #include "job_meter_host.h"  // f2 meter
 
@@ -78,6 +87,17 @@ REXCVAR_DECLARE(double, mouse_look_sens_x);
 REXCVAR_DECLARE(double, mouse_look_sens_y);
 REXCVAR_DECLARE(bool, mouse_look_invert_y);
 REXCVAR_DECLARE(double, mouse_look_direct_smoothing);
+REXCVAR_DECLARE(std::string, mouse_aim_mode);
+REXCVAR_DECLARE(int32_t, mouse_aim_scale);
+REXCVAR_DECLARE(std::string, mouse_aim_input);
+REXCVAR_DECLARE(double, mouse_aim_sens);
+REXCVAR_DECLARE(double, mouse_aim_y_ratio);
+REXCVAR_DECLARE(bool, mouse_aim_invert_y);
+REXCVAR_DECLARE(bool, mouse_aim_release);
+REXCVAR_DECLARE(double, mouse_aim_assist);
+REXCVAR_DECLARE(double, mouse_aim_stickiness);
+REXCVAR_DECLARE(int32_t, mouse_aim_hop_ms);
+REXCVAR_DECLARE(double, mouse_aim_magnet_speed);
 
 namespace fable2::console {
 
@@ -178,20 +198,38 @@ struct State {
   bool scan_float = false;
   bool scan_active = false;
   bool autoexec_done = false;
-  // Lua command pump (console_pump.lua): the game runs it inside its own
-  // script update; the cprint hook sets pump_ready / lua_done from its markers.
+  // Lua commands: console_pump.lua readies them (and retires old console
+  // scripts restored from a save), console_step.lua runs one. Both are run
+  // with RunScript by service_world_thread(), on the world's own thread; the
+  // cprint hook sets pump_ready / lua_done from their markers.
   std::atomic<bool> pump_ready{false};
   bool pump_requested = false;
   Clock::time_point pump_req_time{};
-  // Set by start_pump(), cleared by service_world_thread() once it has run
-  // RunScript at the start of a world update, on the world's own thread.
+  // Set by start_pump() (and right after each load), cleared by
+  // service_world_thread() once it has run console_pump.lua.
   std::atomic<bool> pump_install_wanted{false};
+  // Set by dispatch_lua(), cleared once console_step.lua has been run.
+  std::atomic<bool> step_wanted{false};
   std::string lua_pending;      // a Lua line held until the pump is ready
   uint64_t lua_seq = 0;
   std::atomic<uint64_t> lua_done{0};
   bool lua_wait = false;        // a dispatched line has not reported done yet
   Clock::time_point lua_deadline{};
+  // `shot`: the capture runs on its own thread (it waits for a GPU readback)
+  // and stores its number in shot_done when the file is written; until then
+  // the queue holds, so the next command sees the file.
+  uint64_t shot_seq = 0;
+  std::atomic<uint64_t> shot_done{0};
+  bool shot_wait = false;
+  Clock::time_point shot_deadline{};
   uint64_t pad_frames = 0;      // `pad` releases its buttons when this reaches 0
+  // `pad hold`: buttons and triggers kept held under every other `pad` input
+  // until `pad off`, without holding up the queue (so a test can aim with Y
+  // while `mouse inject` or `pad stick` runs).
+  fable2::remote::InputSnapshot pad_held;
+  // A `pad stick` is held: its release writes "padstick released" to
+  // fable2_mouse.log, so tools/mouse_stats.py can measure each stick run.
+  bool pad_stick_open = false;
   // pause: the game thread waits at the end of the console poll; see hold_paused.
   bool paused = false;
   uint64_t step_frames = 0;     // frames to run before pausing again ("step")
@@ -199,6 +237,37 @@ struct State {
 inline State& S() {
   static State s;
   return s;
+}
+
+// Publishes a console pad state with the `pad hold` buttons and triggers kept
+// on top. Releasing a timed `pad` input publishes {}, which leaves the hold.
+inline void PublishPad(fable2::remote::InputSnapshot snap) {
+  const auto& held = S().pad_held;
+  snap.buttons |= held.buttons;
+  snap.left_trigger = std::max(snap.left_trigger, held.left_trigger);
+  snap.right_trigger = std::max(snap.right_trigger, held.right_trigger);
+  PadStore().Publish(snap);
+}
+
+// Releases a timed `pad` input (the queue's countdown, `pad off`, `boot`); a
+// `pad stick` run notes its end in fable2_mouse.log.
+// Direct aim's up/down reticle units per count right now: the cvars and the
+// screen shape the game renders at (what the cursor hook uses).
+inline double AimVerticalSensNow() {
+  fable2::mouseaim::AimSens s;
+  s.x = REXCVAR_GET(mouse_aim_sens);
+  s.y_ratio = REXCVAR_GET(mouse_aim_y_ratio);
+  return fable2::mouseaim::VerticalSens(s, fable2::fitwindow::CurrentAspect());
+}
+
+inline void ReleasePad() {
+  State& s = S();
+  PublishPad({});
+  s.pad_frames = 0;
+  if (s.pad_stick_open) {
+    s.pad_stick_open = false;
+    fable2::mousediag::Diag::Get().Note("padstick released");
+  }
 }
 
 inline void set_root(const fs::path& p) { S().root = p; }
@@ -213,6 +282,78 @@ inline bool enabled() {
 }
 
 //--- Output -----------------------------------------------------------------
+
+// Remote captures: the remote-control server's `console` command (Debug builds,
+// src/input/remote_control_server.h, through run_remote below) queues lines
+// and collects every reply out() writes until its own end marker. out() runs
+// on several threads, so the captures have their own lock; the count lets
+// out() skip that lock when nobody is listening (always, in Release builds).
+// A capture starts at its own start marker, so replies still coming from an
+// earlier request that timed out (or anything printed before) stay out of it.
+// A timed-out `waitui` clears the whole queue, end markers included, so its
+// reply ends every capture at once (dropped).
+struct Capture {
+  std::string start;               // "[echo] __remote_start <n>"
+  std::string marker;              // "[echo] __remote_done <n>"
+  std::vector<std::string> lines;  // what out() wrote between the two
+  bool started = false;
+  bool done = false;
+  bool dropped = false;            // ended by a waitui timeout, not the marker
+  bool truncated = false;          // more than kCaptureMaxLines replies
+};
+inline constexpr size_t kCaptureMaxLines = 2000;
+inline std::mutex& capture_mu() {
+  static std::mutex m;
+  return m;
+}
+inline std::condition_variable& capture_cv() {
+  static std::condition_variable cv;
+  return cv;
+}
+inline std::vector<Capture*>& captures() {
+  static std::vector<Capture*> v;
+  return v;
+}
+inline std::atomic<int>& capture_count() {
+  static std::atomic<int> n{0};
+  return n;
+}
+
+inline void feed_captures(const std::string& line) {
+  if (capture_count().load(std::memory_order_acquire) == 0) return;
+  bool finished = false;
+  const bool dropped = replies::IsQueueDroppedLine(line);
+  {
+    std::lock_guard<std::mutex> lock(capture_mu());
+    for (Capture* c : captures()) {
+      if (c->done) continue;
+      if (!c->started) {
+        if (line == c->start) {
+          c->started = true;
+        } else if (dropped) {  // cleared while this request's lines were still queued
+          c->lines.push_back(line);
+          c->done = c->dropped = true;
+          finished = true;
+        }
+        continue;
+      }
+      if (line == c->marker) {
+        c->done = true;
+        finished = true;
+        continue;
+      }
+      if (c->lines.size() < kCaptureMaxLines)
+        c->lines.push_back(line);
+      else
+        c->truncated = true;
+      if (dropped) {
+        c->done = c->dropped = true;
+        finished = true;
+      }
+    }
+  }
+  if (finished) capture_cv().notify_all();
+}
 
 inline void out(const std::string& tag, const std::string& msg, bool err = false) {
   State& s = S();
@@ -230,6 +371,7 @@ inline void out(const std::string& tag, const std::string& msg, bool err = false
   fs::create_directories(s.root / "console", ec);
   std::ofstream f(s.root / "console" / "out.txt", std::ios::app);
   f << line << "\n";
+  feed_captures(line);
 }
 
 //--- Parsing helpers --------------------------------------------------------
@@ -419,6 +561,51 @@ inline void enqueue_text(const std::string& text, bool front = false) {
   } else {
     for (auto& l : lines) s.queue.push_back(l);
   }
+}
+
+// Runs console lines for the remote-control server's `console` command and
+// returns the replies they printed. Called on the server's connection thread,
+// it only queues the lines (enqueue_text locks the queue), so every command
+// still runs where a typed one does: host commands on the game thread, Lua on
+// the world thread (never RunScript from here; see CLAUDE.md). Waits until the
+// lines' end marker is printed, `timeout` passes, or keep_waiting() returns
+// false (the server is stopping). On a timeout the queued lines still run.
+// `dropped`: a timed-out `waitui` cleared the queue, so the rest never runs.
+struct RemoteResult {
+  bool finished = false;
+  bool dropped = false;
+  bool truncated = false;
+  std::vector<std::string> lines;
+};
+inline RemoteResult run_remote(const std::string& text, std::chrono::milliseconds timeout,
+                               const std::function<bool()>& keep_waiting) {
+  static std::atomic<uint64_t> next{0};
+  const std::string id = std::to_string(++next);
+  Capture capture;
+  capture.start = "[echo] __remote_start " + id;
+  capture.marker = "[echo] __remote_done " + id;
+  {
+    std::lock_guard<std::mutex> lock(capture_mu());
+    captures().push_back(&capture);
+    capture_count().fetch_add(1, std::memory_order_release);
+  }
+  S().active.store(true, std::memory_order_relaxed);  // like typing `f2`: runs with the file transport off too
+  enqueue_text("echo __remote_start " + id + "\n" + text + "\necho __remote_done " + id);
+
+  std::unique_lock<std::mutex> lock(capture_mu());
+  const auto deadline = Clock::now() + timeout;
+  // Wake at least every 250 ms to ask keep_waiting(), and never past the deadline.
+  while (!capture.done && Clock::now() < deadline && (!keep_waiting || keep_waiting()))
+    capture_cv().wait_until(lock, std::min(deadline, Clock::now() + std::chrono::milliseconds(250)));
+  auto& list = captures();
+  list.erase(std::remove(list.begin(), list.end(), &capture), list.end());
+  capture_count().fetch_sub(1, std::memory_order_release);
+  RemoteResult result;
+  result.finished = capture.done && !capture.dropped;
+  result.dropped = capture.dropped;
+  result.truncated = capture.truncated;
+  result.lines = std::move(capture.lines);
+  return result;
 }
 
 //--- GameFace (GUI) Lua commands ---------------------------------------------
@@ -630,14 +817,14 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   }
   if (name == "help") {
     out("help", "host commands: wait waitfor exec echo peek poke expect find <number> freeze unfreeze trace status cvars dumpmem "
-                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo traceworld meter. "
+                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo traceworld shot meter. "
                 "Chain with ';'. Lua commands follow (their text appears in the log).");
     return false;  // Lua prints its own command list too
   }
   if (name == "hosthelp") {
     out("help",
         "host commands: wait waitfor exec echo peek poke expect find freeze unfreeze trace status cvars dumpmem "
-        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo traceworld meter. "
+        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo traceworld shot meter. "
         "Everything else (warp, god, gold, giveall, ...) runs in Lua: type help. "
         "Separate commands with ';'. Addresses are hex guest addresses.");
     return true;
@@ -751,6 +938,58 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (W.size() > 1 && !parse_i(W[1], n)) n = 1;
     fable2::photomode::trace_world_request().store(int(std::clamp<int64_t>(n, 1, 120)));
     out("traceworld", "tracing the next " + std::to_string(std::clamp<int64_t>(n, 1, 120)) + " world update(s)");
+    return true;
+  }
+  // shot [file]: save the game's current frame as a PNG, by default as
+  // console\shots\shot_<date>_<time>.png (a relative file is relative to
+  // console\, like exec). It uses photo mode's capture, so it works in Release
+  // builds and outside photo mode. Replies "saved <path> <w>x<h>", the form
+  // tools/run_scenario.py lists; the queue holds until the file is written.
+  if (name == "shot") {
+    auto provider = fable2::photomode::presenter_provider();
+    rex::ui::Presenter* presenter = provider ? provider() : nullptr;
+    if (!presenter) {
+      out("shot", "no renderer to capture from yet", true);
+      return true;
+    }
+    const size_t p = line.find_first_of(" \t");
+    std::string arg = p == std::string::npos ? "" : line.substr(p + 1);
+    arg.erase(0, arg.find_first_not_of(" \t"));
+    arg.erase(arg.find_last_not_of(" \t") + 1);
+    fs::path file;
+    if (arg.empty()) {
+      const std::time_t now = std::time(nullptr);
+      std::tm tm{};
+#ifdef _WIN32
+      localtime_s(&tm, &now);
+#else
+      localtime_r(&now, &tm);
+#endif
+      char stamp[32];
+      std::strftime(stamp, sizeof(stamp), "shot_%Y%m%d_%H%M%S", &tm);
+      const fs::path dir = s.root / "console" / "shots";
+      file = dir / (std::string(stamp) + ".png");
+      for (int i = 2; fs::exists(file) && i < 100; ++i)
+        file = dir / (std::string(stamp) + "_" + std::to_string(i) + ".png");
+    } else {
+      file = arg;
+      if (file.is_relative()) file = s.root / "console" / file;
+    }
+    std::error_code ec;
+    fs::create_directories(file.parent_path(), ec);
+    const uint64_t seq = ++s.shot_seq;
+    s.shot_wait = true;
+    s.shot_deadline = Clock::now() + std::chrono::seconds(15);
+    std::thread([presenter, file, seq]() {
+      const auto r = fable2::framecapture::CaptureGuestOutputToPng(presenter, file.string());
+      if (r.ok) {
+        out("shot", "saved " + file.string() + " " + std::to_string(r.width) + "x" + std::to_string(r.height));
+        if (r.looked_black) out("shot", "the frame looks black (a loading screen or a fade?)");
+      } else {
+        out("shot", "capture failed: " + r.error, true);
+      }
+      S().shot_done.store(seq);  // last, so the reply is in out.txt before the queue moves on
+    }).detach();
     return true;
   }
   // f5: what the F5 key does (runs the F5 Lua file on the next world update).
@@ -1166,21 +1405,54 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     // pad <A|B|X|Y|LB|RB|LT|RT|Up|Down|Left|Right|Start|Back|L3|R3>[+...] [frames]
     // pad stick <lx> <ly> [frames]  (-32768..32767, ly + = forward)  |  pad off
     // pad rstick <rx> <ry> [frames] (right stick: camera; ry + = look up)
+    // pad hold <button>[+...] | pad hold off  (held under the others until released; no wait)
     // Holds the input for frames (default 12: menus miss 6), then releases it. While held
     // the command queue waits, so "pad A; pad Down; pad A" are separate presses.
     static const std::pair<const char*, uint16_t> kBtn[] = {
         {"up", 0x0001}, {"down", 0x0002}, {"left", 0x0004}, {"right", 0x0008}, {"start", 0x0010},
         {"back", 0x0020}, {"l3", 0x0040}, {"r3", 0x0080}, {"lb", 0x0100}, {"rb", 0x0200},
         {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000}, {"y", 0x8000}};
-    if (W.size() < 2) return out("pad", "usage: pad <button>[+button] [frames] | pad stick <lx> <ly> [frames] | pad rstick <rx> <ry> [frames] | pad off", true), true;
+    if (W.size() < 2) return out("pad", "usage: pad <button>[+button] [frames] | pad stick <lx> <ly> [frames] | pad rstick <rx> <ry> [frames] | pad hold <button>[+button]|off | pad off", true), true;
+    // "a+lt" -> snap; returns the first unknown name, or "" when all parsed.
+    auto parse_buttons = [&](const std::string& list, fable2::remote::InputSnapshot& into) -> std::string {
+      std::stringstream ss(list);
+      std::string b;
+      while (std::getline(ss, b, '+')) {
+        bool found = false;
+        if (b == "lt") into.left_trigger = 255, found = true;
+        if (b == "rt") into.right_trigger = 255, found = true;
+        for (const auto& kv : kBtn)
+          if (b == kv.first) into.buttons |= kv.second, found = true;
+        if (!found) return b.empty() ? std::string("(empty)") : b;
+      }
+      return "";
+    };
     fable2::remote::InputSnapshot snap;
     size_t fi = 2;
     std::string what = W[1];
     for (auto& c : what) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (what == "off") {
-      PadStore().Publish({});
-      s.pad_frames = 0;
+      s.pad_held = {};
+      ReleasePad();
       return out("pad", "released"), true;
+    }
+    if (what == "hold") {
+      // pad hold <button>[+button] | pad hold off: keep buttons held under every
+      // other `pad` input until `pad hold off` or `pad off`. Doesn't wait.
+      std::string list = W.size() > 2 ? W[2] : "";
+      for (auto& c : list) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      if (list.empty()) return out("pad", "usage: pad hold <button>[+button] | pad hold off", true), true;
+      fable2::remote::InputSnapshot held;
+      if (list != "off") {
+        const std::string bad = parse_buttons(list, held);
+        if (!bad.empty()) return out("pad", "unknown input '" + bad + "'", true), true;
+      }
+      s.pad_held = {};
+      s.pad_held.buttons = held.buttons;
+      s.pad_held.left_trigger = held.left_trigger;
+      s.pad_held.right_trigger = held.right_trigger;
+      PublishPad({});
+      return out("pad", list == "off" ? "hold released" : "holding " + list + " (pad off releases)"), true;
     }
     if (what == "stick") {
       int64_t lx = 0, ly = 0;
@@ -1195,24 +1467,25 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       snap.stk_ry = static_cast<int32_t>(std::clamp<int64_t>(ry, -32768, 32767));
       fi = 4;
     } else {
-      std::stringstream ss(what);
-      std::string b;
-      while (std::getline(ss, b, '+')) {
-        bool found = false;
-        if (b == "lt") snap.left_trigger = 255, found = true;
-        if (b == "rt") snap.right_trigger = 255, found = true;
-        for (const auto& kv : kBtn)
-          if (b == kv.first) snap.buttons |= kv.second, found = true;
-        if (!found) return out("pad", "unknown input '" + b + "'", true), true;
-      }
+      const std::string bad = parse_buttons(what, snap);
+      if (!bad.empty()) return out("pad", "unknown input '" + bad + "'", true), true;
     }
     uint64_t frames = 12;
     if (W.size() > fi && (!parse_u(W[fi], frames) || frames == 0 || frames > 100000))
       return out("pad", "bad frame count", true), true;
-    PadStore().Publish(snap);
+    if (s.pad_stick_open) ReleasePad();  // a stick run still open ends here
+    PublishPad(snap);
     s.pad_frames = frames;
     s.wait_frames = frames + 2;  // hold, then a short gap before the next command
     s.wait_time = false;
+    if (what == "stick") {
+      // A run for tools/mouse_stats.py, ended by "padstick released" (ReleasePad).
+      const int32_t stick_lx = snap.stk_lx;
+      const int32_t stick_ly = snap.stk_ly;
+      fable2::mousediag::Diag::Get().Note("padstick lx=" + std::to_string(stick_lx) + " ly=" +
+                                          std::to_string(stick_ly) + " frames=" + std::to_string(frames));
+      s.pad_stick_open = true;
+    }
     return true;
   }
   if (name == "mouse") {
@@ -1233,6 +1506,31 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     //                              (even), speeding up (ramp) or as a flick
     //                              (speeds up then slows down); ignores focus
     // mouse stop                   cancel an inject
+    // mouse aim off|rmb|detect|both
+    //                              aim stick swap: when the mouse drives the
+    //                              left stick (the ranged aim reticle) and WASD
+    //                              stops moving it (cvar mouse_aim_mode;
+    //                              src/input/mouse_aim.h)
+    // mouse aiminput direct|stick  direct: the movement is added straight to the
+    //                              game's aim cursor; stick: the mouse drives the
+    //                              left stick (cvar mouse_aim_input)
+    // mouse aimsens <x> [ratio]    direct aim: sideways reticle units per count
+    //                              (mouse_aim_sens, default 0.0007); up/down
+    //                              follows the screen shape, times ratio
+    //                              (mouse_aim_y_ratio, default 1 = same speed)
+    // mouse aiminvert on|off       direct aim: invert up/down (mouse_aim_invert_y)
+    // mouse aimrelease on|off      direct aim: moving the mouse lets go of a
+    //                              highlighted target (mouse_aim_release, on);
+    //                              the wheel hops to the next target right/left
+    // mouse aimassist <0.5..8>     direct aim: the resting pick's reach around
+    //                              the reticle, times the game's (mouse_aim_assist, 1)
+    // mouse aimsticky <0..0.5>     direct aim: how far the mouse pulls before a
+    //                              highlight lets go (mouse_aim_stickiness, 0.1)
+    // mouse aimmagnet <0..5>       direct aim: below this reticle speed (units/s)
+    //                              the game's moving pick runs (mouse_aim_magnet_speed, 0.35)
+    // mouse aimhop <0..1000>       direct aim: ms between wheel target hops
+    //                              (mouse_aim_hop_ms, 100)
+    // mouse aimscale <1..4096>     stick aim sensitivity (mouse_aim_scale, 256 = 1x)
     // See src/input/mouse_diag.h and tools/mouse_stats.py.
     namespace md = fable2::mousediag;
     std::string sub = W.size() > 1 ? W[1] : "status";
@@ -1254,6 +1552,29 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
                        " starts=" + std::to_string(mdir::BootState().Tries()) +
                        " route=" + (mdir::State().RouteDirect() ? "direct" : "stick") +
                        " camera_updates=" + std::to_string(mdir::State().Drains()));
+      {
+        namespace ma = fable2::mouseaim;
+        const int64_t tick = fable2::mousestick::DefaultWindowUs(fable2::config::Get().high_tick_rate);
+        const int64_t last = ma::State().LastTickUs();
+        out("mouse", std::string("aim=") + ma::AimSwapModeName(ma::ModeOrDefault(flag("mouse_aim_mode"))) +
+                         " input=" + ma::AimInputName(ma::AimInputOrDefault(flag("mouse_aim_input"))) +
+                         " sens=" + flag("mouse_aim_sens") + " y_ratio=" + flag("mouse_aim_y_ratio") +
+                         " (up/down " + std::to_string(AimVerticalSensNow()) + " at aspect " +
+                         std::to_string(ma::AimAspect(fable2::fitwindow::CurrentAspect())) + ")" +
+                         " invert_y=" + flag("mouse_aim_invert_y") +
+                         " release=" + flag("mouse_aim_release") +
+                         " (lets go " + std::to_string(ma::State().Releases()) + ", picks held " +
+                         std::to_string(ma::State().SuppressedPicks()) + ", wheel hops " +
+                         std::to_string(ma::State().Hops()) + ")" +
+                         " assist=" + flag("mouse_aim_assist") +
+                         " sticky=" + flag("mouse_aim_stickiness") +
+                         " hop_ms=" + flag("mouse_aim_hop_ms") +
+                         " magnet=" + flag("mouse_aim_magnet_speed") + " (" +
+                         std::to_string(ma::State().MagnetTicks()) + " ticks)" +
+                         " stick_scale=" + flag("mouse_aim_scale") +
+                         " aim_detected=" + (ma::State().Detected(now, ma::AimTimeoutUs(tick)) ? "yes" : "no") +
+                         " aim_tick_age_ms=" + (last ? std::to_string((now - last) / 1000) : std::string("never")));
+      }
       out("mouse", "mouse_look=" + flag("mouse_look") + " scale=" + flag("mouse_look_scale") +
                        " smoothing=" + flag("mouse_look_smoothing") +
                        " window_ms=" + flag("mouse_look_window_ms") + " (0 = one camera update)" +
@@ -1357,6 +1678,124 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
                        std::to_string(ms) + " ms (" + md::ProfileName(profile) + ")");
       return true;
     }
+    if (sub == "aim") {
+      namespace ma = fable2::mouseaim;
+      ma::AimSwapMode m{};
+      if (W.size() < 3 || !ma::ParseAimSwapMode(W[2], m))
+        return out("mouse", "usage: mouse aim off|rmb|detect|both", true), true;
+      const std::string name = ma::AimSwapModeName(m);
+      rex::cvar::SetFlagByName("mouse_aim_mode", name);
+      md::Diag::Get().Note("aim " + name);
+      const char* what = m == ma::AimSwapMode::kOff      ? "off: the mouse never moves the aim reticle"
+                         : m == ma::AimSwapMode::kRmb    ? "rmb: the mouse moves the aim reticle while the aim button is held"
+                         : m == ma::AimSwapMode::kDetect ? "detect: the mouse moves the aim reticle while the game is aiming"
+                                                         : "both: the mouse moves the aim reticle while the aim button is "
+                                                           "held and the game is aiming";
+      out("mouse", std::string("aim ") + what);
+      return true;
+    }
+    if (sub == "aiminput") {
+      namespace ma = fable2::mouseaim;
+      ma::AimInput in{};
+      if (W.size() < 3 || !ma::ParseAimInput(W[2], in))
+        return out("mouse", "usage: mouse aiminput direct|stick", true), true;
+      const std::string name = ma::AimInputName(in);
+      rex::cvar::SetFlagByName("mouse_aim_input", name);
+      md::Diag::Get().Note("aiminput " + name);
+      out("mouse", in == ma::AimInput::kDirect
+                       ? "aim input direct: the mouse moves the reticle straight (mouse aimsens)"
+                       : "aim input stick: the mouse drives the left stick (mouse aimscale)");
+      return true;
+    }
+    if (sub == "aimsens") {
+      // mouse aimsens <sideways> [up/down ratio]: up/down per count is
+      // sideways x the game's aspect x the ratio (mouseaim::VerticalSens), so
+      // the default ratio 1 moves the reticle equally fast both ways on screen.
+      double x = 0, ratio = 1.0;
+      if (W.size() < 3 || !parse_f(W[2], x) || x < 0.000001 || x > 1 ||
+          (W.size() > 3 && (!parse_f(W[3], ratio) || ratio < 0.1 || ratio > 10)))
+        return out("mouse", "usage: mouse aimsens <sideways> [up/down ratio]  (sideways reticle units per "
+                            "count, default 0.0007; ratio 0.1..10, 1 = same speed on screen)", true), true;
+      rex::cvar::SetFlagByName("mouse_aim_sens", std::to_string(x));
+      if (W.size() > 3) rex::cvar::SetFlagByName("mouse_aim_y_ratio", std::to_string(ratio));
+      md::Diag::Get().Note("aimsens x=" + flag("mouse_aim_sens") + " y_ratio=" + flag("mouse_aim_y_ratio"));
+      out("mouse", "aim sens " + flag("mouse_aim_sens") + " sideways, up/down ratio " + flag("mouse_aim_y_ratio") +
+                       " (up/down " + std::to_string(AimVerticalSensNow()) + " per count at this screen shape)");
+      return true;
+    }
+    if (sub == "aiminvert") {
+      bool on = false;
+      if (!on_off(on)) return out("mouse", "usage: mouse aiminvert on|off", true), true;
+      rex::cvar::SetFlagByName("mouse_aim_invert_y", on ? "true" : "false");
+      md::Diag::Get().Note(std::string("aiminvert ") + (on ? "on" : "off"));
+      out("mouse", std::string("aim invert_y ") + (on ? "on" : "off"));
+      return true;
+    }
+    if (sub == "aimrelease") {
+      bool on = false;
+      if (!on_off(on)) return out("mouse", "usage: mouse aimrelease on|off", true), true;
+      rex::cvar::SetFlagByName("mouse_aim_release", on ? "true" : "false");
+      md::Diag::Get().Note(std::string("aimrelease ") + (on ? "on" : "off"));
+      out("mouse", on ? "aim release on: moving the mouse lets go of a highlighted target"
+                      : "aim release off: only the left stick lets go (the game's own behaviour)");
+      return true;
+    }
+    if (sub == "aimassist") {
+      namespace ma = fable2::mouseaim;
+      double v = 0.0;
+      if (W.size() < 3 || !parse_f(W[2], v) || !(v >= ma::kAimAssistMin && v <= ma::kAimAssistMax))
+        return out("mouse", "usage: mouse aimassist <0.5..8>  (1 = the game's reach, default 1)", true),
+               true;
+      rex::cvar::SetFlagByName("mouse_aim_assist", std::to_string(v));
+      md::Diag::Get().Note("aimassist " + std::to_string(v));
+      out("mouse", "aim assist " + std::to_string(v) + "x the game's resting pick reach");
+      return true;
+    }
+    if (sub == "aimsticky") {
+      namespace ma = fable2::mouseaim;
+      double v = 0.0;
+      if (W.size() < 3 || !parse_f(W[2], v) || !(v >= 0.0 && v <= ma::kStickinessMax))
+        return out("mouse", "usage: mouse aimsticky <0..0.5>  (cursor units the mouse pulls before a "
+                            "highlight lets go; 0 = any movement, default 0.1)", true),
+               true;
+      rex::cvar::SetFlagByName("mouse_aim_stickiness", std::to_string(v));
+      md::Diag::Get().Note("aimsticky " + std::to_string(v));
+      out("mouse", "aim stickiness " + std::to_string(v) + " (pull before letting go)");
+      return true;
+    }
+    if (sub == "aimmagnet") {
+      namespace ma = fable2::mouseaim;
+      double v = 0.0;
+      if (W.size() < 3 || !parse_f(W[2], v) || !(v >= 0.0 && v <= ma::kMagnetSpeedMax))
+        return out("mouse", "usage: mouse aimmagnet <0..5>  (reticle speed in aim units per second below "
+                            "which the game's moving pick runs; 0 = off, default 0.5)", true),
+               true;
+      rex::cvar::SetFlagByName("mouse_aim_magnet_speed", std::to_string(v));
+      md::Diag::Get().Note("aimmagnet " + std::to_string(v));
+      out("mouse", v > 0.0 ? "aim magnetism below " + std::to_string(v) + " units/s"
+                           : std::string("aim magnetism off"));
+      return true;
+    }
+    if (sub == "aimhop") {
+      uint64_t v = 0;
+      if (W.size() < 3 || !parse_u(W[2], v) || v > 1000)
+        return out("mouse", "usage: mouse aimhop <0..1000>  (ms between wheel target hops, default 100)",
+                   true),
+               true;
+      rex::cvar::SetFlagByName("mouse_aim_hop_ms", std::to_string(v));
+      md::Diag::Get().Note("aimhop " + std::to_string(v));
+      out("mouse", "wheel target hops at most every " + std::to_string(v) + " ms");
+      return true;
+    }
+    if (sub == "aimscale") {
+      uint64_t v = 0;
+      if (W.size() < 3 || !parse_u(W[2], v) || v < 1 || v > 4096)
+        return out("mouse", "usage: mouse aimscale <1..4096>  (256 = 1x)", true), true;
+      rex::cvar::SetFlagByName("mouse_aim_scale", std::to_string(v));
+      md::Diag::Get().Note("aim_scale " + flag("mouse_aim_scale"));
+      out("mouse", "aim scale " + flag("mouse_aim_scale"));
+      return true;
+    }
     if (sub == "stop") {
       md::Injector::Get().Stop();
       md::Diag::Get().Note("inject stopped");
@@ -1365,7 +1804,11 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     }
     out("mouse", "usage: mouse [status] | mouse mode direct|stick | mouse sens <x> [y] | mouse invert on|off | "
                  "mouse smooth <0..0.9> | mouse smoothing on|off | mouse diag on|off | mouse trace on|off | "
-                 "mouse inject <dx> <dy> [ms] [even|ramp|flick] | mouse stop", true);
+                 "mouse inject <dx> <dy> [ms] [even|ramp|flick] | mouse stop | "
+                 "mouse aim off|rmb|detect|both | mouse aiminput direct|stick | mouse aimsens <x> [ratio] | "
+                 "mouse aiminvert on|off | mouse aimrelease on|off | mouse aimassist <0.5..8> | "
+                 "mouse aimsticky <0..0.5> | mouse aimmagnet <0..5> | mouse aimhop <0..1000> | "
+                 "mouse aimscale <1..4096>", true);
     return true;
   }
   if (name == "step") {
@@ -1803,14 +2246,18 @@ inline void write_state_file() {
   fs::rename(tmp, s.root / "console" / "state.txt", ec);
 }
 
-// Lua commands run inside the game's own script update (console_pump.lua), not
-// from this hook: calling RunScript per command from MainRenderLoop raced the
-// game's Lua and corrupted the VM. RunScript is used once, to install the pump,
-// and even that one call must not run here: MainRenderLoop runs on a different
-// host thread from the world update, and installing the pump while the world
-// was mid-update crashed it (guest null read in GrowBitArrayForString, under
-// GuildChest_ProcessItems, ~10 ms after the request). So start_pump() only asks;
-// service_world_thread() installs it at the start of the next world update.
+// Lua commands never run from the MainRenderLoop hook: it runs on a different
+// host thread from the world update, and RunScript there raced the world update
+// and crashed it (guest null read in GrowBitArrayForString, under
+// GuildChest_ProcessItems, ~10 ms after the call). start_pump() and
+// dispatch_lua() only ask; service_world_thread() runs the scripts at the start
+// of the next world update.
+//
+// There is no per-frame "pump" script any more: the GeneralScriptManager writes
+// its running scripts into save games, and the old pump (with `_G = _G`) made
+// every save carry the whole global table; loading such a save restored it and
+// the game's script engine crashed soon after (2026-11-15). See
+// console_pump.lua.
 inline void start_pump(PPCContext& /*ctx*/, uint8_t* /*base*/) {
   State& s = S();
   s.pump_requested = true;
@@ -1835,6 +2282,9 @@ inline void stress_tick(int thread, PPCContext& ctx, uint8_t* base) {
   if (stress_mode() != thread || !S().pump_ready.load()) return;
   static int frame = 0, calls = 0;
   if (calls >= 1500 || (++frame % 3) != 0) return;
+  // The render-thread run is the race itself, on purpose (world_thread.h).
+  std::optional<fable2::worldthread::ResearchOffServiceScope> research;
+  if (thread == 1) research.emplace();
   const PPCContext saved = ctx;
   try {
     const std::string path = "scripts/recomp/stress_noop.lua";
@@ -1846,21 +2296,47 @@ inline void stress_tick(int thread, PPCContext& ctx, uint8_t* base) {
     out("stress", std::string(thread == 1 ? "render" : "world") + " thread RunScript #" + std::to_string(calls));
 }
 
+inline void poll_mouse_direct(PPCContext& ctx, uint8_t* base);
+
+inline void run_world_script(PPCContext& ctx, uint8_t* base, const char* path) {
+  const PPCContext saved = ctx;
+  try {
+    const std::string p = path;
+    f5lua::run_external(ctx, base, &p);
+  } catch (...) {
+  }
+  ctx = saved;
+}
+
 // Called at the start of every world update, on the world's thread, before the
-// game's own update (photo mode's GameWorldState_Update hook calls it).
+// game's own update (photo mode's GameWorldState_Update hook calls it). Every
+// RunScript the host makes goes through here.
 inline void service_world_thread(PPCContext& ctx, uint8_t* base) {
   State& s = S();
   stress_tick(2, ctx, base);
   f5lua::poll_world(ctx, base);  // F5: run the external Lua file
-  if (!s.pump_install_wanted.exchange(false)) return;
-  const PPCContext saved = ctx;
-  try {
-    const std::string path = "scripts/recomp/console_pump.lua";
-    f5lua::run_external(ctx, base, &path);
-  } catch (...) {
+  poll_mouse_direct(ctx, base);  // direct mouse camera: start mouse_direct.lua
+
+  // Right after each load, run console_pump.lua: it retires console
+  // and F5 scripts that an older save brought back (see console_pump.lua).
+  // This runs whether or not the console is used.
+  static int64_t last_load_seen = 0;
+  static int64_t cleanup_due = 0;
+  const int64_t loaded = fable2::uievents::LastFired("FINISHED_TRANSITIONING_TO_GAME");
+  if (loaded > last_load_seen) {
+    last_load_seen = loaded;
+    cleanup_due = fable2::uievents::NowMs() + 250;  // soon: a restored script is already running
   }
-  ctx = saved;
-  out("lua", "installing the command pump (world thread)");
+  if (cleanup_due != 0 && fable2::uievents::NowMs() >= cleanup_due) {
+    cleanup_due = 0;
+    s.pump_install_wanted.store(true);
+  }
+
+  if (s.pump_install_wanted.exchange(false)) {
+    run_world_script(ctx, base, "scripts/recomp/console_pump.lua");
+    out("lua", "readying Lua commands (world thread)");
+  }
+  if (s.step_wanted.exchange(false)) run_world_script(ctx, base, "scripts/recomp/console_step.lua");
 }
 
 // Direct mouse camera (src/input/mouse_direct.h): start
@@ -1868,21 +2344,16 @@ inline void service_world_thread(PPCContext& ctx, uint8_t* base) {
 // host for the mouse movement once per camera update. RunScript only works
 // with a save loaded, so this retries with a growing pause while the mouse is
 // being moved without reaching the camera (Boot in mouse_direct.h). Runs
-// whether or not the console is on.
+// whether or not the console is on, from service_world_thread(): like every
+// RunScript, it must run on the world's thread, not from MainRenderLoop.
 inline void poll_mouse_direct(PPCContext& ctx, uint8_t* base) {
   if (!REXCVAR_GET(mouse_look) || REXCVAR_GET(mouse_look_mode) == "stick") return;
   if (!fable2::mousedirect::BootState().ShouldTry(fable2::mousediag::NowUs())) return;
   fable2::mousediag::Diag::Get().Note("direct starting mouse_direct.lua");
-  const PPCContext saved = ctx;
-  try {
-    const std::string path = "scripts/recomp/mouse_direct.lua";
-    f5lua::run_external(ctx, base, &path);
-  } catch (...) {
-  }
-  ctx = saved;
+  run_world_script(ctx, base, "scripts/recomp/mouse_direct.lua");
 }
 
-// Hands one line to the pump: console_run.lua = `return <seq>, [==[line]==]`.
+// Hands one line to console_step.lua: console_run.lua = `return <seq>, [==[line]==]`.
 inline void dispatch_lua(const std::string& line) {
   State& s = S();
   // The game's Lua numbers are 4-byte floats (exact integers only up to 2^24),
@@ -1905,6 +2376,7 @@ inline void dispatch_lua(const std::string& line) {
   }
   s.lua_wait = true;
   s.lua_deadline = Clock::now() + std::chrono::seconds(30);
+  s.step_wanted.store(true);  // console_step.lua runs it on the next world update
 }
 
 inline void run_lua_line(const std::string& line, PPCContext& ctx, uint8_t* base) {
@@ -1925,20 +2397,16 @@ inline void run_lua_line(const std::string& line, PPCContext& ctx, uint8_t* base
 // F9 (game window focused) toggles pause, so the moment to stop can be picked
 // by hand. Edge-detected; checked every frame and while paused.
 inline void poll_pause_key() {
-#ifdef _WIN32
   static bool prev = false;
-  const bool down = (GetAsyncKeyState(0x78 /* VK_F9 */) & 0x8000) != 0;
+  const bool down = fable2::hostkeys::KeyHeld(VK_F9);
   const bool edge = down && !prev;
   prev = down;
   if (!edge) return;
-  DWORD pid = 0;
-  GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-  if (pid != GetCurrentProcessId()) return;
+  if (!fable2::hostkeys::AppFocused()) return;
   State& s = S();
   s.paused = !s.paused;
   s.step_frames = 0;
   out("pause", s.paused ? "paused (F9)" : "running (F9)");
-#endif
 }
 
 // Host commands that work while the game thread is held: they only read or
@@ -2022,8 +2490,7 @@ inline void BootPress(const char* button, uint8_t* base) {
 }
 inline void BootFail(const std::string& why) {
   S().boot.step = -1;
-  PadStore().Publish({});
-  S().pad_frames = 0;
+  ReleasePad();
   out("boot", "gave up: " + why, true);
 }
 inline bool BootFired(const char* event, int64_t since) {
@@ -2036,8 +2503,7 @@ inline void BootStep(uint8_t* base) {
   const int64_t now = fable2::uievents::NowMs();
   if (b.release_ms != 0) {
     if (now < b.release_ms) return;  // a press is still held
-    PadStore().Publish({});
-    s.pad_frames = 0;
+    ReleasePad();
     b.release_ms = 0;
     return;
   }
@@ -2141,15 +2607,14 @@ inline void poll(PPCContext& ctx, uint8_t* base) {
   // Video letterboxing (fit-window) needs a per-frame tick; it does not
   // depend on the console being on.
   fable2::fitwindow::ui::TickVideo();
-  // The direct mouse camera doesn't depend on the console being on either.
-  poll_mouse_direct(ctx, base);
+  // (The direct mouse camera is started from service_world_thread().)
   State& s = S();
   const bool file_mode = enabled();
   if (!file_mode && !s.active.load(std::memory_order_relaxed)) return;
   if (s.root.empty()) return;
   ++s.frames;
   if (s.step_frames) --s.step_frames;
-  if (s.pad_frames && --s.pad_frames == 0) PadStore().Publish({});
+  if (s.pad_frames && --s.pad_frames == 0) ReleasePad();
   stress_tick(1, ctx, base);
   poll_pause_key();
   if (s.frames == 1)
@@ -2232,7 +2697,7 @@ inline void poll(PPCContext& ctx, uint8_t* base) {
       std::lock_guard<std::mutex> lock(s.qmu);
       empty = s.queue.empty();
     }
-    if (empty && !s.waitfor && !s.waitui && s.boot.step < 0 && !s.wait_frames && !s.wait_time && !s.lua_wait && s.lua_pending.empty())
+    if (empty && !s.waitfor && !s.waitui && s.boot.step < 0 && !s.wait_frames && !s.wait_time && !s.lua_wait && !s.shot_wait && s.lua_pending.empty())
       out("console", "IDLE");
   };
 
@@ -2243,13 +2708,13 @@ inline void poll(PPCContext& ctx, uint8_t* base) {
   if (s.boot.step >= 0) {
     // boot in progress (BootStep)
   } else if (!s.lua_pending.empty()) {
-    // Waiting for console_pump.lua to register (it needs a loaded game).
+    // Waiting for console_pump.lua to report ready (it needs a loaded game).
     if (s.pump_ready.load()) {
       const std::string l = s.lua_pending;
       s.lua_pending.clear();
       dispatch_lua(l);
     } else if (Clock::now() - s.pump_req_time > std::chrono::seconds(20)) {
-      out("lua", "the Lua command pump did not start (load a save first); dropped: " + s.lua_pending, true);
+      out("lua", "Lua commands are not ready (load a save first); dropped: " + s.lua_pending, true);
       s.lua_pending.clear();
       s.pump_requested = false;  // retry on the next Lua command
       idle_if_empty();
@@ -2260,7 +2725,17 @@ inline void poll(PPCContext& ctx, uint8_t* base) {
       idle_if_empty();
     } else if (Clock::now() >= s.lua_deadline) {
       s.lua_wait = false;
-      out("lua", "no reply from the Lua command pump within 30 s", true);
+      out("lua", "no reply from the Lua command within 30 s", true);
+      idle_if_empty();
+    }
+  } else if (s.shot_wait) {
+    // A `shot` is still writing its PNG on its own thread.
+    if (s.shot_done.load() == s.shot_seq) {
+      s.shot_wait = false;
+      idle_if_empty();
+    } else if (Clock::now() >= s.shot_deadline) {
+      s.shot_wait = false;
+      out("shot", "the capture didn't finish within 15 s", true);
       idle_if_empty();
     }
   } else if (s.wait_frames > 0) {

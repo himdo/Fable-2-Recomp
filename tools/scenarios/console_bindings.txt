@@ -1,0 +1,44 @@
+# Console bindings: do the console's game calls still work in this build?
+#
+# Runs the console commands that only read, plus toggles that are switched
+# back. Each one calls the game's own Lua functions; one that is missing or
+# called the wrong way replies "... failed", "... not available" or
+# "usage: ...", which fails the run. Worth running on every game version and
+# language pack.
+#
+# Left out: `ui state`, which asks for a "movie playing" function this game
+# build doesn't have, so it always replies "not available".
+#
+# Needs a loaded save, outdoors: run smoke.txt first (it boots), or load one
+# by hand.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/console_bindings.txt
+#
+# Changes nothing in the save. A few seconds.
+
+info
+pos
+level
+target
+stats
+hp
+time
+clock
+day
+dayspeed
+chapter
+invcount
+campos
+fov
+ground
+near 10
+mouse
+ws
+
+god on
+god off
+gui off
+gui on
+names on
+names off
+ui hide Minimap
+ui show Minimap

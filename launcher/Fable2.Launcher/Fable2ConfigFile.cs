@@ -20,29 +20,78 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
+    /// <summary>Built-in default pub game table keys, laid over the map above
+    /// (pubgame_key_map; see src/input/pubgame_cursor.h).</summary>
+    public const string DefaultPubgameKeyMap = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
+
+    /// <summary>
+    /// Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).
+    /// Numpad-only on purpose: player 2 may be sharing one keyboard with player 1, whose
+    /// map already uses WASD, the arrows and the letter keys, and a key in both maps would
+    /// drive both players at once. NumpadEnter is Start -- how player 2 joins the game.
+    /// </summary>
+    public const string DefaultKeyboardGamepadMap2 =
+        "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,Numpad6:StickRight," +
+        "Numpad0:A,Numpad1:B,Numpad2:X,Numpad3:Y," +
+        "Numpad7:LB,Numpad9:RB,NumpadMinus:LT,NumpadPlus:RT," +
+        "NumpadEnter:Pause,NumpadStar:Select";
+
     // [input]
     public string KeyboardGamepadMap { get; set; } = DefaultKeyboardGamepadMap;
+    public string KeyboardGamepadMap2 { get; set; } = DefaultKeyboardGamepadMap2;
+    // Device assignment for co-op: "P1:keyboard,P2:gamepad1" etc.
+    public string DeviceAssignment { get; set; } = "P1:keyboard,P2:gamepad1";
+    // When true, player 1 and player 2 each get the device DeviceAssignment picked
+    // for them, instead of every controller mapping to player 1.
+    public bool EnableCoop { get; set; } = false;
+    // Keep player 2's device disconnected until gameplay is running, so a press on
+    // player 2's pad can never reach the front end (the black main menu).
+    public bool CoopJoinInGameOnly { get; set; } = true;
+    // Report player 2 as signed in to a profile. The runtime hosts one Xbox profile,
+    // so without this the game sees nobody behind player 2's controller and freezes
+    // on the co-op join screen waiting for an Xbox sign-in overlay that is not there.
+    public bool CoopPlayer2Profile { get; set; } = true;
     public bool MouseLook { get; set; } = true;
+    // Pub games: the mouse is a cursor while a table is open (src/input/pubgame_cursor.h).
+    public bool PubgameMouseCursor { get; set; } = true;
+    // The keys at a pub game table, laid over KeyboardGamepadMap (same format).
+    public string PubgameKeyMap { get; set; } = DefaultPubgameKeyMap;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
     // speed) or "stick" (the mouse drives the right stick, like a controller).
     // The older direct_mouse_look key isn't managed; it's left as it is.
     public string MouseLookMode { get; set; } = "direct";
+    // When the mouse moves the ranged aim reticle: "both" (aim button held and
+    // the game aiming), "rmb" (the button), "detect" (the game aiming) or "off".
+    public string MouseAimMode { get; set; } = "both";
+    // Direct aim: sideways reticle movement per mouse count (up/down follows
+    // the screen shape). The other mouse_aim_* keys aren't managed.
+    public double MouseAimSens { get; set; } = 0.0007;
 
     // [patches]
     public bool UnlockWebsite { get; set; } = true;
     public bool UnlockCe { get; set; } = true;
     public bool SkipIntroVideos { get; set; } = false;
+    public bool HardcoreSaving { get; set; } = false;
     public bool HighTickRate { get; set; } = false;       // unstable
     public bool HigherHfTickRate { get; set; } = false;    // unstable
+    public bool GuiEveryHfTick { get; set; } = true;
+    public bool Interpolation { get; set; } = true;
     public bool DisableMotionBlur { get; set; } = false;
     public bool MeterJudgeAtPress { get; set; } = true;
     public bool MeterSmoothDot { get; set; } = true;
+    public bool DisableMsaa { get; set; } = false;
     public bool RealtimeTextureMorphing { get; set; } = true;
     public bool HeroDogTextureReadback { get; set; } = false;
 
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
+    public bool PreloadGameData { get; set; } = false;
+
+    // [audio]
+    // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
+    // "surround" (always 5.1). See docs/fix/prologue_dialogue_silent/.
+    public string OutputChannels { get; set; } = "auto";
 
     // [photo_mode]
     public bool PhotoModeEnabled { get; set; } = true;
@@ -64,14 +113,57 @@ public class KeybindEntry
 
 /// <summary>
 /// Reads and writes fable2_config.toml non-destructively: it only updates the
-/// managed keys (the [input], [patches], [perf] and [photo_mode] values the launcher exposes),
+/// managed keys (the [input], [patches], [perf], [audio] and [photo_mode] values the launcher exposes),
 /// preserving every comment, unknown key and unknown section in the file.
 /// </summary>
 public static class Fable2ConfigFile
 {
+    /// <summary>
+    /// [input] keys this launcher writes to fable2_config.toml that the game also
+    /// seeds into a same-named cvar at startup (Fable2App::OnPostInitLogging,
+    /// src/core/fable_2_app.h) -- but only while that cvar is still at its
+    /// compiled default. The ReXGlue SDK persists any cvar whose value differs
+    /// from default into fable_2.toml and reloads it before that seeding runs, so
+    /// once one of these was ever set away from default, fable_2.toml silently
+    /// outranks this file forever after. Removed from fable_2.toml whenever this
+    /// file is saved (see LauncherConfigFile.RemoveKeys), so a choice made here
+    /// always takes effect on the next launch.
+    /// </summary>
+    public static readonly string[] SeededCvarKeys =
+    {
+        "keyboard_gamepad_map", "keyboard_gamepad_map_p2", "device_assignment",
+        "mouse_look", "mouse_look_scale", "mouse_look_mode",
+        "mouse_aim_mode", "mouse_aim_sens",
+    };
+
     /// <summary>mouse_look_mode is "direct" or "stick"; anything else is "direct".</summary>
     public static string NormalizeMouseLookMode(string? mode) =>
         mode == "stick" ? "stick" : "direct";
+
+    /// <summary>The mouse_aim_mode values, in the order the launcher lists them.</summary>
+    public static readonly string[] MouseAimModes = { "both", "rmb", "detect", "off" };
+
+    /// <summary>mouse_aim_mode is one of MouseAimModes, in any case, like the game reads it;
+    /// anything else is "both".</summary>
+    public static string NormalizeMouseAimMode(string? mode)
+    {
+        string lower = (mode ?? "").Trim().ToLowerInvariant();
+        return MouseAimModes.Contains(lower) ? lower : "both";
+    }
+
+    /// <summary>The [audio] output_channels values, in the order the launcher lists them.</summary>
+    public static readonly string[] OutputChannelModes = { "auto", "stereo", "surround" };
+
+    /// <summary>output_channels is one of OutputChannelModes, in any case, like the game reads it;
+    /// anything else is "auto".</summary>
+    public static string NormalizeOutputChannels(string? mode)
+    {
+        string lower = (mode ?? "").Trim().ToLowerInvariant();
+        return OutputChannelModes.Contains(lower) ? lower : "auto";
+    }
+
+    /// <summary>The range the game's mouse_aim_sens cvar accepts.</summary>
+    public const double MouseAimSensMin = 0.000001, MouseAimSensMax = 1.0;
 
     // Host key names understood by rex::ui::ParseVirtualKey (see
     // src/ui/keybinds.cpp) plus the mouse-button aliases from
@@ -101,6 +193,9 @@ public static class Fable2ConfigFile
         "A","B","X","Y","LB","RB","LT","RT",
         "Up","Down","Left","Right","Pause","Select","L3","R3",
         "StickUp","StickDown","StickLeft","StickRight",
+        // Right stick (camera). Player 1 normally gets this from the mouse; player 2 in
+        // co-op has no mouse, so keys are the only camera they can have.
+        "RStickUp","RStickDown","RStickLeft","RStickRight",
     };
 
     // Controller shortcuts offered for photo mode (any "A + B" combination of
@@ -137,24 +232,41 @@ public static class Fable2ConfigFile
             {
                 case "input":
                     if (key == "keyboard_gamepad_map") values.KeyboardGamepadMap = Unquote(rawValue);
+                    else if (key == "keyboard_gamepad_map_p2") values.KeyboardGamepadMap2 = Unquote(rawValue);
+                    else if (key == "device_assignment") values.DeviceAssignment = Unquote(rawValue);
+                    else if (key == "enable_coop") values.EnableCoop = ParseBool(rawValue, values.EnableCoop);
+                    else if (key == "coop_join_in_game_only") values.CoopJoinInGameOnly = ParseBool(rawValue, values.CoopJoinInGameOnly);
+                    else if (key == "coop_player2_profile") values.CoopPlayer2Profile = ParseBool(rawValue, values.CoopPlayer2Profile);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
+                    else if (key == "pubgame_mouse_cursor") values.PubgameMouseCursor = ParseBool(rawValue, values.PubgameMouseCursor);
+                    else if (key == "pubgame_key_map") values.PubgameKeyMap = Unquote(rawValue);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
+                    else if (key == "mouse_aim_mode") values.MouseAimMode = NormalizeMouseAimMode(Unquote(rawValue));
+                    else if (key == "mouse_aim_sens") values.MouseAimSens = ParseDouble(rawValue, values.MouseAimSens);
                     break;
                 case "patches":
                     if (key == "unlock_website") values.UnlockWebsite = ParseBool(rawValue, values.UnlockWebsite);
                     else if (key == "unlock_ce") values.UnlockCe = ParseBool(rawValue, values.UnlockCe);
                     else if (key == "skip_intro_videos") values.SkipIntroVideos = ParseBool(rawValue, values.SkipIntroVideos);
+                    else if (key == "hardcore_saving") values.HardcoreSaving = ParseBool(rawValue, values.HardcoreSaving);
                     else if (key == "high_tick_rate") values.HighTickRate = ParseBool(rawValue, values.HighTickRate);
                     else if (key == "higher_hf_tick_rate") values.HigherHfTickRate = ParseBool(rawValue, values.HigherHfTickRate);
+                    else if (key == "gui_every_hf_tick") values.GuiEveryHfTick = ParseBool(rawValue, values.GuiEveryHfTick);
+                    else if (key == "interpolation") values.Interpolation = ParseBool(rawValue, values.Interpolation);
                     else if (key == "disable_motion_blur") values.DisableMotionBlur = ParseBool(rawValue, values.DisableMotionBlur);
                     else if (key == "meter_judge_at_press") values.MeterJudgeAtPress = ParseBool(rawValue, values.MeterJudgeAtPress);
                     else if (key == "meter_smooth_dot") values.MeterSmoothDot = ParseBool(rawValue, values.MeterSmoothDot);
+                    else if (key == "disable_msaa") values.DisableMsaa = ParseBool(rawValue, values.DisableMsaa);
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
                     break;
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    break;
+                case "audio":
+                    if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
                     break;
                 case "photo_mode":
                     if (key == "enabled") values.PhotoModeEnabled = ParseBool(rawValue, values.PhotoModeEnabled);
@@ -196,20 +308,35 @@ public static class Fable2ConfigFile
             // config_version is the format marker the game requires to load the file.
             ("general", "config_version", "1"),
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
+            ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
+            ("input", "device_assignment", Quote(values.DeviceAssignment)),
+            ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
+            ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
+            ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
+            ("input", "pubgame_mouse_cursor", values.PubgameMouseCursor ? "true" : "false"),
+            ("input", "pubgame_key_map", Quote(values.PubgameKeyMap)),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
+            ("input", "mouse_aim_mode", Quote(NormalizeMouseAimMode(values.MouseAimMode))),
+            ("input", "mouse_aim_sens", FormatDouble(values.MouseAimSens)),
             ("patches", "unlock_website", values.UnlockWebsite ? "true" : "false"),
             ("patches", "unlock_ce", values.UnlockCe ? "true" : "false"),
             ("patches", "skip_intro_videos", values.SkipIntroVideos ? "true" : "false"),
+            ("patches", "hardcore_saving", values.HardcoreSaving ? "true" : "false"),
             ("patches", "high_tick_rate", values.HighTickRate ? "true" : "false"),
             ("patches", "higher_hf_tick_rate", values.HigherHfTickRate ? "true" : "false"),
+            ("patches", "gui_every_hf_tick", values.GuiEveryHfTick ? "true" : "false"),
+            ("patches", "interpolation", values.Interpolation ? "true" : "false"),
             ("patches", "disable_motion_blur", values.DisableMotionBlur ? "true" : "false"),
             ("patches", "meter_judge_at_press", values.MeterJudgeAtPress ? "true" : "false"),
             ("patches", "meter_smooth_dot", values.MeterSmoothDot ? "true" : "false"),
+            ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
+            ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
             ("photo_mode", "screenshot_key", Quote(values.PhotoModeScreenshotKey)),

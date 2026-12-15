@@ -10,6 +10,7 @@
 
 #include "fable2_patches.h"
 
+#include <atomic>
 #include <format>
 
 #include <rex/logging.h>
@@ -161,11 +162,18 @@ const std::vector<Patch>& Patches() {
   return patches;
 }
 
+namespace {
+std::atomic<uint8_t*> g_guest_base{nullptr};
+}  // namespace
+
+uint8_t* GuestBase() { return g_guest_base.load(std::memory_order_acquire); }
+
 size_t ApplyAll(rex::memory::Memory* memory, const rex::PPCImageInfo& image) {
   if (!memory) {
     REXSYS_ERROR("[patches] no guest memory available; not applying patches");
     return 0;
   }
+  g_guest_base.store(memory->virtual_membase(), std::memory_order_release);
 
   size_t applied = 0;
   size_t skipped = 0;
@@ -239,6 +247,44 @@ size_t ApplyAll(rex::memory::Memory* memory, const rex::PPCImageInfo& image) {
   REXSYS_INFO("[patches] done: {} op(s) applied, {} skipped", applied,
               skipped);
   return applied;
+}
+
+namespace {
+
+// The sun shadow cascade records in .data (near at 0x8331D940, far at
+// 0x8331D964, 9 words each; word 2 is the map size). The game reads the caster
+// depth bias from them every frame and passes it to the GPU as the polygon
+// offset (constant) and polygon offset scale (slope).
+struct ShadowBiasField {
+  uint32_t address;
+  float game;  // the game's value, checked before writing
+  float config::Values::*setting;
+};
+
+constexpr ShadowBiasField kShadowBiasFields[] = {
+    {0x8331D958, 0.001f, &config::Values::shadow_near_constant_bias},
+    {0x8331D95C, 2.0f, &config::Values::shadow_near_slope_bias},
+    {0x8331D97C, 0.005f, &config::Values::shadow_far_constant_bias},
+    {0x8331D980, 5.0f, &config::Values::shadow_far_slope_bias},
+};
+
+}  // namespace
+
+void ApplySunShadowBias(rex::memory::Memory* memory) {
+  const auto& cfg = config::Get();
+  // Check every field first, so another game build is left alone.
+  for (const auto& field : kShadowBiasFields) {
+    if (rex::memory::load_and_swap<float>(memory->TranslateVirtual(field.address)) !=
+        field.game) {
+      REXSYS_WARN("[shadow-bias] unexpected value at 0x{:08X}; not applied", field.address);
+      return;
+    }
+  }
+  for (const auto& field : kShadowBiasFields) {
+    const float value = cfg.*field.setting;
+    rex::memory::store_and_swap<float>(memory->TranslateVirtual(field.address), value);
+    REXSYS_INFO("[shadow-bias] 0x{:08X}: {} -> {}", field.address, field.game, value);
+  }
 }
 
 }  // namespace fable2::patches

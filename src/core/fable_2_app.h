@@ -16,9 +16,12 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <functional>
+#include <string>
 #include <format>
 #include <fstream>
 #include <sstream>
+#include <future>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -29,23 +32,31 @@
 
 #include "alloc_watch.h"
 #include "dir_manifest_heal.h"
+#include "recomp_scripts.h"
 #include "fable2_address_scan.h"
 #include "fable2_config.h"
+#include "fable2_cpu_affinity.h"
+#include "fable2_data_preload.h"
 #include "fable2_fit_window.h"
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
-#include "keyboard_prompts.h"
+#include "prompt_textures.h"
+#include "pubgame_movies.h"
 // #include "fable2_deadbeef_overlay.h"
 // 30fps-cap instrumentation (writes fps_probe.log next to the exe). Disabled
 // now that the cap is lifted via REX_VSYNC=0 (see tools/fable2-uncapped.cmd).
 // Re-enable to re-measure the frame pacing:
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
+#include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
 #include "menu_items.h"
+#include "game_locales.h"
+#include "mouse_wheel_listener.h"
 // The console pad (f2 pad) uses the remote-pad driver in every build.
 #include "remote_gamepad_driver.h"
 #include "fable2_crash_log.h"  // host crash report (fable2_crash.log)
 #include "photo_mode_dialog.h"  // photo mode settings panel (ImGui)
+#include "difficulty_dialog.h"  // the difficulty cards (New Game, F8)
 #ifdef FABLE2_REMOTE_CONTROL
 #include "remote_control_server.h"
 // 1-second game-state classifier (src/diagnostics/fable2_state_probe.h, single-TU inline).
@@ -84,6 +95,31 @@ class Fable2App : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
 
+  // One line in the log saying exactly what co-op resolved to. The feature has
+  // four moving parts (the master switch, the per-player devices, the gameplay
+  // gate and player 2's keyboard map) spread over a config file the launcher
+  // writes and a cvar file the engine writes, and a bug report is unreadable
+  // without knowing which values actually took effect.
+  void LogCoopState() const {
+    const auto& cfg = fable2::config::Get();
+    if (!cfg.enable_coop) {
+      REXSYS_INFO("[co-op] off (every device drives player 1)");
+      return;
+    }
+    const fable2::Assignment assignment =
+        fable2::ParseAssignment(REXCVAR_GET(device_assignment));
+    REXSYS_INFO(
+        "[co-op] on: P1={} P2={}, player 2 {}, player 2's profile {}, "
+        "keyboard_gamepad_map_p2 {}",
+        fable2::DescribeDevice(assignment.player[0]),
+        fable2::DescribeDevice(assignment.player[1]),
+        cfg.coop_join_in_game_only ? "connects once a game is running"
+                                   : "is connected everywhere (coop_join_in_game_only = false)",
+        cfg.coop_player2_profile ? "is reported as signed in (player 1's)"
+                                 : "is not reported (coop_player2_profile = false)",
+        cfg.keyboard_gamepad_map_p2.empty() ? "is empty" : "is set");
+  }
+
   static std::unique_ptr<rex::ui::WindowedApp> Create(
       rex::ui::WindowedAppContext& ctx) {
     return std::unique_ptr<Fable2App>(new Fable2App(ctx, "fable_2",
@@ -105,9 +141,17 @@ class Fable2App : public rex::ReXApp {
                                                &remote_pad_enabled_};
 #endif  // FABLE2_REMOTE_CONTROL
 
+  // The keycap prompt textures and pub-game movies (OnPreSetup), built on a
+  // background thread: ~300 ms of font rendering and SWF parsing that the
+  // first consumer (OnConfigureFonts, then the manifest heal) does not need
+  // until ~500 ms in. Joined, not detached, so an early exit still waits.
+  std::future<void> gui_build_;
+
   // Photo mode settings panel (src/core/photo_mode_dialog.h). Created in
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
   std::unique_ptr<fable2::photomode::PhotoModeDialog> photo_dialog_;
+  // The difficulty cards (src/core/difficulty_dialog.h), same lifetime.
+  std::unique_ptr<fable2::difficulty::DifficultyDialog> difficulty_dialog_;
 
   // Emulate the Xbox 360 Xenos GPU. Two plugins are staged next to the exe:
   //   rexgpu-xenos[d].dll        -> D3D12 (prebuilt SDK plugin; the default)
@@ -117,6 +161,30 @@ class Fable2App : public rex::ReXApp {
   //   --gpu_plugin=xenos            D3D12 (default)
   //   --gpu_plugin=xenos-vulkan     Vulkan
   void OnPreSetup(rex::RuntimeConfig& config) override {
+    // Co-op: switch off the SDK's primary-slot remap, which swaps whichever pad
+    // just pressed a button into guest user 0 (xam_input.cpp). That is the right
+    // behaviour for single-player -- it is what keeps the main menu from going
+    // black when a second pad is plugged in -- but in co-op it fights the
+    // per-player routing below, because player 2 pressing a button would steal
+    // player 1's user index. Player 2 is instead kept off the front end
+    // entirely by coop_join_in_game_only (src/input/coop_gate.h).
+    //
+    // Read by the runtime DLL through getenv, so it has to be set in the
+    // process environment before the input system starts.
+    if (fable2::config::Get().enable_coop) {
+#ifdef _WIN32
+      _putenv("FABLE2_PRIMARY_SLOT_REMAP=0");
+#else
+      setenv("FABLE2_PRIMARY_SLOT_REMAP", "0", 1);
+#endif
+    }
+    // Before the runtime starts its threads, so they all inherit the mask.
+    if (fable2::config::Get().prefer_performance_cores) {
+      fable2::ApplyPerformanceCoreAffinity();
+    }
+    if (fable2::config::Get().preload_game_data) {
+      fable2::StartDataPreload(game_data_root());
+    }
     std::string plugin = config.gpu_plugin.empty() ? "xenos" : config.gpu_plugin;
     config.gpu_plugin = plugin;
     if (plugin == "xenos-vulkan") {
@@ -150,31 +218,72 @@ class Fable2App : public rex::ReXApp {
       system->AddDriver(std::make_unique<fable2::remote::GamepadDriver>(
           system->window(), 0, remote_state_.get(), &remote_pad_enabled_));
 #endif  // FABLE2_REMOTE_CONTROL
+      // Co-op: route guest users 0/1 (P1/P2) to whichever device the
+      // launcher's device_assignment picked for each, instead of the SDK's
+      // default SlotAssignment (every synthetic device -> user 0, physical
+      // ordinal N -> user N). See src/input/device_routing.h. Left alone for
+      // single-player, where SlotAssignment's keyboard+first-pad merge onto
+      // user 0 is exactly what's wanted.
+      if (fable2::config::Get().enable_coop) {
+        system->SetDeviceAssignment(std::make_unique<fable2::CoopDeviceAssignment>());
+      }
+      LogCoopState();
       return system;  // C++14 unique_ptr<Derived> -> unique_ptr<Base>
     };
 
-    // Generate the keyboard keycap prompt textures (src/gui/keyboard_prompts.h)
-    // so the real-time prompt swap (src/core/fable2_keycap_swap.h) can show
-    // keycaps while the active input is keyboard/mouse and the original Xbox
-    // icons while a pad is in use. Runs here (OnPreSetup) because it needs both
-    // the config (loaded in OnPostInitLogging) and game_data_root (set in
-    // OnConfigurePaths), and it must run BEFORE OnPostLoadXexImage where the
-    // keycap swap module reads the sidecar. No sidecar is written (no-op) when
-    // there are no bound keys and no mouse look, so a normal launch is unchanged.
-    fable2::gui::GenerateSidecar(game_data_root(),
-                                 fable2::config::Get().keyboard_gamepad_map,
-                                 fable2::config::Get().mouse_look, "");
+    // Keyboard keycap prompts (src/gui/prompt_textures.h) and the pub games'
+    // movies with keycap prompts, the mouse cursor and the 16:9 fit
+    // (src/gui/pubgame_movies.h). Needs the config and game_data_root, must
+    // rewrite the GUI banks before the game reads them, and the pub-game files
+    // must exist before the manifest heal (OnLoadXexImage) lists them. None of
+    // that is needed for ~300 ms, so build it off the startup critical path
+    // and join at the first consumer (OnConfigureFonts / OnLoadXexImage).
+    gui_build_ = std::async(std::launch::async, [this] {
+      fable2::keycap::Instance().SetTextures(fable2::gui::BuildPromptTextures(
+          game_data_root(), fable2::config::Get().keyboard_gamepad_map,
+          fable2::config::Get().mouse_look));
+      fable2::pubgame::BuildMovies(game_data_root(), fable2::config::Get().keyboard_gamepad_map,
+                                   fable2::config::Get().pubgame_key_map,
+                                   fable2::config::Get().mouse_look,
+                                   fable2::config::Get().pubgame_mouse_cursor);
+    });
   }
 
   void OnPostSetup() override {
     fable2::branding::Apply(window());
+    // Swap the title when the guest language is detected during a menu rebuild.
+    // The guest reports its locale on the guest thread; the window call itself
+    // is marshalled to the UI thread, the same pattern as the quit handler.
+    fable2::branding::SetTitleRefreshCallback([this](const std::string& locale) {
+      app_context().CallInUIThread([this, locale] {
+        if (window()) fable2::branding::ApplyTitle(window(), locale);
+        // The photo mode dialog caches every localized string at construction
+        // (see PhotoModeDialog), so re-resolve it too.
+        if (photo_dialog_) photo_dialog_->RefreshLocales();
+      });
+    });
     fable2::menu::SetQuitHandler([this] {
+      app_context().CallInUIThread([this] {
+        if (window()) window()->RequestClose();
+      });
+    });
+    // Hardcore saving (docs/feature/difficulty_settings/ technical.md 23): a held window
+    // close is finished from the UI thread once the save and quit are done.
+    fable2::difficulty::SetCloseWindow([this] {
       app_context().CallInUIThread([this] {
         if (window()) window()->RequestClose();
       });
     });
     // Render at the window's aspect ratio (src/core/fable2_fit_window.h).
     fable2::fitwindow::Install(runtime()->memory(), window());
+    // Direct mouse aim's up/down sensitivity follows that aspect
+    // (src/input/mouse_aim.h).
+    fable2::mouseaim::AspectSource().store(&fable2::fitwindow::CurrentAspect);
+    // Screenshots (photo mode, `shot`, the remote server) get the shape the
+    // player sees, not the squeezed 16:9 output (src/diagnostics/fable2_frame_capture.h).
+    fable2::framecapture::DisplayAspectSource().store(&fable2::fitwindow::CurrentAspect);
+    // The wheel target hop of direct mouse aim (src/input/mouse_wheel_listener.h).
+    fable2::mouseaim::InstallWheelListener(window());
     // Hero/dog black-texture fix (see plans/hero-dog-texture-readback.md).
     // Approach + guest base 0x12704000 credit just-harry's Unofficial Xenia
     // femtofork for Fable II. readback_resolve_force_addresses is defined in the
@@ -200,7 +309,7 @@ class Fable2App : public rex::ReXApp {
         }
       }
     }
-    // Dog fur Z-fighting fix (docs/RUNTIME_FIXES.md): the shell-fur pixel shader
+    // Dog fur Z-fighting fix (docs/fix/runtime_fixes/technical.md): the shell-fur pixel shader
     // relies on exact 24-bit depth ties; a small host depth bias restores them.
     // depth_bias_shader is a GPU-plugin cvar, so it is seeded here too.
     if (fable2::config::Get().dog_fur_depth_bias &&
@@ -211,6 +320,29 @@ class Fable2App : public rex::ReXApp {
       } else {
         REXSYS_WARN("[fable2-config] dog fur depth bias cvars missing "
                     "(SDK without depth_bias_shader?)");
+      }
+    }
+    // [patches] shadow_fine_grain / shadow_filter_radius (docs/feature/shadow_quality/):
+    // constants of the sun shadow pass, applied by the GPU plugin while it builds that
+    // shader's constant buffer (pixel_shader_constant_overrides, a GPU-plugin cvar).
+    {
+      const auto& cfg = fable2::config::Get();
+      std::string ops;
+      if (cfg.shadow_fine_grain) {
+        ops += "c47.z*rsx,c47.w*rsy";
+      }
+      if (cfg.shadow_filter_radius != 1.0f) {
+        ops += (ops.empty() ? "" : ",") + std::format("c77.x*{}", cfg.shadow_filter_radius);
+      }
+      if (!ops.empty() && rex::cvar::GetFlagSource("pixel_shader_constant_overrides") ==
+                              rex::cvar::Source::kDefault) {
+        const std::string spec = "0F99810F072BF0FC:" + ops;
+        if (rex::cvar::SetFlagByName("pixel_shader_constant_overrides", spec)) {
+          REXSYS_INFO("[fable2-config] seeded shadow settings ({})", spec);
+        } else {
+          REXSYS_WARN("[fable2-config] pixel_shader_constant_overrides cvar missing "
+                      "(SDK without it?); shadow_fine_grain / shadow_filter_radius inactive");
+        }
       }
     }
     if (!fable2::config::Get().refresh_gpu_memory_each_frame &&
@@ -244,6 +376,13 @@ class Fable2App : public rex::ReXApp {
         !rex::cvar::SetFlagByName("gpu_sync_at_frame_start",
                                   fable2::config::Get().gpu_frame_sync ? "true" : "false")) {
       REXSYS_WARN("[fable2-config] gpu_sync_at_frame_start cvar missing (SDK without it?)");
+    }
+    // [audio] output_channels (docs/fix/prologue_dialogue_silent/). The SDL audio
+    // driver reads it when the guest registers its render client, after this.
+    if (rex::cvar::GetFlagSource("audio_output_channels") == rex::cvar::Source::kDefault &&
+        !rex::cvar::SetFlagByName("audio_output_channels",
+                                  fable2::config::Get().output_channels)) {
+      REXSYS_WARN("[fable2-config] audio_output_channels cvar missing (SDK without it?)");
     }
     // The fast memexport readback hands the guest the previous draw's output, so
     // moving geometry uses stale data and flickers. With both shaders on the CPU
@@ -382,6 +521,8 @@ class Fable2App : public rex::ReXApp {
     // This describes the linked build, not a guarantee about DLLs replaced later.
     REXSYS_INFO("[native-build] configuration={} linked_sdk={}",
                 FABLE2_NATIVE_CONFIGURATION, FABLE2_NATIVE_SDK);
+    // Before anything mounts the game folder; see SyncRecompScripts.
+    SyncRecompScripts();
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
     fable2::config::Load(exe_dir / "fable2_config.toml");
@@ -436,16 +577,46 @@ class Fable2App : public rex::ReXApp {
       REXSYS_INFO("[build-profile] detected {}", version->name);
     }
     seed_cvar("keyboard_gamepad_map", cfg.keyboard_gamepad_map);
+    seed_cvar("keyboard_gamepad_map_p2", cfg.keyboard_gamepad_map_p2);
+    seed_cvar("device_assignment", cfg.device_assignment);
+    // Co-op itself is not a cvar: enable_coop is read in OnPreSetup, before the
+    // console exists, and coop_join_in_game_only only means anything alongside
+    // it. A knob that looks live but is not would be worse than none, so they
+    // stay plain config keys and LogCoopState() reports what they resolved to.
     seed_cvar("mouse_look", cfg.mouse_look ? "true" : "false");
     seed_cvar("mouse_look_scale", std::to_string(cfg.mouse_look_scale));
     seed_cvar("mouse_look_smoothing", cfg.mouse_look_smoothing ? "true" : "false");
     seed_cvar("mouse_look_window_ms", std::to_string(cfg.mouse_look_window_ms));
     seed_cvar("mouse_look_diag", cfg.mouse_look_diag ? "true" : "false");
+    seed_cvar("pubgame_mouse_cursor", cfg.pubgame_mouse_cursor ? "true" : "false");
+    seed_cvar("pubgame_key_map", cfg.pubgame_key_map);
     seed_cvar("mouse_look_mode", cfg.mouse_look_mode);
     seed_cvar("mouse_look_sens_x", std::to_string(cfg.mouse_look_sens_x));
     seed_cvar("mouse_look_sens_y", std::to_string(cfg.mouse_look_sens_y));
     seed_cvar("mouse_look_invert_y", cfg.mouse_look_invert_y ? "true" : "false");
     seed_cvar("mouse_look_direct_smoothing", std::to_string(cfg.mouse_look_direct_smoothing));
+    // disable_msaa lives in fable2_config.toml ([patches], also written by the
+    // launcher), unlike the settings above: the F4 settings menu saves only
+    // values that differ from the default to fable_2.toml, so turning the
+    // option off there would not stick, and a value it saved once would hide
+    // later launcher changes. So the config value applies over fable_2.toml
+    // (the command line and REX_* environment variables still win), and a
+    // change in the menu is written back to fable2_config.toml.
+    {
+      const auto source = rex::cvar::GetFlagSource("disable_msaa");
+      if (source != rex::cvar::Source::kCommandLine && source != rex::cvar::Source::kEnvironment) {
+        rex::cvar::SetFlagByName("disable_msaa", cfg.disable_msaa ? "true" : "false");
+      }
+      rex::cvar::RegisterChangeCallback("disable_msaa", [](std::string_view, std::string_view value) {
+        fable2::config::SaveDisableMsaa(value == "true" || value == "1");
+      });
+    }
+    seed_cvar("mouse_aim_mode", cfg.mouse_aim_mode);
+    seed_cvar("mouse_aim_input", cfg.mouse_aim_input);
+    seed_cvar("mouse_aim_sens", std::to_string(cfg.mouse_aim_sens));
+    seed_cvar("mouse_aim_y_ratio", std::to_string(cfg.mouse_aim_y_ratio));
+    seed_cvar("mouse_aim_invert_y", cfg.mouse_aim_invert_y ? "true" : "false");
+    seed_cvar("mouse_aim_scale", std::to_string(cfg.mouse_aim_scale));
     // NOTE: the hero/dog readback fix (readback_resolve_force_addresses) is a
     // GPU-PLUGIN cvar, so it is seeded in OnPostSetup() (after the plugin is
     // loaded) rather than here - see plans/hero-dog-texture-readback.md.
@@ -468,6 +639,14 @@ class Fable2App : public rex::ReXApp {
     remote_server_.SetPresenterProvider(
         [this]() -> rex::ui::Presenter* { return GetWindowPresenter(window()); });
 
+    // The `console` command runs f2 console lines through the console's own
+    // queue (so Lua still runs on the world thread) and returns their replies.
+    remote_server_.SetConsoleRunner(
+        [](const std::string& text, int64_t timeout_ms, const std::function<bool()>& keep_waiting) {
+          auto r = fable2::console::run_remote(text, std::chrono::milliseconds(timeout_ms), keep_waiting);
+          return fable2::remote::ConsoleReply{r.finished, r.dropped, r.truncated, std::move(r.lines)};
+        });
+
     // Observe remote A-presses (the state machine's input transition). The
     // press is brief, so latch its timestamp here (on the server thread) and
     // compare against it in the 1-second classifier sample.
@@ -482,10 +661,37 @@ class Fable2App : public rex::ReXApp {
 #endif  // FABLE2_REMOTE_CONTROL
   }
 
+  // With the game files in another folder (--game_data_root), copies the
+  // recomp Lua scripts there: they ship next to the executable, but the guest
+  // loads them from the game folder (see src/core/recomp_scripts.h).
+  //
+  // Call it from OnPostInitLogging and nowhere later. The runtime lists the
+  // game folder once, when it mounts it (after this hook, before
+  // OnLoadXexImage), and the guest cannot open a file that appears after
+  // that: copied any later, the scripts only work from the next start.
+  void SyncRecompScripts() {
+    const std::filesystem::path loaded = game_data_root() / "data" / "scripts" / "recomp";
+    const fable2::recompscripts::SyncResult scripts =
+        fable2::recompscripts::Sync(rex::filesystem::GetExecutableFolder(), game_data_root());
+    if (scripts.source_missing) {
+      REXSYS_WARN("[recomp-scripts] no data/scripts/recomp folder next to the executable; F5, "
+                  "the console and the direct mouse camera need the scripts in {}",
+                  loaded.string());
+    }
+    if (scripts.copied > 0) {
+      REXSYS_INFO("[recomp-scripts] copied {} script(s) to {}", scripts.copied, loaded.string());
+    }
+    for (const std::string& name : scripts.failed) {
+      REXSYS_ERROR("[recomp-scripts] could not copy {} to {}; features that run it will not work",
+                   name, loaded.string());
+    }
+  }
+
   void OnShutdown() override {
     // The panel unregisters itself from the ImGui drawer, which the SDK
     // destroys right after this hook.
     photo_dialog_.reset();
+    difficulty_dialog_.reset();
 #ifdef FABLE2_REMOTE_CONTROL
     // Stop the state classifier thread, then the remote control server
     // threads, before anything else tears down.
@@ -493,23 +699,26 @@ class Fable2App : public rex::ReXApp {
     remote_server_.Stop();
 #endif  // FABLE2_REMOTE_CONTROL
   }
+
+  // Hardcore saving: on a hero with saving locked, the close waits for a Save and Quit
+  // (src/core/hotfunc/difficulty/Difficulty.cpp, technical.md 23).
+  bool OnWindowCloseRequested() override { return fable2::difficulty::OnWindowCloseRequested(); }
+
   // Apply the game patches (see src/core/fable2_patches.h) once the SDK has
   // decrypted default.xex into the guest arena, before the module launches.
   // Each patch is switched on by a [patches] key in fable2_config.toml
   // (loaded earlier, in OnPostInitLogging).
   void OnPostLoadXexImage() override {
     fable2::patches::ApplyAll(runtime()->memory(), PPCImageConfig);
+    // [patches] shadow_*_bias (docs/feature/shadow_quality/).
+    fable2::patches::ApplySunShadowBias(runtime()->memory());
     // Lets the address-scan hook (src/core/fable2_address_scan.cpp) read the
     // guest page tables.
     fable2::addressscan::SetMemory(runtime()->memory());
     // Lets the direct-mouse-look hook (src/core/fable2_hooks.cpp) translate the
     // camera object's guest address to a host pointer.
     fable2::mouselook::set_memory(runtime()->memory());
-    // Real-time keycap prompt swap (src/core/fable2_keycap_swap.h). No-op unless
-    // the launcher wrote a keyboard-prompt sidecar; the prompt variant then
-    // follows the active input device (keyboard/mouse -> keycaps, pad ->
-    // controller icons).
-    fable2::keycap::Instance().Init(runtime()->memory(), game_data_root());
+    fable2::keycap::Instance().Init(runtime()->memory());
   }
 
   // Startup integrity check: this build was recompiled against a specific
@@ -517,12 +726,30 @@ class Fable2App : public rex::ReXApp {
   // src/core/xex_verify.h). A previously verified file is skipped via the
   // cache/default.xex.sha256 marker; a mismatch aborts with a dialog that
   // shows how to check the hash yourself.
+  // The startup error paths (missing/wrong content, broken config) end here,
+  // after a message box. Shut the runtime down first: the OnLoadXexImage
+  // errors run after the runtime is fully set up (window, GPU plugin and the
+  // GPU command worker all alive), and a bare std::exit would run the static
+  // destructors while that worker is still running -- a shutdown race that
+  // used to SIGSEGV during exit (status 139 after the dialog). Runtime::
+  // Shutdown joins the worker. The earlier hooks (OnConfigurePaths, the
+  // config load) run before the runtime exists; the null check makes the
+  // helper a plain exit there, exactly as before.
+  [[noreturn]] void FatalExitAfterDialog() {
+    if (auto* rt = rex::Runtime::instance()) rt->Shutdown();
+    std::exit(1);
+  }
+
   void OnLoadXexImage(std::string& xex_image) override {
+    // The pub-game movie files must exist before the manifest heal lists them.
+    if (gui_build_.valid()) gui_build_.wait();
     // Self-heal the guest VFS index before the title runs: the game indexes
     // all of data/ from data/dir.manifest, and a missing entry means the
     // guest sees null (crashes at startup). Content migrated with an
     // mtime-respecting copy can leave a stale/truncated manifest in place;
     // this appends any file that is on disk but unlisted. Idempotent.
+    // This also lists the recomp Lua scripts that SyncRecompScripts copied
+    // into a separate game folder earlier in start-up.
     fable2::manifestheal::EnsureComplete(game_data_root());
     fable2::console::set_root(game_data_root());
     // Photo mode's pose cards run console lines (`pose`).
@@ -530,6 +757,8 @@ class Fable2App : public rex::ReXApp {
     fable2::photomode::game_command_ready() = [] { return fable2::console::S().pump_ready.load(); };
     fable2::photomode::world_thread_hook() = [](PPCContext& c, uint8_t* b) {
       fable2::console::service_world_thread(c, b);
+      // The difficulty chosen on the New Game cards or with F8 (no RunScript).
+      fable2::difficulty::OnWorldUpdate(c, b);
     };
     fable2::photomode::game_command_busy() = [] {
       auto& c = fable2::console::S();
@@ -587,23 +816,13 @@ class Fable2App : public rex::ReXApp {
         REXSYS_ERROR("[xex-verify] actual SHA-256: {}", r.actual_hash);
         REXSYS_ERROR("[xex-verify] expected SHA-256: {} (MISMATCH)",
                      fable2::xexverify::kExpectedHashes);
-        const std::string msg = std::format(
-            "default.xex hash mismatch\n\n"
-            "This build only supports verified original GOTY executables.\n"
-            "The XEX in the selected game folder is not supported.\n\n"
-            "File:     {}\n"
-            "Actual:   {}\n"
-            "Expected: {}\n\n"
-            "You can check the hash yourself in a Windows terminal:\n"
-            "  certutil -hashfile \"{}\" SHA256\n"
-            "(PowerShell: Get-FileHash \"{}\" -Algorithm SHA256)\n\n"
-            "Select a complete matching GOTY dump and start again.\n"
-            "Do not mix an XEX from another version with these game files.",
-            xex.string(), r.actual_hash, fable2::xexverify::kExpectedHashes,
-            xex.string(), xex.string());
+        const std::string msg = fable2::menu::ResolveGameTextF(
+            "Game_ErrorDialog_HashMismatch", fable2::menu::LastGuestLocale(),
+            {xex.string(), r.actual_hash, fable2::xexverify::kExpectedHashes,
+             xex.string(), xex.string()});
         REXSYS_ERROR("[xex-verify] {}", msg);
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
-        std::exit(1);
+        FatalExitAfterDialog();
       }
       case fable2::xexverify::Result::ReadFailed:
       default:
@@ -615,8 +834,9 @@ class Fable2App : public rex::ReXApp {
         }
         REXSYS_ERROR("[xex-verify] could not hash {}; refusing to load unverified content", xex.string());
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error,
-            "default.xex could not be read. Check the selected game folder and file permissions.");
-        std::exit(1);
+            fable2::menu::ResolveGameTextNarrow(
+                "Game_ErrorDialog_HashReadFailed", fable2::menu::LastGuestLocale()));
+        FatalExitAfterDialog();
         break;
     }
     const auto root = game_data_root();
@@ -625,8 +845,9 @@ class Fable2App : public rex::ReXApp {
     if (!skip_hash && !fable2::xexverify::HasCompatibleContent(root, r.actual_hash)) {
       REXSYS_ERROR("[build-profile] incomplete or mixed GOTY content: {}", root.string());
       rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error,
-          "Incomplete or mixed GOTY content. Select an original matching GOTY dump; do not replace its XEX with another version.");
-      std::exit(1);
+          fable2::menu::ResolveGameTextNarrow(
+              "Game_ErrorDialog_IncompleteContent", fable2::menu::LastGuestLocale()));
+      FatalExitAfterDialog();
     }
   }
 
@@ -642,6 +863,12 @@ class Fable2App : public rex::ReXApp {
   // the whole build folder is portable as-is: copy it anywhere and it runs.
   // Override the content location with --game_data_root=<path>.
   void OnConfigurePaths(rex::PathConfig& paths) override {
+    // Parse locales.txt once, here, in the earliest host-context hook
+    // (SetupEnvironment runs before OnPreSetup and before the runtime starts,
+    // and before every dialog that can fire at startup). Every
+    // ResolveGameText*() call after this is a pure in-memory lookup, safe on
+    // guest threads.
+    fable2::menu::InitializeGameLocales();
     const std::filesystem::path exe_dir =
         rex::filesystem::GetExecutableFolder();
 
@@ -654,13 +881,10 @@ class Fable2App : public rex::ReXApp {
         // self-contained layout the real problem is the missing content,
         // so say that and stop before the SDK's dialog can show.
         // (Logging is not initialized yet at this hook, dialog only.)
-        const std::string msg = std::format(
-            "default.xex was not found next to fable_2.exe ({}).\n\n"
-            "Stage the game content there (the build does this "
-            "automatically) or pass --game_data_root=<path>.",
-            exe_dir.string());
+        const std::string msg = fable2::menu::ResolveGameTextF(
+            "Game_ErrorDialog_MissingXex", fable2::menu::LastGuestLocale(), {exe_dir.string()});
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
-        std::exit(1);
+        FatalExitAfterDialog();
       }
     }
 
@@ -670,11 +894,11 @@ class Fable2App : public rex::ReXApp {
     // fast with the real problem.
     if (!paths.game_data_root.empty() &&
         !std::filesystem::is_directory(paths.game_data_root / "data")) {
-      const std::string msg = std::format(
-          "The data folder was not found in {}.",
-          paths.game_data_root.string());
+      const std::string msg = fable2::menu::ResolveGameTextF(
+          "Game_ErrorDialog_MissingDataFolder", fable2::menu::LastGuestLocale(),
+          {paths.game_data_root.string()});
       rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
-      std::exit(1);
+      FatalExitAfterDialog();
     }
 
     // Keep saves and caches inside the exe's own folder (self-contained).
@@ -685,6 +909,7 @@ class Fable2App : public rex::ReXApp {
     std::error_code ec;
     paths.user_data_root = exe_dir / "saves";
     std::filesystem::create_directories(paths.user_data_root, ec);
+    fable2::difficulty::SetSaveRoot(paths.user_data_root);  // the slot labels
     paths.cache_root = exe_dir / "cache";
     std::filesystem::create_directories(paths.cache_root, ec);
 
@@ -707,6 +932,9 @@ class Fable2App : public rex::ReXApp {
   // The game's own menu typeface (large / normal / small) for the photo mode
   // menu, read from the user's game data (data/language/<lang>/fonts/*.bft).
   void OnConfigureFonts(ImFontAtlas* atlas) override {
+    // The button icons below come from gui_textures.bnk, which the background
+    // keycap build may be rewriting. Wait for it before reading.
+    if (gui_build_.valid()) gui_build_.wait();
     namespace gf = fable2::gamefont;
     std::vector<std::filesystem::path> roots;
     if (!game_data_root().empty()) roots.push_back(game_data_root());
@@ -739,8 +967,13 @@ class Fable2App : public rex::ReXApp {
       // The pose cards' expression icons come from the same bank.
       std::vector<std::string> pose_icons;
       for (const auto& pose : fable2::photomode::kPoses) pose_icons.push_back(pose.icon);
+      pose_icons.push_back(fable2::difficulty::kCardBackTexture);  // the difficulty cards
       icons = gi::Load(root, icon_log, pose_icons);
-      if (icons > 0) break;
+      if (icons > 0) {
+        // The difficulty cards' pictures, from the loading screens and quest pictures.
+        gi::LoadPictures(root, fable2::difficulty::CardPictures(), icon_log);
+        break;
+      }
     }
     const int icons_added = gi::AddAllToAtlas(atlas);
     REXSYS_INFO("[photo-mode] button icons: {} of {} from gui_textures.bnk ({} in atlas){}", icons,
@@ -749,6 +982,7 @@ class Fable2App : public rex::ReXApp {
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
     // fable2::deadbeef_overlay::register_overlay(drawer);
     photo_dialog_ = std::make_unique<fable2::photomode::PhotoModeDialog>(drawer);
+    difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif

@@ -4,7 +4,22 @@ using Fable2Launcher.Constants;
 
 namespace Fable2Launcher;
 
-public sealed record GameLaunchPlan(string Executable, string WorkingDirectory, string GameRoot);
+public sealed record GameLaunchPlan(string Executable, string WorkingDirectory, string GameRoot)
+{
+    /// <summary>
+    /// Arguments for fable_2.exe. The game only looks for its content next to
+    /// itself, so a game folder anywhere else has to be passed to it.
+    /// </summary>
+    public IReadOnlyList<string> Arguments =>
+        SameFolder(WorkingDirectory, GameRoot) ? [] : ["--game_data_root=" + GameRoot];
+
+    // Windows paths are case-insensitive; Linux ones are not, so comparing them
+    // case-insensitively there could call two different folders one folder.
+    private static bool SameFolder(string a, string b) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+}
 
 public static class GameLaunchPlanner
 {
@@ -12,9 +27,9 @@ public static class GameLaunchPlanner
     {
         if (!compatibility.Supported || compatibility.Profile is null)
             throw new InvalidOperationException(compatibility.Message);
-        string executable = Path.Combine(executableDirectory, "fable_2.exe");
+        string executable = Path.Combine(executableDirectory, UpgradePaths.Game);
         if (!File.Exists(executable))
-            throw new InvalidOperationException("fable_2.exe was not found next to the launcher or in the selected folder.");
+            throw new InvalidOperationException($"{UpgradePaths.Game} was not found next to the launcher or in the selected folder.");
 
         // Legacy executables only support USA/EU. A generated descriptor permits
         // the German or dual-GOTY executable; never silently try an old US build.
