@@ -52,6 +52,30 @@ REXCVAR_DEFINE_STRING(
     "StickLeft/StickRight). "
     "Default comes from fable2_config.toml [input] keyboard_gamepad_map.");
 
+// Player 2 keyboard -> guest gamepad map (co-op only). See src/input/keyboard_gamepad.h.
+// Same format as keyboard_gamepad_map. Empty string disables keyboard control for player 2.
+// Fable2App::OnPostInitLogging seeds this cvar from fable2_config.toml [input] at startup, so
+// the compiled default is "" rather than a copy of the real (numpad) default in
+// fable2_config.h -- one long binding string in two places only drifts.
+REXCVAR_DEFINE_STRING(
+    keyboard_gamepad_map_p2,
+    "",
+    "Input",
+    "Player 2 keyboard -> guest gamepad map (co-op only). "
+    "Same format as keyboard_gamepad_map. Empty string disables keyboard control for player 2. "
+    "Default comes from fable2_config.toml [input] keyboard_gamepad_map_p2.");
+
+// Device assignment for co-op: maps players to input devices (keyboard or specific gamepad).
+// Format: "P1:keyboard,P2:gamepad1,..." where device is "keyboard" or "gamepad1"-"gamepad4".
+// Fable2App::OnPostInitLogging seeds this cvar from fable2_config.toml [input] at startup.
+REXCVAR_DEFINE_STRING(
+    device_assignment,
+    "P1:keyboard,P2:gamepad1",
+    "Input",
+    "Device assignment for co-op: maps players to input sources. "
+    "Format: 'P1:keyboard,P2:gamepad1,...' where device is 'keyboard' or 'gamepad1'-'gamepad4'. "
+    "Default comes from fable2_config.toml [input] device_assignment.");
+
 // Mouse -> right stick (camera look). See src/input/keyboard_gamepad.h.
 // The defaults below are a fallback only: Fable2App::OnPostInitLogging
 // seeds these cvars from fable2_config.toml [input] at startup (when no
@@ -82,6 +106,21 @@ REXCVAR_DEFINE_BOOL(mouse_look_diag, false, "Input",
                     "exe: every input poll, camera updates from `f2 mouse trace`, "
                     "and a per-second summary (see src/input/mouse_diag.h). "
                     "Default comes from fable2_config.toml [input] mouse_look_diag.");
+REXCVAR_DEFINE_BOOL(pubgame_mouse_cursor, true, "Input",
+                    "Pub games: the mouse points at the board while a table is open "
+                    "(hover a Keystone space to choose it, keys from pubgame_key_map, "
+                    "wheel = bet). See src/input/pubgame_cursor.h. Default comes from "
+                    "fable2_config.toml [input] pubgame_mouse_cursor.");
+REXCVAR_DEFINE_STRING(pubgame_key_map, "LMB:A,RMB:B,E:X,Q:Y,F:LT", "Input",
+                      "Pub games: the keys at a table, laid over keyboard_gamepad_map "
+                      "(same format; a key listed here replaces its usual job). The "
+                      "tables' prompts are built from it at startup. Default comes from "
+                      "fable2_config.toml [input] pubgame_key_map.");
+REXCVAR_DEFINE_STRING(pubgame_movie, "auto", "Debug",
+                      "Pub games, for checks: the movie a table loads. auto = the recomp's "
+                      "(keys.swf, which shows keycaps or Xbox art by device), game = the "
+                      "original game.swf, pads / keys = that one. Read when a table opens. "
+                      "Not in the config file.");
 // Direct mouse camera (src/input/mouse_direct.h, scripts/recomp/mouse_direct.lua).
 REXCVAR_DEFINE_STRING(mouse_look_mode, "direct", "Input",
                       "How the mouse turns the camera: \"direct\" (the gameplay camera "

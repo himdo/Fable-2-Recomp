@@ -72,7 +72,7 @@ Two sources are used throughout:
 
 **In the recomp:**
 
-- **Verified:** difficulty settings are in progress on the branch `feature/game-difficulty`, which is further along than issue #214 (see its `docs/feature/difficulty_settings/`).
+- **Verified:** difficulty settings merged in #257 (Easy to Hardcore, see `docs/feature/difficulty_settings/`), going further than issue #214.
 - **Verified:** the console's `damage <who> <multiplier>` (`Combat.SetDamageMultiplier`), `maxhp` and `regen` change combat balance by hand today.
 
 ### Death and consequence
@@ -133,7 +133,7 @@ Being knocked out only costs uncollected experience orbs and leaves a scar. Dark
   - an achievements overlay and unlock pop-ups from the SDK (R12 in [qol_candidates](../qol_candidates/technical.md)).
 - **Reported (1.5.0 release notes):** faster initial loading.\[23\] No commit for it was identified here.
 - **In progress at the time of the research (Reported):**
-  - difficulty settings (#214, sub-issues #217–#219; the branch `feature/game-difficulty` is further along than the issue, see its `docs/feature/difficulty_settings/`);
+  - difficulty settings (#214, sub-issues #217–#219; merged in #257, which goes further than the issue, see `docs/feature/difficulty_settings/`);
   - move while aiming;
   - an in-game settings menu;
   - blacksmithing/job-minigame and expression-hold timing (#216);

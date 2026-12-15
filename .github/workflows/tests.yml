@@ -38,6 +38,14 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python -m pytest --cov=tools --cov-report=term
+      - name: Build the launcher
+        # The launcher tests compile the launcher's plain C# files one by one
+        # (tests/Fable2.Launcher.ConfigTests.csproj lists them) and leave out
+        # MainWindow.xaml.cs, because it is WPF. Nothing here built the launcher
+        # project itself, so a merge that broke it stayed green all the way to a
+        # reviewer's machine (#272). This needs nothing the workflow had not
+        # already set up.
+        run: dotnet build launcher/Fable2.Launcher/Fable2.Launcher.csproj -c Release
       - name: Launcher tests
         run: dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release
       - name: Check out the SDK sources the native tests use

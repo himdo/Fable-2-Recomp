@@ -1,6 +1,6 @@
 # Scenario runner: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** a1ebb93
+**Status:** merged · **Commits:** 75b4475 (#264) · **Last checked against:** 0c0593a
 
 Labels: **Verified** means read in the repo or measured with the tool and its tests. **Inference** means reasoned, not tested.
 
@@ -44,7 +44,7 @@ The research assumed this needed new C++ in the Debug-only remote-control server
 - Every reply the scenario produced is printed.
 - A reply is a **failure** when it matches `^\[[^\]]+\] ERR ` (any host command's error, including a failed `expect` or `boot`), starts with `[lua] error:`, or starts with `[lua] unknown command`. The last one is what `console_cmds.lua` replies to a typo: `unknown command: <word>` for a lone word that is neither a command nor a Lua value, and `unknown command (and not valid Lua): …` for a line that isn't Lua at all. Neither carries `ERR`, so without this rule a misspelt step would pass.
 - A Lua command whose game call didn't work is a **failure** too. `console_cmds.lua` reports that as `<label> failed: …` (also `failed: …`, `set failed`, `give … failed at …`), `<label>: not available in this game build` (also `Timing table not available`, `… not available here`), `entity not found: …` / `not found: …`, `no hero (load a save first)`, `usage: …` or `cannot compile …` (Verified in `try`, `try_shapes` and the commands). None of these carry `ERR`, so a broken binding used to pass. The rule is `^\[lua\] [^"=]*\b(failed|not available|not found)\b` plus the three fixed starts. No `"` or `=` may come before the word, so a value such as `[lua] = "Quest failed"` or `title: ok -> "…"` doesn't count. `n/a` (a `stats` getter that neither shape fitted) and `no target` are not failures.
-- **Screenshots** are lines of the form `[shot] saved <path> <w>x<h>`. They are listed at the end, so whoever runs the scenario knows which pictures to open. The `shot` command on `feature/console-screenshot` writes exactly this form; master has no such command yet.
+- **Screenshots** are lines of the form `[shot] saved <path> <w>x<h>`. They are listed at the end, so whoever runs the scenario knows which pictures to open. The `shot` command (#265, `docs/feature/console_screenshot/`) writes exactly this form, and `shot.txt` uses it.
 
 **Exit codes:**
 
@@ -98,8 +98,9 @@ Each file starts with a comment saying what it checks, where to start the game, 
 | `console_bindings.txt` | The read-only console commands (`info`, `stats`, `hp`, `time`, `clock`, `campos`, `ground`, `near`, …) and toggles switched back (`god`, `gui`, `names`, `ui hide`/`show Minimap`) all reach the game. `ui state` is left out: it asks for a "movie playing" function this game build doesn't have | A reply says failed / not available / not found / usage | A loaded save, outdoors |
 | `warp.txt` | `warp rel 0 0 20` lifts the hero at least 15 m, and `warp <place>` brings it back within 1 m, both with `lua assert` on the height read from `GetPosition()` | An assert or a warp fails | A loaded save, outdoors |
 | `time.txt` | With time stopped, `time 12` reads back 0.5 and the old time of day is put back to the minute (`lua assert`). `Timing.SetTimeOfDay` takes hours.minutes, so the old fraction `f` goes back as `floor(24f) + (24f % 1) * 60 / 100` | An assert or a `Timing` call fails | A loaded save |
+| `shot.txt` | `shot` saves a picture at the window's shape, then at forced 16:9, 4:3 and 21:9, into `console/shots/scenario/` (overwritten each run). Ends with `ws aspect auto`. Each reply gives the size, so a squeezed picture shows up as 3840x2160 where 3840x1646 belongs; the runner lists the files to open | A capture fails or takes over 15 s (`[shot] ERR`) | The game running; a loaded save gives a better picture |
 
-- **Why these:** the smoke test is the check behind most PRs: one command, about a minute, no hands. `widescreen.txt`, `gold.txt` and `warp.txt` check a feature's *effect* rather than only "no errors". `settings.txt` and `console_bindings.txt` catch a setting or game binding that a build, game version or language pack lost. `lua_round_trips.txt` exercises the world-thread RunScript path every Lua command takes.
+- **Why these:** the smoke test is the check behind most PRs: one command, about a minute, no hands. `widescreen.txt`, `gold.txt` and `warp.txt` check a feature's *effect* rather than only "no errors". `settings.txt` and `console_bindings.txt` catch a setting or game binding that a build, game version or language pack lost. `lua_round_trips.txt` exercises the world-thread RunScript path every Lua command takes. `shot.txt` is the one that gives pictures to look at.
 - **Why not the HUD bridge (yet):** a `hud.txt` with `gui assert(getElement('Scene.Layer.Minimap') ~= nil, …)`, `ui get Minimap` and `ui reset all` was tried and dropped. In the game those three chunks printed nothing; `gui status` then showed `hud 0x00000000, pending 3`. The bridge runs a chunk only when a GameFace state calls in (`gui thread separate`), and no HUD state had been captured in that session. A run can't wait for that reliably (see "Follow-ups").
 - **Why not photo mode (yet):** a third scenario opened photo mode, posed and closed it three times. It passed in the game but didn't test what it meant to, so it was dropped (see "Verification" and "Follow-ups").
 - **Values:** the floats come from `ApplySize` in `src/core/fable2_fit_window.h`: the aspect is a float, the reference is `aspect * 0.75f`, and a 16:9 aspect gets the original constants back bit for bit. `expect` reads its value with `strtoll(..., 0)`, so hex needs `0x` (Verified in `parse_i`).
@@ -109,7 +110,7 @@ Each file starts with a comment saying what it checks, where to start the game, 
 
 ### How an AI assistant uses it
 
-On the machine that runs the game, the assistant writes a scenario, runs the runner, and reads the printed replies. This much was done in the game (see "Verification"). Once `shot` exists, it can also open the screenshots in the list, since Claude Code can read PNG files. That is the loop that gets it "closer to the game": it can try something, look at the result and try again, without anyone pressing buttons.
+On the machine that runs the game, the assistant writes a scenario, runs the runner, and reads the printed replies. This much was done in the game (see "Verification"). It can also open the screenshots in the list (`shot`, #265), since Claude Code can read PNG files. That is the loop that gets it "closer to the game": it can try something, look at the result and try again, without anyone pressing buttons.
 
 ### Why not the remote-control server
 
@@ -118,7 +119,7 @@ The server (`src/input/remote_control_server.h`) only exists in Debug builds, wh
 ## What changed
 
 - `tools/run_scenario.py`: the new runner, stdlib only.
-- `tools/scenarios/*.txt`: eight ready-made scenarios (see above).
+- `tools/scenarios/*.txt`: nine ready-made scenarios (see above).
 - `tools/run_scenario.py` also counts Lua commands whose call didn't work (`failed`, `not available`, `not found`, `no hero`, `usage:`, `cannot compile`) as failures.
 - `tests/tools/test_run_scenario.py`: 114 tests in describe/should style. The `main()` tests run against a **fake game**, a thread that takes `in.txt`, deletes it and appends replies to `out.txt`, all inside a temporary folder. The last group checks the files in `tools/scenarios` against the console's command names.
 - `tests/README.md`: a row for the new tests, and a section "Testing in the running game: scenarios": how to run them, the table and order of `tools/scenarios`, how to check a result, and the suggestion to consider a scenario for every new feature or fix.
@@ -180,6 +181,7 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 | … a copy of `gold.txt` expecting `+ 101` | FAIL, exit 1, on `[lua] error: …gold did not go up by 101 (deliberate failure)` only | under 1 s |
 | … `time.txt`, first version | **FAIL**: the old time didn't read back. A probe showed `Timing.SetTimeOfDay` takes hours.minutes (19.5 → 19:50, 19.77 → 20:17, 13 → 13:00; minutes truncated), while `GetTimeOfDay` returns the fraction of a day (`time 12` → 0.5, `time 6` → 0.25). With the conversion, two runs in a row PASSED | 1 s |
 | … a `hud.txt` (dropped) | PASS, but its `gui`, `ui get` and `ui reset` chunks never ran (see "Why not the HUD bridge") | 1 s |
+| `shot.txt`, after `smoke.txt` from the title screen (Release build of `feature/console-screenshot` at 13dc49e, 3440x1440 window, resolution_scale 3) | PASS, exit 0: `window.png` 3840x1607, `16x9.png` 3840x2160, `4x3.png` 2880x2160, `21x9.png` 3840x1646, the sizes worked out beforehand; then `ws aspect auto` went back to 2.38889. Opened, the window picture shows the wide market view and the 4:3 one a narrower part of it, with the "E" keycap square in both. `ws aspect 4:3` also printed `clamped to 1.33333..4`: 4/3 sits on the clamp's edge, and the aspect came out as asked | 3 s |
 | A photo-mode scenario (dropped): `boot slot 1`, three times `photo on`, `photo pose 1`, `photo off` with waits, then `money` and `info` | **PASS, exit 0, but not a real test.** The three `[lua] pose …` and `pose: locked … again` replies came *after* the end marker | 92 s |
 
 - **Why the photo-mode run proved little (Verified in the code and `out.txt`):**
@@ -197,6 +199,8 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 
 - `widescreen.txt` with `fit_game_to_window` off. The `expect` lines would then fail, which is the intended result (Inference).
 - The scenarios on another save, game version or language pack, and indoors (`ground` and `warp rel 0 0 20` may then reply differently; Inference). All runs used save slot 1 in Bowerstone Market.
+- `shot.txt` without the screenshot shape fix of #265. It would still PASS: the scenario fails only on `[shot] ERR`, and a squeezed picture shows up in the sizes the replies print (all 3840x2160) and in the pictures, not as a failure (Inference). The same goes for `fit_game_to_window` off.
+- `shot.txt` on Linux, where the forward slashes in its paths are the native ones. On Windows the reply shows them as written (`console\shots/scenario/…`), which Windows accepts.
 - `gold.txt` when a rent payout lands between two of its lines. The lines run within a frame or two of each other, so it is unlikely (Inference).
 - A save that opens with a video. A Lua line waits at most 20 s for the Lua pump, then is dropped with `[lua] ERR Lua commands are not ready` (Verified in `poll`). Such a save might need a `wait` after `boot` (Inference).
 - A `waitui` timeout in the game. The runner's early stop is tested against the fake game only.
@@ -206,7 +210,6 @@ Then on Windows 11, after reading the runner against the console code (Verified)
 ## Follow-ups
 
 - **Shorter Lua checks (optional).** `lua assert(...)` already compares Lua values (see "Checking a result"). A console command that wraps a reading and a comparison, such as `check money +100`, would only make scenarios shorter.
-- **`shot`:** a console command that saves a screenshot using photo mode's capture (`fable2::photomode::take_screenshot`, Release builds) and writes `[shot] saved <path> <w>x<h>`. Written on `feature/console-screenshot` (not built yet).
 - **A `console` command in the remote-control server,** with `--port` for the runner. Planned on `feature/remote-console`.
 - **A console lane for photo mode,** so its `pose …` and `pose relock` lines run even while a scenario holds the queue, for example a short list the console runs ahead of the queue and its waits. With that, a photo-mode scenario (open, pose, close a few times, then check that Lua still answers) becomes a real test of the path where photo mode starts game Lua. A script started from the wrong thread once corrupted Lua there (#189, [alt_tab_script_crash](../../fix/alt_tab_script_crash/technical.md)).
 - **A way to wait for the HUD bridge,** for example a `gui` command that waits until a HUD state has been captured, or a reply such as `[gui] pending: no HUD state yet`. With that, a HUD scenario (`gui assert(getElement(...) ~= nil)`, `ui get`, `ui reset all`) could test the bridge the widescreen HUD-to-edges option uses.

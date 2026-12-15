@@ -1,6 +1,6 @@
 # Difficulty settings: technical notes
 
-**Status:** no PR yet · **Commits:** bd6846a, 4d14650 (probes), 891eab4 (names), c2215e2, 92583be (multipliers), bad29df (cards), on branch `feature/game-difficulty`, not on master · **Last checked against:** 7863041
+**Status:** merged · **Commits:** d7b8f92 (#257) · **Last checked against:** 0c0593a
 
 ## Goal
 

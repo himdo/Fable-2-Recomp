@@ -137,7 +137,9 @@ int main() {
              DeTile(images->rgba[0].data(), h->width, h->height).data());
     WritePng(base + "_edited.png", h->width, h->height,
              DeTile(images->rgba[1].data(), h->width, h->height).data());
-    count += 2;
+    WritePng(base + "_dual.png", h->width, h->height,
+             DeTile(images->rgba[2].data(), h->width, h->height).data());
+    count += 3;
   }
   fprintf(stderr, "done: %d PNGs written to %s/\n", count, outDir.c_str());
   return 0;

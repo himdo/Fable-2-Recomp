@@ -1,6 +1,6 @@
 # Shadow quality (fine grain and filter radius): technical notes
 
-**Status:** no commit yet · **Commits:** — · **Last checked against:** c2a9d12
+**Status:** merged · **Commits:** 50778ec (#253) · **Last checked against:** 0c0593a
 
 ## Goal
 

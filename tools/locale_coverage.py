@@ -26,7 +26,11 @@ KEY_RE = re.compile(r'^(Launcher|Game)_[A-Za-z0-9_]+$')
 LOCALE_RE = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 SECTION_RE = re.compile(r'^\[([^\]]+)\]$')
 LINE_RE = re.compile(r'^([a-z0-9-]+)\s*=\s*(.*)$')
-SUFFIX_RE = re.compile(r'^(?P<text>.*?)(?:\s*\((?P<meta>[^)]*)\))?\s*$')
+# The meta may hold parentheses of its own ("credit: Jane (github), human"),
+# so one nested pair is allowed -- the same shape the launcher's
+# MetaSuffixPattern uses. Without it a credit like that is read as part of the
+# text and its maker comes out "unknown".
+SUFFIX_RE = re.compile(r'^(?P<text>.*?)(?:\s*\((?P<meta>(?:[^()]|\([^()]*\))*)\))?\s*$')
 
 
 def parse_suffix(meta):

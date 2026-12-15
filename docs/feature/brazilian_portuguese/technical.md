@@ -1,6 +1,6 @@
 # Brazilian Portuguese language pack implementation
 
-**Status:** open PR #242 · **Commits:** bf3eb48, b53cbb8, c5d3c15 (#242) · **Last checked against:** 7863041
+**Status:** merged · **Commits:** 449a9f0 (#242) · **Last checked against:** 0c0593a
 
 ## Goal
 
@@ -17,7 +17,7 @@ Expose an optional PT-BR text pack through the native language selector while pr
 
 The before-and-after checks for the manifest change were the game-version catalogue check, `python -m pytest -q`, the Release launcher configuration tests and `tests\run_native_tests.cmd`. The [pack tests](../../../tests/Fable2.Launcher.ConfigTests/PortuguesePackTests.cs) cover UTF-16 byte order, line endings, incomplete archives, interrupted installs, conflicting edits and restoration. The manifest was also checked against the Release runtime DLL's exports.
 
-On GOTY USA/Europe with Beta 0.9.1, the real ZIP installed through the Windows launcher. Switching between English and PT-BR updated the quit label, and the selection persisted across a restart. After removal, the culture file, the four Pub Games XML files and the manifest matched the originals byte for byte. Earlier in-game checks covered child and adult saves, both DLC maps and all three Pub Games. [Test evidence and known findings](https://github.com/himdo/Fable-2-Recomp/pull/242#issuecomment-7069670877)
+On GOTY USA/Europe with Beta 0.9.1, the real ZIP installed through the launcher. Switching between English and PT-BR updated the quit label, and the selection persisted across a restart. After removal, the culture file, the four Pub Games XML files and the manifest matched the originals byte for byte. Earlier in-game checks covered child and adult saves, both DLC maps and all three Pub Games. [Test evidence and known findings](https://github.com/himdo/Fable-2-Recomp/pull/242#issuecomment-7069670877)
 
 ## Coverage limits
 

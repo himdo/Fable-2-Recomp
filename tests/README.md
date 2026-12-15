@@ -75,7 +75,7 @@ that don't follow the rules yet. See
 | `tools/repro/test_normalize_pe.py` | The stable-hash step pins timestamps and the PDB GUID, so two builds come out identical. It leaves files that aren't a PE alone, skips missing files, and exits with 2 on a broken PE. Three known bugs are marked as expected failures |
 | `tools/repro/test_trim_exports.py` | The standalone export trimmer keeps only the names in a `.def`, keeps each pointing at its own function, and leaves a file alone when it isn't a PE, has no exports or matches nothing in the `.def` |
 | `tools/test_apply_recomp_patches.py` | The patch step applies each patch once, fails on a missing anchor and honors its on/off switch. One known issue is marked as an expected failure |
-| `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. One known issue is marked as an expected failure |
+| `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. `console` sends the commands from the argument or a file with their timeout (1 ms at least), waits for the reply that long plus a grace while every other command keeps the 10 s socket timeout, and rejects neither or both sources and a missing file. One known issue is marked as an expected failure |
 | `tools/test_game_versions.py` | Generated version files match the catalogue, invalid or duplicate entries are rejected, the default profile must be compatible and in the validated code group, only those versions get a CMake profile, and `--check` reports stale or missing files. Without `--check` it writes them, with LF line endings even on Windows. One known issue is marked as an expected failure |
 | `tools/test_lua_callshapes.py` | The Lua call-shapes generator prints string literals only when they look like a key, an ID or a path (at most 64 characters of letters, digits and `_ . : \ / -`, no `..`). Anything else, such as on-screen text, prompts or debug messages, is printed as `"…"`, and the output never contains it. Numbers, booleans and nil print as before. The bytecode walk itself isn't tested (it needs the game's script banks) |
 | `tools/test_make_hotfunc_overrides.py` | The override generator extracts and transforms functions correctly and never overwrites a hand-tuned file. Four known issues are marked as expected failures |
@@ -86,6 +86,7 @@ that don't follow the rules yet. See
 | `tools/test_mouse_stats.py` | The `fable2_mouse.log` summariser splits the log into one run per `f2 mouse inject`, counts polls and camera updates, works out how much movement the camera saw with and without smoothing, scores the steady yaw per update while leaving out the ends of a run, adds up the total turn (stick and direct mouse camera) with the share that coasted on after the input stopped and how fast the turn got going, labels each run with its speed profile and mouse mode, ends a run early at its `f2 mouse stop` note, and prints the text and JSON reports |
 | `tools/test_make_upgrade_test_zip.py` | The tool that turns a published release zip into a test release for the in-place upgrade keeps the files, stamps the new version, adds the file list with checksums, swaps in or leaves out the files it is told to, and stops on a file that isn't there or a zip that isn't a release |
 | `tools/test_package_release.py` | The release zip holds only the listed files, its build info is stamped with the version while the build folder's copy stays unstamped, and lists every other file with its checksum, the settings file as the player's own and the package layout the launcher accepts. Symbols stay separate, checksums match, files from an earlier package are removed, the XenosTiling, SDK and toml++ licences ship under `licenses/`, and a missing file, symbol file, launcher, repo config, licence, recomp Lua script or keycap font stops packaging before anything is written (the build folder's own config never stands in). `main()` passes the given version, or the one from `git describe --tags`, with the standard build, launcher and output folders |
+| `tools/test_playtest_scripts.py` | The playtest scripts in `tools/playtest` still match the repo: each `.cmd` starts its own `.ps1`, the files are ASCII (Windows PowerShell 5.1 reads a `.ps1` without a BOM as ANSI), the winget list covers the README's prerequisites and the LLVM minimum matches it, and what step 2 relies on still exists (`build.cmd package`, the disc reader's `dev` build and `--files`/`-o`, the `*_windows.zip` in `out/dist` with the launcher). On Windows each script also parses in PowerShell |
 | `tools/test_prepare_renderer_mspack.py` | The libmspack fallback replaces symlinks that Windows checked out as text files with their targets' contents, and reports how many it replaced. It leaves ordinary files and real symlinks alone, and also works on a second run, a deleted file or a trailing newline. It stops when the checkout isn't at the public pin, a target is missing or outside the checkout, or a file has local edits. Uses small throwaway git repos |
 | `tools/test_prepare_runtime_sdk.py` | The SDK prepare step rejects a missing or non-git folder and a checkout without libmspack, skips setup with `--skip-dependencies`, marks libmspack stored as plain files as set up (also on a second run), repins libmspack stored as a submodule, and says a failed submodule update needs network access. Uses small throwaway git repos. Two known issues are marked as expected failures |
 | `tools/test_probe_timeline.py` | The probing timeline reads the `f2 echo` notes from the game log and each function's earliest time from the first-seen log, skipping other lines, empty notes and lines that don't match. It splits the session at the notes, gives each note the functions first seen until the next one (in time order, a function seen at exactly a note's time going to that note), keeps functions from before the first note in a segment of their own, lists only placeholders when asked (the same rule as the naming check), reads Windows line endings and bytes that aren't UTF-8, and exits 2 when a log is missing. With a minutes log (calls per function per minute, a name repeated in one minute added up) it also lists the functions busier than elsewhere in each segment: at least the minimum rate and the factor (exactly the factor counts), not first seen in that segment, highest ratio first with functions idle elsewhere at the top, a minute at a note's time counting for that note, and nothing when every minute is in one segment. A factor of 1 or less or a negative minimum rate is a usage error |
@@ -167,10 +168,12 @@ start `mouse_direct.lua`, the numbers it returns to Lua, the fallback for a
 NaN or infinite setting, and the inject speed profiles), the RunScript gate
 (scripts only run inside the world-update service, per thread; see
 `src/core/world_thread.h`), the GUI bank file writes (a bank is replaced in
-full or left as it was; see `src/gui/bank_file.h`), the shape of screenshots
-(the size a captured frame shows at with fit-to-window, and the one-axis
-area-average shrink to it; see `src/diagnostics/fable2_frame_aspect.h`), and
-the version catalogue in each build profile.
+full or left as it was; see `src/gui/bank_file.h`), which f2 console replies
+fail a remote `console` request (`src/core/fable2_console_replies.h`), the
+shape of screenshots (the size a captured frame shows at with fit-to-window,
+and the one-axis area-average shrink to it; see
+`src/diagnostics/fable2_frame_aspect.h`), and the version catalogue in each
+build profile.
 Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
@@ -274,12 +277,14 @@ start-up screens, so only `smoke.txt` uses it):
 |---|---|---|
 | `widescreen.txt` | game running | `ws aspect` writes the right camera floats, including clamping and the 16:9 snap |
 | `settings.txt` | game running | every setting `fable2_config.toml` hands to a cvar is registered in the build |
+| `audio.txt` | game running | the SDK has the `audio_output_channels` cvar that `[audio] output_channels` sets |
 | `smoke.txt` | start-up screens | `boot slot 1` gets into the save and Lua answers |
 | `gold.txt` | a loaded save | `gold 100` and `gold -100` change the hero's gold by exactly 100 (`lua assert`) |
 | `lua_round_trips.txt` | a loaded save | 100 Lua commands in a row each answer in time (the world-thread script path of #189) |
 | `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
+| `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable

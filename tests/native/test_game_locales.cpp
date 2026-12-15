@@ -15,7 +15,9 @@ const char* kSample =
     "\n"
     "[Game_QuitMenuItem]\n"
     "  en = Quit\n"
-    "  pt-br = Sair (credit: lguscouto, human)\n"
+    // The credit carries parentheses of its own, which is what locales.txt
+    // actually ships: the suffix has to be found by its matching bracket.
+    "  pt-br = Sair (credit: lguscouto (github), human)\n"
     "  de-de = Beenden (credit: Someone, human)\n"
     "\n"
     "[Launcher_Alpha]\n"
@@ -69,7 +71,9 @@ TEST_CASE("game locales loader resolves locale, English fallback, then the raw i
   CHECK(Width(fable2::menu::ResolveGameText("Game_MultiLine", "en")) == "Text with (parentheses)");
   // Case-insensitive key/locale handling.
   CHECK(Width(fable2::menu::ResolveGameText("game_quitmenuitem", "PT-br")) == "Sair");
-  // Suffix with a paren-only org name strips the suffix, not the text.
+  // A credit with parentheses of its own is still one suffix: taking the last
+  // '(' instead of the matching one left "Sair (credit: lguscouto" on the
+  // main menu, which is the bug this pins.
   CHECK(Width(fable2::menu::ResolveGameText("Game_QuitMenuItem", "pt-br")) == "Sair");
 
   fable2::menu::SetGameLocaleFileOverrideForTest("");

@@ -142,7 +142,7 @@ double RowWidthDu(const KeycapFont& font, const std::string& row, double em) {
 
 }  // namespace
 
-std::vector<uint8_t> RenderKeycap(const std::string& label, int size) {
+std::vector<uint8_t> RenderKeycapRgba(const std::string& label, int size) {
   constexpr int kDesign = 64;
   constexpr int kSS = 4;
   constexpr int kRes = kDesign * kSS;
@@ -255,7 +255,7 @@ std::vector<uint8_t> RenderKeycap(const std::string& label, int size) {
   // 3. Downsample kRes x kRes -> size x size (box filter, premultiplied).
   const int factor = kRes / size;
   const int n = factor * factor;
-  std::vector<Px> small((size_t)size * size);
+  std::vector<uint8_t> rgba((size_t)size * size * 4, 0);
   for (int y = 0; y < size; ++y) {
     for (int x = 0; x < size; ++x) {
       double pmr = 0, pmg = 0, pmb = 0, a = 0;
@@ -269,18 +269,23 @@ std::vector<uint8_t> RenderKeycap(const std::string& label, int size) {
         }
       }
       const double avg_a = a / n;
-      Px& out = small[(size_t)y * size + x];
+      uint8_t* out = &rgba[((size_t)y * size + x) * 4];
       if (avg_a <= 0.5) continue;  // transparent
       auto unpremult = [&](double pmc) {
         double c = pmc / n * 255.0 / avg_a;
         return (uint8_t)std::lround(std::fmin(std::fmax(c, 0.0), 255.0));
       };
-      out.r = unpremult(pmr);
-      out.g = unpremult(pmg);
-      out.b = unpremult(pmb);
-      out.a = (uint8_t)std::lround(std::fmin(std::fmax(avg_a, 0.0), 255.0));
+      out[0] = unpremult(pmr);
+      out[1] = unpremult(pmg);
+      out[2] = unpremult(pmb);
+      out[3] = (uint8_t)std::lround(std::fmin(std::fmax(avg_a, 0.0), 255.0));
     }
   }
+  return rgba;
+}
+
+std::vector<uint8_t> RenderKeycap(const std::string& label, int size) {
+  const std::vector<uint8_t> rgba = RenderKeycapRgba(label, size);
 
   // 4. Lay out in Xenos 2D tile order: [A, R, G, B] per pixel.
   const int pixbytes = size * size * 4;
@@ -291,13 +296,13 @@ std::vector<uint8_t> RenderKeycap(const std::string& label, int size) {
   result[3] = (uint8_t)(pixbytes & 0xFF);
   for (int y = 0; y < size; ++y) {
     for (int x = 0; x < size; ++x) {
-      const Px& p = small[(size_t)y * size + x];
-      if (p.a == 0) continue;
+      const uint8_t* p = &rgba[((size_t)y * size + x) * 4];
+      if (p[3] == 0) continue;
       int off = 4 + XenosTiledOffset(x, y, size);
-      result[off] = p.a;
-      result[off + 1] = p.r;
-      result[off + 2] = p.g;
-      result[off + 3] = p.b;
+      result[off] = p[3];
+      result[off + 1] = p[0];
+      result[off + 2] = p[1];
+      result[off + 3] = p[2];
     }
   }
   return result;
