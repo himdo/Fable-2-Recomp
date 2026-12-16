@@ -343,6 +343,10 @@ public partial class MainWindow : Window
     {
         string? installed = UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory);
         if (installed is null) return;
+        // RecompLauncher installs and updates the release itself (issue #244):
+        // a second updater here would replace files under it and undo the
+        // version tracking it keeps, so the update button stays hidden.
+        if (Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1") return;
         AvailableUpdate? update = await UpdateChecker.CheckAsync(installed);
         // The launcher that ran the last upgrade may still have been closing when this one
         // started, and it can't delete its own exe. By now it is gone.

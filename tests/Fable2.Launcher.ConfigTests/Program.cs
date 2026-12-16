@@ -11,6 +11,7 @@ try
 {
     PortuguesePackTests.Run(Path.Combine(testDirectory, "pack"));
     LocalizationTests.Run(Path.Combine(testDirectory, "localization"));
+    PrepareStepTests.Run(Path.Combine(testDirectory, "prepare"));
     string configPath = Path.Combine(testDirectory, "fable_2.toml");
     const string original = "# existing config\nresolution = \"720p\" # keep this note\ncustom_mod = true\n";
     File.WriteAllText(configPath, original);
@@ -563,6 +564,24 @@ try
         "device_assignment did not round-trip");
     Require(coopReread.KeyboardGamepadMap2 == "Numpad0:A,Numpad8:RStickUp",
         "keyboard_gamepad_map_p2 did not round-trip");
+
+    // The file carries each player's device twice -- once inside device_assignment and
+    // once as its own line, which the game lets win -- so a save here writes both from
+    // the same pick. RecompLauncher's settings page shows one row per player and writes
+    // those two lines, and a launcher save must not leave them saying something else.
+    Require(Fable2ConfigFile.DeviceOf("P1:gamepad2,P2:keyboard", 1) == "gamepad2"
+            && Fable2ConfigFile.DeviceOf("P2:keyboard", 2) == "keyboard",
+        "DeviceOf did not read one player's device out of an assignment");
+    Require(Fable2ConfigFile.DeviceOf("P1:keyboard", 2) == "gamepad1"
+            && Fable2ConfigFile.DeviceOf(null, 1) == "keyboard"
+            && Fable2ConfigFile.DeviceOf("  p1 : GAMEPAD3 ", 1) == "GAMEPAD3",
+        "DeviceOf did not fall back to the game's own defaults");
+    coopDefaults.DeviceAssignment = "P1:gamepad2,P2:keyboard";
+    Fable2ConfigFile.Write(coopPath, coopDefaults);
+    string coopText = File.ReadAllText(coopPath);
+    Require(coopText.Contains("player1_device = \"gamepad2\"")
+            && coopText.Contains("player2_device = \"keyboard\""),
+        "a save did not write each player's device line: " + coopText);
 
     // An empty player 2 map is meaningful (it turns the keyboard off for player 2), so it
     // must survive as an empty string rather than being refilled with the default.
