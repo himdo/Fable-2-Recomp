@@ -32,6 +32,7 @@ sudo dnf install clang20 lld20 cmake ninja-build python3 git pkgconf-pkg-config 
 Debian / Ubuntu (24.04 or newer):
 
 ```bash
+sudo add-apt-repository ppa:dotnet/backports
 sudo apt install clang-20 lld-20 ninja-build cmake python3 git pkg-config \
     dotnet-sdk-8.0 libvulkan-dev \
     libx11-dev libx11-xcb-dev libxcb1-dev libxext-dev libxrandr-dev \
