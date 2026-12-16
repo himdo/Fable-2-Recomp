@@ -128,6 +128,16 @@
       "defaults": { "swap_post_effect": "\"none\"" }
     },
     {
+      "id": "msaa",
+      "label": "Multisampling",
+      "help": "The game's own 2x multisample anti-aliasing, on top of the filter above. Off means less GPU work and jaggier edges. Takes effect at the next start.",
+      "choices": [
+        { "label": "2x — the game's own", "set": { "patches/disable_msaa": "false" } },
+        { "label": "Off", "set": { "patches/disable_msaa": "true" } }
+      ],
+      "defaults": { "patches/disable_msaa": "false" }
+    },
+    {
       "id": "mouse_look",
       "label": "Mouse look",
       "help": "Off: the camera only moves with a controller. Direct: the mouse turns the camera exactly as far as you move it. Stick: the mouse drives the camera like a controller's right stick.",
@@ -203,6 +213,16 @@
         { "label": "Skip them", "set": { "patches/skip_intro_videos": "true" } }
       ],
       "defaults": { "patches/skip_intro_videos": "false" }
+    },
+    {
+      "id": "hardcore_saving",
+      "label": "Hardcore saving",
+      "help": "Where a new hero's Hardcore saving starts: that hero then saves when you quit, and the pause menu's Save box is gone. Each hero keeps its own choice.",
+      "choices": [
+        { "label": "Off", "set": { "patches/hardcore_saving": "false" } },
+        { "label": "On", "set": { "patches/hardcore_saving": "true" } }
+      ],
+      "defaults": { "patches/hardcore_saving": "false" }
     },
     {
       "id": "tick_rate",
