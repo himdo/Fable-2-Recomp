@@ -13,6 +13,8 @@
 #include "fable2_config.h"
 #include "game_locales.h"
 
+#include "../input/device_routing.h"  // ApplyDeviceOverrides (player1/2_device)
+
 #include <array>
 #include <cctype>
 #include <format>
@@ -97,6 +99,16 @@ keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,N
 # Only read when enable_coop is true.
 # Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
 device_assignment = "P1:keyboard,P2:gamepad1"
+
+# Each player's device on its own line: "keyboard" or "gamepad1"-"gamepad4".
+# Whichever line this file has wins over that player's half of
+# device_assignment above; a file without the line keeps device_assignment
+# as it wrote it. This is how RecompLauncher sets one player without
+# touching the other, since its settings rows write whole values and cannot
+# build the "P1:x,P2:y" string.
+# Default: "keyboard" and "gamepad1", which is what device_assignment says
+player1_device = "keyboard"
+player2_device = "gamepad1"
 
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
@@ -706,6 +718,19 @@ bool Load(const std::filesystem::path& path) {
     values.device_assignment = Read<std::string>(
         input_table, "input", "device_assignment", "string",
         values.device_assignment);
+    // Each player's device on its own line, which RecompLauncher's settings
+    // page writes (one row per player). A line the file has replaces that
+    // player's half of device_assignment above; a file without the lines keeps
+    // device_assignment as it wrote it, so a hand edit made before these keys
+    // existed still means what it says.
+    std::string player1_device = Read<std::string>(
+        input_table, "input", "player1_device", "string", values.player1_device);
+    std::string player2_device = Read<std::string>(
+        input_table, "input", "player2_device", "string", values.player2_device);
+    values.player1_device = input_table.contains("player1_device") ? player1_device : std::string{};
+    values.player2_device = input_table.contains("player2_device") ? player2_device : std::string{};
+    values.device_assignment = fable2::ApplyDeviceOverrides(
+        values.device_assignment, values.player1_device, values.player2_device);
     // Defaults come from Values itself (single source of truth).
     values.mouse_look =
         Read<bool>(input_table, "input", "mouse_look", "boolean",

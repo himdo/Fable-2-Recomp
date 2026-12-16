@@ -61,6 +61,16 @@ keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,N
 # Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
 device_assignment = "P1:keyboard,P2:gamepad1"
 
+# Each player's device on its own line: "keyboard" or "gamepad1"-"gamepad4".
+# Whichever line this file has wins over that player's half of
+# device_assignment above; a file without the line keeps device_assignment
+# as it wrote it. This is how RecompLauncher sets one player without
+# touching the other, since its settings rows write whole values and cannot
+# build the "P1:x,P2:y" string.
+# Default: "keyboard" and "gamepad1", which is what device_assignment says
+player1_device = "keyboard"
+player2_device = "gamepad1"
+
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
 # Default: true

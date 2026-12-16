@@ -151,6 +151,37 @@ inline std::string DescribeDevice(const PlayerDevice& pd) {
   return pd.keyboard ? "keyboard" : "gamepad" + std::to_string(pd.gamepad_ordinal + 1);
 }
 
+// Spell an assignment back out as the cvar's own text.
+inline std::string WriteAssignment(const Assignment& assignment) {
+  return std::string{"P1:"} + DescribeDevice(assignment.player[0]) +
+         ",P2:" + DescribeDevice(assignment.player[1]);
+}
+
+// One player's device on its own line (Values::player1_device), applied to a
+// half of an assignment. An empty or unknown token leaves that player as the
+// assignment says, which is ParseDeviceToken's own rule.
+inline void ApplyDeviceToken(std::string_view token, PlayerDevice& out) {
+  const std::string trimmed{input_routing_detail::Trim(token)};
+  if (!trimmed.empty()) input_routing_detail::ParseDeviceToken(trimmed, out);
+}
+
+// A settings file may name each player's device on its own line: RecompLauncher
+// shows one row per player, and a settings row writes whole values only, so it
+// cannot build "P1:x,P2:y" out of two rows. Each token replaces that player's
+// half of `assignment`; both empty leaves it exactly as written.
+inline std::string ApplyDeviceOverrides(std::string_view assignment,
+                                        std::string_view player1_device,
+                                        std::string_view player2_device) {
+  if (input_routing_detail::Trim(player1_device).empty() &&
+      input_routing_detail::Trim(player2_device).empty()) {
+    return std::string{assignment};
+  }
+  Assignment result = ParseAssignment(assignment);
+  ApplyDeviceToken(player1_device, result.player[0]);
+  ApplyDeviceToken(player2_device, result.player[1]);
+  return WriteAssignment(result);
+}
+
 // The current assignment, re-parsed only when the cvar's text changes. This is
 // read on the guest input path (once per poll per player), so it must not
 // allocate per call; the cvar's text is *copied* into the cache rather than

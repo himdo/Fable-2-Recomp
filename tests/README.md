@@ -187,7 +187,11 @@ shape of screenshots (the size a captured frame shows at with fit-to-window,
 and the one-axis area-average shrink to it; see
 `src/diagnostics/fable2_frame_aspect.h`), the one data folder the game writes to
 (RecompLauncher's `RECOMPLAUNCHER_DATA`, or the executable's own folder; see
-`src/core/fable2_data_root.h`), and the version catalogue in each build profile.
+`src/core/fable2_data_root.h`), the co-op device routing (what `device_assignment`
+parses to, and how one player's own line — `player1_device` or
+`player2_device`, which is how RecompLauncher shows it — replaces that player's
+half of the string while a file without the line keeps it; see
+`src/input/device_routing.h`), and the version catalogue in each build profile.
 Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a

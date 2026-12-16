@@ -146,6 +146,44 @@
       "defaults": { "input/mouse_look_scale": "256" }
     },
     {
+      "id": "coop",
+      "label": "Two players",
+      "help": "Co-op: each player gets exactly the device picked below, instead of every controller driving player 1.",
+      "choices": [
+        { "label": "Off", "set": { "input/enable_coop": "false" } },
+        { "label": "On", "set": { "input/enable_coop": "true" } }
+      ],
+      "defaults": { "input/enable_coop": "false" }
+    },
+    {
+      "id": "player1_device",
+      "label": "Player 1 device",
+      "help": "Which device player 1 plays on. The keyboard uses player 1's own key map; a pad number is the order the pads connected in.",
+      "when": { "input/enable_coop": "true" },
+      "choices": [
+        { "label": "Keyboard", "set": { "input/player1_device": "\"keyboard\"" } },
+        { "label": "Gamepad 1", "set": { "input/player1_device": "\"gamepad1\"" } },
+        { "label": "Gamepad 2", "set": { "input/player1_device": "\"gamepad2\"" } },
+        { "label": "Gamepad 3", "set": { "input/player1_device": "\"gamepad3\"" } },
+        { "label": "Gamepad 4", "set": { "input/player1_device": "\"gamepad4\"" } }
+      ],
+      "defaults": { "input/player1_device": "\"keyboard\"" }
+    },
+    {
+      "id": "player2_device",
+      "label": "Player 2 device",
+      "help": "Which device player 2 plays on. Two people can share one keyboard: player 2 gets its own key map.",
+      "when": { "input/enable_coop": "true" },
+      "choices": [
+        { "label": "Keyboard", "set": { "input/player2_device": "\"keyboard\"" } },
+        { "label": "Gamepad 1", "set": { "input/player2_device": "\"gamepad1\"" } },
+        { "label": "Gamepad 2", "set": { "input/player2_device": "\"gamepad2\"" } },
+        { "label": "Gamepad 3", "set": { "input/player2_device": "\"gamepad3\"" } },
+        { "label": "Gamepad 4", "set": { "input/player2_device": "\"gamepad4\"" } }
+      ],
+      "defaults": { "input/player2_device": "\"gamepad1\"" }
+    },
+    {
       "id": "audio_output",
       "label": "Audio output",
       "help": "Use Stereo when voices or sounds behind the hero go missing on your headset or TV speakers.",

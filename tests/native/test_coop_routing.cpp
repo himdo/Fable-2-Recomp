@@ -47,6 +47,7 @@ std::string& FLAGS_device_assignment_storage_() {
 
 #include "catch_amalgamated.hpp"
 
+using fable2::ApplyDeviceOverrides;
 using fable2::Assignment;
 using fable2::CoopDeviceAssignment;
 using fable2::DescribeDevice;
@@ -54,6 +55,7 @@ using fable2::kKeyboardDeviceIdP1;
 using fable2::kKeyboardDeviceIdP2;
 using fable2::ParseAssignment;
 using fable2::ParsePlayerDevice;
+using fable2::WriteAssignment;
 using rex::input::DeviceId;
 using rex::input::DeviceInfo;
 
@@ -93,6 +95,41 @@ std::vector<DeviceId> For(const CoopDeviceAssignment& policy, uint32_t user) {
 }
 
 }  // namespace
+
+TEST_CASE("one player's device on its own line") {
+  // fable2::ApplyDeviceOverrides, which is how a settings file that names each
+  // player separately (RecompLauncher's two rows) reaches the one string the
+  // game reads. fable2_config.cpp calls it while loading the file.
+  SECTION("leaves the assignment alone when both lines are empty") {
+    CHECK(ApplyDeviceOverrides("P1:gamepad2,P2:keyboard", "", "") == "P1:gamepad2,P2:keyboard");
+    CHECK(ApplyDeviceOverrides("P1:gamepad2,P2:keyboard", "  ", " ") == "P1:gamepad2,P2:keyboard");
+  }
+
+  SECTION("replaces one player's half and keeps the other's") {
+    CHECK(ApplyDeviceOverrides("P1:keyboard,P2:gamepad1", "gamepad2", "") ==
+          "P1:gamepad2,P2:gamepad1");
+    CHECK(ApplyDeviceOverrides("P1:keyboard,P2:gamepad1", "", "keyboard") ==
+          "P1:keyboard,P2:keyboard");
+    CHECK(ApplyDeviceOverrides("P1:keyboard,P2:gamepad1", "gamepad1", "keyboard") ==
+          "P1:gamepad1,P2:keyboard");
+  }
+
+  SECTION("reads a device the game would not understand as no change") {
+    CHECK(ApplyDeviceOverrides("P1:keyboard,P2:gamepad1", "pad1", "gamepad9") ==
+          "P1:keyboard,P2:gamepad1");
+  }
+
+  SECTION("is case and whitespace tolerant, like the parser") {
+    CHECK(ApplyDeviceOverrides("P1:keyboard,P2:gamepad1", "  GAMEPAD3 ", "Keyboard") ==
+          "P1:gamepad3,P2:keyboard");
+  }
+
+  SECTION("spells an assignment back out the way the file writes it") {
+    CHECK(WriteAssignment(ParseAssignment("P1:keyboard,P2:gamepad4")) ==
+          "P1:keyboard,P2:gamepad4");
+    CHECK(WriteAssignment(ParseAssignment("")) == "P1:keyboard,P2:gamepad1");
+  }
+}
 
 TEST_CASE("the device_assignment parser") {
   SECTION("defaults to player 1 on the keyboard and player 2 on the first pad") {
