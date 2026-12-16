@@ -61,6 +61,19 @@ inline std::filesystem::path Resolve(const std::filesystem::path& exe_dir) {
 
 `Fable2App::OnConfigurePaths` uses it for `user_data_root` (`{data}/saves`) and `cache_root` (`{data}/cache`), and for `config_path` (`{data}/fable_2.toml`, the same file name the SDK would have picked); `OnPostInitLogging` for `fable2_config.toml`; and a new `OnConfigureLogging` override for the log folder. Unset, every one of those is what it was before, so a player who runs the game by hand, or through `Fable2Launcher.exe`, sees no change — the self-contained layout in `fable_2_app.h` still holds.
 
+### Checking it before a release (`tools/check_recomplauncher.cmd`)
+
+A settings row is a promise that RecompLauncher's value reaches the game, and nothing in the repository kept that promise honest: the tests check the file against the config template and the cvar lists, but not a running game.
+
+`tools/check_recomplauncher.cmd` runs both halves. The first is the offline file checks (`tests/test_recomplauncher_json.py` and the packaging test); the second, `tools/check_recomplauncher.py`, writes each row's choices into a scratch data folder the way the launcher would (`Section/Key` into the game's config, a bare name into the SDK's cvar file), starts the game with that folder as `RECOMPLAUNCHER_DATA` and asks it for the cvar behind every key with the console's own `cvar <name>` command — the same mechanism as `tools/scenarios/settings.txt`. Choices rotate across runs, so the number of runs is set by the row with the most choices (six here) rather than by the forty choices, and the data folder's shader cache is kept between them.
+
+Two things are listed rather than run, so neither passes silently:
+
+- Three `[patches]` keys are hooks rather than cvars (`skip_intro_videos`, `high_tick_rate`, `higher_hf_tick_rate`), so no run can report them. They are checked statically.
+- The **Vulkan** renderer choice is not run on Windows (`UNRUNNABLE` in the tool). The Windows build draws with D3D12 only: a run that writes `gpu_plugin = "xenos-vulkan"` starts, exits 1 and never brings its console up, which the first run of this tool found the hard way. The choice stays in `recomplauncher.json` for a build that has the renderer; the entry comes out when one does. `--prepare <folder>` also runs the setup step twice, with the player's copy and without it (what an update does), and checks both exit 0 with a `progress 1` line.
+
+It found a real bug on its first run: the writer put every SDK cvar into its own `[section]` instead of writing them flat, because `"window_width".partition("/")` returns the whole string as the *first* part, so a bare key became a section with an empty key and the SDK read none of them. `tests/tools/test_check_recomplauncher.py` now covers the rotation, both file shapes and the three ways a run can disagree.
+
 ### No second updater
 
 RecompLauncher's rule: nothing may replace files under it while it runs. The only updater in the project is `Fable2Launcher.exe`'s GitHub check, and RecompLauncher starts `fable_2.exe`, not the launcher. The check now stands down when `RECOMPLAUNCHER=1` is set (it is set for the setup step too), so the update button stays hidden however the launcher gets started.
@@ -98,6 +111,7 @@ The file list, the licences, the fonts, `locales.txt`, `fable2_config.toml` and 
   - `build.cmd -release fable_2` builds; `tests\run_native_tests.cmd` passes, including the new `test_data_root.cpp`;
   - the launcher builds and its tests pass (`dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release`, including the new `PrepareStepTests`);
   - `python -m pytest` passes (705 → 750: the new file test, the Linux packaging tests and the packaging test's updated file list);
+  - **every choice of every setting, in the running game**: `tools/check_recomplauncher.cmd` wrote all 39 runnable choices (the fortieth, Vulkan, is skipped on Windows) into a scratch data folder over six runs, and the game answered with the value each one asked for (see *Checking it before a release* above);
   - **in the running game, with `RECOMPLAUNCHER_DATA` set to a fresh folder** (a Release build, the GOTY USA/Europe disc's content, `tools/scenarios/smoke.txt`): the game boots, loads a save and reports its Lua state correctly, and the run writes `saves/`, `cache/`, `logs/` and `fable2_config.toml` into that folder and nothing into the build folder's. The first attempt failed for the right reason — the save was still in the build folder, so slot 1 looked empty — and passed once the save was copied in, which is the move the data folder is for.
 - **Not verified:** RecompLauncher itself. No copy of it was run here, so the Easy Setup screen, the settings page and the save backups are untested against the real launcher; the settings' `Section/Key` form and the `keeps_copy` rerun are the two most likely to need a fix after a real run. The step's *disc* path was not run either (it needs a disc image), only its folder path and its reporting.
 - **Not run:** `./build.sh package`. This checkout is Windows, so the Linux half of the packaging is tested through the tool's own tests (`tests/tools/test_package_release.py` builds a fake Linux build folder and checks the tarball's names, the carried-over file modes, the skipped symbols and the AppDir's contents) but not by running it on a Linux machine. The AppImage step is tested against a stand-in for `appimagetool`, so the image itself has never been produced or unpacked here.
