@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Check RecompLauncher's file against the game that reads it.
 
-    tools\\check_recomplauncher.py            every choice of every setting, in the game
-    tools\\check_recomplauncher.py --quick    one run, one choice per setting
-    tools\\check_recomplauncher.py --no-game  the file and its keys, without launching
+    tools\\check_recomplauncher.py                 the setup step, then every choice
+    tools\\check_recomplauncher.py --quick         one run, one choice per setting
+    tools\\check_recomplauncher.py --no-prepare    reuse the game folder already there
+    tools\\check_recomplauncher.py --no-game       the file and its keys, without launching
 
-RecompLauncher writes a player's choices into the release's config files and
-starts the game. This walks that chain the other way round: it takes each
+The setup step runs first, because everything after it is what RecompLauncher does with
+the folder that step produced: the game is started with --game_data_root={data}/game,
+exactly as recomplauncher.json's start says.
+
+RecompLauncher writes a player's choices into the release's config files and starts
+the game. This walks that chain the other way round: it takes each
 `settings` row's choices from recomplauncher.json, writes them into a scratch
 data folder the way the launcher would, starts the game with that folder as
 RECOMPLAUNCHER_DATA and asks the running game for the cvar behind each key
@@ -27,17 +32,25 @@ rather than cvars, so no run can report them; they are checked statically.
 usage: check_recomplauncher.py [--root DIR] [--data DIR] [--quick] [--no-game]
                                [--runs N] [--timeout SECONDS] [--prepare FOLDER]
 
-  --root      the build folder holding the game and its console/ (default
-              out/build/win-amd64-release)
-  --data      the scratch data folder, RecompLauncher's {data} (default
-              out/recomplauncher-check); its shader cache is kept between runs
-  --quick     one run, taking the first choice of every row
-  --runs      how many runs to make (default: the most choices any row has)
-  --no-game   check the file and its keys without launching the game
-  --timeout   how long one run may take (default 240 s)
-  --prepare   also run the setup step (Fable2Launcher.exe --prepare) on FOLDER,
-              into the data folder, and check it twice: once with the copy and
-              once without, which is what an update does
+  --root        the build folder holding the game (default
+                out/build/win-amd64-release); the console the runs use lives in
+                the content root, which is {data}/game once the setup step has
+                run and the build folder otherwise
+  --data        the scratch data folder, RecompLauncher's {data} (default
+                out/recomplauncher-check); its shader cache and the folder the
+                setup step made are kept between runs
+  --game        the player's copy the setup step works from: an extracted folder
+                (default: this repository's own game files, then the build folder's)
+  --no-prepare  skip the setup step and use the folder already in {data}/game
+  --quick       one run, taking the first choice of every row
+  --runs        how many runs to make (default: the most choices any row has)
+  --no-game     check the file and its keys without launching the game
+  --timeout     how long one step or run may take (default 240 s)
+  --launcher    the launcher to run the setup step with (default: the published
+                one, which is what a release packages)
+
+The setup step is checked twice: once with the player's copy and once without,
+which is the re-run an update makes and the one keeps_copy exists for.
 
 Exit codes: 0 everything passed, 1 a check failed, 2 it could not run.
 """
@@ -276,6 +289,33 @@ def check_run(replies, expected, problems, label):
     return got
 
 
+def find_copy(explicit, root, build):
+    """The player's copy the setup step works from: the folder asked for, else the
+    repository's own game files, else the build folder's. The first of those that
+    holds default.xex and data/ is a real copy; the last is returned even when it
+    isn't, so the caller can say which folder it looked at.
+    """
+    candidates = [Path(explicit)] if explicit else [root, build]
+    for candidate in candidates:
+        if (candidate / "default.xex").is_file() and (candidate / "data").is_dir():
+            return candidate
+    return candidates[0]
+
+
+def find_launcher(explicit, root):
+    """The launcher to run the setup step with: the published one, which is what a
+    release packages, or the build folder's copy. Returns (path, stale) — stale
+    when it predates PrepareStep.cs, which is the copy's usual problem: an older
+    launcher ignores --prepare, opens a window and exits 0 having said nothing.
+    """
+    names = "Fable2Launcher.exe" if os.name == "nt" else "Fable2Launcher"
+    candidates = [Path(explicit)] if explicit else [ROOT / "out/tests/launcher-build" / names, root / names]
+    launcher = next((path for path in candidates if path.is_file()), candidates[0])
+    step = ROOT / "launcher/Fable2.Launcher/PrepareStep.cs"
+    stale = launcher.is_file() and step.is_file() and launcher.stat().st_mtime < step.stat().st_mtime
+    return launcher, stale
+
+
 def check_prepare(launcher, folder, data, timeout):
     """Run the setup step the way RecompLauncher does: with the player's copy,
     then again without it (an update re-runs the step and the copy may be gone)."""
@@ -289,7 +329,8 @@ def check_prepare(launcher, folder, data, timeout):
         if done.returncode != 0:
             problems.append(f"prepare run {attempt}: exit {done.returncode}: {text}")
         elif "progress 1" not in text:
-            problems.append(f"prepare run {attempt}: no 'progress 1' line: {text}")
+            problems.append(f"prepare run {attempt}: no 'progress 1' line"
+                            + (f": {text}" if text else " (it said nothing at all)"))
         say(f"  prepare {attempt}: exit {done.returncode}, "
             f"{len(text.splitlines())} line(s){'' if attempt == 1 else ' (no copy)'}")
     return problems
@@ -304,8 +345,14 @@ def main(argv=None):
     parser.add_argument("--runs", type=int, help="how many runs to make")
     parser.add_argument("--no-game", action="store_true")
     parser.add_argument("--timeout", type=float, default=240.0)
-    parser.add_argument("--prepare", type=Path, metavar="FOLDER",
-                        help="also check the setup step on this game folder")
+    parser.add_argument("--game", type=Path, metavar="FOLDER",
+                        help="the player's copy the setup step works from (default: this "
+                             "repository's own game files, then the build folder's)")
+    parser.add_argument("--no-prepare", action="store_true",
+                        help="skip the setup step and use the game folder already there")
+    parser.add_argument("--launcher", type=Path,
+                        help="the launcher to run the setup step with (default: the published "
+                             "one in out/tests/launcher-build, then the build folder's copy)")
     args = parser.parse_args(argv)
     utf8_console()
 
@@ -327,6 +374,34 @@ def main(argv=None):
                 "or pass --root, or check with --no-game.")
             return 2
         args.data.mkdir(parents=True, exist_ok=True)
+
+        # The setup step comes first, because everything after it is what
+        # RecompLauncher does with the folder it produced: the game runs with
+        # --game_data_root={data}/game, exactly as recomplauncher.json's start says.
+        prepared = args.data / "game"
+        if args.no_prepare:
+            say(f"\nSetup step: skipped (--no-prepare), using {prepared} as it is")
+        else:
+            copy = find_copy(args.game, ROOT, args.root)
+            launcher, stale = find_launcher(args.launcher, args.root)
+            if not launcher.is_file():
+                say(f"\nSetup step: no launcher at {launcher}; skipping it")
+            elif not (copy / "default.xex").is_file():
+                say(f"\nSetup step: no default.xex in {copy}; skipping it "
+                    "(pass --game FOLDER, or extract the disc there)")
+            else:
+                say(f"\nSetup step: {copy} -> {prepared}")
+                if stale:
+                    say(f"  {launcher} is older than PrepareStep.cs: build it "
+                        "(build.cmd launcher) or it will ignore --prepare")
+                problems += check_prepare(launcher, copy, args.data, args.timeout)
+        # The console lives in the game's content root (fable2_console.h:
+        # set_root(game_data_root())), not beside the executable, so the runs and
+        # the scenario runner both have to look where the game put it.
+        console = prepared if (prepared / "default.xex").is_file() else args.root
+        if console != args.root:
+            say(f"  the runs read their game files from {prepared}")
+
         # RecompLauncher's first edit of a fresh install is of the file the
         # release ships, so start from that rather than from a stub.
         shipped = args.data / "fable2_config.toml"
@@ -338,7 +413,7 @@ def main(argv=None):
             say(f"\nRun {run + 1}/{runs}: {label}")
             # The last run's console files would answer the wait at once and let
             # the scenario reach a game that is not up yet.
-            shutil.rmtree(args.root / "console", ignore_errors=True)
+            shutil.rmtree(console / "console", ignore_errors=True)
             for config_id, entries in entries_for(picked).items():
                 if config_id == "main":
                     write_config(args.data / "fable2_config.toml", entries)
@@ -356,12 +431,17 @@ def main(argv=None):
             scenario = args.data / "scenario.txt"
             scenario.write_text("".join(f"cvar {name}\n" for name in sorted(expected)), encoding="utf-8")
             environment = dict(os.environ, RECOMPLAUNCHER_DATA=str(args.data))
-            process = subprocess.Popen([str(exe)], cwd=str(exe.parent), env=environment)
+            command = [str(exe)]
+            if (prepared / "default.xex").is_file():
+                # recomplauncher.json's start.args: the game's files where the setup
+                # step put them, not wherever the executable happens to sit.
+                command.append(f"--game_data_root={prepared}")
+            process = subprocess.Popen(command, cwd=str(exe.parent), env=environment)
             try:
-                if not wait_for_console(args.root, process, args.timeout):
+                if not wait_for_console(console, process, args.timeout):
                     problems.append(f"run {run + 1}: the game never brought its console up")
                     continue
-                replies = run_scenario(args.root, scenario, args.timeout)
+                replies = run_scenario(console, scenario, args.timeout)
                 if "[cvar]" not in replies:
                     # Nothing came back at all: the console, the game or the wait
                     # is at fault rather than any one value, so say what the
@@ -373,13 +453,6 @@ def main(argv=None):
             finally:
                 stop(process)
 
-    if args.prepare:
-        launcher = args.root / ("Fable2Launcher.exe" if os.name == "nt" else "Fable2Launcher")
-        if not launcher.is_file():
-            say(f"\nNo launcher in {args.root}; skipping the setup step check.")
-        else:
-            say(f"\nSetup step on {args.prepare}:")
-            problems += check_prepare(launcher, args.prepare, args.data, args.timeout)
 
     config_only = sorted({key for row in manifest["settings"]
                           for choice in (row.get("choices") or [])

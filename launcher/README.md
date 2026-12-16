@@ -36,6 +36,16 @@ WinRT runtime.
   (`recomplauncher.json`, issue #244). It copies the game's files out of the
   player's disc image with `DiscExtraction`, the same code the **Extract from
   ISO** button uses.
+
+  To try it and still get the window, add `--then-launch`:
+
+  ```
+  out\tests\launcher-build\Fable2Launcher.exe --prepare --game "<your copy>" --out "<folder>" --then-launch
+  ```
+
+  The step prints its progress to the console and then opens the launcher, so
+  both the step and the folder it prepared can be looked at. RecompLauncher
+  never sends that argument, so its runs stay windowless.
 - The platform-neutral logic (config files, release upgrade, update checker,
   disc extraction, game compatibility, launch plan, localization) lives in
   this same directory and is consumed directly by

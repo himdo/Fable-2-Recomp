@@ -46,9 +46,11 @@ Four parts, each small:
 
 `Program.Main` checks for `--prepare` before Avalonia starts, so the step is a console program with no window, no dialogs and no input, and its exit code is the only thing it returns. It prints `progress <0..1> <text>` lines (throttled to one per whole percent, so a 6.3 GB copy prints a handful) and, for a copy it cannot use, `wrong-input game <reason>` with exit 1 — which is what reopens the copy row in Easy Setup with a reason the player can act on. Reasons come from `locales.txt` (`Launcher_PrepareStep_*`), like every other string this project adds.
 
-A folder copy is a plain recursive copy with the same progress reporting (`ExtractionProgress`), because the output folder must hold everything the game needs and the game must play without the player's copy. It overwrites rather than merges, which is what a re-copy after a changed disc has to do.
+A folder copy takes the game's own entries — `default.xex`, `data/` and `$SystemUpdate/`, the three the game reads out of its content root — with the same progress reporting (`ExtractionProgress`). The rest of the player's folder is theirs: this repository, a downloads folder, another game, and a stray file Windows reserves a name for (`nul`, say) would otherwise fail the copy. It overwrites what it copies rather than merging, which is what a re-copy after a changed disc has to do.
 
 It also seeds `{data}/fable2_config.toml` from the release's copy once, so the player's settings file is the commented one the project ships instead of a stub RecompLauncher wrote first.
+
+`--then-launch` runs the step and then opens the launcher anyway, for trying it by hand: the progress goes to the console and the window comes up, so the step and the folder it prepared can both be looked at. RecompLauncher never sends it, so its runs stay windowless (`PrepareStep.WantsWindow`, `Program.Main`).
 
 ### One data path (`fable2_data_root.h`)
 
@@ -65,7 +67,7 @@ inline std::filesystem::path Resolve(const std::filesystem::path& exe_dir) {
 
 A settings row is a promise that RecompLauncher's value reaches the game, and nothing in the repository kept that promise honest: the tests check the file against the config template and the cvar lists, but not a running game.
 
-`tools/check_recomplauncher.cmd` runs both halves. The first is the offline file checks (`tests/test_recomplauncher_json.py` and the packaging test); the second, `tools/check_recomplauncher.py`, writes each row's choices into a scratch data folder the way the launcher would (`Section/Key` into the game's config, a bare name into the SDK's cvar file), starts the game with that folder as `RECOMPLAUNCHER_DATA` and asks it for the cvar behind every key with the console's own `cvar <name>` command — the same mechanism as `tools/scenarios/settings.txt`. Choices rotate across runs, so the number of runs is set by the row with the most choices (six here) rather than by the forty choices, and the data folder's shader cache is kept between them.
+`tools/check_recomplauncher.cmd` runs both halves. **The setup step comes first**: it copies the player's game files into the data folder, and everything after it is what RecompLauncher does with that folder — the game is started with `--game_data_root={data}/game`, exactly as `start` says, rather than from the build folder's own content. Then the offline file checks (`tests/test_recomplauncher_json.py` and the packaging test). `tools/check_recomplauncher.py` writes each row's choices into a scratch data folder the way the launcher would (`Section/Key` into the game's config, a bare name into the SDK's cvar file), starts the game with that folder as `RECOMPLAUNCHER_DATA` and asks it for the cvar behind every key with the console's own `cvar <name>` command — the same mechanism as `tools/scenarios/settings.txt`. Choices rotate across runs, so the number of runs is set by the row with the most choices (six here) rather than by the forty choices, and the data folder's shader cache is kept between them.
 
 Two things are listed rather than run, so neither passes silently:
 

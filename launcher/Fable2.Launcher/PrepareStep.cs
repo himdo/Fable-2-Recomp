@@ -57,6 +57,15 @@ public static class PrepareStep
     public static bool Wanted(IReadOnlyList<string> args) =>
         args.Any(argument => string.Equals(argument, "--prepare", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// true when the launcher should still open after the step. RecompLauncher
+    /// runs the step with no window at all; "--then-launch" is for trying it by
+    /// hand, so a developer can watch the progress and then look at the folder
+    /// the step prepared in the launcher's own window.
+    /// </summary>
+    public static bool WantsWindow(IReadOnlyList<string> args) =>
+        args.Any(argument => string.Equals(argument, "--then-launch", StringComparison.OrdinalIgnoreCase));
+
     // Test seam: the content check the step runs on the folder it is given and
     // the folder it wrote (GameCompatibilityInspector.Inspect by default), so a
     // test does not need a 21 MB default.xex of a known version.
@@ -282,6 +291,12 @@ public static class PrepareStep
     private static StringComparison PathComparison() =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
+    // The identity of a folder is the game's own files: their size and the
+    // newest last-write time among them, over the same entries CopyContents
+    // takes. The rest of the player's folder says nothing about whether
+    // {data}/game is up to date, and walking all of it would let an unrelated
+    // file decide — a name Windows reserves for a device (nul, say) stops the
+    // step with "The parameter is incorrect" on a file it never copies.
     private static (long Bytes, long WriteTime) SourceIdentity(string source)
     {
         if (File.Exists(source))
@@ -291,11 +306,17 @@ public static class PrepareStep
         }
         long bytes = 0;
         long newest = 0;
-        foreach (string entry in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (string entry in GamePaths(source))
         {
-            FileInfo file = new(entry);
-            bytes += file.Length;
-            newest = Math.Max(newest, file.LastWriteTimeUtc.Ticks);
+            string[] files = File.Exists(entry)
+                ? [entry]
+                : Directory.EnumerateFiles(entry, "*", SearchOption.AllDirectories).ToArray();
+            foreach (string file in files)
+            {
+                FileInfo info = new(file);
+                bytes += info.Length;
+                newest = Math.Max(newest, info.LastWriteTimeUtc.Ticks);
+            }
         }
         return (bytes, newest);
     }
@@ -308,16 +329,32 @@ public static class PrepareStep
 
     // ---- copying a folder -------------------------------------------------
 
+    // What the game reads out of its content folder (game_data_root): the XEX,
+    // the disc's data/, and the dashboard update the game mounts as update:\.
+    // Everything else in the player's folder is theirs — this repository, a
+    // downloads folder, another game — and copying it in would fill the one
+    // folder RecompLauncher backs up with files the game never opens. It also
+    // keeps a stray file out: a folder holding a Windows-reserved name (nul,
+    // say) would otherwise fail the copy on a name the game has no use for.
+    private static readonly string[] GameEntries = ["default.xex", "data", "$SystemUpdate"];
+
+    /// <summary>The game's entries in the player's folder, the ones that exist.</summary>
+    private static string[] GamePaths(string source) => GameEntries
+        .Select(name => Path.Combine(source, name))
+        .Where(name => File.Exists(name) || Directory.Exists(name))
+        .ToArray();
+
     private static void CopyContents(string source, string folder, StepLog progress)
     {
         Directory.CreateDirectory(folder);
-        var plan = Directory.EnumerateFileSystemEntries(source)
+        string[] entries = GamePaths(source);
+        var plan = entries
             .Select(entry => new RootItem(Path.GetFileName(entry), Directory.Exists(entry),
                 SubtreeBytes(entry)))
             .ToList();
         var tracked = new ExtractionProgress(plan);
         tracked.Changed += _ => progress.Track(tracked);
-        foreach (string entry in Directory.EnumerateFileSystemEntries(source))
+        foreach (string entry in entries)
             CopyEntry(source, entry, folder, tracked);
     }
 

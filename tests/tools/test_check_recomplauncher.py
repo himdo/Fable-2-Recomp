@@ -132,6 +132,33 @@ def describe_what_reads_what():
         assert checker.check_file(manifest, []) == ["row: writes config 'nowhere', which the file does not define"]
 
 
+def describe_which_launcher_it_runs():
+    def test_should_use_the_launcher_it_is_given(tmp_path):
+        launcher = tmp_path / "Fable2Launcher.exe"
+        launcher.write_text("x", encoding="utf-8")
+
+        found, stale = checker.find_launcher(launcher, tmp_path)
+
+        assert found == launcher
+        assert stale is False   # a file written now is newer than PrepareStep.cs
+
+    def test_should_say_so_when_the_launcher_predates_the_setup_step(tmp_path):
+        launcher = tmp_path / "Fable2Launcher.exe"
+        launcher.write_text("x", encoding="utf-8")
+        import os
+        os.utime(launcher, (0, 0))
+
+        assert checker.find_launcher(launcher, tmp_path)[1] is True
+
+    def test_should_fall_back_to_a_launcher_that_is_not_there(tmp_path):
+        missing = tmp_path / "nowhere" / "Fable2Launcher.exe"
+
+        found, _ = checker.find_launcher(missing, tmp_path)
+
+        assert found == missing
+        assert not found.is_file()
+
+
 def describe_the_game_answers():
     def test_should_report_a_value_the_game_read_differently():
         expected = {"frame_limit": ({"label": "30 FPS"}, {"id": "frame_rate"}, "frame_limit", "30")}

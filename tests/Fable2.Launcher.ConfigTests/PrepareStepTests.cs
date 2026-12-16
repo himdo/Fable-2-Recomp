@@ -28,9 +28,16 @@ internal static class PrepareStepTests
     {
         string source = Path.Combine(root, "copy");
         Directory.CreateDirectory(Path.Combine(source, "data", "language"));
+        Directory.CreateDirectory(Path.Combine(source, "$SystemUpdate"));
+        File.WriteAllText(Path.Combine(source, "$SystemUpdate", "content.bin"), "dashboard");
         File.WriteAllText(Path.Combine(source, "default.xex"), "the game's code");
         File.WriteAllText(Path.Combine(source, "data", "gold_version.txt"), "gold");
         File.WriteAllText(Path.Combine(source, "data", "language", "en.babel"), "text");
+        // The player's own files beside the game: the copy takes the game's and
+        // leaves these, which is the whole point of naming them.
+        File.WriteAllText(Path.Combine(source, "notes.txt"), "mine");
+        Directory.CreateDirectory(Path.Combine(source, "screenshots"));
+        File.WriteAllText(Path.Combine(source, "screenshots", "one.png"), "picture");
         return source;
     }
 
@@ -67,6 +74,11 @@ internal static class PrepareStepTests
         Check(!PrepareStep.Wanted([]), "no arguments should not ask for the step");
         Check(!PrepareStep.Wanted(["--game=x"]), "a copy alone should not ask for the step");
         Check(PrepareStep.Wanted(["fable_2.exe", "--prepare"]), "--prepare was not seen after another argument");
+        // --then-launch keeps the window for trying the step by hand; RecompLauncher
+        // never sends it, so its runs stay windowless.
+        Check(PrepareStep.WantsWindow(["--prepare", "--then-launch"]), "--then-launch was not seen");
+        Check(PrepareStep.WantsWindow(["--THEN-LAUNCH"]), "--then-launch is not case sensitive");
+        Check(!PrepareStep.WantsWindow(["--prepare", "--game=x"]), "the window must stay closed without --then-launch");
 
         string[] arguments = ["--prepare", "--game=C:\\games\\fable.iso", "--out=D:\\data\\game"];
         Check(PrepareStep.Option(arguments, "--game") == "C:\\games\\fable.iso", "--game=value was not read");
@@ -90,6 +102,10 @@ internal static class PrepareStepTests
         Check(File.ReadAllText(Path.Combine(folder, "data", "language", "en.babel")) == "text",
             "the data folder was not copied");
         Check(PrepareStep.IsReady(folder), "the output folder is not ready");
+        Check(File.ReadAllText(Path.Combine(folder, "$SystemUpdate", "content.bin")) == "dashboard",
+            "the dashboard update was not copied");
+        Check(!File.Exists(Path.Combine(folder, "notes.txt")), "the player's own file was copied in");
+        Check(!Directory.Exists(Path.Combine(folder, "screenshots")), "the player's own folder was copied in");
 
         PrepareStep.Marker? marker = PrepareStep.ReadMarker(folder);
         Check(marker is not null, "no marker was written");
@@ -109,6 +125,15 @@ internal static class PrepareStepTests
         // The step's strings come from locales.txt, so the test reads the same file.
         Check(again.ToString().Contains(Localization.GetText("Launcher_PrepareStep_AlreadySetUp")),
             "the same copy was copied a second time");
+
+        // A file the player adds beside the game is not the game's: the folder
+        // is still up to date, and the step must not copy 6 GB over it.
+        File.WriteAllText(Path.Combine(source, "notes.txt"), "another note");
+        var added = new StringWriter();
+        Require(PrepareStep.Run(["--prepare", $"--game={source}", $"--out={folder}"], added),
+            "a file of the player's broke the re-run");
+        Check(added.ToString().Contains(Localization.GetText("Launcher_PrepareStep_AlreadySetUp")),
+            "the player's own file made the step copy again");
 
         // A changed copy is copied again, over what is there.
         File.WriteAllText(Path.Combine(source, "data", "gold_version.txt"), "gold, later");
