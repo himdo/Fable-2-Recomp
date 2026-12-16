@@ -58,6 +58,7 @@ internal static class PrepareStepTests
             RunsAgainWithoutTheCopy(root);
             ReportsAWrongCopy(root);
             Markers(root);
+            SeedsTheSettingsFiles(root);
         }
         finally
         {
@@ -89,6 +90,81 @@ internal static class PrepareStepTests
     }
 
     // ---- a folder as the player's copy ----
+
+    // ---- the settings files it seeds ----
+
+    // RecompLauncher's {data} holds the settings the game reads (src/core/
+    // fable2_data_root.h). The SDK writes fable_2.toml only from its own overlay,
+    // so the step creates it from the defaults recomplauncher.json declares.
+    private static void SeedsTheSettingsFiles(string root)
+    {
+        string folder = Path.Combine(root, "seeds");
+        string data = Path.Combine(folder, "data");
+        string manifest = Path.Combine(folder, "recomplauncher.json");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(manifest, """
+            {
+              "config": [
+                { "id": "main", "format": "toml", "file": [ { "path": "{data}/fable2_config.toml" } ] },
+                { "id": "graphics", "format": "toml", "file": [ { "path": "{data}/fable_2.toml" } ] },
+                { "id": "release", "format": "toml", "file": [ { "path": "{install}/launcher-settings.toml" } ] }
+              ],
+              "settings": [
+                { "id": "vsync", "in": "graphics", "defaults": { "vsync": "true", "frame_limit": "60" } },
+                { "id": "mouse", "in": "main", "defaults": { "input/mouse_look": "true" } }
+              ]
+            }
+            """);
+
+        string? previous = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+        Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", data);
+        PrepareStep.UseManifestForTest(manifest);
+        try
+        {
+            string output = new StringWriter().ToString();
+            Require(PrepareStep.Run(["--prepare", $"--game={MakeCopy(Path.Combine(folder, "copies"))}",
+                                     $"--out={Path.Combine(data, "game")}"]),
+                "setting up with the settings files failed");
+
+            string graphics = File.ReadAllText(Path.Combine(data, "fable_2.toml"));
+            Check(graphics.Contains("vsync = true") && graphics.Contains("frame_limit = 60"),
+                "fable_2.toml was not written from the manifest's defaults: " + graphics);
+            Check(File.ReadAllText(Path.Combine(data, "fable2_config.toml")).Contains("mouse_look = true"),
+                "a Section/Key default was not written into its section");
+            Check(!File.Exists(Path.Combine(data, "launcher-settings.toml")),
+                "a file under {install} was written into {data}");
+
+            // The player's own file is never replaced, by a re-run or by an update.
+            File.WriteAllText(Path.Combine(data, "fable_2.toml"), "vsync = false\n");
+            Require(PrepareStep.Run(["--prepare", $"--out={Path.Combine(data, "game")}"]),
+                "the re-run failed");
+            Check(File.ReadAllText(Path.Combine(data, "fable_2.toml")) == "vsync = false\n",
+                "the step replaced the player's settings");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", previous);
+            PrepareStep.UseManifestForTest(null);
+        }
+
+        // A launcher with no manifest beside it still seeds what it can, and the
+        // step still succeeds: RecompLauncher may install the file later.
+        string bare = Path.Combine(root, "no-manifest");
+        Directory.CreateDirectory(bare);
+        Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", bare);
+        PrepareStep.UseManifestForTest(Path.Combine(bare, "nowhere.json"));
+        try
+        {
+            Require(PrepareStep.Run(["--prepare", $"--game={MakeCopy(Path.Combine(root, "bare"))}",
+                                     $"--out={Path.Combine(bare, "game")}"]),
+                "a missing manifest broke the setup step");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", previous);
+            PrepareStep.UseInspectorForTest(null);
+        }
+    }
 
     private static void CopiesTheGameIn(string root)
     {

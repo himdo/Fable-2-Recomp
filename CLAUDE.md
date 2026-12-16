@@ -43,7 +43,6 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 | `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` | Launcher logic tests | .NET 8 |
 | `tests\run_native_tests.cmd` | Catch2 native tests (`FABLE2_COVERAGE=1` for coverage) | Windows, clang ≥ 22 on PATH, VS C++ tools, SDK submodule |
 | `python tools/run_scenario.py --root <game root> tools/scenarios/<name>.txt` | Plays a scenario (console commands) in the running game and reports PASS or FAIL (`tests/README.md`) | A running build with the game files; local only |
-| `tools\check_recomplauncher.cmd` | Pre-release check for RecompLauncher support: the file's own rules, then every setting's choices in the running game (see `docs/feature/recomplauncher_support/`) | A Release build with the game files; local only |
 
 None of the tests need game files; scenarios do, so they never run in CI. CI (`.github/workflows/tests.yml`) runs all five test commands on Windows for every PR. CI never builds the game.
 

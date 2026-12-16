@@ -2,6 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "repo": "himdo/Fable-2-Recomp",
+  "name": "Fable II Recomp",
   "inputs": [
     {
       "id": "game",
@@ -44,10 +45,9 @@
         { "label": "720p", "set": { "resolution": "\"\"", "window_width": "1280", "window_height": "720" } },
         { "label": "1080p", "set": { "resolution": "\"\"", "window_width": "1920", "window_height": "1080" } },
         { "label": "1440p", "set": { "resolution": "\"\"", "window_width": "2560", "window_height": "1440" } },
-        { "label": "4K", "set": { "resolution": "\"\"", "window_width": "3840", "window_height": "2160" } },
-        { "label": "Automatic", "set": { "resolution": "\"\"", "window_width": "0", "window_height": "0" } }
+        { "label": "4K", "set": { "resolution": "\"\"", "window_width": "3840", "window_height": "2160" } }
       ],
-      "defaults": { "resolution": "\"\"", "window_width": "0", "window_height": "0" }
+      "defaults": { "resolution": "\"\"", "window_width": "1920", "window_height": "1080" }
     },
     {
       "id": "render_scale",
@@ -112,7 +112,7 @@
         { "label": "8x", "set": { "anisotropic_override": "4" } },
         { "label": "16x", "set": { "anisotropic_override": "5" } }
       ],
-      "defaults": { "anisotropic_override": "3" }
+      "defaults": { "anisotropic_override": "2" }
     },
     {
       "id": "anti_aliasing",
@@ -174,18 +174,6 @@
         { "label": "High", "set": { "patches/high_tick_rate": "true", "patches/higher_hf_tick_rate": "true" } }
       ],
       "defaults": { "patches/high_tick_rate": "false", "patches/higher_hf_tick_rate": "false" }
-    },
-    {
-      "id": "renderer",
-      "label": "Renderer",
-      "help": "Vulkan is newer and works on more graphics cards; D3D12 is the one the game was tested with.",
-      "in": "graphics",
-      "group": "Advanced",
-      "choices": [
-        { "label": "D3D12", "set": { "gpu_plugin": "\"xenos\"" } },
-        { "label": "Vulkan", "set": { "gpu_plugin": "\"xenos-vulkan\"" } }
-      ],
-      "defaults": { "gpu_plugin": "\"xenos\"" }
     }
   ],
   "groups": [{ "id": "Advanced", "advanced": true }],

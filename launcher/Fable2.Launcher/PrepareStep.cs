@@ -71,6 +71,12 @@ public static class PrepareStep
     // test does not need a 21 MB default.xex of a known version.
     private static Func<string, GameCompatibility>? _inspector;
 
+    // Test seam for the settings files: where the manifest naming them is.
+    private static string? _manifestPath;
+
+    /// <summary>Point the settings-file seeding at another manifest (tests).</summary>
+    public static void UseManifestForTest(string? path) => _manifestPath = path;
+
     public static void UseInspectorForTest(Func<string, GameCompatibility>? inspector) => _inspector = inspector;
 
     private static GameCompatibility Inspect(string folder) =>
@@ -262,20 +268,125 @@ public static class PrepareStep
 
     /// <summary>
     /// RecompLauncher's <c>{data}</c> is where the game reads and writes its
-    /// settings from now on (src/core/fable2_data_root.h), so give the player
-    /// the release's commented copy of it to start from. Once, and only when the
-    /// launcher set the variable.
+    /// settings from now on (src/core/fable2_data_root.h), so every config file
+    /// it names is created there before the game starts: the release's copy when
+    /// there is one (fable2_config.toml, commented), and otherwise the defaults
+    /// recomplauncher.json declares for the settings rows that write to it.
+    /// Once, and only when the launcher set the variable.
+    ///
+    /// fable_2.toml needs this: the SDK writes it only from its own settings
+    /// overlay, so without a step here the file the settings page edits — and the
+    /// game reads — would not exist until a player opened the overlay and saved.
+    /// The manifest is the source of the defaults and the tests hold them to the
+    /// SDK's cvars, so there is nothing to keep in step by hand.
     /// </summary>
     private static void SeedConfigFiles()
     {
         string? data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
         if (string.IsNullOrWhiteSpace(data)) return;
-        string target = Path.Combine(data!, "fable2_config.toml");
-        if (File.Exists(target)) return;
-        string source = Path.Combine(AppContext.BaseDirectory, "fable2_config.toml");
-        if (!File.Exists(source)) return;
         Directory.CreateDirectory(data!);
-        File.Copy(source, target);
+
+        // The release's own copy, when the launcher's folder has one and the
+        // data folder does not: for fable2_config.toml that is the commented
+        // file the player reads.
+        SeedShippedFile(data!, "fable2_config.toml");
+
+        // Everything else comes from the manifest naming the settings files. A
+        // launcher without one is not a failure: RecompLauncher may install the
+        // file later, and the step must not stop over it.
+        string? manifestPath = _manifestPath ?? FindManifest();
+        if (manifestPath is null || !File.Exists(manifestPath)) return;
+
+        using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        Dictionary<string, List<(string Section, string Key, string Value)>> defaults =
+            ManifestDefaults(manifest.RootElement);
+
+        foreach (JsonElement entry in manifest.RootElement.GetProperty("config").EnumerateArray())
+        {
+            string id = entry.TryGetProperty("id", out JsonElement named) ? named.GetString() ?? "main" : "main";
+            string path = entry.GetProperty("file")[0].GetProperty("path").GetString() ?? "";
+            // Only the files under {data}: one under {install} is the release's
+            // own file, which an update replaces and the player does not edit.
+            if (!path.StartsWith("{data}", StringComparison.Ordinal)) continue;
+            string name = Path.GetFileName(path);
+            string target = Path.Combine(data!, name);
+            if (File.Exists(target)) continue;
+            // The release's copy first; the defaults the settings rows declare
+            // are what is left. fable_2.toml needs that second road: no release
+            // ships it and the SDK writes it only from its own settings overlay,
+            // so without this the file the settings page edits would not exist
+            // until a player opened the overlay and saved.
+            string shipped = Path.Combine(AppContext.BaseDirectory, name);
+            if (File.Exists(shipped)) File.Copy(shipped, target);
+            else if (defaults.TryGetValue(id, out var rows) && rows.Count > 0)
+                File.WriteAllText(target, WriteToml(rows), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+    }
+
+    /// <summary>The settings rows' defaults, by the config id they write.</summary>
+    private static Dictionary<string, List<(string Section, string Key, string Value)>> ManifestDefaults(
+        JsonElement manifest)
+    {
+        var defaults = new Dictionary<string, List<(string Section, string Key, string Value)>>();
+        foreach (JsonElement row in manifest.GetProperty("settings").EnumerateArray())
+        {
+            string config = row.TryGetProperty("in", out JsonElement where) ? where.GetString() ?? "main" : "main";
+            if (!row.TryGetProperty("defaults", out JsonElement table)) continue;
+            if (!defaults.TryGetValue(config, out List<(string, string, string)>? rows))
+                defaults[config] = rows = new List<(string, string, string)>();
+            foreach (JsonProperty key in table.EnumerateObject())
+            {
+                // "Section/Key" is a key in its section; a bare name is a cvar.
+                string[] parts = key.Name.Split('/', 2);
+                rows.Add((parts.Length > 1 ? parts[0] : "", parts.Length > 1 ? parts[1] : parts[0],
+                          key.Value.GetString() ?? ""));
+            }
+        }
+        return defaults;
+    }
+
+    // The manifest naming the settings files: the release's own copy, which is
+    // beside the launcher in an installed game, or — the way Localization finds
+    // locales.txt — the repository's copy when the launcher is run from a build
+    // folder. The exe's own folder is always tried first, so a release never
+    // reads a manifest from above it.
+    private static string? FindManifest()
+    {
+        string? directory = AppContext.BaseDirectory;
+        for (int depth = 0; depth < 8 && !string.IsNullOrEmpty(directory); depth++)
+        {
+            string candidate = Path.Combine(directory!, "recomplauncher.json");
+            if (File.Exists(candidate)) return candidate;
+            directory = Path.GetDirectoryName(directory);
+        }
+        return null;
+    }
+
+    // The copy the release ships, when the launcher's own folder has one.
+    private static void SeedShippedFile(string data, string name)
+    {
+        string target = Path.Combine(data, name);
+        if (File.Exists(target)) return;
+        string source = Path.Combine(AppContext.BaseDirectory, name);
+        if (File.Exists(source)) File.Copy(source, target);
+    }
+
+    // TOML from the manifest's own values, which are already TOML: a bare name
+    // is a top-level cvar and "Section/Key" a key in its section.
+    private static string WriteToml(List<(string Section, string Key, string Value)> rows)
+    {
+        var lines = new List<string>();
+        foreach (var (section, key, value) in rows.Where(row => row.Section.Length == 0))
+            lines.Add($"{key} = {value}");
+        foreach (string section in rows.Select(row => row.Section).Where(section => section.Length > 0)
+                                      .Distinct(StringComparer.Ordinal))
+        {
+            lines.Add("");
+            lines.Add($"[{section}]");
+            lines.AddRange(rows.Where(row => row.Section == section)
+                               .Select(row => $"{row.Key} = {row.Value}"));
+        }
+        return string.Join(Environment.NewLine, lines) + Environment.NewLine;
     }
 
     // Is the copy on disk now the one this folder was made from? Its path, its
