@@ -88,13 +88,14 @@
     {
       "id": "frame_rate",
       "label": "Frame rate",
-      "help": "The game holds cutscenes and many menus at the console's rate; a cap above 60 lifts that and is experimental.",
+      "help": "The game waits for two guest vblanks per frame, so 60 FPS and up turn the console's own pacing off. A cap above 60 is experimental.",
       "in": "graphics",
       "choices": [
+        { "label": "The game's own", "set": { "frame_limit": "0", "guest_vblank_pacing": "true" } },
         { "label": "30 FPS", "set": { "frame_limit": "30", "guest_vblank_pacing": "true" } },
-        { "label": "60 FPS", "set": { "frame_limit": "60", "guest_vblank_pacing": "true" } },
-        { "label": "120 FPS", "set": { "frame_limit": "120", "guest_vblank_pacing": "true" } },
-        { "label": "240 FPS", "set": { "frame_limit": "240", "guest_vblank_pacing": "true" } },
+        { "label": "60 FPS", "set": { "frame_limit": "60", "guest_vblank_pacing": "false" } },
+        { "label": "120 FPS", "set": { "frame_limit": "120", "guest_vblank_pacing": "false" } },
+        { "label": "240 FPS", "set": { "frame_limit": "240", "guest_vblank_pacing": "false" } },
         { "label": "Unlimited", "set": { "frame_limit": "0", "guest_vblank_pacing": "false" } }
       ],
       "defaults": { "frame_limit": "0", "guest_vblank_pacing": "true" }

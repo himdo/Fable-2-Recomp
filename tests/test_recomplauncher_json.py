@@ -201,6 +201,27 @@ def describe_the_settings():
 
         assert unknown == []
 
+    def test_should_let_one_of_its_choices_explain_the_default(data):
+        # RecompLauncher's Developer tab warns "none of its choices match the
+        # file" when the values on disk are not one of the row's choices, and
+        # then shows the first one as if the player had picked it. The frame rate
+        # row did exactly that: its choices turned guest_vblank_pacing off for
+        # every cap but 30, while the game's own setting is pacing on with no
+        # limit, which no choice explained.
+        unmatched = []
+        for setting in data["settings"]:
+            choices = setting.get("choices") or []
+            defaults = setting.get("defaults") or {}
+            if not choices or not defaults:
+                continue
+            written = {key for choice in choices for key in (choice.get("set") or {})}
+            mine = {key: value for key, value in defaults.items() if key in written}
+            if not any({key: value for key, value in (choice.get("set") or {}).items()
+                        if key in mine} == mine for choice in choices):
+                unmatched.append(setting["id"])
+
+        assert unmatched == []
+
     def test_should_point_every_setting_at_a_config_this_file_names(data):
         ids = {entry.get("id", "main") for entry in data["config"]}
 
