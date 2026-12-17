@@ -23,8 +23,11 @@ is the real system's frame rate and the second the guest's internal one.
   second (`kIntervalMs`) and reads:
   - the **real system's rate** from the presenter's host present count
     (`rex::ui::Presenter::present_count()` — "guest output and UI repaints"),
-    as a delta over the sample window; with the present pacer off (its
-    default) this is the display's actual rate;
+    as a delta over the sample window. A paint a present gate skipped
+    (`PaintResult::kPresentSkipped`) is not counted, so with vsync on this is the
+    monitor refresh rate, not refresh + guest frames —
+    [title_bar_fps_overcount](../../fix/title_bar_fps_overcount/technical.md) is
+    what fixed that;
   - the **guest's rate** from `rex::perf::GetSnapshotCounter(kFrameTimeUs)`,
     the GPU plugin's per-guest-swap frame time — the same source the F3
     overlay's "Guest: X FPS" line reads via `SetGuestFrameStats`.
