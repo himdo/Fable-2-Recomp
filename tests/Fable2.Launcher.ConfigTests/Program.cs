@@ -84,6 +84,28 @@ try
         RequireThrows(() => GraphicsSettings.Create("1080p", "2", "4", "none", "windowed", true, "0", invalid), "unsupported host FPS preset accepted");
     Console.WriteLine("Host FPS limit mapping, validation and persistence passed.");
 
+    // The footer's Renderer picker: the gpu_plugin cvar is a managed key, the
+    // per-OS option lists are right, and the value roundtrips through the
+    // managed write path the launcher saves with.
+    Require(GraphicsSettings.ManagedKeys.Contains("gpu_plugin"), "gpu_plugin is not a managed key");
+    Require(GraphicsOptions.Renderers.Any(option => option.Value == GraphicsOptions.DefaultRenderer),
+            "the default renderer is not offered");
+    if (OperatingSystem.IsWindows())
+        Require(GraphicsOptions.Renderers.Length == 2 &&
+                    GraphicsOptions.Renderers.Any(option => option.Value == "xenos-vulkan"),
+                "Windows must offer D3D12 and Vulkan");
+    else
+        Require(GraphicsOptions.Renderers.Length == 1 && GraphicsOptions.Renderers[0].Value == "xenos",
+                "Linux must offer Vulkan only");
+    var rendererChoice = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["gpu_plugin"] = "xenos-vulkan"
+    };
+    LauncherConfigFile.WriteValues(configPath, rendererChoice, GraphicsSettings.ManagedKeys);
+    Require(LauncherConfigFile.ReadValues(configPath)["gpu_plugin"] == "xenos-vulkan",
+            "gpu_plugin roundtrip failed");
+    Console.WriteLine("Renderer selection persistence passed.");
+
     var preferred = GraphicsSettings.Create("4k", "3", "4", "fxaa", "windowed", false, "60");
     string preferencesPath = Path.Combine(testDirectory, "launcher-settings.toml");
     LauncherConfigFile.WriteValues(preferencesPath, preferred, GraphicsSettings.ManagedKeys);

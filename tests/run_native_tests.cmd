@@ -96,6 +96,11 @@ rem Recomp Lua scripts copied into a separate game folder.
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
+rem Title bar: the composed title (name + renderer + live fps meter) and the
+rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
+rem it gets the SDK includes like the other header tests.
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%\src" -I"%ROOT%\generated\default" -I"%ROOT%\src\core" -I"%ROOT%\src\menu" "%~dp0native\test_title_bar.cpp" %CATCH_MAIN% -o "%OUT%\title-bar.exe" || exit /b 1
+"%OUT%\title-bar.exe" %RUN% || exit /b 1
 rem The pub games' movie patcher (keycaps, cursor script, 16:9 fit) and cursor state.
 %CXX% -I"%ROOT%\src" -I"%ROOT%\src\gui" -I"%ROOT%\src\input" "%~dp0native\test_swf_patch.cpp" %CATCH_MAIN% -o "%OUT%\swf-patch.exe" || exit /b 1
 "%OUT%\swf-patch.exe" %RUN% || exit /b 1

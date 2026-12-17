@@ -68,6 +68,7 @@ def inputs(tmp_path):
         folders.build / "rexruntime.dll": "runtime",
         folders.build / "rexruntime.pdb": "symbols",
         folders.build / "rexgpu-xenos.dll": "plugin",
+        folders.build / "rexgpu-xenos-vulkan.dll": "plugin",
         folders.build / "rexgpu-xenos.pdb": "symbols",
     }.items():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -149,7 +150,8 @@ def describe_package():
             launcher_file = json.loads(archive.read("Fable 2 1.6.0/recomplauncher.json"))
 
         assert names == {f"Fable 2 1.6.0/{name}" for name in (
-            "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "fable2_build.json", "Fable2Launcher.exe",
+            "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "rexgpu-xenos-vulkan.dll",
+            "fable2_build.json", "Fable2Launcher.exe",
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
             "recomplauncher.json", "data/scripts/recomp/F5.lua",

@@ -621,12 +621,23 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="12" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="StatusText" Text="Select the original game folder containing default.xex and data."
                      Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <Button Grid.Column="1" x:Name="SaveButton" Content="Save settings" Click="SaveClicked"
+          <!-- Renderer picker: saved into the game's gpu_plugin cvar
+               (fable_2.toml), so the game picks its backend from config and
+               remembers the choice. Items are built per OS in SetDefaults(). -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <TextBlock x:Name="RendererLabel" Text="RENDERER" Classes="field-label" Margin="0"
+                       VerticalAlignment="Center" />
+            <ComboBox x:Name="RendererCombo" SelectionChanged="SettingChanged" MinWidth="130"
+                      VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Grid.Column="3" x:Name="SaveButton" Content="Save settings" Click="SaveClicked"
                   Classes="secondary" MinWidth="125" />
-          <Button Grid.Column="3" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
+          <Button Grid.Column="5" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
                   Classes="primary" MinWidth="175" />
         </Grid>
         <Grid x:Name="AdvancedFooter" IsVisible="False">

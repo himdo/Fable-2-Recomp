@@ -178,6 +178,8 @@ public partial class MainWindow : Window
         AdvancedOptionsButton.Content = Localization.GetText("Launcher_AdvancedOptions");
         SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
         LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
+        RendererLabel.Text = Localization.GetText("Launcher_Renderer");
+        ToolTip.SetTip(RendererCombo, Localization.GetText("Launcher_TooltipRenderer"));
         SaveAdvancedButton.Content = Localization.GetText("Launcher_SaveAdvancedSettings");
         BackButton.Content = Localization.GetText("Launcher_BackToLauncher");
         ExtractButton.Content = Localization.GetText("Launcher_ExtractFromISO");
@@ -562,6 +564,10 @@ public partial class MainWindow : Window
             foreach (var option in Constants.GraphicsOptions.HostFrameLimits)
                 HostFrameLimitCombo.Items.Add(new ComboBoxItem { Tag = option.Value, Content = option.Label });
         SelectByTag(HostFrameLimitCombo, "0");
+        if (RendererCombo.Items.Count == 0)
+            foreach (var option in Constants.GraphicsOptions.Renderers)
+                RendererCombo.Items.Add(new ComboBoxItem { Tag = option.Value, Content = option.Label });
+        SelectByTag(RendererCombo, Constants.GraphicsOptions.DefaultRenderer);
         VsyncCheck.IsChecked = true;
     }
 
@@ -682,6 +688,15 @@ public partial class MainWindow : Window
             SelectByTag(FrameLimitCombo, GetValue("frame_limit", "0"));
             SelectByTag(HostFrameLimitCombo, GetValue("host_frame_limit", "0"));
 
+            // The renderer (gpu_plugin). A value this system does not offer
+            // (e.g. a Windows "xenos-vulkan" in a config shared with Linux)
+            // falls back to the default instead of leaving the combo empty.
+            string renderer = Unquote(GetValue("gpu_plugin", Constants.GraphicsOptions.DefaultRenderer));
+            if (!Constants.GraphicsOptions.Renderers.Any(option =>
+                    string.Equals(option.Value, renderer, StringComparison.OrdinalIgnoreCase)))
+                renderer = Constants.GraphicsOptions.DefaultRenderer;
+            SelectByTag(RendererCombo, renderer);
+
             bool fullscreen = ParseBool(GetValue("fullscreen", "true"), true);
             bool exclusive = ParseBool(GetValue("fullscreen_exclusive", "false"), false);
             SelectByTag(DisplayModeCombo, !fullscreen ? "windowed" : exclusive ? "exclusive" : "borderless");
@@ -721,11 +736,16 @@ public partial class MainWindow : Window
 
     private Dictionary<string, string> CollectSettings()
     {
-        return GraphicsSettings.Create(SelectedTag(ResolutionCombo) ?? "1080p",
+        Dictionary<string, string> settings = GraphicsSettings.Create(SelectedTag(ResolutionCombo) ?? "1080p",
             SelectedTag(RenderScaleCombo) ?? "2", SelectedTag(AnisotropicCombo) ?? "5",
             SelectedTag(AntiAliasingCombo) ?? "none", SelectedTag(DisplayModeCombo) ?? "borderless",
             VsyncCheck.IsChecked == true, SelectedTag(FrameLimitCombo) ?? "0",
             SelectedTag(HostFrameLimitCombo) ?? "0");
+        // The renderer is the gpu_plugin cvar: the combo's tag, quoted like the
+        // other string cvals (toml++ rejects a bare word and the SDK would
+        // discard the whole of fable_2.toml over it).
+        settings["gpu_plugin"] = "\"" + (SelectedTag(RendererCombo) ?? Constants.GraphicsOptions.DefaultRenderer) + "\"";
+        return settings;
     }
 
     private bool SaveConfiguration()
