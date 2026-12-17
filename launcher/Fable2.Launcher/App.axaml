@@ -41,8 +41,18 @@
       <Setter Property="FontSize" Value="16" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="Button.primary:pointerover">
+    <!-- Like the secondary/preset hover styles below, this has to target the
+         template's PART_ContentPresenter: the theme's :pointerover style sets
+         the hover fill on that part, so a Background setter on the Button
+         itself never shows (it used to fade to the theme's black hover).
+         The brighter accent keeps the gold-on-dark look on hover. -->
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+      <Setter Property="Foreground" Value="#FF17130B" />
     </Style>
     <Style Selector="Button.secondary">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -51,6 +61,34 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="14,9" />
       <Setter Property="FontSize" Value="13" />
+    </Style>
+    <!-- The theme's :pointerover/:pressed styles repaint secondary and preset
+         buttons with its translucent-black hover brush, which reads as black
+         on black over the dark panels. Give them the same light highlight the
+         combo boxes use on hover, with dark text for contrast. The paint goes
+         on the template's PART_ContentPresenter, not on the Button's own
+         Background: the theme sets the hover fill on that part, so a
+         Background setter on the control never shows. Pseudo-class selectors
+         tie with the theme's and win by scope order. -->
+    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.preset:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.preset:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
     </Style>
     <Style Selector="Button.preset">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
