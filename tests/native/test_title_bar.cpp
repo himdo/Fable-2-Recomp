@@ -6,8 +6,22 @@
 #include <string>
 
 // The game PCH (generated) carries the REX_LOAD_* macros guest_language.h
-// needs; the native tests have no PCH of their own.
+// needs; the native tests have no PCH of their own. CI never runs codegen, so
+// without the generated PCH fall back to the load macros that header uses;
+// its addresses are all below 0xE0000000, so the host offset is always 0.
+#if __has_include("fable_2_pch.h")
 #include "fable_2_pch.h"
+#else
+#define REX_PHYS_HOST_OFFSET(addr) 0u
+#define REX_LOAD_U8(x) \
+  (*(const volatile uint8_t*)(base + (uint32_t)(x) + REX_PHYS_HOST_OFFSET(x)))
+#define REX_LOAD_U16(x) \
+  (__builtin_bswap16(*(const volatile uint16_t*)(base + (uint32_t)(x) + REX_PHYS_HOST_OFFSET(x))))
+#define REX_LOAD_U32(x) \
+  (__builtin_bswap32(*(const volatile uint32_t*)(base + (uint32_t)(x) + REX_PHYS_HOST_OFFSET(x))))
+#define REX_LOAD_U64(x) \
+  (__builtin_bswap64(*(const volatile uint64_t*)(base + (uint64_t)(x) + REX_PHYS_HOST_OFFSET(x))))
+#endif
 
 #include "catch_amalgamated.hpp"
 #include "fable2_title_bar.h"
