@@ -125,6 +125,25 @@
       <Setter Property="FontSize" Value="14" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- The check box itself (the template's NormalRectangle part) is dark on
+         the dark panels, so an unchecked box is hard to see. A white border
+         makes it read in both states; the disabled override below still wins
+         when the control is disabled.
+         Each state needs its own pseudo-class style: the FluentControlTheme
+         re-sets the part's BorderBrush for every state at StyleTrigger
+         priority, which beats a plain type selector and the template's own
+         DynamicResource values. Pseudo-class styles here tie with the
+         theme's and win by scope order (the application is evaluated last),
+         which is how the :disabled overrides further down work too. -->
+    <Style Selector="CheckBox:unchecked /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="CheckBox:indeterminate /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+    </Style>
 
     <!-- Disabled elements (buttons, combos, text boxes) get a flat dark gray
          background instead of their normal fill. These must stay last: when
