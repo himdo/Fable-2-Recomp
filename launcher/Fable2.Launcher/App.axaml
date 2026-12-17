@@ -146,6 +146,18 @@
     <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground">
       <Setter Property="Background" Value="#FFE4C982" />
     </Style>
+    <!-- In 11.3 the theme also repaints the selector box itself
+         (Border#Background) on hover and press with its translucent-black
+         brushes, which reads as black on black over the dark panels (the
+         HighlightBackground styles above only cover the focus ring). Hold
+         the same gold the dropdown items use on hover/selection instead; the
+         selected text and glyph are already dark, so they stay readable. -->
+    <Style Selector="ComboBox:pointerover /template/ Border#Background">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#Background">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
     <!-- The free-text half of the controller-shortcut field: the same cream
          palette as the combos, so it never shows the theme's translucent
          default on the dark panels. -->
