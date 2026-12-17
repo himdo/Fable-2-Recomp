@@ -58,10 +58,13 @@
         <Menu x:Name="MenuBar" Background="Transparent" Grid.Column="0" Padding="26,2">
           <MenuItem x:Name="MergeLocalesMenuItem" Header="Merge Locales" SubmenuOpened="MergeLocalesOpened"
                     Foreground="{StaticResource TextBrush}" Padding="8,4">
+            <!-- The submenu lives in the light-themed popup, so its items get
+                 the combos' dark text colour, not the cream used on the dark
+                 top bar (cream on white was unreadable). -->
             <MenuItem x:Name="MergePortugueseItem" Header="Merge Brazilian Portuguese"
-                      Foreground="{StaticResource TextBrush}" Click="PortuguesePackClicked" />
+                      Foreground="#FF172020" Click="PortuguesePackClicked" />
             <MenuItem x:Name="RemovePortugueseItem" Header="Remove Brazilian Portuguese" IsVisible="False"
-                      Foreground="{StaticResource TextBrush}" Click="PortuguesePackClicked" />
+                      Foreground="#FF172020" Click="PortuguesePackClicked" />
           </MenuItem>
         </Menu>
         <ComboBox x:Name="LocaleSelector" Grid.Column="1" HorizontalAlignment="Right"
