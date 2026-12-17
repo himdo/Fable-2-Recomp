@@ -194,6 +194,17 @@
     <Style Selector="CheckBox:indeterminate /template/ Border#NormalRectangle">
       <Setter Property="BorderBrush" Value="#FFFFFFFF" />
     </Style>
+    <!-- The label keeps its cream colour on hover and press. The theme
+         repaints PART_ContentPresenter with the palette's BaseHigh brush on
+         those states, which is near-black in the light palette the launcher
+         runs with — black on black over the dark panels. Declared before the
+         :disabled overrides below so disabled checkboxes stay muted. -->
+    <Style Selector="CheckBox:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="CheckBox:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
 
     <!-- Disabled elements (buttons, combos, text boxes) get a flat dark gray
          background instead of their normal fill. These must stay last: when
