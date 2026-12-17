@@ -42,11 +42,17 @@ class Platform:
     appimage: bool
 
 
+# Windows ships both renderers: rexruntime.dll and rexgpu-xenos.dll are built
+# from the SDK with D3D12 and Vulkan enabled (tools/build_runtime_sdk.cmd), and
+# rexgpu-xenos-vulkan.dll is that same dual-backend plugin under the name
+# --gpu_plugin=xenos-vulkan loads (a plain rexgpu-xenos.dll launch defaults to
+# D3D12). Linux ships the Vulkan-only pair, unchanged.
 WINDOWS = Platform(
     system="windows",
     build="out/build/win-amd64-release",
     launcher="out/tests/launcher-build/Fable2Launcher.exe",
-    build_files=("fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", BUILD_INFO),
+    build_files=("fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll",
+                 "rexgpu-xenos-vulkan.dll", BUILD_INFO),
     symbol_files=("fable_2.pdb", "rexruntime.pdb", "rexgpu-xenos.pdb"),
     archive=".zip",
     appimage=False,

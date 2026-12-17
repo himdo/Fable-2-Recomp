@@ -587,6 +587,8 @@
 [Launcher_QuickPresets]
   en = Quick presets
   pt-br = Predefinições rápidas (credit: Matheus Lima)
+[Launcher_Renderer]
+  en = Renderer
 [Launcher_ReleaseNotes]
   en = Release notes
   pt-br = Notas da versão (credit: Matheus Lima)
@@ -618,6 +620,8 @@
 [Launcher_TooltipClearPlayer2Bindings]
   en = Remove every player 2 binding (turns the keyboard off for player 2)
   pt-br = Remove todas as teclas do jogador 2 (desliga o teclado para ele) (credit: Matheus Lima)
+[Launcher_TooltipRenderer]
+  en = The graphics backend the game draws with. D3D12 is the classic renderer; Vulkan is the newer one. Saves with Save settings and takes effect on the next launch.
 
 [Launcher_UnsavedChanges]
   en = Unsaved changes
