@@ -1989,6 +1989,8 @@ public partial class MainWindow : Window
             _advanced.HeroDogTextureReadback);
         AddPatchRow("Launcher_PatchHardcoreSaving", "hardcore_saving",
             "Launcher_DescriptionPatchHardcoreSaving", _advanced.HardcoreSaving);
+        AddPatchRow("Launcher_PatchFixAutumnCemetery", "fix_autumn_cemetery",
+            "Launcher_DescriptionPatchFixAutumnCemetery", _advanced.FixAutumnCemetery);
     }
 
     private void CollectPatches()
@@ -2010,6 +2012,7 @@ public partial class MainWindow : Window
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
                 case "hardcore_saving": _advanced.HardcoreSaving = value; break;
+                case "fix_autumn_cemetery": _advanced.FixAutumnCemetery = value; break;
             }
         }
     }

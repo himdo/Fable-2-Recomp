@@ -81,6 +81,7 @@ public class Fable2ConfigValues
     public bool DisableMsaa { get; set; } = false;
     public bool RealtimeTextureMorphing { get; set; } = true;
     public bool HeroDogTextureReadback { get; set; } = false;
+    public bool FixAutumnCemetery { get; set; } = true;
 
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
@@ -276,6 +277,7 @@ public static class Fable2ConfigFile
                     else if (key == "disable_msaa") values.DisableMsaa = ParseBool(rawValue, values.DisableMsaa);
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
+                    else if (key == "fix_autumn_cemetery") values.FixAutumnCemetery = ParseBool(rawValue, values.FixAutumnCemetery);
                     break;
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
@@ -350,6 +352,7 @@ public static class Fable2ConfigFile
             ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
+            ("patches", "fix_autumn_cemetery", values.FixAutumnCemetery ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),

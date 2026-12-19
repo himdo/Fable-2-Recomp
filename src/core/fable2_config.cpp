@@ -519,6 +519,15 @@ gpu_frame_sync = true
 # Default: false
 hardcore_saving = false
 
+# Autumn Cemetery (docs/fix/autumn_cemetery/; scripts/recomp/autumn_cemetery.lua,
+# run after each save load): after the Spire the game is meant to switch the
+# Bowerstone Cemetery to its autumn version, but its script misspells the
+# cemetery's names, so that never happened. This corrects the call, and a save
+# already past the Spire gets the autumn version at its next load. The log
+# shows "[autumn-cemetery]". false = the cemetery stays as in the original.
+# Default: true
+fix_autumn_cemetery = true
+
 [perf]
 # NtYieldExecution batching for the hot-function overrides (see
 # src/core/hotfunc/hotfunc_yield.h): every Nth guest yield does the real
@@ -876,6 +885,9 @@ bool Load(const std::filesystem::path& path) {
     values.interpolation =
         Read<bool>(patches_table, "patches", "interpolation", "boolean",
                    values.interpolation);
+    values.fix_autumn_cemetery =
+        Read<bool>(patches_table, "patches", "fix_autumn_cemetery", "boolean",
+                   values.fix_autumn_cemetery);
     values.disable_motion_blur =
         Read<bool>(patches_table, "patches", "disable_motion_blur", "boolean",
                    values.disable_motion_blur);

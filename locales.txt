@@ -184,6 +184,9 @@
   en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
   pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchFixAutumnCemetery]
+  en = After the Spire, the Bowerstone Cemetery changes to its autumn version, as the game meant to. A save already past the Spire changes at its next load.
+
 [Launcher_DescriptionPatchGuiEveryHfTick]
   en = Update subtitles and HUD text every HF tick instead of every LF tick.
   pt-br = Atualiza legendas e textos do HUD a cada tick HF em vez de a cada tick LF. (credit: Matheus Lima)
@@ -476,6 +479,9 @@
 [Launcher_PatchDisableMsaa]
   en = Disable MSAA
   pt-br = Desativar MSAA (credit: Matheus Lima)
+
+[Launcher_PatchFixAutumnCemetery]
+  en = Autumn Cemetery After the Spire
 
 [Launcher_PatchGuiEveryHfTick]
   en = GUI Every HF Tick

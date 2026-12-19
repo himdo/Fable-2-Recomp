@@ -2297,6 +2297,12 @@ inline void service_world_thread(PPCContext& ctx, uint8_t* base) {
   if (cleanup_due != 0 && fable2::uievents::NowMs() >= cleanup_due) {
     cleanup_due = 0;
     s.pump_install_wanted.store(true);
+    // [patches] fix_autumn_cemetery: the gameflow script misspells the
+    // cemetery's names when it switches the regions after the Spire. The
+    // script corrects that call and catches up saves already past it. A load
+    // clears the Lua globals, so it runs again after every load.
+    if (fable2::config::Get().fix_autumn_cemetery)
+      run_world_script(ctx, base, "scripts/recomp/autumn_cemetery.lua");
   }
 
   if (s.pump_install_wanted.exchange(false)) {
