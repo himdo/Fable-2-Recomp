@@ -84,6 +84,9 @@ rem f2 console replies: which ones fail a remote `console` request, and the drop
 rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 %CXX% -I"%ROOT%\src\diagnostics" "%~dp0native\test_frame_aspect.cpp" %CATCH_MAIN% -o "%OUT%\frame-aspect.exe" || exit /b 1
 "%OUT%\frame-aspect.exe" %RUN% || exit /b 1
+rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's folder).
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_data_root.cpp" %CATCH_MAIN% -o "%OUT%\data-root.exe" || exit /b 1
+"%OUT%\data-root.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1
@@ -93,6 +96,11 @@ rem Recomp Lua scripts copied into a separate game folder.
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
+rem Title bar: the composed title (name + renderer + live fps meter) and the
+rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
+rem it gets the SDK includes like the other header tests.
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%\src" -I"%ROOT%\generated\default" -I"%ROOT%\src\core" -I"%ROOT%\src\menu" "%~dp0native\test_title_bar.cpp" %CATCH_MAIN% -o "%OUT%\title-bar.exe" || exit /b 1
+"%OUT%\title-bar.exe" %RUN% || exit /b 1
 rem The pub games' movie patcher (keycaps, cursor script, 16:9 fit) and cursor state.
 %CXX% -I"%ROOT%\src" -I"%ROOT%\src\gui" -I"%ROOT%\src\input" "%~dp0native\test_swf_patch.cpp" %CATCH_MAIN% -o "%OUT%\swf-patch.exe" || exit /b 1
 "%OUT%\swf-patch.exe" %RUN% || exit /b 1

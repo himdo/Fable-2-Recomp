@@ -394,15 +394,17 @@ add_custom_command(TARGET fable_2 POST_BUILD
     COMMENT "Staging bundled keycap font (Google Sans + OFL license) next to fable_2.exe")
 
 # --- Vulkan renderer: Stage 2 (source-built plugin, swappable at launch) --
-# The prebuilt plugin above (GPU_PLUGINS xenos) is D3D12-only. The Vulkan
-# backend is built from the (unmodified) SDK source via
-# tools/build_sdk_vulkan.cmd (a Release build) into a separate tree. Stage it
-# next to the exe as rexgpu-xenos-vulkan.dll so the game can swap to Vulkan at
-# launch with --gpu_plugin=xenos-vulkan (see Fable2App::OnPreSetup) - no
-# rebuild of the game required to switch backends. Release-only: the source
-# plugin is a Release build (imports rexruntime.dll), which matches only the
-# Release game (the Debug game links rexruntimed.dll). Skipped (with a note) if
-# the source plugin hasn't been built yet.
+# The plugin GPU_PLUGINS xenos stages above comes from the tooling SDK, which
+# tools/build_runtime_sdk.cmd now builds with BOTH backends, so it already
+# carries D3D12 and Vulkan (the "final override" block below stages it, also
+# under the name --gpu_plugin=xenos-vulkan loads). This block is the legacy
+# Stage-2 flow: a Vulkan plugin built by tools/build_sdk_vulkan.cmd (a Release
+# build) into a separate tree, staged next to the exe as rexgpu-xenos-vulkan.dll
+# so the game can swap to Vulkan at launch with --gpu_plugin=xenos-vulkan (see
+# Fable2App::OnPreSetup) - no rebuild of the game required to switch backends.
+# Release-only: the source plugin is a Release build (imports rexruntime.dll),
+# which matches only the Release game (the Debug game links rexruntimed.dll).
+# Skipped (with a note) if the source plugin hasn't been built yet.
 # SDK locations, resolved relative to this repo (no hardcoded paths).
 # Override on the command line with:
 #   -DREXGLUE_SDK_ROOT=<staged SDK root>      (win-amd64 layout: bin/, include/, lib/)
@@ -493,12 +495,19 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
     # recent build always wins - the Vulkan block reads the SDK's
     # out/win-amd64/Release/ tree, which goes stale whenever a D3D12-only SDK
     # rebuild happens (the two share the SDK output tree, last build wins).
+    # The tooling SDK is built with BOTH backends (tools/build_runtime_sdk.cmd
+    # passes REXGLUE_USE_D3D12=ON -DREXGLUE_USE_VULKAN=ON), so rexgpu-xenos.dll
+    # carries D3D12 and Vulkan and rexruntime.dll exports both symbol sets.
+    # Stage it under the second name too: --gpu_plugin=xenos-vulkan loads
+    # rexgpu-xenos-vulkan.dll and forces the "vulkan" backend
+    # (Fable2App::OnPreSetup), while a plain launch stays D3D12 ("any").
     set(FABLE2_TOOLING_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/out/tooling/runtime-sdk/win-amd64/bin")
     if(EXISTS "${FABLE2_TOOLING_RUNTIME_DIR}/rexruntime.dll" AND EXISTS "${FABLE2_TOOLING_RUNTIME_DIR}/rexgpu-xenos.dll")
         add_custom_command(TARGET fable_2 POST_BUILD
           COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FABLE2_TOOLING_RUNTIME_DIR}/rexruntime.dll" "$<TARGET_FILE_DIR:fable_2>/rexruntime.dll"
           COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FABLE2_TOOLING_RUNTIME_DIR}/rexgpu-xenos.dll" "$<TARGET_FILE_DIR:fable_2>/rexgpu-xenos.dll"
-          COMMENT "Staging fresh source-built runtime/plugin (out/tooling/runtime-sdk)")
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FABLE2_TOOLING_RUNTIME_DIR}/rexgpu-xenos.dll" "$<TARGET_FILE_DIR:fable_2>/rexgpu-xenos-vulkan.dll"
+          COMMENT "Staging fresh source-built runtime/plugin (out/tooling/runtime-sdk), also as rexgpu-xenos-vulkan.dll")
     endif()
     # Always stage the ReXGlue runtime/plugin PDBs next to the exe (the
     # runtime is built Release + -g, so these carry full symbols) so the

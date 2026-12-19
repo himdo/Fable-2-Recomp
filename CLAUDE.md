@@ -36,6 +36,7 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 | `build.cmd launcher` | Launcher only | .NET 8 |
 | `build.cmd package` | Release + launcher + zip in `out\dist` | Same as the Release build |
 | `./build.sh` | Linux Release build in `out/build/linux-amd64-release` (see `Linux.md`) | Linux, Clang 20 + lld, Ninja, CMake ≥ 3.25, game files |
+| `./build.sh package` | Release + launcher + a tarball and an AppImage in `out/dist` (see `Linux.md`) | Same as the Linux build, plus .NET 8, and `appimagetool` for the AppImage |
 | `python tools/generate_game_versions.py --check` | Checks the generated version constants | Python, any OS |
 | `python tools/check_manifest_names.py --base origin/master` | Checks that the manifest entries a branch adds or renames follow the naming rules | Python, git, any OS |
 | `python -m pytest` | Python tests (`pip install -r tests/requirements.txt` first) | Python 3.11+, any OS |
@@ -90,6 +91,10 @@ Rules:
 - **No clashes with the runtime:** a name must not equal an XAPI export of the runtime, or it silently shadows the kernel import (such functions get a `_Guest` suffix). Check with `python tools/check_manifest_collisions.py fable_2_manifest.toml out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll`. Pass the DLL path: the default search folders are out of date.
 
 **Game versions.** After editing `constants/game_versions.json`, run `python tools/generate_game_versions.py` and commit the regenerated files in the same commit.
+
+**The project's own description (`.recomp.json`).** A small JSON file at the repo root that lists of recomps and decomps read instead of guessing from the README: recomp.board (<https://recomp.fyi>), spec <https://recomp.fyi/spec>, schema <https://recomp.fyi/schema/v1.json>. It carries the game, the disc revisions the project accepts, the type, the status, where it runs, the toolchain, the maintainers and what the project would welcome help with. A stale file is worse than none, so a PR that changes what the project *is* or *where it runs* updates it in the same PR: a new status, a disc profile that becomes supported or is dropped (plus `PROFILE_REGIONS` in `tests/test_recomp_json.py`, which ties the two files together), a release package for another platform, a maintainer joining or leaving. See `docs/feature/recomp_board_file/`.
+
+**The release's own description (`recomplauncher.json`).** The file RecompLauncher reads from the top of every release zip (`tools/package_release.py` stages it): the player's copy of the game, the setup step that copies the game files out of it, the program Play starts, the settings the game's page shows, and the saves folder. `tests/test_recomplauncher_json.py` keeps it in step with the code: every program it names is one the release ships, every key a setting writes is one the game or the launcher knows, and every path is under `{install}` or `{data}`. A new setting belongs in `config/fable2_config.toml`, `src/core/fable2_config.cpp`, the launcher's UI **and** this file; a program that joins the release belongs in `start`/`prepare`. See `docs/feature/recomplauncher_support/`.
 
 **Files.**
 

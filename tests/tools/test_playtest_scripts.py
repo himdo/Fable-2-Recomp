@@ -96,11 +96,16 @@ class TestWhatStep2RelyOn:
         step2 = read(PLAYTEST / "2_build_and_install_the_game.ps1")
         assert "'out\\dist'" in step2 and "'*_windows.zip'" in step2
         package = read(ROOT / "tools/package_release.py")
-        assert '_windows.zip"' in package and '"out/dist"' in package
+        # The Windows record is what step 2's release is: its build folder, its
+        # archive extension and the folder the archives land in.
+        assert 'system="windows"' in package and '"out/build/win-amd64-release"' in package
+        assert 'archive=".zip"' in package and '"out/dist"' in package
 
     def test_the_package_has_the_launcher_the_shortcut_opens(self):
         assert "'Fable2Launcher.exe'" in read(PLAYTEST / "2_build_and_install_the_game.ps1")
-        assert 'files["Fable2Launcher.exe"]' in read(ROOT / "tools/package_release.py")
+        assert '"out/tests/launcher-build/Fable2Launcher.exe"' in read(ROOT / "tools/package_release.py")
+        # release_files() names it in the archive by its own file name.
+        assert 'files[Path(launcher).name] = require(launcher)' in read(ROOT / "tools/package_release.py")
 
     def test_the_disc_reader_builds_with_dev(self):
         step2 = read(PLAYTEST / "2_build_and_install_the_game.ps1")

@@ -535,6 +535,24 @@
   pt-br = Jogar Fable II (credit: Matheus Lima)
 [Launcher_PreloadingGameData]
   en = Loading game data into RAM… {0} / {1} GB
+[Launcher_PrepareStep_Checking]
+  en = Checking your copy of the game…
+[Launcher_PrepareStep_CheckingDisc]
+  en = Checking default.xex SHA-256…
+[Launcher_PrepareStep_CopiedFiles]
+  en = Copied {0:N0} files ({1}).
+[Launcher_PrepareStep_AlreadySetUp]
+  en = Already set up
+[Launcher_PrepareStep_Copying]
+  en = Copying the game files…
+[Launcher_PrepareStep_MissingFiles]
+  en = The game files are not in this folder any more. Pick your disc image again.
+[Launcher_PrepareStep_OlderFiles]
+  en = These game files were copied by an older version of this setup step. Pick your disc image again so they are copied once more.
+[Launcher_PrepareStep_Ready]
+  en = Ready to play
+[Launcher_PrepareStep_WrongCopy]
+  en = That is not a Fable II disc image, and it has no default.xex in it. Pick the disc image, or the folder it was extracted to.
 [Launcher_PreparingGame]
   en = Preparing game
 [Launcher_PresetBalanced]
@@ -569,6 +587,8 @@
 [Launcher_QuickPresets]
   en = Quick presets
   pt-br = Predefinições rápidas (credit: Matheus Lima)
+[Launcher_Renderer]
+  en = Renderer
 [Launcher_ReleaseNotes]
   en = Release notes
   pt-br = Notas da versão (credit: Matheus Lima)
@@ -600,6 +620,8 @@
 [Launcher_TooltipClearPlayer2Bindings]
   en = Remove every player 2 binding (turns the keyboard off for player 2)
   pt-br = Remove todas as teclas do jogador 2 (desliga o teclado para ele) (credit: Matheus Lima)
+[Launcher_TooltipRenderer]
+  en = The graphics backend the game draws with. D3D12 is the classic renderer; Vulkan is the newer one. Saves with Save settings and takes effect on the next launch.
 
 [Launcher_UnsavedChanges]
   en = Unsaved changes

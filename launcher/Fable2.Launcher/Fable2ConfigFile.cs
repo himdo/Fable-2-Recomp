@@ -134,6 +134,26 @@ public static class Fable2ConfigFile
         "mouse_aim_mode", "mouse_aim_sens",
     };
 
+    /// <summary>
+    /// One player's device out of a "P1:keyboard,P2:gamepad1" assignment, and the
+    /// game's own default for that player when the assignment does not name them.
+    /// The file carries both spellings (device_assignment and these two lines), and
+    /// the game lets the per-player lines win, so a save here writes both from the
+    /// same pick: whoever saved the file last, the file says one thing.
+    /// </summary>
+    public static string DeviceOf(string? assignment, int player)
+    {
+        foreach (string entry in (assignment ?? string.Empty)
+                                     .Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int colon = entry.IndexOf(':');
+            if (colon < 0) continue;
+            if (entry[..colon].Trim().Equals($"p{player}", StringComparison.OrdinalIgnoreCase))
+                return entry[(colon + 1)..].Trim();
+        }
+        return player == 1 ? "keyboard" : "gamepad1";
+    }
+
     /// <summary>mouse_look_mode is "direct" or "stick"; anything else is "direct".</summary>
     public static string NormalizeMouseLookMode(string? mode) =>
         mode == "stick" ? "stick" : "direct";
@@ -306,6 +326,8 @@ public static class Fable2ConfigFile
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
             ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
             ("input", "device_assignment", Quote(values.DeviceAssignment)),
+            ("input", "player1_device", Quote(DeviceOf(values.DeviceAssignment, 1))),
+            ("input", "player2_device", Quote(DeviceOf(values.DeviceAssignment, 2))),
             ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
             ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
             ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),

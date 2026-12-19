@@ -9,7 +9,12 @@ public static class GraphicsSettings
     [
         "resolution", "window_width", "window_height", "resolution_scale",
         "anisotropic_override", "swap_post_effect", "vsync", "fullscreen", "fullscreen_exclusive",
-        "frame_limit", "guest_vblank_pacing", "host_frame_limit"
+        "frame_limit", "guest_vblank_pacing", "host_frame_limit",
+        // The footer's Renderer picker: the game's gpu_plugin cvar -- "xenos"
+        // (D3D12 on Windows, Vulkan on Linux) or "xenos-vulkan" (Vulkan). It
+        // is an SDK cvar, not a GraphicsSettings value: CollectSettings()
+        // adds it verbatim, there is nothing here to validate or reformat.
+        "gpu_plugin"
     ];
 
     public static Dictionary<string, string> Create(string resolution, string scale,

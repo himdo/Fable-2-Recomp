@@ -37,6 +37,7 @@
 #include "fable2_config.h"
 #include "fable2_cpu_affinity.h"
 #include "fable2_data_preload.h"
+#include "fable2_data_root.h"
 #include "fable2_fit_window.h"
 #include "fable2_keycap_swap.h"
 #include "fable2_patches.h"
@@ -72,6 +73,7 @@ void record_a_press(std::int64_t ms);
 #endif  // FABLE2_REMOTE_CONTROL
 #include "xex_verify.h"
 #include "game_branding.h"
+#include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
 
 namespace {
 // The `screenshot` command reads the game's rendered frame from the renderer's
@@ -153,13 +155,14 @@ class Fable2App : public rex::ReXApp {
   // The difficulty cards (src/core/difficulty_dialog.h), same lifetime.
   std::unique_ptr<fable2::difficulty::DifficultyDialog> difficulty_dialog_;
 
-  // Emulate the Xbox 360 Xenos GPU. Two plugins are staged next to the exe:
-  //   rexgpu-xenos[d].dll        -> D3D12 (prebuilt SDK plugin; the default)
-  //   rexgpu-xenos-vulkan[d].dll -> Vulkan (built from the SDK source via
-  //                                   tools/build_sdk_vulkan.cmd)
-  // Swap the renderer at launch with --gpu_plugin, no rebuild required:
-  //   --gpu_plugin=xenos            D3D12 (default)
-  //   --gpu_plugin=xenos-vulkan     Vulkan
+  // Emulate the Xbox 360 Xenos GPU. Both plugin files staged next to the exe
+  // are the same dual-backend build (tools/build_runtime_sdk.cmd):
+  //   rexgpu-xenos[d].dll        -> D3D12 on Windows, Vulkan on Linux (default)
+  //   rexgpu-xenos-vulkan[d].dll -> the same plugin with Vulkan forced
+  // The renderer comes from the gpu_plugin cvar (fable_2.toml, persisted; the
+  // launcher's Renderer dropdown writes it) or from --gpu_plugin at launch:
+  //   xenos            D3D12 on Windows (default), Vulkan on Linux
+  //   xenos-vulkan     Vulkan (Windows)
   void OnPreSetup(rex::RuntimeConfig& config) override {
     // Co-op: switch off the SDK's primary-slot remap, which swaps whichever pad
     // just pressed a button into guest user 0 (xam_input.cpp). That is the right
@@ -187,14 +190,25 @@ class Fable2App : public rex::ReXApp {
     }
     std::string plugin = config.gpu_plugin.empty() ? "xenos" : config.gpu_plugin;
     config.gpu_plugin = plugin;
+    // The title bar names the renderer the window actually runs with
+    // (docs/feature/title_bar_renderer_fps/): the same mapping as the
+    // launcher's Renderer dropdown. "xenos-vulkan" is the dual-backend
+    // plugin's Vulkan backend; "xenos" is D3D12 on Windows and the
+    // Vulkan-only plugin on Linux.
+#ifdef _WIN32
+    fable2::branding::RendererName() = plugin == "xenos-vulkan" ? "Vulkan" : "D3D12";
+#else
+    fable2::branding::RendererName() = "Vulkan";  // the Linux SDK has no D3D12
+#endif
     if (plugin == "xenos-vulkan") {
-      // Load the source-built plugin and force the Vulkan backend. It is
+      // Load the dual-backend plugin and force the Vulkan backend. It is
       // compiled with both D3D12 and Vulkan; the default "any" would pick
       // D3D12, so pass "vulkan" explicitly to get the VulkanGraphicsSystem.
       config.graphics = rex::system::LoadGpuPlugin("xenos-vulkan", "vulkan");
     }
     // Otherwise leave config.graphics null so ReXApp loads
-    // LoadGpuPlugin("xenos") -> the prebuilt D3D12 plugin.
+    // LoadGpuPlugin("xenos") -> the default plugin (D3D12 on Windows,
+    // Vulkan on Linux, whose build has no D3D12 at all).
 
     // Build on top of the default input system (SDL gamepad + NOP) and add a
     // synthetic "keyboard gamepad" driver so host keys/mouse buttons can drive
@@ -262,6 +276,18 @@ class Fable2App : public rex::ReXApp {
         if (photo_dialog_) photo_dialog_->RefreshLocales();
       });
     });
+    // The title bar's live fps meter (docs/feature/title_bar_renderer_fps/):
+    // a background thread samples the real system's present rate and the
+    // guest's frame rate once a second (fable2_title_bar.h) and asks for the
+    // title to be rebuilt; the rebuild marshals onto the UI thread, the same
+    // pattern as the locale swap above. Stop() joins it in OnShutdown.
+    fable2::titlebar::Start(
+        [this] {
+          app_context().CallInUIThread([this] {
+            if (window()) fable2::branding::ApplyTitle(window(), fable2::menu::LastGuestLocale());
+          });
+        },
+        [this] { return GetWindowPresenter(window()); });
     fable2::menu::SetQuitHandler([this] {
       app_context().CallInUIThread([this] {
         if (window()) window()->RequestClose();
@@ -512,20 +538,31 @@ class Fable2App : public rex::ReXApp {
     });
   }
 
-  // Load the recomp's own user config (fable2_config.toml) next to the exe,
-  // creating it with defaults on first launch. Runs after the SDK's logging
-  // init so load/create/parse problems land in logs/ (see src/core/fable2_config.h).
-  // Plain settings are read via fable2::config::Get(); settings that back a
-  // cvar are seeded into it below so the console/overlay keep working.
+  // The logs go in the one data folder too (fable2_data_root.h), so the newest
+  // one RecompLauncher attaches to a crash report is the run that just ended,
+  // and an update never replaces the folder they are written to. Unset
+  // RECOMPLAUNCHER_DATA this is the SDK's own default: <exe>/logs.
+  void OnConfigureLogging(rex::LogConfig& config) override {
+    config.log_dir = fable2::dataroot::Resolve(rex::filesystem::GetExecutableFolder()) / "logs";
+  }
+
+  // Load the recomp's own user config (fable2_config.toml) in the one data
+  // folder, creating it with defaults on first launch. Runs after the SDK's
+  // logging init so load/create/parse problems land in logs/ (see
+  // src/core/fable2_config.h). Plain settings are read via fable2::config::Get();
+  // settings that back a cvar are seeded into it below so the console/overlay
+  // keep working.
   void OnPostInitLogging() override {
     // This describes the linked build, not a guarantee about DLLs replaced later.
     REXSYS_INFO("[native-build] configuration={} linked_sdk={}",
                 FABLE2_NATIVE_CONFIGURATION, FABLE2_NATIVE_SDK);
     // Before anything mounts the game folder; see SyncRecompScripts.
     SyncRecompScripts();
-    const std::filesystem::path exe_dir =
-        rex::filesystem::GetExecutableFolder();
-    fable2::config::Load(exe_dir / "fable2_config.toml");
+    // The one data folder (see fable2_data_root.h): RecompLauncher's {data}
+    // when it started the game, the exe's own folder otherwise.
+    const std::filesystem::path data_dir =
+        fable2::dataroot::Resolve(rex::filesystem::GetExecutableFolder());
+    fable2::config::Load(data_dir / "fable2_config.toml");
     REXSYS_INFO("[photo-mode] {} (enabled={}, toggle key {})", fable2::photomode::kBuildTag,
                 fable2::config::Get().photo_mode_enabled,
                 fable2::config::Get().photo_mode_toggle_key);
@@ -688,6 +725,9 @@ class Fable2App : public rex::ReXApp {
   }
 
   void OnShutdown() override {
+    // Stop the title-bar fps sampler first: its refresh only posts to the UI
+    // thread (fire-and-forget), so the join cannot deadlock against it.
+    fable2::titlebar::Stop();
     // The panel unregisters itself from the ImGui drawer, which the SDK
     // destroys right after this hook.
     photo_dialog_.reset();
@@ -875,6 +915,14 @@ class Fable2App : public rex::ReXApp {
     if (paths.game_data_root.empty()) {
       if (std::filesystem::is_regular_file(exe_dir / "default.xex")) {
         paths.game_data_root = exe_dir;
+      } else if (std::filesystem::is_regular_file(
+                     fable2::dataroot::Resolve(exe_dir) / "game" / "default.xex")) {
+        // RecompLauncher's layout (issue #244): its setup step copies the game's
+        // files into {data}/game, and the launcher passes that folder as
+        // --game_data_root. This is the same place, for the player who skipped
+        // Easy Setup and so starts fable_2.exe with no arguments. The exe's own
+        // folder still wins when it has content (the self-contained layout).
+        paths.game_data_root = fable2::dataroot::Resolve(exe_dir) / "game";
       } else {
         // The SDK's fallback for an empty game_data_root is the cryptic
         // "--game_data_root was not provided" dialog; in this
@@ -901,17 +949,26 @@ class Fable2App : public rex::ReXApp {
       FatalExitAfterDialog();
     }
 
-    // Keep saves and caches inside the exe's own folder (self-contained).
-    // The SDK's default user dir is a per-user platform location, which
-    // caused save corruption. NOTE: set unconditionally because the SDK
-    // defaults are non-empty, so empty-checks would never trigger (this
-    // also overrides the cvar/CLI defaults).
+    // Keep saves and caches in the one data folder: RecompLauncher's {data}
+    // when it started the game (RECOMPLAUNCHER_DATA, see fable2_data_root.h),
+    // the exe's own folder otherwise (self-contained). The SDK's default user
+    // dir is a per-user platform location, which caused save corruption.
+    // NOTE: set unconditionally because the SDK defaults are non-empty, so
+    // empty-checks would never trigger (this also overrides the cvar/CLI
+    // defaults).
+    const std::filesystem::path data_dir = fable2::dataroot::Resolve(exe_dir);
     std::error_code ec;
-    paths.user_data_root = exe_dir / "saves";
+    paths.user_data_root = data_dir / "saves";
     std::filesystem::create_directories(paths.user_data_root, ec);
     fable2::difficulty::SetSaveRoot(paths.user_data_root);  // the slot labels
-    paths.cache_root = exe_dir / "cache";
+    paths.cache_root = data_dir / "cache";
     std::filesystem::create_directories(paths.cache_root, ec);
+
+    // The SDK's cvar config (fable_2.toml, written by the F4 settings menu and
+    // by the launcher) is the player's own file too, so it follows the same
+    // rule. Same name as the SDK's own default when RECOMPLAUNCHER_DATA is
+    // unset, so nothing changes for a player who runs the game by hand.
+    paths.config_path = data_dir / paths.config_path.filename();
 
     // Mount the $SystemUpdate folder (inside the content root) as update:\
     // so VdSetGraphicsInterruptCallback-era update partition lookups resolve

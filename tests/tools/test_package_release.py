@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 from types import SimpleNamespace
+import tarfile
 import zipfile
 
 import pytest
@@ -15,39 +16,84 @@ packager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(packager)
 
 
+def write_repo(root):
+    """The files packaging reads from the repo, which are the same on both systems."""
+    for path, text in {
+        root / "README.md": "readme",
+        root / "thirdparty/XenosTiling/LICENSE.txt": "xenos tiling licence",
+        root / "thirdparty/rexglue-sdk/LICENSE": "sdk licence",
+        root / "thirdparty/tomlplusplus/LICENSE": "toml++ licence",
+        root / "config/fable2_config.toml": "repo config",
+        root / "locales.txt": "repo locales",
+        root / "recomplauncher.json": "{\"format\": 1}",
+        root / "assets/fonts/Google Sans/GoogleSans.ttf": "keycap font",
+        root / "assets/fonts/Google Sans/OFL.txt": "font licence",
+        root / "assets/app-icon.png": "icon",
+    }.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+
+def write_build(build):
+    """What a build folder leaves behind besides the release: the player's own
+    config, the disc's code, saves, logs and the game's own data.
+    """
+    for path, text in {
+        build / "fable2_config.toml": "my own keybinds",
+        build / "default.xex": "game code",
+        build / "saves/slot1.sav": "save",
+        build / "logs/fable_2_001.log": "log",
+        build / "data/dir.manifest": "manifest",
+        build / "data/art.pak": "game data",
+        build / "data/scripts/quests/quest.lua": "game script",
+        build / "data/scripts/recomp/F5.lua": "recomp script",
+        build / "fable2_build.json": '{"profiles": ["goty"]}',
+    }.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+
 @pytest.fixture
 def inputs(tmp_path):
-    """A fake repo, launcher and build folder, with everything packaging needs and some it must leave out."""
+    """A fake repo, launcher and Windows build folder, with everything packaging
+    needs and some it must leave out."""
     folders = SimpleNamespace(base=tmp_path, root=tmp_path / "repo", build=tmp_path / "build",
                               launcher=tmp_path / "launcher/Fable2Launcher.exe", dist=tmp_path / "dist")
+    write_repo(folders.root)
+    write_build(folders.build)
     for path, text in {
-        folders.root / "README.md": "readme",
-        folders.root / "thirdparty/XenosTiling/LICENSE.txt": "xenos tiling licence",
-        folders.root / "thirdparty/rexglue-sdk/LICENSE": "sdk licence",
-        folders.root / "thirdparty/tomlplusplus/LICENSE": "toml++ licence",
-        folders.root / "config/fable2_config.toml": "repo config",
-        folders.root / "locales.txt": "repo locales",
-        folders.root / "assets/fonts/Google Sans/GoogleSans.ttf": "keycap font",
-        folders.root / "assets/fonts/Google Sans/OFL.txt": "font licence",
         folders.launcher: "launcher",
         folders.build / "fable_2.exe": "game",
         folders.build / "fable_2.pdb": "symbols",
         folders.build / "rexruntime.dll": "runtime",
         folders.build / "rexruntime.pdb": "symbols",
         folders.build / "rexgpu-xenos.dll": "plugin",
+        folders.build / "rexgpu-xenos-vulkan.dll": "plugin",
         folders.build / "rexgpu-xenos.pdb": "symbols",
-        folders.build / "fable2_build.json": '{"profiles": ["goty"]}',
-        folders.build / "fable2_config.toml": "my own keybinds",
-        folders.build / "default.xex": "game code",
-        folders.build / "saves/slot1.sav": "save",
-        folders.build / "logs/fable_2_001.log": "log",
-        folders.build / "data/dir.manifest": "manifest",
-        folders.build / "data/art.pak": "game data",
-        folders.build / "data/scripts/quests/quest.lua": "game script",
-        folders.build / "data/scripts/recomp/F5.lua": "recomp script",
     }.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
+    return folders
+
+
+@pytest.fixture
+def linux_inputs(tmp_path):
+    """The same, for a Linux build: no extension on the programs and lib<name>.so
+    for the libraries, and no symbols (CMakeLists.txt adds -g on Windows only)."""
+    folders = SimpleNamespace(base=tmp_path, root=tmp_path / "repo", build=tmp_path / "build",
+                              launcher=tmp_path / "launcher/Fable2Launcher", dist=tmp_path / "dist")
+    write_repo(folders.root)
+    write_build(folders.build)
+    for path, text in {
+        folders.launcher: "launcher",
+        folders.build / "fable_2": "game",
+        folders.build / "librexruntime.so": "runtime",
+        folders.build / "librexgpu-xenos.so": "plugin",
+    }.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    (folders.build / "fable_2").chmod(0o755)
+    (folders.launcher).chmod(0o755)
     return folders
 
 
@@ -55,10 +101,28 @@ def package(inputs):
     return packager.package(inputs.root, inputs.build, inputs.launcher, inputs.dist, "1.6.0")
 
 
+def package_linux(inputs):
+    return packager.package(inputs.root, inputs.build, inputs.launcher, inputs.dist, "1.6.0",
+                            packager.LINUX)
+
+
+def fake_appimagetool(calls):
+    """A stand-in for appimagetool: records the AppDir it was handed and writes the
+    image the way the real tool does."""
+    def run(command, **kwargs):
+        appdir = Path(command[1])
+        calls.append({"appdir": {path.relative_to(appdir).as_posix(): path for path in appdir.rglob("*")},
+                      "env": kwargs.get("env"), "output": command[2]})
+        Path(command[2]).write_text("an image")
+        return SimpleNamespace(returncode=0)
+    return run
+
+
 def fake_package(calls):
-    """A stand-in for package() that records what main() passes it instead of building zips."""
-    def record(root, build, launcher, output, version):
-        calls.append(SimpleNamespace(root=root, build=build, launcher=launcher, output=output, version=version))
+    """A stand-in for package() that records what main() passes it instead of building archives."""
+    def record(root, build, launcher, output, version, platform=packager.WINDOWS):
+        calls.append(SimpleNamespace(root=root, build=build, launcher=launcher, output=output, version=version,
+                                     platform=platform))
         return [Path("release.zip")]
     return record
 
@@ -82,15 +146,19 @@ def describe_package():
             config = archive.read("Fable 2 1.6.0/fable2_config.toml").decode()
             build_info = json.loads(archive.read("Fable 2 1.6.0/fable2_build.json"))
             locales = archive.read("Fable 2 1.6.0/locales.txt").decode()
+            # RecompLauncher reads the file from the top of the release, beside the program.
+            launcher_file = json.loads(archive.read("Fable 2 1.6.0/recomplauncher.json"))
 
         assert names == {f"Fable 2 1.6.0/{name}" for name in (
-            "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "fable2_build.json", "Fable2Launcher.exe",
+            "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "rexgpu-xenos-vulkan.dll",
+            "fable2_build.json", "Fable2Launcher.exe",
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
-            "data/scripts/recomp/F5.lua",
+            "recomplauncher.json", "data/scripts/recomp/F5.lua",
             "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt")}
         assert config == "repo config"
         assert locales == "repo locales"
+        assert launcher_file == {"format": 1}
         assert build_info["profiles"] == ["goty"]
         assert build_info["version"] == "1.6.0"
 
@@ -249,6 +317,80 @@ def describe_package():
 
         assert not old_zip.exists()
 
+    # --- Linux -------------------------------------------------------------
+
+    def test_should_put_the_linux_build_in_a_tarball(linux_inputs):
+        # RecompLauncher's Linux rule: a tarball of the release folder. The game
+        # and the launcher keep their executable bits.
+        release, = package_linux(linux_inputs)
+
+        assert release.name == "Fable_2_recomp_v1.6.0_linux.tar.gz"
+        with tarfile.open(release) as archive:
+            members = {member.name: member for member in archive.getmembers()}
+            game = archive.extractfile("Fable 2 1.6.0/fable_2").read()
+
+        assert set(members) == {f"Fable 2 1.6.0/{name}" for name in (
+            "fable_2", "librexruntime.so", "librexgpu-xenos.so", "fable2_build.json", "Fable2Launcher",
+            "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
+            "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
+            "recomplauncher.json", "data/scripts/recomp/F5.lua",
+            "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt")}
+        assert game == b"game"
+        # The archive carries each file's own mode, so the game and the launcher
+        # unpack as programs. (Windows has no executable bit to carry.)
+        for name, source in (("fable_2", linux_inputs.build / "fable_2"),
+                             ("Fable2Launcher", linux_inputs.launcher)):
+            assert members[f"Fable 2 1.6.0/{name}"].mode == source.stat().st_mode & 0o777
+
+    def test_should_skip_the_symbols_on_linux(linux_inputs):
+        # CMakeLists.txt adds -g for Windows Release only, so there is nothing to ship.
+        _, = package_linux(linux_inputs)
+
+        assert not any(path.name.endswith("_symbols.tar.gz") for path in linux_inputs.dist.iterdir())
+
+    def test_should_skip_the_appimage_when_the_tool_is_missing(linux_inputs, capsys):
+        # Normal on a machine that only builds the game; the tarball is the same folder.
+        package_linux(linux_inputs)
+
+        assert not (linux_inputs.dist / "Fable_2_recomp_v1.6.0_linux.AppImage").exists()
+        assert "appimagetool is not installed" in capsys.readouterr().out
+
+    def test_should_pack_the_same_folder_into_an_appimage(linux_inputs, monkeypatch):
+        calls = []
+        monkeypatch.setattr(packager.shutil, "which", lambda name: "/usr/bin/appimagetool")
+        monkeypatch.setattr(packager.subprocess, "run", fake_appimagetool(calls))
+
+        release, appimage = package_linux(linux_inputs)
+
+        assert release.name == "Fable_2_recomp_v1.6.0_linux.tar.gz"
+        assert appimage.name == "Fable_2_recomp_v1.6.0_linux.AppImage"
+        assert appimage.read_text() == "an image"
+        assert calls[0]["env"] == {"ARCH": "x86_64"}
+        # AppRun runs the game beside itself, and RecompLauncher reads recomplauncher.json
+        # from the image's root, so both are in the AppDir.
+        assert set(calls[0]["appdir"]) >= {"AppRun", "fable-2-recomp.desktop", "app-icon.png",
+                                           "recomplauncher.json", "fable_2"}
+
+    def test_should_leave_no_appdir_behside_the_release(linux_inputs, monkeypatch):
+        monkeypatch.setattr(packager.shutil, "which", lambda name: "/usr/bin/appimagetool")
+        monkeypatch.setattr(packager.subprocess, "run", fake_appimagetool([]))
+
+        package_linux(linux_inputs)
+
+        assert [path.name for path in linux_inputs.dist.iterdir()] == [
+            "Fable_2_recomp_v1.6.0_linux.AppImage", "Fable_2_recomp_v1.6.0_linux.tar.gz", "SHA256SUMS"]
+
+    def test_should_checksum_every_linux_archive(linux_inputs, monkeypatch):
+        # GitHub checks the download against its own digest, so every file listed here
+        # has to be one that was written.
+        monkeypatch.setattr(packager.shutil, "which", lambda name: "/usr/bin/appimagetool")
+        monkeypatch.setattr(packager.subprocess, "run", fake_appimagetool([]))
+
+        archives = package_linux(linux_inputs)
+
+        expected = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in archives)
+        assert (linux_inputs.dist / "SHA256SUMS").read_text() == expected
+
     def test_should_leave_the_build_folder_file_unstamped(inputs):
         # Only the zip's copy of fable2_build.json gets the version. The build folder's copy
         # stays as the build wrote it.
@@ -271,6 +413,7 @@ def describe_main():
         assert calls[0].build == packager.ROOT / "out/build/win-amd64-release"
         assert calls[0].launcher == packager.ROOT / "out/tests/launcher-build/Fable2Launcher.exe"
         assert calls[0].output == packager.ROOT / "out/dist"
+        assert calls[0].platform is packager.WINDOWS
         assert "Packaged release.zip" in capsys.readouterr().out
 
     def test_should_default_to_the_git_tag(monkeypatch):
@@ -284,3 +427,15 @@ def describe_main():
 
         assert commands[0] == ["git", "-C", str(packager.ROOT), "describe", "--tags"]
         assert calls[0].version == "v1.6.1-3-gabc1234"
+
+    def test_should_package_the_platform_asked_for(monkeypatch):
+        # build.sh package passes --platform linux; the Windows names stay the default.
+        calls = []
+        monkeypatch.setattr(packager, "package", fake_package(calls))
+        monkeypatch.setattr("sys.argv", ["package_release.py", "--platform", "linux", "--version", "1.7.0"])
+
+        packager.main()
+
+        assert calls[0].platform is packager.LINUX
+        assert calls[0].build == packager.ROOT / "out/build/linux-amd64-release"
+        assert calls[0].launcher == packager.ROOT / "out/tests/launcher-build/Fable2Launcher"

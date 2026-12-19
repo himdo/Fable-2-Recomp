@@ -48,6 +48,14 @@ struct Values {
   // "gamepad1"-"gamepad4" (physical controllers via XInput).
   // Default: "P1:keyboard,P2:gamepad1" (original behavior).
   std::string device_assignment = "P1:keyboard,P2:gamepad1";
+  // The same two players' devices, one per line: "keyboard" or
+  // "gamepad1"-"gamepad4". RecompLauncher's settings page shows one row per
+  // player and a settings row writes whole values only, so it cannot compose
+  // the "P1:x,P2:y" string out of two rows -- these two keys are how it does
+  // it. Each replaces that player's half of device_assignment; a config file
+  // without the key keeps device_assignment as it wrote it (see Load).
+  std::string player1_device = "keyboard";
+  std::string player2_device = "gamepad1";
   // Keep in sync with the cvar defaults in main.cpp (mouse_look,
   // mouse_look_scale); the cvar keeps its compiled default as a fallback so
   // an empty/missing config can never wedge input.
