@@ -49877,6 +49877,60 @@ name = "LuaDebug_SetDrawGUI_823AC520"
 [entrypoint.functions."0x823AC5B8"]
 name = "LuaDebug_SetShouldDrawWorldIcons_823AC5B8"
 
+# --- Minimap research (docs/feature/minimap) ---
+
+# The native body of the Lua function Debug.SetMinimapEnabled (registered next to
+# Debug.SetDrawGUI). r3 = bool. Only writes the byte at 0x83496970, the switch
+# Minimap_UpdateHoldToCycle_823B4FA0 checks. No shipped script calls it. Read in the
+# generated code.
+[entrypoint.functions."0x823AC5F8"]
+name = "LuaDebug_SetMinimapEnabled_823AC5F8"
+
+# The only reader of the Debug.SetMinimapEnabled byte (0x83496970). r3 = a hold timer
+# (float at r3+8), r4 = an input event. Returns unless the word at 0x83496930 isn't 2,
+# the switch byte is set and the event's byte +8 is 7. Then marks the event handled
+# (byte +56 = 1), adds the frame time (the float at +128 of the object at 0x834968A4)
+# to the timer, and once it passes 0.75 s calls Minimap_CycleSize_823FF4C0 on
+# ((0x834968A4)->+32)->+24. Called by the event dispatchers sub_823B41B0 and
+# sub_82845ED0 for event kind 6. Read in the generated code; that this means "a button
+# held for 0.75 s" is inference, and which button id 7 is hasn't been worked out.
+[entrypoint.functions."0x823B4FA0"]
+name = "Minimap_UpdateHoldToCycle_823B4FA0"
+
+# Steps the HUD minimap to its next size. r3 = the minimap object. Does nothing unless
+# byte +1 is set and the transition timer (float +0x38) is 0. The state at +0x3C goes
+# 0 -> 1 (calls sub_82401C88(r3, 1), slide 2), 1 -> 2 (slide 3) or, when byte +2 or
+# +3 is set, 1 -> 0 (slide 4), and 2 -> 0 (slide 1). Each step plays that slide on HUD
+# element 13 (the "Minimap" element, Hud_BindMinimapElements_827CEAA8) with
+# Gui_GoToSlide_823F9140, sets the timer to 2.25 s and plays the sound keyed at
+# 0x8349887C (Speech_PlayByKey_82306098). Read in the generated code; reading the states
+# as off/small/large, and the sound as SE_GUI_MINIMAP_SIZE, is inference.
+[entrypoint.functions."0x823FF4C0"]
+name = "Minimap_CycleSize_823FF4C0"
+
+# Loads the minimap settings for the current level. r3 = the minimap object. Stores
+# max(width, height) of the level's integer bounds (four words at +0x98..+0xA4 of the
+# level reached from 0x83496920) as a float at +0x2C, rotation 0 at +0x14 and the
+# default image "Art\GUI\Legacy\mm_barrowfields.tex" (not in the shipped bank) at +0x0C
+# and +0x10. Then, if the level's "LevelData" def has a "MinimapInfo" node, stores
+# MinimapDegreesRotationToNorth (int) at +0x14 and MinimapBackgroundImage at +0x0C.
+# Read in the generated code.
+[entrypoint.functions."0x823FF658"]
+name = "Minimap_LoadLevelInfo_823FF658"
+
+# Returns HUD element number r4 from the HUD's element vector (r3+8 .. r3+12, 8 bytes
+# an entry), bounds-checked. Minimap_CycleSize_823FF4C0 uses it to get element 13.
+# Read in the generated code.
+[entrypoint.functions."0x827CE1E0"]
+name = "Hud_GetElementByIndex_827CE1E0"
+
+# Finds the HUD minimap's GameFace elements by name under r4 (r3 = the HUD) and stores
+# them in the HUD's element vector: "Minimap" (13), its child "Icons" (14), "Icons" >
+# "RingAndPlayer" (15), "RingAndPlayer" > "Map" (16) and "Player" (17), and "Icons" >
+# "MasterMapTokens" (18). Read in the generated code.
+[entrypoint.functions."0x827CEAA8"]
+name = "Hud_BindMinimapElements_827CEAA8"
+
 # The native body of the Lua function Timing.SetTimeOfDayAbsolute. r3 = the
 # timing object, f1 = the time of day, 0..1. Photo mode calls it, then
 # rebuilds the theme with Theme_UpdateLighting_822BD510 and Theme_Update_8218EB30.

@@ -33,25 +33,29 @@ lua __f2_hero():GetFacingDirection()
 lua __f2_hero():GetFacingDirection():GetX()
 lua __f2_hero():GetFacingDirection():GetY()
 
-# 4. Quest and breadcrumb. `probe` tries (hero) first, then no arguments, and
-#    reports which shape worked.
-probe QuestTracker.GetPrimaryQuestName
-probe Breadcrumber.IsActive
-probe Breadcrumber.GetDrawTrail
-probe Breadcrumber.GetTargetPosition
-probe Breadcrumber.GetTargetLockingPosition
+# 4. Quest and breadcrumb, called the way the shipped scripts call them
+#    (tools/lua_callshapes.py): QuestTracker.* take the hero, Breadcrumber.*
+#    take the breadcrumb entity.
+lua QuestTracker.GetPrimaryQuestName(QuestManager.HeroEntity)
 lua QuestManager.BreadcrumbEntity
 lua GetBreadcrumbEntity()
+lua Breadcrumber.IsActive(GetBreadcrumbEntity())
+lua Breadcrumber.GetDrawTrail()
 
-# 5. Nearby entities, and which of them are enemies (Faction.IsMyEnemy(hero, e)).
+# 5. Nearby entities, and which of them are enemies. The scripts call
+#    Faction.IsMyEnemy(other, hero).
 near 30
-lua __f2_enemies = function(r) local hero = __f2_hero() local list = Debug.GetAllEntitiesAroundHero(nil, r) if type(list) ~= "table" then return "no list: " .. tostring(list) end local n, foes, errs, last = 0, 0, 0, nil for _, e in pairs(list) do n = n + 1 local ok, v = pcall(Faction.IsMyEnemy, hero, e) if not ok then errs = errs + 1 last = v elseif v then foes = foes + 1 end end return n .. " entities, " .. foes .. " enemies, " .. errs .. " calls errored" .. (last and (": " .. tostring(last)) or "") end
+lua __f2_enemies = function(r) local hero = __f2_hero() local list = Debug.GetAllEntitiesAroundHero(nil, r) if type(list) ~= "table" then return "no list: " .. tostring(list) end local n, foes, errs, last = 0, 0, 0, nil for _, e in pairs(list) do n = n + 1 local ok, v = pcall(Faction.IsMyEnemy, e, hero) if not ok then errs = errs + 1 last = v elseif v then foes = foes + 1 end end return n .. " entities, " .. foes .. " enemies, " .. errs .. " calls errored" .. (last and (": " .. tostring(last)) or "") end
 lua __f2_enemies(30)
 lua type(SearchTools)
 
-# 6. Riskiest last: where the breadcrumb entity is.
+# 6. Riskiest last: where the breadcrumb entity is, and where the trail leads.
+#    One script calls GetTargetPosition(entity, false); GetTargetLockingPosition
+#    takes one argument.
 lua __f2_bc = GetBreadcrumbEntity()
 lua type(__f2_bc) == "userdata" and tostring(__f2_bc:GetPosition()) or ("breadcrumb entity is " .. tostring(__f2_bc))
+lua type(__f2_bc) == "userdata" and tostring(Breadcrumber.GetTargetPosition(__f2_bc, false)) or "skipped (no breadcrumb entity)"
+lua type(__f2_bc) == "userdata" and tostring(Breadcrumber.GetTargetLockingPosition(__f2_bc)) or "skipped (no breadcrumb entity)"
 
 lua __f2_hero = nil
 lua __f2_enemies = nil

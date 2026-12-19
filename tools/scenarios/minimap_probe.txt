@@ -1,53 +1,48 @@
-# Minimap probe: does the game's unused minimap show anything?
+# Minimap probe: switch on the game's unused HUD minimap.
 #
-# Research, not a regression test. The HUD (hud.bgf) has an element called
-# Minimap, and the engine registers SetMinimapEnabled, which no shipped script
-# calls (FABLE2_LUA_API.md, section 4). This finds which table the switch is
-# in, turns the element and the switch on, and takes a picture after each
-# step. See docs/feature/minimap/technical.md, "Round 2".
+# Research, not a regression test. The engine has a complete HUD minimap
+# (Hud_BindMinimapElements_827CEAA8, Minimap_CycleSize_823FF4C0) that only
+# runs once Debug.SetMinimapEnabled(true) is called, which no shipped script
+# does. Even then nothing shows by itself: the switch arms a gesture, holding
+# one button for 0.75 s, that steps the minimap through its sizes (off, small,
+# large). Which button isn't known yet. See docs/feature/minimap/technical.md,
+# "Round 2".
 #
 # Needs a loaded save, outdoors, in daylight (Bowerstone Market is a good
-# spot). BACK UP THE SAVE FIRST: SetMinimapEnabled has never been called, and
-# a wrong call can crash the engine in a way pcall doesn't catch. Run it with
-# the game windowed so you can watch:
+# spot). Back up the save first. The switch is only a byte write
+# (LuaDebug_SetMinimapEnabled_823AC5F8), but the minimap code behind it has
+# never run on PC. Run it with the game windowed so you can watch:
 #   python tools/run_scenario.py --root <game root> tools/scenarios/minimap_probe.txt
 #
-# A FAIL here is a result, not a broken scenario: read the replies. Expected
-# answers are in the doc. Pictures go to console/shots/minimap/, overwritten
-# on each run. Turns the switch off and hides the element at the end; reload
-# the save if the HUD still looks different. About 15 s.
+# A FAIL here is a result, not a broken scenario: read the replies. Pictures go
+# to console/shots/minimap/, overwritten on each run. LEAVES THE SWITCH ON, so
+# you can hold each button for about a second afterwards and see which one
+# brings up the minimap. Turn it off with `lua Debug.SetMinimapEnabled(false)`
+# or by reloading the save. About 10 s.
 
-# 1. Which table holds the switch? Prints e.g. "Debug.SetMinimapEnabled (function)".
-find minimap
+# 1. Confirm the switch is Debug.SetMinimapEnabled. Prints e.g. "Debug.SetMinimapEnabled (function)".
 dbg list minimap
 lua __f2_where = function(name) local hits = {} for k, v in pairs(_G) do if type(v) == "table" then local ok, f = pcall(function() return v[name] end) if ok and f ~= nil then hits[#hits + 1] = tostring(k) .. "." .. name .. " (" .. type(f) .. ")" if name == "SetMinimapEnabled" and type(f) == "function" and not __f2_mm then __f2_mm = f end end end end return #hits > 0 and table.concat(hits, ", ") or ("no global table has " .. name) end
 lua __f2_where("SetMinimapEnabled")
-lua __f2_where("DisplayFastTravelScreen")
-find element
-find map
 
 # 2. A picture of the normal HUD.
 shot shots/minimap/0_before.png
 
-# 3. The HUD element alone.
+# 3. The HUD element alone (GUI.ToggleElement). Expect no change: the element's
+#    slides are driven by Minimap_CycleSize_823FF4C0, not by its visibility.
 ui show Minimap
 wait 2s
 shot shots/minimap/1_element_shown.png
+ui hide Minimap
 
 # 4. The engine switch. __f2_call reports "skipped" when step 1 found no function.
+#    Expect no change on screen until a button is held.
 lua __f2_call = function(...) if not __f2_mm then return "skipped (no SetMinimapEnabled)" end return "returned", __f2_mm(...) end
 lua __f2_call(true)
 wait 2s
-shot shots/minimap/2_switch_true.png
-lua __f2_call()
-wait 2s
-shot shots/minimap/3_switch_no_args.png
+shot shots/minimap/2_switch_on.png
 
-# 5. Undo: switch off, element hidden, helpers removed.
-lua __f2_call(false)
-ui hide Minimap
-wait 1s
-shot shots/minimap/4_after_undo.png
+# 5. Remove the helpers. The switch stays on (see the header).
 lua __f2_where = nil
 lua __f2_call = nil
 lua __f2_mm = nil

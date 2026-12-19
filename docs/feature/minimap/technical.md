@@ -12,11 +12,28 @@ This first round is research done on a Mac (no game files, no `generated/`). It 
 
 ## Findings
 
-### A. The game may already contain an unused minimap
+### A. The game contains a complete, unused HUD minimap
 
-- **Verified:** the GameFace HUD presentation `art/gui/gameface/hud.bgf` has an element called `Minimap` (it is in `HUD_ELEMENTS`, `src/lua/console_cmds.lua`).
-- **Verified:** the engine registers a Lua function `SetMinimapEnabled` that no shipped script calls (`FABLE2_LUA_API.md`, section 4). Its table and arguments are unknown. **Inference:** its neighbours in that list (`SetConsoleScale`, `SetDrawCombatTargetingDebug`, `SetDrawGUIScreenNamesAndStates`, ...) are `Debug.*` functions, so it is probably `Debug.SetMinimapEnabled`.
-- **Tested** (`tools/scenarios/console_bindings.txt`, `docs/feature/scenario_runner/`): `ui show Minimap` and `ui hide Minimap` (`GUI.ToggleElement`) run without an error. Nobody looked at whether anything appeared.
+Found on Windows in the decrypted image (`tools/xex_image.py`, `tools/image_refs.py`, `tools/image_dis.py`) and the generated code. All **Verified** there unless marked; names are in `fable_2_manifest.toml` under "Minimap research".
+
+- **The switch.** `LuaDebug_SetMinimapEnabled_823AC5F8` is registered in the same block as `LuaDebug_SetDrawGUI_823AC520`, so the Lua name is `Debug.SetMinimapEnabled(bool)`. It only writes the byte at `0x83496970`. No shipped script calls it.
+- **The switch only arms a gesture.** The one reader of that byte is `Minimap_UpdateHoldToCycle_823B4FA0`. Two input-event dispatchers (`sub_823B41B0`, `sub_82845ED0`) call it for event kind 6. When the event's id byte (`+8`) is 7, it marks the event handled and adds the frame time to a timer. After 0.75 s it calls `Minimap_CycleSize_823FF4C0`. So turning the switch on shows nothing by itself. **Inference:** event kind 6 / id 7 is "a button held". Which button is unknown: try them in the game (round 2 below).
+- **Sizes.** `Minimap_CycleSize_823FF4C0` steps a state at `+0x3C`: 0 → 1 → 2 → 0. When flag `+2` or `+3` is set it skips 2 and goes 1 → 0. Each step:
+  - plays a slide on HUD element 13 (2, 3, 1, or 4 for the short cycle) with `Gui_GoToSlide_823F9140`;
+  - plays a sound;
+  - blocks the next step for 2.25 s.
+
+  **Inference:** the states are off, small and large. The sound is `SE_GUI_MINIMAP_SIZE`, and the skip flags come from the level fields `LargeMinimapAllowedInNewLevel` and `HasProperMinimap` (all three strings are in the image).
+- **The HUD elements.** `Hud_BindMinimapElements_827CEAA8` looks up, by name, `Minimap` (HUD slot 13) > `Icons` (14) > `RingAndPlayer` (15) > `Map` (16) and `Player` (17), and `Icons` > `MasterMapTokens` (18). That is a radar layout: a ring, a player arrow, a map image and marker tokens. Whether `hud.bgf` really has those children isn't checked: the `.bgf` files weren't found in the banks searched (`guiscripts.bnk`, `gui_models.bnk`, `gui_streaming.bnk`). `ui tree Minimap` in the game would show it.
+- **The GameFace script is a stub.** `scripts\gameface\hud\minimap.lua` in `guiscripts.bnk` (loaded as `g_Minimap` by `guisetup.lua`) defines only an empty `onInitialize`. All the logic is native.
+- **Per-level settings.** `Minimap_LoadLevelInfo_823FF658`:
+  - stores max(width, height) of the level's integer bounds as the map's size (`+0x2C`);
+  - sets the rotation (`+0x14`) to 0 and the image (`+0x0C`) to `Art\GUI\Legacy\mm_barrowfields.tex`, which isn't in the shipped bank;
+  - then, if the level's `LevelData` def has a `MinimapInfo` node, overrides both with its `MinimapDegreesRotationToNorth` and `MinimapBackgroundImage`.
+
+  Those field names, and `ShowMinimapInNewLevel` and `LargeMinimapAllowedInNewLevel`, are in the def-field tables in `levels.bnk`. Whether any level fills them in isn't checked.
+- **Other flags.** `MiniMapEnabled` is one of a list of named feature flags (next to `RightStickCameraZoomEnabled` and `ExperienceSpendingEnabled`) that `sub_823CA178` reads or writes; **inference:** part of the save. A level-load function (`sub_821ED1E8`) reads `ShowMinimapInNewLevel` from the level def and passes the inverse to `sub_8240F0F8`. Neither is named yet.
+- **Tested** (`tools/scenarios/console_bindings.txt`, `docs/feature/scenario_runner/`): `ui show Minimap` and `ui hide Minimap` (`GUI.ToggleElement`) run without an error. Nobody looked at whether anything appeared. **Inference:** nothing will, since the element's look is driven by its slides.
 - **Verified:** the GameFace Lua bridge (`getElement`, `setAttribute`) did nothing while idle in gameplay. Chunks stay pending until a HUD script calls in (`docs/reference/gui_lua_bridge.md`, `docs/feature/scenario_runner/technical.md`, "Why not the HUD bridge (yet)"). Adding our own markers to the `Minimap` element would depend on that bridge.
 - **Verified:** the "minimap quest markers" in `src/core/fable2_fit_window_ui.h` are on the pause-menu book's world map (clones of `ReusableTokens`), not on a HUD minimap.
 
@@ -66,15 +83,42 @@ This first round is research done on a Mac (no game files, no `generated/`). It 
   - `GetPosition()` on a dead or missing entity crashes the engine, and `pcall` doesn't catch it (`src/lua/getPlayerPos.lua`).
   - **Inference:** so read the camera natively every frame, and poll Lua slowly (a few times a second) for entities and the quest target.
 
-### D. The pause-menu world map
+### D. Map images and the pause-menu world map
 
-- **Verified:** region map textures are under `Art\GUI\WorldMap\<Region>\` (`docs/reference/lua_call_shapes.md`). `src/gui/gui_texture_bank.h` reads `gui_textures.bnk`. Whether it can pull out those textures is unknown.
+- **Verified (Windows):** `gui_textures.bnk` has 70 per-level minimap images under `Art\GUI\Minimaps\`, for example `Bowerstone`, `Bowerlake`, `Westcliff`, `bws_market`, `caves_*`, `demondoors_*`, `tombs_*`, `DLC2_Past/Present/Future`. It also has 24 legend icons, `Art\GUI\WheelIcons\Minimap\minimap1..24.tex` (32×32, coloured round tokens).
+- **Verified (Windows):** `src/gui/gui_texture_bank.h` plus `DecodeCompressedIconToTile` (`src/gui/gui_tex_codec.h`) decode them. A throwaway exporter built on `tools/texture_export/main.cpp` wrote PNGs of a sample. What they show:
+  - The minimap images are 512×512 (format `0xB0`), painted top-down and already cut to a circle.
+  - `bws_market` is in an older style, with shop and exit markers baked in.
+  - The cave ones are a picture of a cave, not a map. **Inference:** that is what `HasProperMinimap` = false means.
+- **Verified:** the pause-menu book has a minimap page too. The image has the paths `Foreground.Pages.Contents.MiniMap.Player`, `.Dog`, `.Bowerstone`, `.Legend.CurrentObjective` and `.Legend.Fixed.KeyImage`, and the legend icons above. Its code (the functions around `0x82410740` and `0x828FE480`, which read `MinimapInfo`, `MinimapBackgroundImage`, `MinimapDegreesRotationToNorth` and `HasProperMinimap`) isn't named yet. **Inference:** it places the player and dog on the same images with the same per-level settings, so the world-to-image transform can be read from it rather than measured by hand.
+- **Verified:** region map textures are under `Art\GUI\WorldMap\<Region>\` (`docs/reference/lua_call_shapes.md`). The exporter decodes those too (format `0x10`).
 - **Verified:** the map screen's own code isn't mapped. The known entry points still have generic names: the callers of `WorldMap_QuestCardRewards_828D69A8` and `WorldMap_QuestPageRewards_82901E30`. The id of the map screen in `PauseMenu_HandleEvent_82412378` is unknown.
-- There is no mapping from world coordinates to map-image pixels yet. A minimap with the real map image needs one.
+- There is no mapping from world coordinates to map-image pixels in this repo yet. The game has one (the level bounds, the size at `+0x2C` and the rotation at `+0x14` above), but its formula isn't read yet. The next place to look is the code that positions `MiniMap.Player` on the pause-menu page.
 
 ## Round 2: checks on Windows
 
-Run in one game session, on a backed-up save, outdoors in daylight, with a quest active:
+### Done offline (2026-12-19, Windows, no game running)
+
+The findings marked "Windows" or "decrypted image" in A and D, and the `lua_callshapes.py` look-ups below. They changed the plan: the switch exists and the size cycler, the HUD element binding and the per-level settings are all native, so the main question is now what the minimap looks like when it cycles on.
+
+Call shapes in the shipped scripts (`python tools/lua_callshapes.py <data dir> <out.md> --json <out.json>`, written outside the repo):
+
+| Function | How the scripts call it |
+| --- | --- |
+| `QuestTracker.GetPrimaryQuestName` | `(hero)` |
+| `QuestTracker.GetObjectiveLevel` | `(hero, quest name)` |
+| `Breadcrumber.IsActive` | `(GetBreadcrumbEntity())` |
+| `Breadcrumber.GetTargetPosition` | `(entity, false)`, once |
+| `Breadcrumber.GetTargetLockingPosition` | one argument, once |
+| `Faction.IsMyEnemy` | `(other, hero)`: round 1's probe had the arguments the other way round |
+| `SearchTools` | `StartNewSearch("All")`, then filters such as `FilterWithinDistanceOfPos(search, pos, radius)` and `FilterByMarkerType(search, EMarkerType.…)`, then `GetSearchResults(search)` |
+| `GetFacingDirection`, `GetLevelLoaded`, `GetBreadcrumbEntity` | no arguments |
+
+Both scenarios were updated to match: the data probe now calls those shapes, and the minimap probe leaves the switch on so the button can be found by hand.
+
+### In the game
+
+Run in one game session, on a backed-up save, outdoors in daylight (Bowerstone Market), with a quest active:
 
 ```sh
 python tools/run_scenario.py --root <game root> tools/scenarios/minimap_data_probe.txt
@@ -84,62 +128,64 @@ python tools/run_scenario.py --root <game root> tools/scenarios/minimap_probe.tx
 Both are research scenarios: a FAIL is a result, not a broken scenario. Read the replies.
 
 - **`minimap_probe.txt`**:
-  1. Finds which global table holds `SetMinimapEnabled` (`find`, `dbg list`, and a search of every global table).
-  2. Takes a picture of the normal HUD.
-  3. Shows the `Minimap` element, then calls the switch with `true` and with no arguments, taking a picture after each.
-  4. Turns everything off again.
+  1. Confirms the switch is `Debug.SetMinimapEnabled`.
+  2. Takes a picture of the normal HUD, then one with `ui show Minimap` (expected: no change).
+  3. Turns the switch on and takes a picture (expected: no change yet).
+  4. Leaves the switch on.
   - Pictures go to `console/shots/minimap/`.
 - **`minimap_data_probe.txt`**:
-  1. Prints the region name, the hero's position (`GetX`/`GetY`), facing next to the camera's forward vector, the primary quest and the breadcrumb functions.
+  1. Prints the region name, the hero's position (`GetX`/`GetY`), facing next to the camera's forward vector, the primary quest and the breadcrumb state.
   2. Prints how many entities within 30 m are enemies.
-  3. Last, because it might crash: the breadcrumb entity's position.
+  3. Last, because it might crash: the breadcrumb entity's position and the trail's target.
 
-By hand, in the same session:
+By hand, in the same session, right after `minimap_probe.txt`:
 
-1. If the switch turned something on, walk and turn for a minute with it on (`f2 lua Debug.SetMinimapEnabled(true)`, or the table step 1 found) and take `shot` pictures. Do markers move? Does it rotate?
-2. **Map calibration:** in one region (Bowerstone Market), stand at three or more landmarks far apart, and note `pos` and `level` at each. Then open the pause-menu map and take a picture of it.
-3. **Argument shapes for `SearchTools`, `Breadcrumber`, `Faction` and `QuestTracker`:** run `python tools/lua_callshapes.py <data dir> <out.md> --json <out.json>` into a folder outside the repo, and look these functions up in the JSON. The Markdown only summarises some tables.
-4. **Map textures:** check whether `src/gui/gui_texture_bank.h` can list the `Art\GUI\WorldMap\` entries in `gui_textures.bnk`.
+1. **Find the button.** Hold each controller button (and d-pad direction) for about a second, one at a time, and note which one brings up a minimap. Holding it again should step to the next size, at most once every 2.25 s, with a sound. Take a `shot` of each size.
+2. **If it appears:** walk and turn for a minute. Does the arrow turn? Does the map rotate or scroll? Are there markers? Then load a cave and see what it shows there. Run `ui tree Minimap 4` to see whether its children exist.
+3. **Map calibration:** in Bowerstone Market, stand at three or more landmarks far apart, and note `pos` and `level` at each. Then open the pause-menu map's region page and take a picture of its minimap.
 
 ### Results (fill in)
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Table that holds `SetMinimapEnabled` | | |
+| Table that holds `SetMinimapEnabled` | `Debug` (from the image; confirm in step 1) | registered next to `Debug.SetDrawGUI` |
 | `ui show Minimap` alone | | picture 1 |
-| Switch `true` | | picture 2 |
-| Switch, no arguments | | picture 3 |
+| Switch on, no button | | picture 2 |
+| Button that cycles it | | |
+| Sizes seen | | |
 | Walking with it on | | |
+| `ui tree Minimap 4` | | |
 | `GetLevelLoaded()` format | | |
 | `GetPosition():GetX()` works | | |
 | `GetFacingDirection()` shape, and does it match the camera? | | |
-| `Breadcrumber.GetTargetPosition` shape and value | | |
+| `Breadcrumber.GetTargetPosition(bc, false)` value | | |
 | `GetBreadcrumbEntity()` position | | |
-| `Faction.IsMyEnemy(hero, e)` works | | |
+| `Faction.IsMyEnemy(e, hero)` works | | |
 | Landmarks: `pos` at 3+ points | | |
-| WorldMap textures readable | | |
+| Minimap and WorldMap textures readable | Yes | 70 `Art\GUI\Minimaps\` images and 24 legend icons decoded (section D) |
 
 ## Plan after round 2
 
-- **If the switch shows a working minimap:**
-  - Add a `[patches]` key that calls it when a world loads.
-  - Then see whether our own markers can be added to that element through the GameFace bridge.
-- **If it shows nothing, or an empty frame:**
+- **If the hidden minimap works when cycled on:**
+  - Add a `[patches]` key that calls `Debug.SetMinimapEnabled(true)` on world load, and maybe a host key that calls `Minimap_CycleSize_823FF4C0` directly, so players don't need to find a hold gesture.
+  - Check what it shows: markers in `MasterMapTokens`, the map image, rotation.
+- **If it shows nothing, or an empty frame (the HUD's `.bgf` may lack the children):**
   - Build a host-drawn overlay: a `MinimapDialog` that draws a circular frame, a player arrow turned by the camera yaw, and dots for nearby entities and the quest target.
+  - Use the game's own `Art\GUI\Minimaps\<level>.tex` images (already circular) and `minimapN.tex` icons, uploaded with `immediate_drawer()->CreateTexture`.
+  - Read the image and rotation from the minimap object `Minimap_LoadLevelInfo_823FF658` fills, and work out the world-to-image formula from the pause-menu page's `MiniMap.Player` code.
   - Its data comes from a snapshot. The existing camera hook writes the camera, and a slow Lua poll run from the world-thread service writes the entities and the quest target.
   - It gets a `[minimap]` config section, kept in step in all four places, with its strings in `locales.txt`.
-- **Either way, a later PR:** the region map image and the world-to-map calibration.
 
 ## What changed
 
-- `tools/scenarios/minimap_probe.txt` and `tools/scenarios/minimap_data_probe.txt`: the round-2 research scenarios.
+- `tools/scenarios/minimap_probe.txt` and `tools/scenarios/minimap_data_probe.txt`: the round-2 research scenarios. On Windows: the minimap probe leaves the switch on for the button search, and the data probe uses the shipped scripts' call shapes.
 - `tests/tools/test_run_scenario.py`: the two files added to the list of shipped scenarios. `tests/README.md` and `docs/feature/scenario_runner/technical.md` describe them.
+- `fable_2_manifest.toml`: six new names under "Minimap research": `LuaDebug_SetMinimapEnabled_823AC5F8`, `Minimap_UpdateHoldToCycle_823B4FA0`, `Minimap_CycleSize_823FF4C0`, `Minimap_LoadLevelInfo_823FF658`, `Hud_GetElementByIndex_827CE1E0` and `Hud_BindMinimapElements_827CEAA8`. No code calls them yet.
 - This folder and its row in `docs/README.md`.
-- No code, no manifest names. Neither scenario hooks, calls or overrides a native function by address. Any function a later change touches gets named then, starting with the two world-map callers above.
 
 ## Verification
 
-On macOS:
+On macOS (round 1):
 
 | Suite | Before | After |
 | --- | --- | --- |
@@ -150,7 +196,18 @@ On macOS:
 
 Every `lua` line in both scenarios compiles, checked with a Lua 5.4 compiler the way the console's `lua` command loads them (`return <code>` first, then `<code>`).
 
+On Windows (round 2, offline part):
+
+| Suite | Before | After |
+| --- | --- | --- |
+| `python tools/generate_game_versions.py --check` | up to date | up to date |
+| `python tools/check_manifest_names.py --base <merge base>` | OK, 0 new or renamed | OK, 6 new |
+| `python tools/check_manifest_collisions.py` (against `rexruntime.dll`) | — | OK, no collisions |
+| `python -m pytest -q` | 711 passed, 1 skipped, 15 xfailed | 711 passed, 1 skipped, 15 xfailed |
+
+Every `lua` line in both scenarios compiles (Lua 5.5 through `lupa`, `return <code>` first, then `<code>`).
+
 ## Not tested
 
-- Neither scenario has run in the game yet: that is round 2.
-- The native tests (Windows only).
+- Neither scenario has run in the game yet: that is the in-game half of round 2.
+- The native tests and the launcher tests: nothing they cover changed.
