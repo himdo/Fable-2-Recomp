@@ -248,6 +248,10 @@ struct Values {
   // tick instead of every LF tick (hook fable2_hook_gui_every_tick).
   // false = original.
   bool gui_every_hf_tick = true;
+  // [patches] fix_autumn_cemetery: let the Bowerstone Cemetery switch to its
+  // autumn version after the Spire (src/lua/autumn_cemetery.lua, run after each
+  // save load by console::service_world_thread). false = original.
+  bool fix_autumn_cemetery = true;
   // [patches] interpolation: blend cloth colliders between the last two
   // animation poses at the render time, and move cloth with the drawn world
   // matrix (hooks fable2_hook_cloth_collider_bone and
