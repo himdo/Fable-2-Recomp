@@ -94,6 +94,10 @@
         <Button x:Name="UpdateButton" Click="UpdateClicked" IsVisible="False"
                 Classes="secondary" Margin="14,0,0,0"
                 Foreground="{StaticResource AccentHoverBrush}" BorderBrush="{StaticResource AccentBrush}" />
+        <!-- The performance history the game records (perf/sessions): PerfWindow. -->
+        <Button x:Name="PerformanceButton" Content="Performance"
+                Click="PerformanceClicked" Classes="secondary"
+                Margin="14,0,0,0" />
         <Button x:Name="AdvancedOptionsButton" Content="Advanced Options"
                 Click="AdvancedOptionsClicked" Classes="secondary"
                 Margin="14,0,0,0" />
@@ -263,6 +267,20 @@
                 <Separator Margin="0,14" Background="#445E706A" />
                 <TextBlock x:Name="InternalScaleDescription" Text="Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <!-- The newest performance session the game recorded; hidden until there is one. -->
+            <Border x:Name="LastSessionPanel" Classes="panel" Margin="0,18,0,0" IsVisible="False">
+              <StackPanel>
+                <TextBlock x:Name="LastSessionTitle" Text="Last session" Classes="section-title" />
+                <TextBlock x:Name="LastSessionWhen" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                <TextBlock x:Name="LastSessionNumbers" FontSize="16" FontWeight="SemiBold" Margin="0,5,0,0"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="LastSessionLimit" FontSize="12" Foreground="{StaticResource MutedTextBrush}"
+                           Margin="0,5,0,0" TextWrapping="Wrap" />
+                <Button x:Name="LastSessionButton" Content="Open performance history" Click="PerformanceClicked"
+                        Classes="secondary" Margin="0,12,0,0" />
               </StackPanel>
             </Border>
           </StackPanel>

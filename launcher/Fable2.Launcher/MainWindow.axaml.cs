@@ -176,6 +176,9 @@ public partial class MainWindow : Window
         RemovePortugueseItem.Header = Localization.GetText("Launcher_RemovePortuguesePack");
 
         AdvancedOptionsButton.Content = Localization.GetText("Launcher_AdvancedOptions");
+        PerformanceButton.Content = Localization.GetText("Launcher_Performance");
+        LastSessionTitle.Text = Localization.GetText("Launcher_PerfLastSession");
+        LastSessionButton.Content = Localization.GetText("Launcher_PerfOpenHistory");
         SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
         LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
         RendererLabel.Text = Localization.GetText("Launcher_Renderer");
@@ -316,6 +319,7 @@ public partial class MainWindow : Window
         // Patch rows (built by BuildPatchRows): refresh the text in place so the
         // checkbox state and the two-part layout are preserved on locale change.
         RefreshPatchRows();
+        RefreshLastSession();
     }
 
     private static void SetComboItemTexts(ComboBox combo, Dictionary<string, string> idsByTag)
@@ -597,6 +601,7 @@ public partial class MainWindow : Window
             ? AppContext.BaseDirectory : _gameDirectory;
         GamePathText.Text = _gameDirectory;
         RefreshLocaleMenu();
+        RefreshLastSession();
         LauncherState.SaveGameDirectory(_gameDirectory);
         try
         {
@@ -1224,6 +1229,41 @@ public partial class MainWindow : Window
 
     private void SaveClicked(object? sender, RoutedEventArgs e) => SaveConfiguration();
     private void LaunchClicked(object? sender, RoutedEventArgs e) => LaunchGame();
+
+    // ---- Performance history (PerfWindow, PerfHistory.cs) ----
+
+    // The card on the main page: the newest session the game recorded.
+    private void RefreshLastSession()
+    {
+        PerfSessionInfo? last = _executableDirectory is null
+            ? null
+            : PerfHistory.Newest(PerfHistory.SessionsFolder(_executableDirectory));
+        LastSessionPanel.IsVisible = last is not null;
+        if (last is null) return;
+        LastSessionWhen.Text = last.Start?.ToString("f", CultureInfo.CurrentCulture) ?? last.Name;
+        if (last.Summary is PerfSummary summary)
+        {
+            PerfStats stats = summary.Gameplay.Frames > 0 ? summary.Gameplay : summary.All;
+            LastSessionNumbers.Text = PerfHistory.Text("Launcher_PerfLastSessionNumbers",
+                PerfHistory.Number(stats.AvgFps), PerfHistory.Number(stats.Low1Fps), PerfHistory.Number(stats.StuttersPerMin));
+            LastSessionLimit.Text = PerfHistory.Text("Launcher_PerfLimitedByLine", PerfHistory.LimitedByText(summary.LimitedBy));
+            LastSessionLimit.IsVisible = true;
+        }
+        else
+        {
+            LastSessionNumbers.Text = PerfHistory.Text(last.Error is null
+                ? "Launcher_PerfLastSessionUnfinished" : "Launcher_PerfUnreadableShort");
+            LastSessionLimit.IsVisible = false;
+        }
+    }
+
+    private async void PerformanceClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_executableDirectory is null) return;
+        await new PerfWindow(_executableDirectory, null).ShowDialog(this);
+        // Sessions may have been deleted.
+        RefreshLastSession();
+    }
 
     // ---- Advanced Options page ----
 

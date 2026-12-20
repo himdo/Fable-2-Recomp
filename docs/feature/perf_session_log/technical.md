@@ -2,7 +2,7 @@
 
 **Status:** no commit yet (branch `feature/perf-session-log`) · **Commits:** — · **Last checked against:** 5162170
 
-Part of the performance project (branch `feature/performance-research`, `docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c.
+Part of the performance project (branch `feature/performance-research`, `docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c (`docs/feature/perf_history_screen/`).
 
 ## Goal
 
@@ -78,7 +78,7 @@ These are the definitions in `docs/feature/performance_settings/technical.md`:
 - **stutter** = more than 2× the mean of the previous 30 frames, and at least 50 ms;
 - **pacing** = the share of frames within ±2 ms of the rhythm the game ran at: the `frame_limit` frame time, or the multiple of it nearest the median frame (`PacingTarget`). There is no pacing number when `frame_limit` is 0.
   - **Why the multiple:** Fable II waits two vblanks a frame, so with a 60 FPS limit the world runs at 33.3 ms frames.
-  - **What the first test showed:** against 16.7 ms itself, 0% of the gameplay frames were "on time". Against 33.3 ms, 65% were.
+  - **What the first test showed:** against 16.7 ms itself, 0% of the gameplay frames were "on time". Against 33.3 ms, 70% were (69.9%; the launcher's copy of the maths and a separate Python check agree).
 
 The gameplay set leaves out the first 10 s after a load: any change from O to G, including the session start.
 

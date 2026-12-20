@@ -24,7 +24,7 @@ Menus and loading screens are left out of the gameplay numbers, and so are the f
 
 ## What's different now
 
-- **Nothing changes on screen.** This is the groundwork for the launcher's performance history, which will show these sessions and compare them. Until then, the files are there for anyone curious, and for bug reports.
+- **Nothing changes in the game itself.** The launcher's Performance screen shows these sessions and compares them ([perf_history_screen](../perf_history_screen/overview.md)). The files are also there for anyone curious, and for bug reports.
 - **The last 50 sessions are kept.** Older ones are deleted automatically, and the folder never grows past 500 MB.
 
 ## What you need to do
