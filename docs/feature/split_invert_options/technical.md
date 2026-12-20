@@ -49,7 +49,7 @@ The mode check is the game's own `LuaPlayer_HasPlayerMode_821AA740`. The direct 
 - Its label and picker elements are clones of the Invert Aim ones, made by a GUI Lua chunk (`src/core/gui_auto_chunk.h`).
 - The options screen fills all its pages when it opens, so this chunk and the Difficulty row's wait at the same time. `gui_auto_chunk.h` used to keep only the last one posted (the Difficulty row went missing); it is a queue now.
 - `Picker_Bind_828860E8` sets the picker's bound byte (+12) but doesn't clear it when it fails, and `Picker_Construct_82886070` doesn't set it. A new picker could look bound to an element that isn't there: the row stayed away on the second opening of the menu, and moving to it crashed. `options_row.h` clears the byte when it makes a picker and before each bind, for the Difficulty row too.
-- The copy is made from the row in focus just after the game filled it, so it starts lit up and takes Invert Aim's value text with it. `SettleRows` sets the copy's highlight (`Picker_SetHighlighted_82886558`) and selects Invert Aim's choice again.
+- The copy is made from the row in focus just after the game filled it, so it starts lit up and takes Invert Aim's value text with it. `SettleRows` sets the copy's highlight (`Picker_SetHighlighted_82886558`) and puts both rows' values right. `GuiElement_SetText_823F8268` ignores a text equal to the one it has (`WideString_NotEqual_822D6998`), so it selects another choice first and then the right one. Without that, a fresh menu with both rows on Off showed Invert Aim blank and a second "Off" under Invert Camera's value, every time.
 - `OptionsControls_FillInvertAim_828D93A0` fills the first row with four choices instead of two for player 1. "Off" is the game's own text; the rest is in `locales.txt` (`Game_Controls_*`).
 - **Down:** `OptionsControls_HandleInput_828D9850` stops at row 0 because of a constant. Two mid-asm hooks (`fable2_hook_options_controls_down_limit`, `fable2_hook_options_controls_down_row`) shift that check by one while the second row is in place, so the game's code still moves the focus and plays the sound.
 - **Accept:** the choices go live at once. The app saves them on the UI thread (no file access on a game thread). The game's own byte becomes the aim row's up/down part, so the save still makes sense without the recomp.
@@ -88,7 +88,7 @@ Functions named in the manifest:
 
 In the game (Windows 10, Release build, D3D12, English, a separate copy of the game files), with the console's `pad` as the controller:
 
-- **Options > Controls:** both rows with their four choices in the game's style; up, down, left, right and the wrap from Both to Off; Accept saves both to `fable2_config.toml`; Cancel keeps the old choices; the page is right again after closing and reopening the menu and after a restart. Options > Game still has its Difficulty row.
+- **Options > Controls:** both rows with their four choices in the game's style; up, down, left, right and the wrap from Both to Off; Accept saves both to `fable2_config.toml`; Cancel keeps the old choices; the page is right again after closing and reopening the menu and after a restart. Opened anew with aim / camera on Off / Off, Both / Off, Vertical / Vertical and Horizontal / Both, both rows show their value. Options > Game still has its Difficulty row.
 - **Camera**, with the hero's own option on, right stick to the right / up (change of yaw, change of height):
 
   | `invert_camera` | Right | Up |

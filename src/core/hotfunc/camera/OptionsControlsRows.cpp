@@ -97,6 +97,13 @@ uint32_t CameraPicker(PPCContext& ctx, uint8_t* base, uint32_t page) {
   return page == g_picker_page.load() ? PickerAt(ctx, base, page, kCameraRow) : 0;
 }
 
+void SelectChoice(PPCContext& ctx, uint8_t* base, uint32_t picker, int32_t choice) {
+  Frame f(ctx);
+  ctx.r3.u64 = picker;
+  ctx.r4.s64 = choice;
+  __imp__Picker_Select_828862E8(ctx, base);
+}
+
 // Off (the game's own text), Vertical, Horizontal, Both, in look_invert.h's order.
 void FillChoices(PPCContext& ctx, uint8_t* base, uint32_t picker, li::Axes shown) {
   {
@@ -122,10 +129,7 @@ void FillChoices(PPCContext& ctx, uint8_t* base, uint32_t picker, li::Axes shown
                          "Game_Controls_InvertBoth"}) {
     AddChoice(ctx, base, picker, fable2::menu::ResolveGameTextNarrow(id, locale));
   }
-  Frame f(ctx);
-  ctx.r3.u64 = picker;
-  ctx.r4.u64 = static_cast<uint32_t>(shown);
-  __imp__Picker_Select_828862E8(ctx, base);
+  SelectChoice(ctx, base, picker, static_cast<int32_t>(shown));
 }
 
 // The GUI Lua that makes the second row (it runs in the options presentation's state): clone
@@ -151,7 +155,9 @@ std::string CloneChunk() {
 }
 
 // The copy is made from the row in focus, after the game filled it: it starts lit up, and the
-// Invert Aim value set just before shows in the copy and not in its own row. Puts both right.
+// Invert Aim value set just before can show in the copy and not in its own row. Puts both right.
+// GuiElement_SetText_823F8268 ignores a text equal to the one it has, so selecting the same
+// choice again would draw nothing: each row goes to another choice first.
 void SettleRows(PPCContext& ctx, uint8_t* base, uint32_t page, uint32_t camera) {
   const bool focused = U32(page + 40) == kCameraRow;
   W32(camera + 28, focused ? 1 : 2);  // the slide it is on: not the one we want, so it always moves
@@ -161,12 +167,12 @@ void SettleRows(PPCContext& ctx, uint8_t* base, uint32_t page, uint32_t camera) 
     ctx.r4.u64 = focused ? 1 : 0;
     __imp__Picker_SetHighlighted_82886558(ctx, base);
   }
-  const uint32_t aim = PickerAt(ctx, base, page, kAimRow);
-  if (!PickerBound(aim)) return;
-  Frame f(ctx);
-  ctx.r3.u64 = aim;
-  ctx.r4.s64 = PickerChoice(aim);
-  __imp__Picker_Select_828862E8(ctx, base);
+  for (const uint32_t picker : {PickerAt(ctx, base, page, kAimRow), camera}) {
+    if (!PickerBound(picker)) continue;
+    const int32_t choice = PickerChoice(picker);
+    SelectChoice(ctx, base, picker, choice == 0 ? 1 : 0);
+    SelectChoice(ctx, base, picker, choice);
+  }
 }
 
 std::string WhereControlsPage() {
