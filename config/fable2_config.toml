@@ -183,8 +183,8 @@ mouse_aim_scale = 256
 # only. "game": follow that option as the hero's save has it. "off", "vertical",
 # "horizontal" or "both": flip exactly that. Options > Controls in the game changes
 # these two as well. Left/right isn't flipped while locked on to a target, where
-# it picks the next one. The direct mouse modes have their own settings
-# (mouse_look_invert_y, mouse_aim_invert_y).
+# it picks the next one. First-person view follows invert_aim. The direct mouse
+# modes have their own settings (mouse_look_invert_y, mouse_aim_invert_y).
 # Default: "game"
 invert_camera = "game"
 invert_aim = "game"

@@ -179,7 +179,8 @@ REXCVAR_DEFINE_STRING(invert_camera, "game", "Input",
                       "own Invert Aim: up/down), \"off\", \"vertical\", \"horizontal\" or \"both\".")
     .allowed({"game", "off", "vertical", "horizontal", "both"});
 REXCVAR_DEFINE_STRING(invert_aim, "game", "Input",
-                      "Which stick directions are flipped while aiming a ranged weapon: \"game\" "
+                      "Which stick directions are flipped while aiming a ranged weapon and in "
+                      "first-person view: \"game\" "
                       "(the hero's own Invert Aim: up/down), \"off\", \"vertical\", "
                       "\"horizontal\" or \"both\".")
     .allowed({"game", "off", "vertical", "horizontal", "both"});

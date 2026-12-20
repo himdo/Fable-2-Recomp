@@ -76,12 +76,12 @@ class FlippedAction {
 }  // namespace
 
 // r3 = the camera manager (its viewer at +4; the viewer's weak handle to the player entity at
-// +12), r4 = the action.
+// +12), r4 = the action. First-person view follows Invert Aim, the other views Invert Camera.
 extern "C" void CameraManager_DispatchGameAction_8244E7B8(PPCContext& __restrict ctx, uint8_t* base) {
-  const li::Axes setting = li::Camera().load();
+  const li::Settings settings = {li::Camera().load(), li::Aim().load()};
   const uint32_t self = ctx.r3.u32, action = ctx.r4.u32;
   uint32_t component = 0;
-  if (setting != li::Axes::kGame && Ptr(self) && Ptr(action)) {
+  if (settings != li::Settings{} && Ptr(self) && Ptr(action)) {
     const uint32_t viewer = U32(self + 4);
     if (Ptr(viewer)) component = Player1Component(viewer + 12);
   }
@@ -90,11 +90,11 @@ extern "C" void CameraManager_DispatchGameAction_8244E7B8(PPCContext& __restrict
     return;
   }
   const bool game_flips_y = U8(component + kLookInvertedOffset) != 0;
-  li::Flip flip = li::Before(li::Resolve(setting, game_flips_y), game_flips_y);
+  const bool first_person = HasPlayerMode(ctx, base, component, kModeFirstPerson);
+  li::Flip flip = li::Before(li::Resolve(li::ForView(settings, first_person), game_flips_y), game_flips_y);
   const auto id = static_cast<int32_t>(U32(action));
   if (flip.x && (id == li::kActionRotateCamera || id == li::kActionMove)) {
-    flip.x = li::TurnsCamera(id, HasPlayerMode(ctx, base, component, kModeTargetLock),
-                             HasPlayerMode(ctx, base, component, kModeFirstPerson));
+    flip.x = li::TurnsCamera(id, HasPlayerMode(ctx, base, component, kModeTargetLock), first_person);
   } else {
     flip.x = false;
   }

@@ -15,6 +15,7 @@ The game has one option, Invert Aim, and it flips up/down for both the camera an
 
 - The camera and aiming can be set separately, and left/right can be flipped too.
 - **Nothing changes until you pick something.** If Invert Aim was On, both options show Vertical, which is what On did.
+- First-person view follows Invert Aim.
 - While you're locked on to a target, pushing left or right still picks the target on that side.
 
 ## What players need to do

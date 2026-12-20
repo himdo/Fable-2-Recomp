@@ -168,6 +168,12 @@ inline uint32_t PickerAt(PPCContext& ctx, uint8_t* base, uint32_t page, uint32_t
 }
 
 inline bool PickerBound(uint32_t picker) { return Ptr(picker) && U8(picker + 12) != 0; }
+// The picker's element pointers (+32, +40) are only good while the menu's presentation is loaded.
+// An unbound picker is never drawn to: Picker_SetHighlighted_82886558 and Picker_Select_828862E8
+// do nothing.
+inline void UnbindPicker(uint32_t picker) {
+  if (Ptr(picker)) *Mem(picker + 12) = 0;
+}
 inline int32_t PickerChoice(uint32_t picker) { return static_cast<int32_t>(U32(picker + 36)); }
 
 // Binds a picker to the element at `path` (a ref-string handle). False while the element isn't
@@ -175,7 +181,7 @@ inline int32_t PickerChoice(uint32_t picker) { return static_cast<int32_t>(U32(p
 // that was bound before would still look bound once the menu's elements are made anew: it is
 // cleared first.
 inline bool BindPicker(PPCContext& ctx, uint8_t* base, uint32_t picker, uint32_t gui, uint32_t path) {
-  *Mem(picker + 12) = 0;
+  UnbindPicker(picker);
   Frame f(ctx);
   ctx.r3.u64 = picker;
   ctx.r4.u64 = gui;

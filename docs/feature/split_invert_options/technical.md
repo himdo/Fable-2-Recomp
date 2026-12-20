@@ -37,7 +37,7 @@ The logic (names, what to flip, what the rows show, what Accept stores) is in `s
 Overrides rather than mid-asm hooks, because left/right needs to ask the game for the player's mode, which means calling a game function:
 
 - **Locked on** (mode 4): left/right on the look stick picks the next target, so it isn't flipped.
-- **First person** (mode 3): the movement stick looks around too, so its left/right is flipped as well. The game already flips its up/down there.
+- **First person** (mode 3): this view follows `invert_aim`, not `invert_camera` (`ForView` in `look_invert.h`), because looking around there is like aiming. The movement stick looks around too, so its left/right is flipped as well. The game already flips its up/down there.
 
 The mode check is the game's own `LuaPlayer_HasPlayerMode_821AA740`. The direct mouse camera and direct mouse aim don't pass through these functions and keep their own settings. The `stick` mouse modes do, as they always have for Invert Aim.
 
@@ -49,6 +49,7 @@ The mode check is the game's own `LuaPlayer_HasPlayerMode_821AA740`. The direct 
 - Its label and picker elements are clones of the Invert Aim ones, made by a GUI Lua chunk (`src/core/gui_auto_chunk.h`).
 - The options screen fills all its pages when it opens, so this chunk and the Difficulty row's wait at the same time. `gui_auto_chunk.h` used to keep only the last one posted (the Difficulty row went missing); it is a queue now.
 - `Picker_Bind_828860E8` sets the picker's bound byte (+12) but doesn't clear it when it fails, and `Picker_Construct_82886070` doesn't set it. A new picker could look bound to an element that isn't there: the row stayed away on the second opening of the menu, and moving to it crashed. `options_row.h` clears the byte when it makes a picker and before each bind, for the Difficulty row too.
+- The page object, and our picker in it, outlive the menu's elements. `OptionsControls_Populate_828D9268` ends by moving the focus to row 0, which first turns off the light of the row that was left in focus (`OptionsPage_MoveFocus_828D8FF0`). If that was Invert Camera, it used an element from the last time the menu was open: a crash once that memory had been reused (seen after about 50 s of play). The override unbinds our picker before it calls the original. The Difficulty row isn't affected: its page makes its pickers anew each time.
 - The copy is made from the row in focus just after the game filled it, so it starts lit up and takes Invert Aim's value text with it. `SettleRows` sets the copy's highlight (`Picker_SetHighlighted_82886558`) and puts both rows' values right. `GuiElement_SetText_823F8268` ignores a text equal to the one it has (`WideString_NotEqual_822D6998`), so it selects another choice first and then the right one. Without that, a fresh menu with both rows on Off showed Invert Aim blank and a second "Off" under Invert Camera's value, every time.
 - `OptionsControls_FillInvertAim_828D93A0` fills the first row with four choices instead of two for player 1. "Off" is the game's own text; the rest is in `locales.txt` (`Game_Controls_*`).
 - **Down:** `OptionsControls_HandleInput_828D9850` stops at row 0 because of a constant. Two mid-asm hooks (`fable2_hook_options_controls_down_limit`, `fable2_hook_options_controls_down_row`) shift that check by one while the second row is in place, so the game's code still moves the focus and plays the sound.
@@ -82,6 +83,7 @@ Functions named in the manifest:
 | `0x823CA178` | `Player_Serialize_823CA178` |
 | `0x822641F0` | `IntMap_Find_822641F0` (was `ProcessAndProcessAndProcess1124_822641F0`) |
 | `0x82886558` | `Picker_SetHighlighted_82886558` |
+| `0x828D8FF0` | `OptionsPage_MoveFocus_828D8FF0` |
 | `0x82301D40` | `Text_FromId_82301D40` (was `ProcessAndProcessAndProcess1726_82301D40`) |
 
 ## Verification
@@ -102,7 +104,8 @@ In the game (Windows 10, Release build, D3D12, English, a separate copy of the g
 
   With the option off, the unmodified build gives -26.5 and -0.10.
 - **Aiming a pistol**, left stick to the right / up (reticle x, y): `off` +0.092 / -0.065, `vertical` +0.071 / +0.091, `horizontal` -0.080 / -0.062, `both` -0.144 / +0.091, `game` with the hero's option on +0.071 / +0.065.
-- **First person** (LB): `both` turns both sticks around on both axes. **Locked on** (LT, no target): the stick doesn't turn the camera, with `off` or `both`.
+- **Reopening the menu:** leave the page with Accept and Invert Camera in focus, close the menu, overwrite the picker's GUI pointer (+4) as reused memory would, open the options again: a crash before the picker was unbound, fine after.
+- **First person** (LB): `invert_aim = both` turns both sticks around on both axes; `invert_camera = both` changes nothing there. **Locked on** (LT, no target): the stick doesn't turn the camera, with `off` or `both`.
 - **Direct mouse look** turns the same way and amount with `game` and `both`.
 
 Automatic: `tests/native/test_look_invert.cpp` (what each setting flips, the rows, Accept), `tests/native/test_gui_auto_chunk.cpp` (the queue), and the scenario `tools/scenarios/invert.txt` (`invert_camera` on both axes in the running game), which passes.

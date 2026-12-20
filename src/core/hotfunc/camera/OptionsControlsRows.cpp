@@ -232,9 +232,14 @@ extern "C" void OptionsControls_Construct_828D9110(PPCContext& __restrict ctx, u
 
 // r3 = the page. After the game's row: ours, at once if the elements are already there (the
 // page was open before), else once the GUI thread has cloned them.
+// The page object outlives the menu's elements, and so does our picker, which still points at the
+// ones from the last time. The original ends by moving the focus to row 0, and that first turns
+// off the light of the row that was left in focus (OptionsPage_MoveFocus_828D8FF0): with ours,
+// it called into freed memory and crashed. So ours is unbound first; the game binds its own anew.
 extern "C" void OptionsControls_Populate_828D9268(PPCContext& __restrict ctx, uint8_t* base) {
   const uint32_t page = ctx.r3.u32;
   li::RowPage().store(0);
+  if (Ptr(page)) UnbindPicker(CameraPicker(ctx, base, page));
   __imp__OptionsControls_Populate_828D9268(ctx, base);
   if (!Ptr(page) || !Ptr(PagePlayer1Component(ctx, base))) return;
   g_page.store(page);

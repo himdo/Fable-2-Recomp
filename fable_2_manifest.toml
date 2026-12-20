@@ -50293,9 +50293,17 @@ name = "Picker_Select_828862E8"
 # Lights a picker up or not: r3 = the picker, r4 = on. Its box goes to slide 2 (lit) or 1 (not)
 # with Gui_GoToSlide_823F9140, unless the slide kept at +28 says it is there already. Does
 # nothing until bound (+12) and enabled (+25). Called by the options pages' focus change
-# (0x828D8FF0: off for the row left, on for the row entered). Verified in the generated code.
+# (OptionsPage_MoveFocus_828D8FF0: off for the row left, on for the row entered). Verified in the generated code.
 [entrypoint.functions."0x82886558"]
 name = "Picker_SetHighlighted_82886558"
+
+# Moves an options page's focus to another row: r3 = the page's picker map (page+28), r4 = the
+# row. If the map has that row: the picker in focus until now (the index at map+12, page+40; -1 =
+# none) is lit off and the new one on (Picker_SetHighlighted_82886558), and the index is stored.
+# Returns whether the row exists. Called by OptionsControls_SetFocus_828D92F0,
+# OptionsGame_SetFocus_828D8DE8 and the co-op pages. Verified in the generated code.
+[entrypoint.functions."0x828D8FF0"]
+name = "OptionsPage_MoveFocus_828D8FF0"
 
 # Appends to a vector of ref-counted string handles: r3 = the vector, r4 = &handle (it takes its
 # own reference). Used for a picker's choices (picker+44). Inference from the fillers, which

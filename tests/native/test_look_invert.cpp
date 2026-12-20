@@ -60,6 +60,14 @@ TEST_CASE("Left/right on the camera") {
     CHECK(TurnsCamera(kActionMove, false, true));
     CHECK_FALSE(TurnsCamera(kActionMove, false, false));
   }
+  SECTION("first person follows Invert Aim, the other views Invert Camera") {
+    for (const Axes camera : kAll) {
+      for (const Axes aim : kAll) {
+        CHECK(ForView({camera, aim}, true) == aim);
+        CHECK(ForView({camera, aim}, false) == camera);
+      }
+    }
+  }
   SECTION("no other action") {
     for (const int32_t action : {0, 3, 4, 57, 71}) CHECK_FALSE(TurnsCamera(action, false, true));
   }

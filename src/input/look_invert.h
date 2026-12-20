@@ -1,5 +1,5 @@
 // Invert Camera and Invert Aim: which stick axes to flip for the camera and for ranged
-// aiming (docs/feature/split_invert_options/technical.md).
+// aiming (docs/feature/split_invert_options/technical.md). First-person view counts as aiming.
 //
 // The game has one option, Invert Aim, which flips up/down for both. The recomp splits it
 // in two ([input] invert_camera and invert_aim) and adds left/right. "game", the default,
@@ -77,7 +77,7 @@ constexpr Axes FromChoice(int32_t choice) {
 // `game_flips_y`) the result is `want`.
 constexpr Flip Before(Flip want, bool game_flips_y) { return {want.x, want.y != game_flips_y}; }
 
-// Whether the camera's left/right flip applies to a game action: the look stick
+// Whether the view's left/right flip applies to a game action: the look stick
 // (ROTATE_CAMERA), except while locked on to a target, where left/right picks the next one;
 // and the movement stick (PLAYER_MOVEMENT) in first person, where it looks around too.
 constexpr int32_t kActionMove = 1;
@@ -92,6 +92,12 @@ struct Settings {
   Axes aim = Axes::kGame;
   bool operator==(const Settings&) const = default;
 };
+
+// The setting a view follows: in first person both sticks look around as if aiming, so that view
+// goes with Invert Aim; every other view goes with Invert Camera.
+constexpr Axes ForView(Settings settings, bool first_person) {
+  return first_person ? settings.aim : settings.camera;
+}
 
 // What Accept on Options > Controls stores. Accepting without changing a row keeps "game",
 // so looking at the page doesn't detach the setting from the hero's own.

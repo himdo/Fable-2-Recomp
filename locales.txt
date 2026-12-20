@@ -169,7 +169,7 @@
   pt-br = Resoluções internas maiores melhoram as bordas da geometria e os alvos de renderização. Usam bem mais memória de GPU. (credit: Matheus Lima)
 
 [Launcher_DescriptionInvert]
-  en = Which stick directions are flipped for player 1. Options > Controls in the game changes them too.
+  en = Which stick directions are flipped for player 1. First-person view follows Invert Aim. Options > Controls in the game changes them too.
 
 [Launcher_DescriptionMaxDistance]
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
