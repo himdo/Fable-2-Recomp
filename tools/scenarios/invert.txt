@@ -1,0 +1,63 @@
+# Invert Camera: does each [input] invert_camera value flip the right directions?
+#
+# Needs a loaded save: run smoke.txt first (it boots), or load one by hand. Stand
+# in the open, with the normal camera (not aiming, talking or locked on).
+#   python tools/run_scenario.py --root <game root> tools/scenarios/invert.txt
+#
+# Holds the right stick right, then up, and checks which way the camera turned
+# and whether it went up or down, for off, vertical, horizontal and both. A failed
+# assert replies "[lua] error: ...", which fails the run.
+# Leaves invert_camera on "game" (the default), also in fable2_config.toml. About
+# 25 seconds. Not checked here: Invert Aim and the Options > Controls rows.
+
+lua __iv_old = SACCamera.SearchForFoesIfNeeded
+lua SACCamera.SearchForFoesIfNeeded = function(s, ...) __iv_cam = s return __iv_old(s, ...) end
+wait 1s
+lua __iv_yaw = function() local v = __iv_cam.Camera:GetPosition() - QuestManager.HeroEntity:GetPosition() return math.deg(math.atan2(v:GetY(), v:GetX())) end
+lua __iv_mark = function() __iv_y, __iv_h = __iv_yaw(), __iv_cam.ManualHeightOffset end
+lua __iv_turn = function() return (__iv_yaw() - __iv_y + 180) % 360 - 180 end
+lua __iv_rise = function() return __iv_cam.ManualHeightOffset - __iv_h end
+
+cvar invert_camera off
+lua __iv_mark()
+pad rstick 28000 0 15
+lua assert(__iv_turn() < -3, "off: stick right turned the camera the wrong way")
+lua __iv_mark()
+pad rstick 0 28000 10
+lua assert(__iv_rise() < -0.02, "off: stick up moved the camera the wrong way")
+pad rstick 0 -28000 10
+wait 1s
+
+cvar invert_camera vertical
+lua __iv_mark()
+pad rstick 28000 0 15
+lua assert(__iv_turn() < -3, "vertical: stick right turned the camera the wrong way")
+lua __iv_mark()
+pad rstick 0 28000 10
+lua assert(__iv_rise() > 0.02, "vertical: stick up moved the camera the wrong way")
+pad rstick 0 -28000 10
+wait 1s
+
+cvar invert_camera horizontal
+lua __iv_mark()
+pad rstick 28000 0 15
+lua assert(__iv_turn() > 3, "horizontal: stick right turned the camera the wrong way")
+lua __iv_mark()
+pad rstick 0 28000 10
+lua assert(__iv_rise() < -0.02, "horizontal: stick up moved the camera the wrong way")
+pad rstick 0 -28000 10
+wait 1s
+
+cvar invert_camera both
+lua __iv_mark()
+pad rstick 28000 0 15
+lua assert(__iv_turn() > 3, "both: stick right turned the camera the wrong way")
+lua __iv_mark()
+pad rstick 0 28000 10
+lua assert(__iv_rise() > 0.02, "both: stick up moved the camera the wrong way")
+pad rstick 0 -28000 10
+wait 1s
+
+cvar invert_camera game
+lua SACCamera.SearchForFoesIfNeeded = __iv_old
+lua __iv_old, __iv_cam, __iv_yaw, __iv_mark, __iv_turn, __iv_rise, __iv_y, __iv_h = nil

@@ -156,6 +156,32 @@
       "defaults": { "input/mouse_look_scale": "256" }
     },
     {
+      "id": "invert_camera",
+      "label": "Invert camera",
+      "help": "Which stick directions are flipped when you turn the camera with a controller. Also in the game, under Options > Controls.",
+      "choices": [
+        { "label": "The hero's own option", "set": { "input/invert_camera": "\"game\"" } },
+        { "label": "Off", "set": { "input/invert_camera": "\"off\"" } },
+        { "label": "Vertical", "set": { "input/invert_camera": "\"vertical\"" } },
+        { "label": "Horizontal", "set": { "input/invert_camera": "\"horizontal\"" } },
+        { "label": "Both", "set": { "input/invert_camera": "\"both\"" } }
+      ],
+      "defaults": { "input/invert_camera": "\"game\"" }
+    },
+    {
+      "id": "invert_aim",
+      "label": "Invert aim",
+      "help": "Which stick directions are flipped when you aim a ranged weapon with a controller. Also in the game, under Options > Controls.",
+      "choices": [
+        { "label": "The hero's own option", "set": { "input/invert_aim": "\"game\"" } },
+        { "label": "Off", "set": { "input/invert_aim": "\"off\"" } },
+        { "label": "Vertical", "set": { "input/invert_aim": "\"vertical\"" } },
+        { "label": "Horizontal", "set": { "input/invert_aim": "\"horizontal\"" } },
+        { "label": "Both", "set": { "input/invert_aim": "\"both\"" } }
+      ],
+      "defaults": { "input/invert_aim": "\"game\"" }
+    },
+    {
       "id": "coop",
       "label": "Two players",
       "help": "Co-op: each player gets exactly the device picked below, instead of every controller driving player 1.",

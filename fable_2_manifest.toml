@@ -292,6 +292,24 @@ name = "fable2_hook_realtime_texture_morphing"
 registers = ["r9"]
 after_instruction = true
 
+# Options > Controls: Down to the Invert Camera row ([input] invert_camera, src/input/look_invert.h).
+# OptionsControls_HandleInput_828D9850 moves down only while the focused row is below 0, as the
+# game's page has one row: `lwz r11, 0x28(r31)` (the focused row), `cmpwi r11, 0`, skip if not less,
+# then `addi r4, r11, 1` and OptionsControls_SetFocus_828D92F0. While the second row is in place on
+# this page (r31), the first hook lowers r11 by one, so row 0 passes too, and the second adds it
+# back to r4. Otherwise both leave the registers alone. Not a [patches] toggle: with no second row
+# they do nothing.
+[[entrypoint.midasm_hook]]
+address = 0x828D9928
+name = "fable2_hook_options_controls_down_limit"
+registers = ["r11", "r31"]
+after_instruction = true
+[[entrypoint.midasm_hook]]
+address = 0x828D9934
+name = "fable2_hook_options_controls_down_row"
+registers = ["r4", "r31"]
+after_instruction = true
+
 # Conservative settings: no register optimizations
 skip_lr = true
 skip_msr = true
@@ -2227,7 +2245,7 @@ name = "Ctype_Pred_Bit2_82CA6B10"
 # -- if node->12 < key step right (node->8), else step up to the parent (*node) -- until a
 # node with a nonzero ->25 state byte (the target). Then it processes the located node
 # entirely inline (no external sub-calls): compares it to the key and rewrites the
-# surrounding node pointers. Returns the located/adjusted node. 12 callers (sub_828D9110,
+# surrounding node pointers. Returns the located/adjusted node. 12 callers (OptionsControls_Construct_828D9110,
 # sub_828D9FE8, sub_828DA098, sub_823385D0, sub_83234418, ...). The node class and the
 # exact find-vs-rebalance semantics aren't resolvable, so the name states the mechanism:
 # a self-contained tree find (walk to the insertion point, process inline) -- a sibling
@@ -41866,9 +41884,12 @@ name = "ProcessAndProcessAndProcess1122_8279DEC0"
 [entrypoint.functions."0x821CD6B8"]
 name = "ProcessAndProcessAndProcess1123_821CD6B8"
 
-# Process a very frequently-used structure (seven hundred and one hundred and one hundred and one hundred and one hundred and twenty-fourth form). It takes a structure and checks its state, with no external sub-operations. This is the second-most-called helper in the recompiled binary. 121 lines. 0 callees. 145 callers.
+# Looks up an int key: r3 = the map (a sorted vector of 12-byte {key, value, ?} entries, +8
+# begin, +12 end), r4 = the key. Binary search; returns the entry's value (+4), 0 if the key
+# isn't there. Used for many maps (145 callers), among them the players by number (1 or 2).
+# Verified in the generated code.
 [entrypoint.functions."0x822641F0"]
-name = "ProcessAndProcessAndProcess1124_822641F0"
+name = "IntMap_Find_822641F0"
 
 # Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundred and one hundred and one hundred and twenty-fifth form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess1126). Part of the 0x82A6E process cluster. 9 lines. 1 callee. 0 callers.
 [entrypoint.functions."0x82A6E9B0"]
@@ -42532,7 +42553,7 @@ name = "ProcessAndProcessAndProcess1283_821827F0"
 [entrypoint.functions."0x82184968"]
 name = "System_PumpXamNotifications_82184968"
 
-# Process a structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and eighty-fifth form). It takes a structure, gets the current time (GetCurrentTimeMs), and drives sub-operations (ProcessAndProcessAndProcess1124, sub_822EAC40) based on the result. Part of the 0x82184 process cluster. 120 lines. 3 callees. 1 caller (ProcessAndProcessAndProcess1286).
+# Process a structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and eighty-fifth form). It takes a structure, gets the current time (GetCurrentTimeMs), and drives sub-operations (IntMap_Find_822641F0, sub_822EAC40) based on the result. Part of the 0x82184 process cluster. 120 lines. 3 callees. 1 caller (ProcessAndProcessAndProcess1286).
 [entrypoint.functions."0x82184C68"]
 name = "ProcessAndProcessAndProcess1285_82184C68"
 
@@ -42560,7 +42581,7 @@ name = "ProcessAndProcessAndProcess1288_82189058"
 [entrypoint.functions."0x8218C500"]
 name = "ProcessAndProcessAndProcess1289_8218C500"
 
-# Process an enormous data structure by dispatching (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and ninetieth form). It takes a structure, allocates fresh memory (Allocate_OrDbgBreak), gets the current time (GetCurrentTimeMs), and drives sub-operations (ProcessAndProcessAndProcess1124, ProcessAndProcessAndProcess938, ProcessAndProcessAndProcess1283, ProcessAndProcessAndProcess1286, sub_82172EE8, sub_822C3F48, sub_822C5390, sub_822CFDE0, sub_822D1568, sub_822D3FA0, sub_823023E0, sub_8230B488, sub_8230B8B8, sub_8230B998, sub_8230BB78, sub_82317970, sub_823201F8, sub_823210D8, sub_82321938, sub_82455F20, sub_824E3D68) based on the result. This is a very large dispatcher in the 0x82196 process cluster. 728 lines. 24 callees. 7 callers.
+# Process an enormous data structure by dispatching (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and ninetieth form). It takes a structure, allocates fresh memory (Allocate_OrDbgBreak), gets the current time (GetCurrentTimeMs), and drives sub-operations (IntMap_Find_822641F0, ProcessAndProcessAndProcess938, ProcessAndProcessAndProcess1283, ProcessAndProcessAndProcess1286, sub_82172EE8, sub_822C3F48, sub_822C5390, sub_822CFDE0, sub_822D1568, sub_822D3FA0, sub_823023E0, sub_8230B488, sub_8230B8B8, sub_8230B998, sub_8230BB78, sub_82317970, sub_823201F8, sub_823210D8, sub_82321938, sub_82455F20, sub_824E3D68) based on the result. This is a very large dispatcher in the 0x82196 process cluster. 728 lines. 24 callees. 7 callers.
 [entrypoint.functions."0x821961A0"]
 name = "ProcessAndProcessAndProcess1290_821961A0"
 
@@ -42568,7 +42589,7 @@ name = "ProcessAndProcessAndProcess1290_821961A0"
 [entrypoint.functions."0x821A8B28"]
 name = "ProcessAndProcessAndProcess1291_821A8B28"
 
-# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and ninety-second form). It takes a structure, destroys a circular list (DestroyCircularList), and drives sub-operations (ProcessAndProcessAndProcess1106, ProcessAndProcessAndProcess1123, ProcessAndProcessAndProcess1124, sub_822D1410, sub_82365780, sub_825BB9D0, sub_825BBBA8, sub_825BBC28) based on the result. Part of the 0x821CC process cluster. 601 lines. 9 callees. 4 callers.
+# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and ninety-second form). It takes a structure, destroys a circular list (DestroyCircularList), and drives sub-operations (ProcessAndProcessAndProcess1106, ProcessAndProcessAndProcess1123, IntMap_Find_822641F0, sub_822D1410, sub_82365780, sub_825BB9D0, sub_825BBBA8, sub_825BBC28) based on the result. Part of the 0x821CC process cluster. 601 lines. 9 callees. 4 callers.
 [entrypoint.functions."0x821CCB20"]
 name = "ProcessAndProcessAndProcess1292_821CCB20"
 
@@ -42644,7 +42665,7 @@ name = "ProcessAndProcessAndProcess1309_822EC348"
 [entrypoint.functions."0x8230B488"]
 name = "ProcessAndProcessAndProcess1310_8230B488"
 
-# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and eleventh form). It takes a structure, checks a valid pointer (CheckValidPointer), constructs a refcounted object (ConstructRefCounted), counts non-zero bytes (CountNonZeroBytes), destructs a refcounted object (DestructRefCounted), finds a chain root (FindChainRoot3), gets a flag (GetFlag), decrements and disposes (ProcessAndDecrementDispose), finds a tree leaf (ProcessAndFindTreeLeafLocked), and drives many sub-operations (ProcessAndProcessAndProcess1124, ProcessAndProcessAndProcess320, ReleaseGlobalRef, sub_82172EE8, sub_821B3360, sub_822F9408, sub_822FE7F0, sub_8230B348, sub_8230C328, sub_8230CE40, sub_82323398, sub_8238A2D8, sub_82455F20) based on the result. This is a very large refcounted-object tree processor in the 0x8230B cluster. 1118 lines. 21 callees. 2 callers (ProcessAndProcessAndProcess1290 and sub_823214B8).
+# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and eleventh form). It takes a structure, checks a valid pointer (CheckValidPointer), constructs a refcounted object (ConstructRefCounted), counts non-zero bytes (CountNonZeroBytes), destructs a refcounted object (DestructRefCounted), finds a chain root (FindChainRoot3), gets a flag (GetFlag), decrements and disposes (ProcessAndDecrementDispose), finds a tree leaf (ProcessAndFindTreeLeafLocked), and drives many sub-operations (IntMap_Find_822641F0, ProcessAndProcessAndProcess320, ReleaseGlobalRef, sub_82172EE8, sub_821B3360, sub_822F9408, sub_822FE7F0, sub_8230B348, sub_8230C328, sub_8230CE40, sub_82323398, sub_8238A2D8, sub_82455F20) based on the result. This is a very large refcounted-object tree processor in the 0x8230B cluster. 1118 lines. 21 callees. 2 callers (ProcessAndProcessAndProcess1290 and sub_823214B8).
 [entrypoint.functions."0x8230BB78"]
 name = "ProcessAndProcessAndProcess1311_8230BB78"
 
@@ -44357,9 +44378,13 @@ name = "ProcessAndProcessAndProcess1724_82C0BD40"
 [entrypoint.functions."0x82C0CB78"]
 name = "ProcessAndProcessAndProcess1725_82C0CB78"
 
-# Process a large data structure by constructing a refcounted object (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and twenty-sixth form). It takes a structure, constructs a refcounted object (ConstructRefCounted), copy-assigns a refcounted object (CopyAssign_RefCounted), destructs a refcounted object (DestructRefCounted), replaces a refcounted object (RefCounted_Assign), releases a global reference (ReleaseGlobalRef), and drives sub-operations (ProcessAndProcessAndProcess1228, ProcessAndProcessAndProcess1633, ProcessAndProcessAndProcess320, sub_821E6408, sub_8236D798, sub_82B3A7A0, sub_82B3AA88) based on the result. This is a very frequently-called helper in the 0x82301 process cluster. 229 lines. 12 callees. 245 callers.
+# The game's text for a text ID: r3 = &out wide-string handle (written, not released first),
+# r4 = &the ID as a ref-string handle (destroyed here). Asks the text table (*(*(game+8)+84))
+# for the ID; if that's empty, tries the ID again through a "TEXT_" lookup, then falls back to
+# the ID itself. Returns r3. Release the result with ReleaseGlobalRef_821C6868. Verified in
+# the generated code (what the "TEXT_" step does to the ID is inferred).
 [entrypoint.functions."0x82301D40"]
-name = "ProcessAndProcessAndProcess1726_82301D40"
+name = "Text_FromId_82301D40"
 
 # Process a very large data structure by entering a critical section (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and twenty-seventh form). It takes a structure, enters or tries a critical section (CriticalSection_EnterOrTry), destructs (Destruct3), increments a counter (ProcessAndIncrementCounter), and drives sub-operations (ProcessAndProcessAndProcess1275, sub_822F51B8, sub_8236E830, ProcessAndProcessAndProcess1719, sub_8236EF80) based on the result. This is a frequently-called helper in the 0x8236D process cluster. 290 lines. 8 callees. 38 callers.
 [entrypoint.functions."0x8236D798"]
@@ -47315,7 +47340,7 @@ name = "FrontMenu_HandleEvent"
 [entrypoint.functions."0x82818728"]
 name = "ProcessAndProcessAndProcess2447_82818728"
 
-# Process a structure by checking its state and driving many sub-operations (two thousand four hundred and forty-ninth form). It takes a structure (a: fields at a->108, a->180, a->160, a->168, a->164, and a->112); it checks the structure's state, and drives many sub-operations (ConstructRefCounted, ReleaseGlobalRef, ProcessAndFindSubstring, ProcessAndIncrementAndProcess, ProcessAndIncrementCounter, ProcessAndReplaceValue, GetSubObjField4, ProcessAndProcessAndProcess1726, ProcessAndProcessAndProcess1837, ProcessAndProcessAndProcess1958, ProcessAndProcessAndProcess2256, and more) based on the result. This is the "process this data" routine (two thousand four hundred and forty-ninth form), part of the 0x82818 process cluster. 951 lines. 16 callees. 1 caller (ProcessAndProcessAndProcess814).
+# Process a structure by checking its state and driving many sub-operations (two thousand four hundred and forty-ninth form). It takes a structure (a: fields at a->108, a->180, a->160, a->168, a->164, and a->112); it checks the structure's state, and drives many sub-operations (ConstructRefCounted, ReleaseGlobalRef, ProcessAndFindSubstring, ProcessAndIncrementAndProcess, ProcessAndIncrementCounter, ProcessAndReplaceValue, GetSubObjField4, Text_FromId_82301D40, ProcessAndProcessAndProcess1837, ProcessAndProcessAndProcess1958, ProcessAndProcessAndProcess2256, and more) based on the result. This is the "process this data" routine (two thousand four hundred and forty-ninth form), part of the 0x82818 process cluster. 951 lines. 16 callees. 1 caller (ProcessAndProcessAndProcess814).
 [entrypoint.functions."0x82818988"]
 name = "ProcessAndProcessAndProcess2448_82818988"
 
@@ -48261,7 +48286,7 @@ name = "RegisterFrameCallback_821DCF10"
 [entrypoint.functions."0x821EC8A0"]
 name = "QueryActivePlayerMethod_821EC8A0"
 
-# Resolve a subsystem reference. Dereferences global->12->140, checks flags at offsets 52 and 54, calls ProcessAndProcessAndProcess1124, and returns a pointer. 117 lines. 1 callee. Called twice from the main game loop.
+# Resolve a subsystem reference. Dereferences global->12->140, checks flags at offsets 52 and 54, calls IntMap_Find_822641F0, and returns a pointer. 117 lines. 1 callee. Called twice from the main game loop.
 [entrypoint.functions."0x821F8760"]
 name = "ResolveSubsystemReference_821F8760"
 
@@ -49620,7 +49645,7 @@ name = "UpdateCamerasGlobalDt_824246F0"
 # (AimTargetGetWorldPos + AimProjectToCursor), else the stored aim point
 # (+128). It then runs the stick through AimStickShape_827B60C8 and
 # AimStickFlickDetect_827B5888 and, only while the "aiming" byte (+49) is set,
-# calls AimCursorUpdate_827B80B0. Sole caller: sub_827B4450.
+# calls AimCursorUpdate_827B80B0. Sole caller: AimRanged_Update_827B4450.
 [entrypoint.functions."0x827B6228"]
 name = "AimTargetingUpdate_827B6228"
 
@@ -50125,6 +50150,109 @@ name = "OptionsGame_FillOrbs_828D7808"
 [entrypoint.functions."0x828D7920"]
 name = "OptionsGame_FillTrailBrightness_828D7920"
 
+# --- Options > Controls and the Invert Aim setting (docs/feature/split_invert_options/) ---
+#
+# The page object: +28 the map of pickers (index -> shared handle), +40 the focused row, +44 the
+# saved Invert Aim byte, +48 the float at +68 of the player component, +52 its byte at +43, +88
+# the input repeat state. It has one row: the InvertAim label and the pickbox1 picker.
+
+# Options > Controls: the constructor. r3 = the page; returns it. Sets the vtable
+# (0x820E4538), the fields and no focused row (-1), then makes the one picker and puts it into
+# the map at index 0. Called by the options screen's setup (0x825827CC). Verified in the
+# generated code. Overridden in src/core/hotfunc/camera/OptionsControlsRows.cpp, which adds a
+# second picker.
+[entrypoint.functions."0x828D9110"]
+name = "OptionsControls_Construct_828D9110"
+
+# Options > Controls: shows the page (vtable slot 1). r3 = the page. Reads the settings
+# (OptionsControls_LoadSettings_828D9490), fills the row from page+44
+# (OptionsControls_FillInvertAim_828D93A0) and focuses it. Verified in the generated code.
+# Overridden in OptionsControlsRows.cpp.
+[entrypoint.functions."0x828D9268"]
+name = "OptionsControls_Populate_828D9268"
+
+# Options > Controls: moves the focus to row r4. r3 = the page. Takes the highlight off the
+# old row's picker and puts it on the new one, then reads the repeat timings (page+104,
+# page+112) from that picker. The row must be in the map. Called by the populate and input
+# functions. Verified in the generated code.
+[entrypoint.functions."0x828D92F0"]
+name = "OptionsControls_SetFocus_828D92F0"
+
+# Options > Controls: fills the Invert Aim picker. r3 = the page, r4 = &the picker's shared
+# handle (released here), r5 = the GUI, r6 = the element path (not read; it uses the global at
+# 0x8349CBE4, pickbox1's path), r7 = the saved byte. Binds the picker, adds Off and On
+# (GUI_CONTROLS_OFF, GUI_CONTROLS_ON) and selects On if the byte is set. Returns whether it
+# could bind. Sole caller: OptionsControls_Populate_828D9268. Verified in the generated code.
+# Overridden in OptionsControlsRows.cpp: four choices for player 1.
+[entrypoint.functions."0x828D93A0"]
+name = "OptionsControls_FillInvertAim_828D93A0"
+
+# Options > Controls: reads the settings into the page. r3 = the page. Finds the player by
+# number (1 if the bytes at +52 and +53 of *(game+140) are both set, else 2) in the map at
+# *(game+156), then the player component (type 33) of its entity (weak handle at +12): the
+# saved Invert Aim byte (+42) to page+44, the byte at +43 to page+52, the float at +68 to
+# page+48. Sole caller: OptionsControls_Populate_828D9268. Verified in the generated code;
+# what the two bytes mean isn't known.
+[entrypoint.functions."0x828D9490"]
+name = "OptionsControls_LoadSettings_828D9490"
+
+# Options > Controls: Accept. r3 = the page. Finds the player component as
+# OptionsControls_LoadSettings_828D9490 does and stores "picker 0's selected index is 1" as
+# its saved Invert Aim byte (+42). Sole caller: OptionsControls_HandleInput_828D9850. Verified
+# in the generated code. Overridden in OptionsControlsRows.cpp.
+[entrypoint.functions."0x828D9658"]
+name = "OptionsControls_Accept_828D9658"
+
+# Options > Controls: one input (vtable slot 4). r3 = the page, r5 goes to page+124.
+# MenuInput_Translate_82841730 gives the code: 28 up (stops at row 0), 29 down (stops at row 0
+# as well: a constant; see fable2_hook_options_controls_down_limit), 36 Accept, 37 Cancel
+# (vtable slot 1), anything else goes to the focused picker. Verified in the generated code.
+# Overridden in OptionsControlsRows.cpp.
+[entrypoint.functions."0x828D9850"]
+name = "OptionsControls_HandleInput_828D9850"
+
+# Hands a game action to the current camera. r3 = the camera manager (+4 its viewer, whose
+# weak handle to the player entity is at +12), r4 = the action (+0 its number, +4 x, +8 y).
+# Flips y if the player component's saved Invert Aim byte (+42) is set, then calls the camera
+# script's ProcessGameAction(action, x, y). Does nothing for action 57, while bit 4 of
+# component+124 is set, or while the byte at 0x834969D8 is set. Reached through a pointer.
+# Verified in the generated code; the up/down flip was also measured in game. Overridden in
+# src/core/hotfunc/camera/LookInvert.cpp.
+[entrypoint.functions."0x8244E7B8"]
+name = "CameraManager_DispatchGameAction_8244E7B8"
+
+# The ranged aiming mode's update, once per tick. Copies the player component's saved Invert
+# Aim byte (+42) to +90 of the mode object, where
+# AimRanged_HandleCursorMovementAction_82747090 reads it, and passes the stick stored at +68
+# to AimTargetingUpdate_827B6228. Read in part in the generated code.
+[entrypoint.functions."0x827B4450"]
+name = "AimRanged_Update_827B4450"
+
+# Lua Player.HasPlayerMode(player, mode): r3 = the player component (type 33), r4 = an
+# EPlayerMode number (3 first person, 4 target lock, 23 aiming a ranged weapon). Passes the
+# component's player (+20) to Player_HasMode_821E8870; returns 0 without one. Registered by
+# name at 0x823C62E4. Verified in the generated code; also called by LookInvert.cpp.
+[entrypoint.functions."0x821AA740"]
+name = "LuaPlayer_HasPlayerMode_821AA740"
+
+# Whether a player is in a mode: r3 = the player (+36 its key), r4 = the mode. Asks the player
+# mode object of the game (*(*(0x83496920)+12)+128) for the player's list of modes; returns 1
+# or 0. Many callers. Verified in the generated code, except what the object is called.
+[entrypoint.functions."0x821E8870"]
+name = "Player_HasMode_821E8870"
+
+# Lua Player.IsCameraLookInverted(player): r3 = the player component (type 33); returns the
+# saved Invert Aim byte (+42). Registered by name at 0x823C8390. Verified in the generated
+# code.
+[entrypoint.functions."0x822D34E0"]
+name = "LuaPlayer_IsCameraLookInverted_822D34E0"
+
+# Saves or loads the player component's fields by name, among them "CameraLookInverted" (+42),
+# the Invert Aim option. r3 = the component, r4 = the archive. Read in part in the generated
+# code.
+[entrypoint.functions."0x823CA178"]
+name = "Player_Serialize_823CA178"
+
 # An options page's picker: r3 = &out shared handle {object, control}, r4 = the map at page+28,
 # r5 = the index. Release the handle with Release_RefCounted_829FF648. Inference from its
 # callers (every page function reads its pickers through it).
@@ -50161,6 +50289,13 @@ name = "Picker_Bind_828860E8"
 # bound. Verified in the generated code.
 [entrypoint.functions."0x828862E8"]
 name = "Picker_Select_828862E8"
+
+# Lights a picker up or not: r3 = the picker, r4 = on. Its box goes to slide 2 (lit) or 1 (not)
+# with Gui_GoToSlide_823F9140, unless the slide kept at +28 says it is there already. Does
+# nothing until bound (+12) and enabled (+25). Called by the options pages' focus change
+# (0x828D8FF0: off for the row left, on for the row entered). Verified in the generated code.
+[entrypoint.functions."0x82886558"]
+name = "Picker_SetHighlighted_82886558"
 
 # Appends to a vector of ref-counted string handles: r3 = the vector, r4 = &handle (it takes its
 # own reference). Used for a picker's choices (picker+44). Inference from the fillers, which

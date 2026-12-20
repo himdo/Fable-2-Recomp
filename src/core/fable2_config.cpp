@@ -14,6 +14,7 @@
 #include "game_locales.h"
 
 #include "../input/device_routing.h"  // ApplyDeviceOverrides (player1/2_device)
+#include "../input/look_invert.h"     // the invert_camera / invert_aim values
 
 #include <array>
 #include <cctype>
@@ -216,6 +217,17 @@ mouse_aim_invert_y = false
 # left stick (1..4096; 256 = 1x, the same units as mouse_look_scale).
 # Default: 256
 mouse_aim_scale = 256
+
+# Which way the camera and the ranged aim reticle go when the stick is pushed, for
+# player 1. The game has one option for both, Invert Aim, and it flips up/down
+# only. "game": follow that option as the hero's save has it. "off", "vertical",
+# "horizontal" or "both": flip exactly that. Options > Controls in the game changes
+# these two as well. Left/right isn't flipped while locked on to a target, where
+# it picks the next one. The direct mouse modes have their own settings
+# (mouse_look_invert_y, mouse_aim_invert_y).
+# Default: "game"
+invert_camera = "game"
+invert_aim = "game"
 
 # Enable co-op: player 1 and player 2 each get exactly the device
 # device_assignment picked for them, instead of every controller driving
@@ -789,6 +801,16 @@ bool Load(const std::filesystem::path& path) {
                                            values.mouse_aim_invert_y);
     values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
         input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    {
+      std::string axes = Read<std::string>(input_table, "input", "invert_camera", "string",
+                                           values.invert_camera);
+      if (const auto parsed = lookinvert::Parse(axes)) values.invert_camera = lookinvert::Name(*parsed);
+    }
+    {
+      std::string axes = Read<std::string>(input_table, "input", "invert_aim", "string",
+                                           values.invert_aim);
+      if (const auto parsed = lookinvert::Parse(axes)) values.invert_aim = lookinvert::Name(*parsed);
+    }
     values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
                                     values.enable_coop);
     values.coop_join_in_game_only =
@@ -1077,6 +1099,18 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
 bool SaveDisableMsaa(bool disable) {
   g_values.disable_msaa = disable;
   return SaveSetting("patches", "disable_msaa", disable ? "true" : "false");
+}
+
+bool SaveInvertCamera(const std::string& axes) {
+  if (g_values.invert_camera == axes) return true;
+  g_values.invert_camera = axes;
+  return SaveSetting("input", "invert_camera", "\"" + axes + "\"");
+}
+
+bool SaveInvertAim(const std::string& axes) {
+  if (g_values.invert_aim == axes) return true;
+  g_values.invert_aim = axes;
+  return SaveSetting("input", "invert_aim", "\"" + axes + "\"");
 }
 
 const char* DefaultTemplate() { return kTemplate; }

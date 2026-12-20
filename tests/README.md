@@ -194,6 +194,16 @@ half of the string while a file without the line keeps it; see
 `src/input/device_routing.h`), and the version catalogue in each build profile.
 Test executables go under `out/tests`.
 
+`test_look_invert.cpp` covers Invert Camera and Invert Aim
+(`src/input/look_invert.h`): the setting names, which directions each one flips
+with the hero's own option on and off (also after the game's own flip),
+left/right left alone while locked on, and what the Options > Controls rows
+show and Accept stores.
+
+`test_gui_auto_chunk.cpp` covers the queue of GUI Lua chunks that features post
+(`src/core/gui_auto_chunk.h`): two features waiting at once both get their turn,
+and one whose screen isn't up doesn't hold up the other.
+
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
 separate game folder (`src/core/recomp_scripts.h`), including the console's
 `console_run.lua`, which is only copied when the game folder has none.
@@ -298,6 +308,7 @@ start-up screens, so only `smoke.txt` uses it):
 | `audio.txt` | game running | the SDK has the `audio_output_channels` cvar that `[audio] output_channels` sets |
 | `smoke.txt` | start-up screens | `boot slot 1` gets into the save and Lua answers |
 | `gold.txt` | a loaded save | `gold 100` and `gold -100` change the hero's gold by exactly 100 (`lua assert`) |
+| `invert.txt` | a loaded save, outdoors | each `invert_camera` value turns the camera the right way on both axes (`lua assert`; leaves the setting on `game`) |
 | `lua_round_trips.txt` | a loaded save | 100 Lua commands in a row each answer in time (the world-thread script path of #189) |
 | `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |

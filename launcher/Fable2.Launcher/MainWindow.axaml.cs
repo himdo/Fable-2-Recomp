@@ -263,6 +263,9 @@ public partial class MainWindow : Window
         CameraModeDescription.Text = Localization.GetText("Launcher_DescriptionCameraMode");
         AimLabel.Text = Localization.GetText("Launcher_FieldAim");
         AimDescription.Text = Localization.GetText("Launcher_DescriptionAim");
+        InvertCameraLabel.Text = Localization.GetText("Launcher_FieldInvertCamera");
+        InvertAimLabel.Text = Localization.GetText("Launcher_FieldInvertAim");
+        InvertDescription.Text = Localization.GetText("Launcher_DescriptionInvert");
         AimSensitivityLabel.Text = Localization.GetText("Launcher_FieldAimSensitivity");
         AimSensitivityDescription.Text = Localization.GetText("Launcher_DescriptionAimSensitivity");
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
@@ -306,6 +309,17 @@ public partial class MainWindow : Window
             ["detect"] = "Launcher_AimModeDetect",
             ["off"] = "Launcher_AimModeOff",
         });
+        foreach (ComboBox combo in new[] { InvertCameraCombo, InvertAimCombo })
+        {
+            SetComboItemTexts(combo, new Dictionary<string, string>
+            {
+                ["game"] = "Launcher_InvertGame",
+                ["off"] = "Launcher_InvertOff",
+                ["vertical"] = "Launcher_InvertVertical",
+                ["horizontal"] = "Launcher_InvertHorizontal",
+                ["both"] = "Launcher_InvertBoth",
+            });
+        }
         SetComboItemTexts(AudioOutputCombo, new Dictionary<string, string>
         {
             ["auto"] = "Launcher_AudioOutputAuto",
@@ -1260,6 +1274,8 @@ public partial class MainWindow : Window
             MouseSensitivityBox.Text = _advanced.MouseLookScale.ToString(CultureInfo.InvariantCulture);
             SelectByTag(MouseAimModeCombo, Fable2ConfigFile.NormalizeMouseAimMode(_advanced.MouseAimMode));
             MouseAimSensBox.Text = Fable2ConfigFile.FormatDouble(_advanced.MouseAimSens);
+            SelectByTag(InvertCameraCombo, Fable2ConfigFile.NormalizeInvertMode(_advanced.InvertCamera));
+            SelectByTag(InvertAimCombo, Fable2ConfigFile.NormalizeInvertMode(_advanced.InvertAim));
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
@@ -2123,6 +2139,8 @@ public partial class MainWindow : Window
         _advanced.MouseLookMode = Fable2ConfigFile.NormalizeMouseLookMode(SelectedTag(MouseLookModeCombo));
         _advanced.MouseLookScale = (int)MouseSensitivitySlider.Value;
         _advanced.MouseAimMode = Fable2ConfigFile.NormalizeMouseAimMode(SelectedTag(MouseAimModeCombo));
+        _advanced.InvertCamera = Fable2ConfigFile.NormalizeInvertMode(SelectedTag(InvertCameraCombo));
+        _advanced.InvertAim = Fable2ConfigFile.NormalizeInvertMode(SelectedTag(InvertAimCombo));
         _advanced.MouseAimSens = ReadDoubleBox(MouseAimSensBox, _advanced.MouseAimSens,
             Fable2ConfigFile.MouseAimSensMin, Fable2ConfigFile.MouseAimSensMax);
         _advanced.HotFuncYieldEvery = int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer,

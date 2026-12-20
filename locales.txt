@@ -168,6 +168,9 @@
   en = Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory.
   pt-br = Resoluções internas maiores melhoram as bordas da geometria e os alvos de renderização. Usam bem mais memória de GPU. (credit: Matheus Lima)
 
+[Launcher_DescriptionInvert]
+  en = Which stick directions are flipped for player 1. Options > Controls in the game changes them too.
+
 [Launcher_DescriptionMaxDistance]
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
   pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
@@ -344,6 +347,12 @@
   en = INTERNAL RENDER SCALE
   pt-br = RESOLUÇÃO INTERNA DE RENDERIZAÇÃO (credit: Matheus Lima)
 
+[Launcher_FieldInvertAim]
+  en = INVERT AIM (CONTROLLER)
+
+[Launcher_FieldInvertCamera]
+  en = INVERT CAMERA (CONTROLLER)
+
 [Launcher_FieldMouseSensitivity]
   en = MOUSE SENSITIVITY
   pt-br = SENSIBILIDADE DO MOUSE (credit: Matheus Lima)
@@ -411,6 +420,21 @@
 [Launcher_HintCoopSharedKeyboard]
   en = Both players share the keyboard, so their maps must not use the same key.
   pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla. (credit: Matheus Lima)
+
+[Launcher_InvertBoth]
+  en = Both
+
+[Launcher_InvertGame]
+  en = The hero's own Invert Aim option
+
+[Launcher_InvertHorizontal]
+  en = Horizontal
+
+[Launcher_InvertOff]
+  en = Off
+
+[Launcher_InvertVertical]
+  en = Vertical
 
 [Launcher_KeybindsKeyboardMouse]
   en = Keyboard & Mouse Controls
@@ -1063,6 +1087,16 @@
   en = Single
 [Game_PhotoMode_Title]
   en = Photo Mode
+
+# Options > Controls: the Invert Aim and Invert Camera rows.
+[Game_Controls_InvertBoth]
+  en = Both
+[Game_Controls_InvertCamera]
+  en = Invert Camera
+[Game_Controls_InvertHorizontal]
+  en = Horizontal
+[Game_Controls_InvertVertical]
+  en = Vertical
 
 # Difficulty settings: the cards, the Options > Game row and the save slot label.
 [Game_Difficulty_Title]

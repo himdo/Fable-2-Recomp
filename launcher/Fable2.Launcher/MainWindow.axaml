@@ -456,6 +456,29 @@
                              FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0"
                              TextWrapping="Wrap" />
                 </StackPanel>
+                <StackPanel Margin="0,16,0,0">
+                  <TextBlock x:Name="InvertCameraLabel" Text="INVERT CAMERA (CONTROLLER)" Classes="field-label" />
+                  <ComboBox x:Name="InvertCameraCombo">
+                    <ComboBoxItem Tag="game">The hero's own Invert Aim option</ComboBoxItem>
+                    <ComboBoxItem Tag="off">Off</ComboBoxItem>
+                    <ComboBoxItem Tag="vertical">Vertical</ComboBoxItem>
+                    <ComboBoxItem Tag="horizontal">Horizontal</ComboBoxItem>
+                    <ComboBoxItem Tag="both">Both</ComboBoxItem>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,16,0,0">
+                  <TextBlock x:Name="InvertAimLabel" Text="INVERT AIM (CONTROLLER)" Classes="field-label" />
+                  <ComboBox x:Name="InvertAimCombo">
+                    <ComboBoxItem Tag="game">The hero's own Invert Aim option</ComboBoxItem>
+                    <ComboBoxItem Tag="off">Off</ComboBoxItem>
+                    <ComboBoxItem Tag="vertical">Vertical</ComboBoxItem>
+                    <ComboBoxItem Tag="horizontal">Horizontal</ComboBoxItem>
+                    <ComboBoxItem Tag="both">Both</ComboBoxItem>
+                  </ComboBox>
+                  <TextBlock x:Name="InvertDescription" Text="Which stick directions are flipped for player 1. Options &gt; Controls in the game changes them too."
+                             FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0"
+                             TextWrapping="Wrap" />
+                </StackPanel>
               </StackPanel>
             </Border>
           </StackPanel>

@@ -33,6 +33,7 @@
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -340,41 +341,31 @@ inline void drain(PPCContext& ctx, uint8_t* base) {
 }
 
 // A feature's one-shot chunk (gui_auto_chunk.h): runs on the state calling the hooked native
-// right now (r3), like drain, whether or not the console is in use. A state that doesn't
-// meet its `where` leaves it pending for the next one.
+// right now (r3), like drain, whether or not the console is in use. One chunk per call. A state
+// that doesn't meet its `where` puts it at the back of the queue.
 inline void run_auto(PPCContext& ctx, uint8_t* base) {
-  AutoChunk& a = Auto();
   State& s = S();
-  if (!a.pending.load(std::memory_order_relaxed) || s.busy) return;
+  if (!Auto().pending.load(std::memory_order_relaxed) || s.busy) return;
   const uint32_t L = ctx.r3.u32;
   if (!valid_state(base, L)) return;
-  std::string where, code;
-  std::function<void(PPCContext&, uint8_t*, const std::string&)> done;
-  {
-    std::lock_guard<std::mutex> lock(a.mu);
-    if (!a.pending.load()) return;
-    where = a.where;
-    code = a.code;
-    done = a.done;
-  }
+  std::optional<AutoChunk> chunk = TakeAutoChunk();
+  if (!chunk) return;
   s.busy = true;
   const PPCContext saved = ctx;
   bool ok = false;
   std::string r;
   try {
     r = run_chunk(ctx, base, L,
-                  "local __w_ok, __w = pcall(function() return " + where + " end)\n"
-                  "if not (__w_ok and __w) then return '__f2_wrong_state' end\n" + code, ok);
+                  "local __w_ok, __w = pcall(function() return " + chunk->where + " end)\n"
+                  "if not (__w_ok and __w) then return '__f2_wrong_state' end\n" + chunk->code, ok);
   } catch (...) {
     r = "error exception while running GUI Lua";
   }
   ctx = saved;
-  if (r != "ok __f2_wrong_state") {
-    {
-      std::lock_guard<std::mutex> lock(a.mu);
-      if (a.code == code) a.pending.store(false);  // a newer post stays pending
-    }
-    if (done) done(ctx, base, r);
+  if (r == "ok __f2_wrong_state") {
+    RetryAutoChunk(std::move(*chunk));
+  } else if (chunk->done) {
+    chunk->done(ctx, base, r);
     ctx = saved;
   }
   s.busy = false;

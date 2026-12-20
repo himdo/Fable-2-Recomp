@@ -68,6 +68,12 @@ rem Mouse-look helpers (stick mapping, inject plan, diagnostics summary).
 rem Direct mouse camera (accumulator, route, Lua return values) and inject profiles.
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\input" "%~dp0native\test_mouse_direct.cpp" %CATCH_MAIN% -o "%OUT%\mouse-direct.exe" || exit /b 1
 "%OUT%\mouse-direct.exe" %RUN% || exit /b 1
+rem Invert Camera / Invert Aim (names, what to flip, what Accept stores).
+%CXX% -I"%ROOT%" "%~dp0native\test_look_invert.cpp" %CATCH_MAIN% -o "%OUT%\look-invert.exe" || exit /b 1
+"%OUT%\look-invert.exe" %RUN% || exit /b 1
+rem GUI Lua chunks posted by features (the queue, not the Lua).
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" "%~dp0native\test_gui_auto_chunk.cpp" %CATCH_MAIN% -o "%OUT%\gui-auto-chunk.exe" || exit /b 1
+"%OUT%\gui-auto-chunk.exe" %RUN% || exit /b 1
 rem Aim stick swap (mode signal, aim detection timeout, inverse aim curve).
 rem Not Catch2 yet: it has its own main and CHECK, so no Catch2 objects or %RUN%.
 %CXX% -I"%ROOT%" "%~dp0native\test_mouse_aim.cpp" -o "%OUT%\mouse-aim.exe" || exit /b 1

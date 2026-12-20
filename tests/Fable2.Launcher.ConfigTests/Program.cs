@@ -431,6 +431,8 @@ try
         MouseLookMode = "stick",
         MouseAimMode = "detect",
         MouseAimSens = 0.00125,
+        InvertCamera = "Both",
+        InvertAim = "horizontal",
         UnlockWebsite = true,
         UnlockCe = false,
         SkipIntroVideos = true,
@@ -468,6 +470,10 @@ try
     Require(writtenAdv.Contains("mouse_aim_mode = \"detect\""), "mouse_aim_mode is not a TOML string");
     Require(readBack.MouseAimSens == 0.00125, "mouse aim sensitivity roundtrip failed");
     Require(writtenAdv.Contains("mouse_aim_sens = 0.00125"), "mouse_aim_sens is not a TOML float");
+    Require(readBack.InvertCamera == "both", "invert camera roundtrip failed");
+    Require(readBack.InvertAim == "horizontal", "invert aim roundtrip failed");
+    Require(writtenAdv.Contains("invert_camera = \"both\""), "invert_camera is not a lower-case TOML string");
+    Require(Fable2ConfigFile.NormalizeInvertMode("sideways") == "game", "an unknown invert mode isn't \"game\"");
     Require(!readBack.UnlockCe, "unlock_ce roundtrip failed");
     Require(readBack.SkipIntroVideos, "skip_intro_videos roundtrip failed");
     Require(readBack.HardcoreSaving, "hardcore_saving roundtrip failed");
