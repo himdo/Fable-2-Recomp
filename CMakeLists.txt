@@ -393,6 +393,16 @@ add_custom_command(TARGET fable_2 POST_BUILD
             "$<TARGET_FILE_DIR:fable_2>/assets/fonts/Google Sans/OFL.txt"
     COMMENT "Staging bundled keycap font (Google Sans + OFL license) next to fable_2.exe")
 
+# Stage the golden shader recording next to the exe: the committed capture of
+# every shader/pipeline the game uses (tools/golden_shaders.py), seeded into an
+# empty cache on a fresh install so the startup preload replays it all before
+# the game starts (src/core/fable2_golden_cache.h). Same folder ships in the
+# release zip (tools/package_release.py).
+add_custom_command(TARGET fable_2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/golden"
+            "$<TARGET_FILE_DIR:fable_2>/golden")
+
 # --- Vulkan renderer: Stage 2 (source-built plugin, swappable at launch) --
 # The plugin GPU_PLUGINS xenos stages above comes from the tooling SDK, which
 # tools/build_runtime_sdk.cmd now builds with BOTH backends, so it already

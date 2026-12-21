@@ -1,0 +1,157 @@
+# Shader preload cache: technical
+
+**Status:** no commit yet (branch Feature/PreloadingCache) · **Commits:** — · **Last checked against:** 5162170
+
+## Goal
+
+Record every shader the game compiles during play, and replay the whole
+recording *before the game starts*, so a fresh install never hitches on a
+first-time shader. No player action, no loading-screen detours: the maintainer
+plays golden runs, the recording is committed, and fresh installs seed it.
+
+## What already existed (the mechanism, not the recording)
+
+The SDK persists everything it compiles under `<cache>/shaders/shareable/`:
+
+- `<title>.xsh` — guest (Xenos) shader ucode, append-only, keyed by a 64-bit
+  ucode hash (`'XESH'` header + big-endian version). Backend-independent.
+- `<title>.<fbo|fsi>.vk.xpso` and `<title>.<rtv|rov>.d3d12.xpso` — pipeline
+  *descriptions* (render state + shader hashes), append-only, XXH3-validated
+  per record, filtered per GPU by `ArePipelineRequirementsMet`. Descriptions,
+  not driver blobs, so they replay on any machine.
+
+`GraphicsSystem::InitializeShaderStorage(cache_root, title_id, /*blocking=*/true)`
+(`src/ui/rex_app.cpp`, `ReXApp::LaunchModule`) replays both before the guest
+module resumes: every stored shader is re-translated to host SPIR-V and every
+stored pipeline is created on `vulkan_pipeline_creation_threads` threads.
+During play, `async_shader_compilation` keeps new pipelines off the critical
+path, but the first draw of an uncached pipeline still waits — the hitch.
+`cache/default.xex.sha256` already ties the cache to the game build, and the
+`[guest-fps]` log line already counts shaders translated / pipelines created
+per 5 s window.
+
+The gap was purely: **a fresh install starts with an empty cache, and nothing
+turned a played-out cache into a recording that ships.**
+
+## Design
+
+### The committed recording (`golden/`)
+
+`golden/shaders/` holds the storage files captured from real play sessions,
+and `golden/golden.json` the stamp:
+
+```json
+{
+  "format": 1,
+  "xex_sha256": ["<default.xex hash the recording was captured from>"],
+  "captured": "YYYY-MM-DD",
+  "files": { "<name>": { "kind": "shaders|pipelines", "records": N } }
+}
+```
+
+`xex_sha256` is a list because several disc revisions are supported; a merge
+adds a revision's hash instead of replacing the set. Current capture (from
+`out/build/win-amd64-release/cache`, December 2026 runs): 219 shaders,
+497 Vulkan pipelines, 615 D3D12 pipelines — ~280 KB committed.
+
+### `tools/golden_shaders.py`
+
+Pure Python, no game files needed; parses the two record formats directly
+(layouts measured from the SDK's packed structs — `.xsh` record = 12-byte
+header + ucode dwords; `.vk.xpso` record = 68 B; `.d3d12.xpso` record = 72 B —
+and refuses a stream whose size is not a multiple of the record size, so an
+SDK struct change fails loudly instead of corrupting):
+
+- `capture <cache-dir>` — replaces the golden recording with the cache's
+  streams (a clean re-record after an SDK/translator change).
+- `merge <cache-dir>` — folds a play session's cache into the golden files:
+  record-level dedup by the stored 64-bit hash, new files added, stamp
+  extended. This is the "automatically moved and committed" path: play, merge,
+  commit.
+- `check [--game-root D]` — reports the recording's counts and whether the
+  installed `default.xex` matches the stamp.
+
+### Seeding on a fresh install (`src/core/fable2_golden_cache.h`)
+
+`Fable2App::OnConfigurePaths` calls `fable2::goldencache::Seed(exe_dir,
+game_data_root, cache_root)` right after the cache root is created:
+
+1. If `<cache>/shaders/shareable` already holds any `.xsh`/`.xpso` stream, do
+   nothing (the SDK's own recording takes over and only ever grows).
+2. Find `golden/shaders/` next to the exe (CMake-staged in dev builds,
+   shipped by `tools/package_release.py` in the release; the game content root
+   is the fallback).
+3. Seed only when `golden.json`'s `xex_sha256` list contains the installed
+   `default.xex` hash (`xexverify::Sha256File`); a mismatch records normally.
+4. Copy the storage files into the empty cache. The SDK's existing blocking
+   startup preload then replays all of it before the guest resumes.
+
+### The message
+
+When a launch seeded the recording, `Fable2App::OnPreLaunchModule` (which runs
+immediately before the SDK's blocking `InitializeShaderStorage`) logs the
+detail and shows one modal box, `Game_PreparingShaders` in `locales.txt`. It
+appears once per fresh install; returning players never see it.
+
+### Staging and packaging
+
+- `CMakeLists.txt`: POST_BUILD `copy_directory golden → <exe>/golden` (same
+  pattern as the bundled keycap font).
+- `tools/package_release.py`: `golden_files()` adds everything under `golden/`
+  to the release zip/tarball (and to the in-place-upgrade checksum list);
+  packaging works without the folder (a release before the first capture).
+
+## Workflow (maintainer)
+
+1. Play a golden run (any number of sessions; the local cache accumulates
+   automatically, append-only — missed shaders are caught by *any* later run).
+2. `python tools/golden_shaders.py merge out/build/win-amd64-release/cache`
+   (or `capture` after an SDK/translator version change).
+3. Commit `golden/`. Fresh installs from that build replay the new recording.
+
+**Did the run find anything new?** The merge says so (`+N new … records added`
+per file, or `nothing new; recording unchanged`), and an empty merge leaves
+`golden/` byte-identical — so after a merge, `git status golden/` empty means
+that run touched no shader the recording didn't already have. Runs can be
+split over any number of sessions: the local cache is append-only, and merges
+are idempotent, so merging after every session or once at the end gives the
+same recording.
+
+`python tools/golden_shaders.py check --game-root <root>` says whether a given
+install is covered by the stamp.
+
+## Tests
+
+- `tests/test_golden_shaders.py` — synthetic `.xsh`/`.xpso` streams: capture
+  round-trips bytes and counts; merge dedups by hash, adds new records and new
+  streams, skips a header (version) mismatch, extends the stamp; `check`
+  reports counts and stamp matches.
+- `tests/tools/test_package_release.py` — the golden folder ships in both
+  archives, and packaging tolerates its absence.
+
+## Verified / not verified
+
+- Verified: the tool against the real December cache (capture/check output
+  above) and the synthetic tests; `python -m pytest` (757 passed) and the
+  native suite green; Release build compiles the host changes.
+- Verified in game (2026-12-20, D3D12 backend, `tools/scenarios/smoke.txt`):
+  with the cache emptied, a launch seeded the 3 golden files
+  (`[golden-shaders] 3 golden shader storage files seeded…`), showed the one
+  "Preparing shaders…" box, then replayed the recording before the guest
+  started — "Translated 219 shaders from the storage in 15 ms / Created 615
+  graphics pipelines … in 114 ms" — and the smoke scenario PASSED (boot into
+  save slot 1, Lua ready). A second launch re-seeded nothing and replayed the
+  same recording in ~50 ms; scenario PASS again.
+- Not verified: the Vulkan backend in game (the `.fbo.vk.xpso` seeds and the
+  SDK loads it under `--gpu_plugin=xenos-vulkan`, but the runs above used the
+  D3D12 default). The golden capture itself predates this branch; a fresh
+  golden run + merge will refresh it.
+
+## Follow-ups (not in this change)
+
+- SDK-side "post-startup creations" reporting (baseline the shader/pipeline
+  counters when the startup preload ends, log the delta at exit) would make
+  "is the recording complete?" a one-line answer instead of a merge-count
+  read. The `[guest-fps]` window log covers the same ground meanwhile.
+- An automated golden tour (`tools/scenarios/` + remote control) to make runs
+  reproducible; the design does not depend on it.

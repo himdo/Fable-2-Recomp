@@ -72,6 +72,7 @@ void record_a_press(std::int64_t ms);
 }
 #endif  // FABLE2_REMOTE_CONTROL
 #include "xex_verify.h"
+#include "fable2_golden_cache.h"
 #include "game_branding.h"
 #include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
 
@@ -148,6 +149,12 @@ class Fable2App : public rex::ReXApp {
   // first consumer (OnConfigureFonts, then the manifest heal) does not need
   // until ~500 ms in. Joined, not detached, so an early exit still waits.
   std::future<void> gui_build_;
+
+  // Seeding the committed golden shader recording into an empty cache
+  // (OnConfigurePaths, src/core/fable2_golden_cache.h). When a launch did
+  // seed it, OnPreLaunchModule tells the player about the blocking shader
+  // preload the SDK runs right after that hook.
+  fable2::goldencache::Result golden_shaders_;
 
   // Photo mode settings panel (src/core/photo_mode_dialog.h). Created in
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
@@ -964,6 +971,14 @@ class Fable2App : public rex::ReXApp {
     paths.cache_root = data_dir / "cache";
     std::filesystem::create_directories(paths.cache_root, ec);
 
+    // Seed the committed golden shader recording (golden/shaders/, staged next
+    // to the exe by CMakeLists.txt and shipped by tools/package_release.py)
+    // into the empty cache, so a fresh install replays every recorded shader
+    // at startup instead of hitching through its first run. No-op once the
+    // cache holds any storage of its own; the SDK keeps recording from there.
+    golden_shaders_ =
+        fable2::goldencache::Seed(exe_dir, paths.game_data_root, paths.cache_root);
+
     // The SDK's cvar config (fable_2.toml, written by the F4 settings menu and
     // by the launcher) is the player's own file too, so it follows the same
     // rule. Same name as the SDK's own default when RECOMPLAUNCHER_DATA is
@@ -980,6 +995,20 @@ class Fable2App : public rex::ReXApp {
       }
     }
   }
+
+  // The SDK's blocking shader-storage preload (every stored pipeline created,
+  // every stored shader translated) runs right after this hook, before the
+  // guest module resumes. A launch that seeded the golden recording onto a
+  // fresh install pays that cost once up front, so say so before it starts.
+  void OnPreLaunchModule() override {
+    if (golden_shaders_.seeded) {
+      REXSYS_INFO("[golden-shaders] {}", golden_shaders_.detail);
+      rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Help,
+          fable2::menu::ResolveGameTextNarrow(
+              "Game_PreparingShaders", fable2::menu::LastGuestLocale()));
+    }
+  }
+
   std::filesystem::path XexHashMarker() {
     std::filesystem::path cache = cache_root();
     if (cache.empty()) cache = game_data_root() / "cache";
