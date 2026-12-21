@@ -152,6 +152,9 @@ the same folder:
   alone is moved to the middle of the pair (word centres from the left-aligned `label`:
   `_x + label._x + label.textWidth / 2`; the original `_x` is kept in `recompX`). A first version gave a click on anything but a prompt or a bank line no meaning, which
   broke clicking the first menu's items (round 4); round 5 added the other list menus.
+- **Fades (Fortune's Tower).** The script also wraps `Fade.Init` and Fade's `IncrementTime` so
+  the newest fade on a clip wins; it kept "Adjust Bet" under "Take Offer". See
+  `docs/fix/fortunes_tower_hint_overlap/technical.md`.
 - **List menus.** Four `OverlayManager` menus share the bank's shape (**Verified**): lines
   `line0..N` in their overlay, an option index between first and last, an input flag, redraw
   through `SelectBankingOption`, the `G_moveSelector` sound:
