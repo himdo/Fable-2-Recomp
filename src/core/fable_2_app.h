@@ -73,6 +73,7 @@ void record_a_press(std::int64_t ms);
 #endif  // FABLE2_REMOTE_CONTROL
 #include "xex_verify.h"
 #include "fable2_golden_cache.h"
+#include "preparing_shaders_dialog.h"
 #include "game_branding.h"
 #include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
 
@@ -152,9 +153,12 @@ class Fable2App : public rex::ReXApp {
 
   // Seeding the committed golden shader recording into an empty cache
   // (OnConfigurePaths, src/core/fable2_golden_cache.h). When a launch did
-  // seed it, OnPreLaunchModule tells the player about the blocking shader
-  // preload the SDK runs right after that hook.
+  // seed it, OnPreLaunchModule shows the in-window "Preparing shaders"
+  // screen while the SDK's blocking shader preload runs right after it.
   fable2::goldencache::Result golden_shaders_;
+  // The screen itself (src/core/preparing_shaders_dialog.h); created in
+  // OnCreateDialogs, shown and hidden by the launch hooks above.
+  std::unique_ptr<fable2::prepscreen::PreparingShadersDialog> prep_dialog_;
 
   // Photo mode settings panel (src/core/photo_mode_dialog.h). Created in
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
@@ -996,17 +1000,38 @@ class Fable2App : public rex::ReXApp {
     }
   }
 
-  // The SDK's blocking shader-storage preload (every stored pipeline created,
-  // every stored shader translated) runs right after this hook, before the
-  // guest module resumes. A launch that seeded the golden recording onto a
-  // fresh install pays that cost once up front, so say so before it starts.
+  // A fresh install that seeded the golden recording gets the "Preparing
+  // shaders" screen inside the game window: show it, ask for a paint, and run
+  // the base launch one loop iteration later. The loop processes the queued
+  // paint first, so the screen is presented while the UI thread is free; the
+  // base launch's blocking shader-storage preload (every stored pipeline
+  // created, every stored shader translated) then holds the thread, and the
+  // presented frame stays on screen while it works. The guest's first frame
+  // replaces it (OnPostLaunchModule hides the dialog).
+  void LaunchModule() override {
+    if (!golden_shaders_.seeded || !prep_dialog_) {
+      ReXApp::LaunchModule();
+      return;
+    }
+    prep_dialog_->SetText(fable2::menu::ResolveGameTextNarrow(
+        "Game_PreparingShaders", fable2::menu::LastGuestLocale()));
+    prep_dialog_->SetVisible(true);
+    if (window()) window()->RequestPaint();
+    app_context().CallInUIThreadDeferred([this]() { ReXApp::LaunchModule(); });
+  }
+
   void OnPreLaunchModule() override {
     if (golden_shaders_.seeded) {
       REXSYS_INFO("[golden-shaders] {}", golden_shaders_.detail);
-      rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Help,
-          fable2::menu::ResolveGameTextNarrow(
-              "Game_PreparingShaders", fable2::menu::LastGuestLocale()));
     }
+  }
+
+  // The preload is done and the guest is about to resume: hide the screen.
+  // Its last painted frame stays on screen until the guest's first frame
+  // replaces it, which is exactly the hand-off we want.
+  void OnPostLaunchModule(rex::system::XThread* thread) override {
+    (void)thread;
+    if (prep_dialog_) prep_dialog_->SetVisible(false);
   }
 
   std::filesystem::path XexHashMarker() {
@@ -1069,6 +1094,10 @@ class Fable2App : public rex::ReXApp {
     // fable2::deadbeef_overlay::register_overlay(drawer);
     photo_dialog_ = std::make_unique<fable2::photomode::PhotoModeDialog>(drawer);
     difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
+    if (!prep_dialog_) {
+      prep_dialog_ =
+          std::make_unique<fable2::prepscreen::PreparingShadersDialog>(drawer);
+    }
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif

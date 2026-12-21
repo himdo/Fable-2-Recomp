@@ -86,12 +86,35 @@ game_data_root, cache_root)` right after the cache root is created:
 4. Copy the storage files into the empty cache. The SDK's existing blocking
    startup preload then replays all of it before the guest resumes.
 
-### The message
+### The message: an in-window screen, not a modal box
 
 When a launch seeded the recording, `Fable2App::OnPreLaunchModule` (which runs
-immediately before the SDK's blocking `InitializeShaderStorage`) logs the
-detail and shows one modal box, `Game_PreparingShaders` in `locales.txt`. It
-appears once per fresh install; returning players never see it.
+immediately before the SDK's blocking `InitializeShaderStorage`, on the same
+UI thread) logs the detail and shows the **"Preparing shaders…" screen inside
+the game window**: `fable2::prepscreen::PreparingShadersDialog`
+(`src/core/preparing_shaders_dialog.h`), a full-window black panel with the
+`Game_PreparingShaders` text (locales.txt) centred in the game's UI cream,
+drawn with the project's ImGui font.
+
+The tricky part is that the preload blocks the UI thread, so no loop frame
+would paint afterwards — and the runtime DLL only exports a curated subset of
+to the exe (`WindowSDL::HandlePaintEvent` and several ImGui functions are not
+among them). So `Fable2App::LaunchModule` reorders the launch instead: show
+the dialog, `Window::RequestPaint()` (a queued paint event), then defer the
+base `ReXApp::LaunchModule` one iteration. The loop processes the paint event
+first — the screen is presented while the UI thread is free — and only then
+runs the launch, whose preload blocks the thread with the frame already on
+screen. `OnPostLaunchModule` hides the dialog once the guest is about to
+resume, so the guest's first frame replaces it.
+
+The dialog itself (`src/core/preparing_shaders_dialog.h`) lives within the
+exported ImGui subset (Begin/End, PushStyleColor/Var, SetNextWindowPos/Size,
+TextWrapped — the same functions the photo mode and difficulty dialogs use):
+a full-window black panel plus an auto-sized window centred on the display
+(`SetNextWindowPos` with the pivot overload), so no hand measurement is
+needed.
+
+It appears once per fresh install; returning players never see it.
 
 ### Staging and packaging
 
@@ -134,14 +157,20 @@ install is covered by the stamp.
 - Verified: the tool against the real December cache (capture/check output
   above) and the synthetic tests; `python -m pytest` (757 passed) and the
   native suite green; Release build compiles the host changes.
-- Verified in game (2026-12-20, D3D12 backend, `tools/scenarios/smoke.txt`):
-  with the cache emptied, a launch seeded the 3 golden files
-  (`[golden-shaders] 3 golden shader storage files seeded…`), showed the one
-  "Preparing shaders…" box, then replayed the recording before the guest
-  started — "Translated 219 shaders from the storage in 15 ms / Created 615
-  graphics pipelines … in 114 ms" — and the smoke scenario PASSED (boot into
-  save slot 1, Lua ready). A second launch re-seeded nothing and replayed the
-  same recording in ~50 ms; scenario PASS again.
+- Verified in game (2026-12-20/21, `tools/scenarios/smoke.txt`): with the
+  cache emptied, a launch seeded the 3 golden files
+  (`[golden-shaders] 3 golden shader storage files seeded…`), replayed the
+  recording before the guest started — "Translated 223 shaders from the
+  storage in ~15 ms / Created 600 graphics pipelines … in ~600 ms" (Vulkan;
+  615 D3D12 pipelines in 114 ms on the D3D12 backend) — and the smoke
+  scenario PASSED (boot into save slot 1, Lua ready). The "Preparing
+  shaders…" screen was captured on screen (black panel, centred cream text)
+  on two launches. A second launch re-seeded nothing, showed no screen, and
+  replayed the recording in ~50 ms.
+- One boot quirk seen while testing (not a regression): `boot` waits for
+  `END_LEGAL` with a 600 s look-back, so a scenario issued long after the
+  title screen appeared misses it ("the title screen did not appear");
+  issuing it a few minutes into the launch passes.
 - Not verified: the Vulkan backend in game (the `.fbo.vk.xpso` seeds and the
   SDK loads it under `--gpu_plugin=xenos-vulkan`, but the runs above used the
   D3D12 default). The golden capture itself predates this branch; a fresh
