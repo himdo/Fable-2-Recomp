@@ -119,6 +119,7 @@ public partial class MainWindow : Window
             StatusText.Text = "An update was interrupted, so the previous version was put back. You can update again.";
         Loaded += async (_, _) =>
         {
+            Task hardware = ProbeHardwareAsync();
             if (recovery == UpgradeRecovery.Failed)
                 MsgBox.Show(this,
                     "An earlier update did not finish and could not be undone automatically.\n\n" +
@@ -127,6 +128,7 @@ public partial class MainWindow : Window
                     "If this message stays, copy those files back over the launcher's folder.",
                     "Update not finished");
             await ShowAvailableUpdateAsync();
+            await hardware; // Runs alongside the update check; never throws.
         };
         _appVersion = UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory) ?? "???";
         InitLocalization();
@@ -316,6 +318,95 @@ public partial class MainWindow : Window
         // Patch rows (built by BuildPatchRows): refresh the text in place so the
         // checkbox state and the two-part layout are preserved on locale change.
         RefreshPatchRows();
+
+        YourPcTitle.Text = Localization.GetText("Launcher_HwYourPc");
+        YourPcCopyButton.Content = Localization.GetText("Launcher_HwCopyDetails");
+        RenderHardware();
+    }
+
+    // ---- Your PC (HardwareProbe.cs) ----
+
+    private HardwareReport? _hardware;
+    private bool _hardwareProbed;
+
+    private static string HardwareText(string id, object[] args) => Localization.GetText(id, null, args);
+
+    /// <summary>Looks at the PC off the UI thread (about 50 ms on Windows; nvidia-smi can take longer on Linux).</summary>
+    private async Task ProbeHardwareAsync()
+    {
+        try
+        {
+            string executable = Path.Combine(_executableDirectory ?? AppContext.BaseDirectory, UpgradePaths.Game);
+            string? gameRoot = _gameDirectory;
+            _hardware = await Task.Run(() => HardwareProbe.Probe(executable, gameRoot));
+        }
+        catch
+        {
+            _hardware = null; // Probe catches its own failures; the panel then says it could not tell.
+        }
+        _hardwareProbed = true;
+        RenderHardware();
+    }
+
+    private void RenderHardware()
+    {
+        YourPcRows.Children.Clear();
+        YourPcWarnings.Children.Clear();
+        HardwareReport? report = _hardware;
+        YourPcStatus.Text = Localization.GetText(_hardwareProbed ? "Launcher_HwProbeFailed" : "Launcher_HwChecking");
+        YourPcStatus.IsVisible = report is null;
+        YourPcCopyButton.IsVisible = report is not null;
+        YourPcWarnings.IsVisible = report is { WarningKeys.Count: > 0 };
+        if (report is null) return;
+
+        // The game's GPU first, then any other.
+        GpuInfo? gameGpu = report.GameGpu;
+        if (report.Gpus.Count == 0) AddHardwareRow("Launcher_HwGpu", "?");
+        foreach (GpuInfo gpu in report.Gpus.OrderBy(gpu => ReferenceEquals(gpu, gameGpu) ? 0 : 1))
+            AddHardwareRow(ReferenceEquals(gpu, gameGpu) ? "Launcher_HwGpu" : "Launcher_HwOtherGpu",
+                HardwareProbe.DescribeGpu(gpu, HardwareText));
+        AddHardwareRow("Launcher_HwCpu", HardwareProbe.DescribeCpu(report.Cpu, HardwareText));
+        AddHardwareRow("Launcher_HwMemory", report.MemoryBytes is ulong memory ? HardwareProbe.FormatMemory(memory) : "?");
+        AddHardwareRow("Launcher_HwDisplay", HardwareProbe.DescribeDisplay(report.Display, HardwareText));
+        AddHardwareRow("Launcher_HwGameDrive", HardwareProbe.DescribeDrive(report.GameDrive, HardwareText));
+        if (report.SteamDeck) AddHardwareRow("Launcher_HwDevice", "Steam Deck");
+
+        foreach (string key in report.WarningKeys)
+            YourPcWarnings.Children.Add(new TextBlock
+            {
+                Text = Localization.GetText(key),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = this.TryFindResource("AccentBrush", out object? accent) && accent is IBrush brush ? brush : Brushes.Goldenrod,
+            });
+    }
+
+    private void AddHardwareRow(string labelKey, string value)
+    {
+        var label = new TextBlock
+        {
+            Text = Localization.GetText(labelKey).ToUpper(CultureInfo.CurrentCulture),
+            Margin = new Thickness(0, 0, 0, 2),
+        };
+        label.Classes.Add("field-label");
+        var row = new StackPanel();
+        row.Children.Add(label);
+        row.Children.Add(new TextBlock { Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap });
+        YourPcRows.Children.Add(row);
+    }
+
+    private async void YourPcCopyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_hardware is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(HardwareProbe.ToText(_hardware, HardwareText));
+            YourPcCopyButton.Content = Localization.GetText("Launcher_HwCopied");
+        }
+        catch
+        {
+            // An async void handler must not throw: a busy clipboard just leaves the label as it was.
+        }
     }
 
     private static void SetComboItemTexts(ComboBox combo, Dictionary<string, string> idsByTag)

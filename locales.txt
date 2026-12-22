@@ -412,6 +412,84 @@
   en = Both players share the keyboard, so their maps must not use the same key.
   pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla. (credit: Matheus Lima)
 
+[Launcher_HwChecking]
+  en = Checking your PC…
+
+[Launcher_HwCopied]
+  en = Copied
+
+[Launcher_HwCopyDetails]
+  en = Copy details
+
+[Launcher_HwCores]
+  en = {0} cores, {1} threads
+
+[Launcher_HwCoresHybrid]
+  en = {0} performance + {1} efficiency cores, {2} threads
+
+[Launcher_HwCpu]
+  en = Processor
+
+[Launcher_HwDevice]
+  en = Device
+
+[Launcher_HwDiscrete]
+  en = dedicated
+
+[Launcher_HwDisplay]
+  en = Display
+
+[Launcher_HwDisplayValue]
+  en = {0} × {1} at {2} Hz
+
+[Launcher_HwDriveHdd]
+  en = Hard disk (HDD)
+
+[Launcher_HwDriveSsd]
+  en = SSD
+
+[Launcher_HwDriver]
+  en = driver {0}
+
+[Launcher_HwGameDrive]
+  en = Game drive
+
+[Launcher_HwGpu]
+  en = Graphics card
+
+[Launcher_HwIntegrated]
+  en = integrated
+
+[Launcher_HwMemory]
+  en = Memory
+
+[Launcher_HwOs]
+  en = Operating system
+
+[Launcher_HwOtherGpu]
+  en = Other graphics card
+
+[Launcher_HwProbeFailed]
+  en = The launcher could not read this PC's hardware.
+
+[Launcher_HwThreads]
+  en = {0} threads
+
+[Launcher_HwVram]
+  en = {0} video memory
+
+[Launcher_HwWarnHybridLinux]
+  en = This PC has two graphics cards, and the game may start on the integrated one. If it runs slowly, start the launcher with prime-run (NVIDIA) or DRI_PRIME=1 (AMD): the game inherits it.
+
+[Launcher_HwWarnIntegratedOnly]
+  en = This PC has only built-in graphics. Most built-in graphics chips run the game very slowly, and many crash after the opening cutscene.
+
+[Launcher_HwWarnPowerSaving]
+  en = Windows is set to run fable_2.exe on the power-saving graphics card. For the best speed, choose High performance for it in Settings > System > Display > Graphics.
+
+[Launcher_HwYourPc]
+  en = Your PC
+
 [Launcher_KeybindsKeyboardMouse]
   en = Keyboard & Mouse Controls
   pt-br = Controles de Teclado e Mouse (credit: Matheus Lima)
