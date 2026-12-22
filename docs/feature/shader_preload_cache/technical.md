@@ -33,6 +33,34 @@ per 5 s window.
 The gap was purely: **a fresh install starts with an empty cache, and nothing
 turned a played-out cache into a recording that ships.**
 
+## The shader bank (found in `default.xex`, 2026-12-21)
+
+`data/Shaders/Shaders.sbk` and `ShadersRelease.sbk` are the game's static
+shader list: `"ShaderBankFile"` version 3, identical shader tables (only a
+debug-flag byte differs). The engine's loader (xex `0x82B7CC50`, reached via
+the `"ShaderBankFile"` magic xref) reads, in order: the 14-byte magic, a
+version u32 (3), a debug-flag byte, then **N1 = 30 shader records** — 52 bytes
+each (13 u32s) with parameter names inline: atmosphere
+(`m_BetaRayleigh`, `m_BetaMie`, `m_SunDirection`, …), lights
+(`Positions`, `Colors`, `InvRadii`, `SpotDirections`, …), mist
+(`m_MistColour`, `m_MistDensity…`), water (`m_FresnelBias`, …). After the
+records come two string items and the engine's shader-entry table (0x70-byte
+objects on a global vector the loader iterates last).
+
+So the game has **30 shader programs**; the cache records the *variants*
+the engine instantiates per material from them — childhood alone produced 223
+`.xsh` records (~7.4 variants per program). The variant total is finite but
+only discoverable by drawing; it converges with play, and `merge` saying
+"nothing new" is the completion signal.
+
+How this was found: `default.xex` is AES-128-CBC encrypted with basic-compression
+blocks (decode: session key = AES-decrypt of the security info's `aes_key` with
+the retail key; blocks expand `{data_size, zero_size} + data`), yielding a PE
+image (PowerPC BE, ImageBase 0x82000000, sections placed at their VAs);
+IDA with the `ppc` processor analyses 37,918 functions from it. The decoded
+image and the IDA database live in `scratch/` (`default_ppc.bin`,
+`default_ppc.bin.i64`) — throwaway, but reusable for more xex archaeology.
+
 ## Design
 
 ### The committed recording (`golden/`)
