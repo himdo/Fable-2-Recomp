@@ -46,7 +46,6 @@ public partial class MainWindow : Window
     private AvailableUpdate? _update;
     private string? _installedVersion;
     private string? _appVersion;
-    private string? _selectedPreset;
     private CancellationTokenSource? _updateCancel;
     private bool _updating;
     private bool _updateInstalling;
@@ -107,6 +106,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadPresetCatalog();
         // Tunnel so the keybind capture sees a press before the focused control.
         AddHandler(KeyDownEvent, MainWindow_PreviewKeyDown, RoutingStrategies.Tunnel);
         SetDefaults();
@@ -129,6 +129,7 @@ public partial class MainWindow : Window
                     "Update not finished");
             await ShowAvailableUpdateAsync();
             await hardware; // Runs alongside the update check; never throws.
+            await AskFirstLaunchAsync();
         };
         _appVersion = UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory) ?? "???";
         InitLocalization();
@@ -194,7 +195,8 @@ public partial class MainWindow : Window
         UpdateCloseButton.Content = Localization.GetText("Launcher_NotNow");
 
         GraphicsTitle.Text = Localization.GetText("Launcher_Graphics");
-        QuickPresetsTitle.Text = Localization.GetText("Launcher_QuickPresets");
+        RecommendedTitle.Text = Localization.GetText("Launcher_RecommendedSettings");
+        RevertPresetButton.Content = Localization.GetText("Launcher_RevertPreset");
         GameLocationTitle.Text = Localization.GetText("Launcher_GameLocation");
         OriginalGameFilesLabel.Text = Localization.GetText("Launcher_OriginalGameFiles");
         EffectiveQualityTitle.Text = Localization.GetText("Launcher_EffectiveQuality");
@@ -203,14 +205,6 @@ public partial class MainWindow : Window
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
-
-        OriginalPresetButton.Content = Localization.GetText("Launcher_PresetOriginal");
-        BalancedPresetButton.Content = Localization.GetText("Launcher_PresetBalanced");
-        EnhancedPresetButton.Content = Localization.GetText("Launcher_PresetEnhanced");
-        UltraPresetButton.Content = Localization.GetText("Launcher_PresetUltra");
-        PresetDescription.Text = SelectedPresetDescriptionKey() is string key
-            ? Localization.GetText(key)
-            : Localization.GetText("Launcher_PresetDescriptionDefault");
 
         // Static text panels: field labels, bold labels and descriptions.
         // Every one of these carries a Launcher_* key in locales.txt; a locale
@@ -272,6 +266,8 @@ public partial class MainWindow : Window
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
         PreloadGameDataLabel.Text = Localization.GetText("Launcher_LabelPreloadGameData");
         PreloadGameDataDescription.Text = Localization.GetText("Launcher_DescriptionPreloadGameData");
+        PerformanceCoresLabel.Text = Localization.GetText("Launcher_LabelPerformanceCores");
+        PerformanceCoresDescription.Text = Localization.GetText("Launcher_DescriptionPerformanceCores");
         AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
         AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
         AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
@@ -322,6 +318,7 @@ public partial class MainWindow : Window
         YourPcTitle.Text = Localization.GetText("Launcher_HwYourPc");
         YourPcCopyButton.Content = Localization.GetText("Launcher_HwCopyDetails");
         RenderHardware();
+        RenderPresets();
     }
 
     // ---- Your PC (HardwareProbe.cs) ----
@@ -346,6 +343,7 @@ public partial class MainWindow : Window
         }
         _hardwareProbed = true;
         RenderHardware();
+        RecommendFromHardware();
     }
 
     private void RenderHardware()
@@ -416,18 +414,6 @@ public partial class MainWindow : Window
             if (item is ComboBoxItem { Tag: string tag } cbi && idsByTag.TryGetValue(tag, out string? key))
                 cbi.Content = Localization.GetText(key);
         }
-    }
-
-    private string? SelectedPresetDescriptionKey()
-    {
-        return _selectedPreset switch
-        {
-            "original" => "Launcher_PresetDescriptionOriginal",
-            "balanced" => "Launcher_PresetDescriptionBalanced",
-            "enhanced" => "Launcher_PresetDescriptionEnhanced",
-            "ultra" => "Launcher_PresetDescriptionUltra",
-            _ => null
-        };
     }
 
     // ---- Update check and in-place upgrade ----
@@ -943,6 +929,8 @@ public partial class MainWindow : Window
         {
             ConfigStateText.Text = Localization.GetText("Launcher_UnsavedChanges");
         }
+        // Editing a preset-controlled setting turns the picker to Custom.
+        if (!_loading) RenderPresets();
     }
 
     private void SettingChanged(object? sender, RoutedEventArgs e)
@@ -955,38 +943,270 @@ public partial class MainWindow : Window
         if (!_loading) RefreshSummary(markDirty: true);
     }
 
-    private void PresetClicked(object? sender, RoutedEventArgs e)
+    // ---- Recommended settings (RecommendedSettings.cs, presets.json) ----
+
+    private PresetCatalog? _catalog;
+    private string? _catalogProblem;
+    private Recommendation? _recommendation;
+    private bool _presetBusy;
+
+    /// <summary>Where the settings files live: next to fable_2.exe.</summary>
+    private string SettingsDirectory => _executableDirectory ?? AppContext.BaseDirectory;
+
+    private void LoadPresetCatalog()
     {
-        string preset = (sender as Button)?.Tag?.ToString() ?? "balanced";
-        _selectedPreset = preset;
-        switch (preset)
+        try
         {
-            case "original":
-                SelectByTag(ResolutionCombo, "720p");
-                SelectByTag(RenderScaleCombo, "1");
-                SelectByTag(AnisotropicCombo, "-1");
-                break;
-            case "balanced":
-                SelectByTag(ResolutionCombo, "1080p");
-                SelectByTag(RenderScaleCombo, "2");
-                SelectByTag(AnisotropicCombo, "4");
-                break;
-            case "enhanced":
-                SelectByTag(ResolutionCombo, "4k");
-                SelectByTag(RenderScaleCombo, "3");
-                SelectByTag(AnisotropicCombo, "5");
-                break;
-            case "ultra":
-                SelectByTag(ResolutionCombo, "4k");
-                SelectByTag(RenderScaleCombo, "4");
-                SelectByTag(AnisotropicCombo, "5");
-                break;
+            _catalog = RecommendedSettings.Load(AppContext.BaseDirectory, out _catalogProblem);
         }
-        PresetDescription.Text = Localization.GetText(SelectedPresetDescriptionKey() ?? "Launcher_PresetDescriptionDefault");
-        SelectByTag(DisplayModeCombo, "borderless");
-        SelectByTag(AntiAliasingCombo, "none");
-        VsyncCheck.IsChecked = true;
-        RefreshSummary(markDirty: true);
+        catch (Exception exception)
+        {
+            _catalog = null;
+            _catalogProblem = exception.Message;
+        }
+    }
+
+    /// <summary>Picks the preset once the hardware probe has answered (or failed: then the GPU is unknown).</summary>
+    private void RecommendFromHardware()
+    {
+        if (_catalog is null) return;
+        HardwareReport report = _hardware ?? new HardwareReport("?", OperatingSystem.IsWindows(), [], GpuPreference.NotSet,
+            new CpuInfo(null, null, null, null, null, false, false), null, null, DriveKind.Unknown, false);
+        try { _recommendation = RecommendedSettings.Recommend(_catalog, report); }
+        catch { _recommendation = null; }
+        RenderPresets();
+    }
+
+    private string PresetName(string id) =>
+        _catalog?.Find(id) is Preset preset ? Localization.GetText(preset.NameKey) : id;
+
+    private ComboBox? PresetCombo(string key) => key switch
+    {
+        "output_resolution" => ResolutionCombo,
+        "resolution_scale" => RenderScaleCombo,
+        "anisotropic_override" => AnisotropicCombo,
+        "swap_post_effect" => AntiAliasingCombo,
+        "frame_limit" => FrameLimitCombo,
+        _ => null,
+    };
+
+    /// <summary>The current value of every preset key: the main page's controls and the saved fable2_config.toml.</summary>
+    private Dictionary<string, string> CurrentPresetValues()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (PresetKey key in RecommendedSettings.Keys)
+            if (PresetCombo(key.Id) is ComboBox combo && SelectedTag(combo) is string tag)
+                values[key.Id] = tag;
+        try
+        {
+            Fable2ConfigValues config = Fable2ConfigFile.Read(AdvancedConfigPath());
+            values["disable_msaa"] = config.DisableMsaa ? "true" : "false";
+            values["prefer_performance_cores"] = config.PreferPerformanceCores ? "true" : "false";
+            values["preload_game_data"] = config.PreloadGameData ? "true" : "false";
+        }
+        catch
+        {
+            // Unknown values only make the settings read as Custom.
+        }
+        return values;
+    }
+
+    private void RenderPresets()
+    {
+        PresetButtons.Children.Clear();
+        RecommendedReasons.Children.Clear();
+        PresetProblemText.IsVisible = _catalogProblem is not null;
+        if (_catalogProblem is not null)
+            PresetProblemText.Text = Localization.GetText("Launcher_PresetsFileProblem", null, _catalogProblem);
+        Recommendation? recommendation = _recommendation;
+        RecommendedText.IsVisible = recommendation is not null;
+        RevertPresetButton.IsVisible = recommendation is not null && HasPresetSnapshot();
+        if (recommendation is null)
+        {
+            PresetCurrentText.Text = Localization.GetText(_catalog is null ? "Launcher_PresetsUnavailable" : "Launcher_HwChecking");
+            return;
+        }
+
+        string? current = RecommendedSettings.Match(recommendation, CurrentPresetValues());
+        foreach (Preset preset in recommendation.Visible)
+        {
+            var button = new Button { Content = Localization.GetText(preset.NameKey), Tag = preset.Id };
+            button.Classes.Add("preset");
+            if (preset.Id == recommendation.PresetId) button.Classes.Add("recommended");
+            if (preset.Id == current) button.Classes.Add("current");
+            ToolTip.SetTip(button, Localization.GetText(preset.DescriptionKey));
+            button.Click += PresetButtonClicked;
+            PresetButtons.Children.Add(button);
+        }
+        RecommendedText.Text = Localization.GetText("Launcher_RecommendedFor", null, PresetName(recommendation.PresetId));
+        foreach (Reason reason in recommendation.Reasons)
+            RecommendedReasons.Children.Add(new TextBlock
+            {
+                Text = "• " + Localization.GetText(reason.Key, null, reason.Args),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = this.TryFindResource("MutedTextBrush", out object? muted) && muted is IBrush brush ? brush : Brushes.Gray,
+            });
+        PresetCurrentText.Text = current is null
+            ? Localization.GetText("Launcher_PresetCurrentCustom")
+            : Localization.GetText("Launcher_PresetCurrent", null, PresetName(current));
+    }
+
+    private bool HasPresetSnapshot()
+    {
+        try { return PresetState.HasSnapshot(SettingsDirectory); }
+        catch { return false; }
+    }
+
+    private string PresetValueText(PresetKey key, string? value)
+    {
+        if (value is null) return "?";
+        if (key.Target == PresetTarget.Config)
+            return Localization.GetText(value == "true" ? "Launcher_SettingOn" : "Launcher_SettingOff");
+        if (PresetCombo(key.Id) is ComboBox combo)
+            foreach (object item in combo.Items)
+                if (item is ComboBoxItem { Tag: string tag } comboItem && tag == value)
+                    return comboItem.Content?.ToString() ?? value;
+        return value;
+    }
+
+    private string DescribeChange(SettingChange change) =>
+        "• " + Localization.GetText("Launcher_PresetChangeLine", null,
+            Localization.GetText(change.Key.LabelKey), PresetValueText(change.Key, change.From),
+            PresetValueText(change.Key, change.To), Localization.GetText(change.Key.ImpactKey));
+
+    private async void PresetButtonClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Button)?.Tag is string id) await ApplyPresetAsync(id, firstLaunch: false);
+    }
+
+    /// <summary>
+    /// Shows exactly what <paramref name="id"/> changes and, if the player agrees,
+    /// keeps a copy of their own settings (Revert) and saves both settings files.
+    /// Never throws: it is awaited from async void handlers.
+    /// </summary>
+    private async Task ApplyPresetAsync(string id, bool firstLaunch)
+    {
+        if (_presetBusy || _recommendation is not Recommendation recommendation || _updating || _updated || _extracting) return;
+        string directory = SettingsDirectory;
+        if (!File.Exists(Path.Combine(directory, UpgradePaths.Game)) || !recommendation.Resolved.TryGetValue(id, out var target))
+            return;
+        _presetBusy = true;
+        try
+        {
+            Dictionary<string, string> current = CurrentPresetValues();
+            IReadOnlyList<SettingChange> changes = RecommendedSettings.Diff(current, target);
+            string name = PresetName(id);
+            if (changes.Count == 0)
+            {
+                StatusText.Text = Localization.GetText("Launcher_PresetAlreadyUsed", null, name);
+                return;
+            }
+
+            var message = new System.Text.StringBuilder();
+            if (firstLaunch)
+            {
+                message.AppendLine(Localization.GetText("Launcher_PresetFirstLaunchIntro", null, name));
+                foreach (Reason reason in recommendation.Reasons)
+                    message.AppendLine("• " + Localization.GetText(reason.Key, null, reason.Args));
+                message.AppendLine();
+            }
+            message.AppendLine(Localization.GetText("Launcher_PresetConfirmIntro", null, name));
+            foreach (SettingChange change in changes) message.AppendLine(DescribeChange(change));
+            message.AppendLine();
+            message.Append(Localization.GetText("Launcher_PresetConfirmRevert"));
+            bool apply = await MsgBox.ConfirmAsync(this, message.ToString(), Localization.GetText("Launcher_RecommendedSettings"),
+                Localization.GetText(firstLaunch ? "Launcher_PresetUseRecommended" : "Launcher_PresetApply"),
+                Localization.GetText(firstLaunch ? "Launcher_PresetKeepMine" : "Launcher_Cancel"));
+            if (!apply) return;
+
+            // The player's own settings, kept for Revert: taken when they are not a
+            // preset already, so trying Low and then High still reverts to their own.
+            if (RecommendedSettings.Match(recommendation, current) is null || !PresetState.HasSnapshot(directory))
+                PresetState.TakeSnapshot(directory);
+
+            if (changes.Any(change => change.Key.Target == PresetTarget.Config))
+            {
+                Fable2ConfigValues config = Fable2ConfigFile.Read(AdvancedConfigPath());
+                foreach (SettingChange change in changes.Where(change => change.Key.Target == PresetTarget.Config))
+                {
+                    bool on = change.To == "true";
+                    switch (change.Key.Id)
+                    {
+                        case "disable_msaa": config.DisableMsaa = on; break;
+                        case "prefer_performance_cores": config.PreferPerformanceCores = on; break;
+                        case "preload_game_data": config.PreloadGameData = on; break;
+                    }
+                }
+                Fable2ConfigFile.Write(AdvancedConfigPath(), config);
+            }
+            _loading = true;
+            try
+            {
+                foreach (SettingChange change in changes)
+                    if (PresetCombo(change.Key.Id) is ComboBox combo) SelectByTag(combo, change.To);
+            }
+            finally { _loading = false; }
+            if (SaveConfiguration())
+                StatusText.Text = Localization.GetText("Launcher_PresetApplied", null, name);
+        }
+        catch (Exception exception)
+        {
+            MsgBox.Show(this, exception.Message, Localization.GetText("Launcher_RecommendedSettings"));
+        }
+        finally
+        {
+            _presetBusy = false;
+            RefreshSummary();
+        }
+    }
+
+    private async void RevertPresetClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_presetBusy || !HasPresetSnapshot()) return;
+        _presetBusy = true;
+        try
+        {
+            if (!await MsgBox.ConfirmAsync(this, Localization.GetText("Launcher_RevertPresetConfirm"),
+                    Localization.GetText("Launcher_RecommendedSettings"), Localization.GetText("Launcher_RevertPresetYes"),
+                    Localization.GetText("Launcher_Cancel")))
+                return;
+            PresetState.Revert(SettingsDirectory);
+            LoadConfiguration();
+            StatusText.Text = Localization.GetText("Launcher_PresetReverted");
+        }
+        catch (Exception exception)
+        {
+            MsgBox.Show(this, exception.Message, Localization.GetText("Launcher_RecommendedSettings"));
+        }
+        finally
+        {
+            _presetBusy = false;
+            RenderPresets();
+        }
+    }
+
+    /// <summary>
+    /// Once per install: offers the recommended preset, listing what it would
+    /// change. Never a silent overwrite; closing the question keeps the settings.
+    /// </summary>
+    private async Task AskFirstLaunchAsync()
+    {
+        if (_recommendation is null || _updating || _updated || _extracting || UpdateOverlay.IsVisible) return;
+        string directory = SettingsDirectory;
+        if (!File.Exists(Path.Combine(directory, UpgradePaths.Game))) return;
+        try
+        {
+            if (PresetState.Read(directory).Prompted) return;
+            // Before asking, so a closed dialog or a crash counts as answered.
+            PresetState.MarkPrompted(directory);
+        }
+        catch
+        {
+            return; // A folder the launcher cannot write: never ask on every start.
+        }
+        if (RecommendedSettings.Match(_recommendation, CurrentPresetValues()) == _recommendation.PresetId) return;
+        await ApplyPresetAsync(_recommendation.PresetId, firstLaunch: true);
     }
 
     private async void BrowseClicked(object? sender, RoutedEventArgs e)
@@ -1354,6 +1574,7 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
+            PerformanceCoresCheck.IsChecked = _advanced.PreferPerformanceCores;
             SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             LoadPhotoMode();
             LoadDeviceAssignment();
@@ -2229,6 +2450,7 @@ public partial class MainWindow : Window
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
+        _advanced.PreferPerformanceCores = PerformanceCoresCheck.IsChecked == true;
         _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();
         CollectPhotoMode();
@@ -2242,6 +2464,7 @@ public partial class MainWindow : Window
             LauncherConfigFile.RemoveKeys(Path.Combine(_executableDirectory ?? AppContext.BaseDirectory,
                 "fable_2.toml"), Fable2ConfigFile.SeededCvarKeys);
             AdvancedStatusText.Text = $"Saved {Path.GetFileName(path)}.";
+            RenderPresets(); // Disable MSAA and the [perf] options decide whether a preset still matches.
         }
         catch (Exception exception)
         {

@@ -228,6 +228,9 @@
   en = Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched.
   pt-br = Patches no nível do recomp (hooks mid-asm). Valem na próxima vez que o jogo for iniciado. (credit: Matheus Lima)
 
+[Launcher_DescriptionPerformanceCores]
+  en = On a processor with performance and efficiency cores (Intel 12th gen and later), run the game only on the performance cores. Helps on Windows 10, which can put the game's busiest threads on an efficiency core. Does nothing on other processors or on Linux.
+
 [Launcher_DescriptionPlayer1BindingsUnused]
   en = Player 1 is on {0}, so these bindings are not in use. The mouse and the F4/F5 and photo-mode keys keep working.
   pt-br = O jogador 1 está usando {0}, então estas teclas não estão em uso. O mouse e as teclas F4/F5 e do modo foto continuam funcionando. (credit: Matheus Lima)
@@ -490,6 +493,21 @@
 [Launcher_HwYourPc]
   en = Your PC
 
+[Launcher_ImpactCpu]
+  en = processor
+
+[Launcher_ImpactGpu]
+  en = large effect on the graphics card
+
+[Launcher_ImpactGpuSmall]
+  en = small effect on the graphics card
+
+[Launcher_ImpactLoading]
+  en = loading
+
+[Launcher_ImpactPacing]
+  en = smoothness
+
 [Launcher_KeybindsKeyboardMouse]
   en = Keyboard & Mouse Controls
   pt-br = Controles de Teclado e Mouse (credit: Matheus Lima)
@@ -515,6 +533,9 @@
 [Launcher_LabelMouseLook]
   en = Mouse look (camera)
   pt-br = Câmera no mouse (credit: Matheus Lima)
+
+[Launcher_LabelPerformanceCores]
+  en = Prefer performance cores
 
 [Launcher_LabelPreloadGameData]
   en = Preload game data
@@ -633,38 +654,115 @@
   en = That is not a Fable II disc image, and it has no default.xex in it. Pick the disc image, or the folder it was extracted to.
 [Launcher_PreparingGame]
   en = Preparing game
-[Launcher_PresetBalanced]
-  en = Balanced
-  pt-br = Equilibrado (credit: Matheus Lima)
-[Launcher_PresetDescriptionBalanced]
-  en = 1440p internal rendering with 8× anisotropic filtering, presented at 1080p.
-  pt-br = Renderização interna em 1440p com filtragem anisotrópica 8×, exibida em 1080p. (credit: Matheus Lima)
-[Launcher_PresetDescriptionDefault]
-  en = Choose a preset or tune every option above.
-  pt-br = Escolha uma predefinição ou ajuste cada opção acima. (credit: Matheus Lima)
-[Launcher_PresetDescriptionEnhanced]
-  en = True 4K internal rendering with 16× anisotropic filtering. Recommended for modern GPUs.
-  pt-br = Renderização interna em 4K real com filtragem anisotrópica 16×. Recomendado para GPUs modernas. (credit: Matheus Lima)
-[Launcher_PresetDescriptionOriginal]
-  en = Original Xbox 360 rendering: 720p internal and game-controlled texture filtering.
-  pt-br = Renderização original do Xbox 360: 720p internos e filtragem de texturas controlada pelo jogo. (credit: Matheus Lima)
-[Launcher_PresetDescriptionUltra]
-  en = 5K internal supersampling down to 4K. Experimental and very GPU-memory intensive.
-  pt-br = Supersampling interno em 5K reduzido para 4K. Experimental e muito pesado para a memória da GPU. (credit: Matheus Lima)
-[Launcher_PresetEnhanced]
-  en = Enhanced
-  pt-br = Aprimorado (credit: Matheus Lima)
-[Launcher_PresetOriginal]
-  en = Original
-  pt-br = Original (credit: Matheus Lima)
-[Launcher_PresetUltra]
-  en = Ultra
-  pt-br = Ultra (credit: Matheus Lima)
+
+[Launcher_PresetAlreadyUsed]
+  en = Your settings already match {0}.
+
+[Launcher_PresetApplied]
+  en = {0} applied and saved.
+
+[Launcher_PresetApply]
+  en = Apply
+
+[Launcher_PresetChangeLine]
+  en = {0}: {1} → {2} ({3})
+
+[Launcher_PresetConfirmIntro]
+  en = {0} changes:
+
+[Launcher_PresetConfirmRevert]
+  en = Your current settings are kept: "Revert to my previous settings" puts them back. You can still change any setting afterwards.
+
+[Launcher_PresetCurrent]
+  en = Your settings: {0}
+
+[Launcher_PresetCurrentCustom]
+  en = Your settings: Custom
+
+[Launcher_PresetFirstLaunchIntro]
+  en = For your PC we recommend {0}:
+
+[Launcher_PresetKeepMine]
+  en = Keep my settings
+
+[Launcher_PresetReverted]
+  en = Your previous settings are back.
+
+[Launcher_PresetUseRecommended]
+  en = Use recommended
+
+[Launcher_PresetsFileProblem]
+  en = presets.json next to the launcher was not used: {0}
+
+[Launcher_PresetsUnavailable]
+  en = Recommended settings are not available.
+
 [Launcher_PubGames]
   en = Pub games
-[Launcher_QuickPresets]
-  en = Quick presets
-  pt-br = Predefinições rápidas (credit: Matheus Lima)
+
+[Launcher_ReasonFrameLimit]
+  en = {0} FPS cap for your {1} Hz display (Unlimited is experimental).
+
+[Launcher_ReasonGpuMemory]
+  en = Picked from your graphics card's video memory ({0}, {1}).
+
+[Launcher_ReasonGpuTier]
+  en = Picked for your graphics card, {0}.
+
+[Launcher_ReasonGpuUnknown]
+  en = Your graphics card could not be identified, so this is a middle choice.
+
+[Launcher_ReasonIntegratedGpu]
+  en = Built-in graphics: capped at Low.
+
+[Launcher_ReasonOutputResolution]
+  en = Output {0} to fit your {1} × {2} display.
+
+[Launcher_ReasonPerformanceCores]
+  en = Your processor has performance and efficiency cores, and Windows 10 can put the game on the slow ones: prefer performance cores.
+
+[Launcher_ReasonPreload]
+  en = The game is on a hard disk and you have enough memory: preload the game data.
+
+[Launcher_ReasonSteamDeck]
+  en = This is a Steam Deck.
+
+[Launcher_RecPresetHigh]
+  en = High
+
+[Launcher_RecPresetHighDescription]
+  en = 2× render scale with the game's MSAA.
+
+[Launcher_RecPresetLow]
+  en = Low
+
+[Launcher_RecPresetLowDescription]
+  en = Native 720p rendering without MSAA: for built-in graphics and older cards.
+
+[Launcher_RecPresetMedium]
+  en = Medium
+
+[Launcher_RecPresetMediumDescription]
+  en = 2× render scale without MSAA: sharp, at a modest cost.
+
+[Launcher_RecPresetSteamDeck]
+  en = Steam Deck
+
+[Launcher_RecPresetSteamDeckDescription]
+  en = 720p output, native rendering, no MSAA and a 30 FPS cap, for smooth play and battery life.
+
+[Launcher_RecPresetUltra]
+  en = Ultra
+
+[Launcher_RecPresetUltraDescription]
+  en = 3× render scale (native 4K) with the game's MSAA: for fast graphics cards.
+
+[Launcher_RecommendedFor]
+  en = Recommended for your PC: {0}
+
+[Launcher_RecommendedSettings]
+  en = Recommended settings
+
 [Launcher_Renderer]
   en = Renderer
 [Launcher_ReleaseNotes]
@@ -673,6 +771,16 @@
 [Launcher_RemovePortuguesePack]
   en = Remove Brazilian Portuguese
   pt-br = Remover português do Brasil (credit: Matheus Lima)
+
+[Launcher_RevertPreset]
+  en = Revert to my previous settings
+
+[Launcher_RevertPresetConfirm]
+  en = Put back the settings you had before the last preset was applied?
+
+[Launcher_RevertPresetYes]
+  en = Revert
+
 [Launcher_SaveAdvancedSettings]
   en = Save advanced settings
   pt-br = Salvar opções avançadas (credit: Matheus Lima)
@@ -682,6 +790,37 @@
 [Launcher_Saved]
   en = Saved {0}.
   pt-br = {0} salvo. (credit: Matheus Lima)
+
+[Launcher_SettingAntiAliasing]
+  en = Anti-aliasing (post-process)
+
+[Launcher_SettingDisableMsaa]
+  en = Disable MSAA
+
+[Launcher_SettingFrameLimit]
+  en = Guest FPS limit
+
+[Launcher_SettingOff]
+  en = Off
+
+[Launcher_SettingOn]
+  en = On
+
+[Launcher_SettingOutputResolution]
+  en = Output resolution
+
+[Launcher_SettingPerformanceCores]
+  en = Prefer performance cores
+
+[Launcher_SettingPreloadGameData]
+  en = Preload game data
+
+[Launcher_SettingRenderScale]
+  en = Internal render scale
+
+[Launcher_SettingTextureFiltering]
+  en = Texture filtering
+
 [Launcher_SettingsLoaded]
   en = Settings loaded
   pt-br = Configurações carregadas (credit: Matheus Lima)

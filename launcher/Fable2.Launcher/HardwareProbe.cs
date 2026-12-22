@@ -58,6 +58,9 @@ public sealed record HardwareReport(
     DriveKind GameDrive,
     bool SteamDeck)
 {
+    /// <summary>Windows' build number (Windows 11 starts at 22000); null elsewhere.</summary>
+    public int? WindowsBuild { get; init; }
+
     /// <summary>The GPU the game most likely runs on (HardwareProbe.ChooseGameGpu).</summary>
     public GpuInfo? GameGpu => HardwareProbe.ChooseGameGpu(Gpus, GamePreference);
 

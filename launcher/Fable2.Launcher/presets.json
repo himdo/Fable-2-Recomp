@@ -1,0 +1,66 @@
+{
+  "comment": "Recommended settings (docs/feature/recommended_settings/). PLACEHOLDER VALUES: no tester data yet; tune from Phase 0/1 measurements. Embedded in the launcher; a presets.json next to the launcher replaces it. Keys and values must be ones RecommendedSettings.Keys accepts (the launcher tests check).",
+  "version": 1,
+  "presets": [
+    {
+      "id": "low",
+      "tier": true,
+      "nameKey": "Launcher_RecPresetLow",
+      "descriptionKey": "Launcher_RecPresetLowDescription",
+      "settings": { "resolution_scale": "1", "anisotropic_override": "4", "swap_post_effect": "none", "disable_msaa": "true" }
+    },
+    {
+      "id": "medium",
+      "tier": true,
+      "nameKey": "Launcher_RecPresetMedium",
+      "descriptionKey": "Launcher_RecPresetMediumDescription",
+      "settings": { "resolution_scale": "2", "anisotropic_override": "5", "swap_post_effect": "none", "disable_msaa": "true" }
+    },
+    {
+      "id": "high",
+      "tier": true,
+      "nameKey": "Launcher_RecPresetHigh",
+      "descriptionKey": "Launcher_RecPresetHighDescription",
+      "settings": { "resolution_scale": "2", "anisotropic_override": "5", "swap_post_effect": "none", "disable_msaa": "false" }
+    },
+    {
+      "id": "ultra",
+      "tier": true,
+      "nameKey": "Launcher_RecPresetUltra",
+      "descriptionKey": "Launcher_RecPresetUltraDescription",
+      "settings": { "resolution_scale": "3", "anisotropic_override": "5", "swap_post_effect": "none", "disable_msaa": "false" }
+    },
+    {
+      "id": "steam_deck",
+      "onlySteamDeck": true,
+      "nameKey": "Launcher_RecPresetSteamDeck",
+      "descriptionKey": "Launcher_RecPresetSteamDeckDescription",
+      "settings": { "output_resolution": "720p", "resolution_scale": "1", "anisotropic_override": "4", "swap_post_effect": "none", "disable_msaa": "true", "frame_limit": "30" }
+    }
+  ],
+  "gpuTiers": [
+    { "preset": "ultra", "vendor": "10de", "match": "RTX\\s*(40[789]0|50[789]0)" },
+    { "preset": "ultra", "vendor": "1002", "match": "RX\\s*(7900|9070)" },
+    { "preset": "high", "vendor": "10de", "match": "RTX\\s*(20[78]0|30[6789]0|40[56]0|50[56]0)" },
+    { "preset": "high", "vendor": "1002", "match": "RX\\s*(6[789]\\d0|7[678]00|90[56]0)" },
+    { "preset": "high", "vendor": "8086", "match": "Arc(\\(TM\\))?\\s*(A770|B5[78]0)" },
+    { "preset": "medium", "vendor": "10de", "match": "GTX\\s*(1070|1080|16[56]0\\s*(Ti|Super))|RTX\\s*(2060|3050)" },
+    { "preset": "medium", "vendor": "1002", "match": "RX\\s*(5[67]00|66[05]0|Vega)" },
+    { "preset": "medium", "vendor": "8086", "match": "Arc(\\(TM\\))?\\s*A[357]\\d0" },
+    { "preset": "low", "vendor": "10de", "match": "GTX\\s*(9\\d0|10[56]0|1650)|MX\\s*\\d" }
+  ],
+  "vramTiers": [
+    { "minGb": 12, "preset": "high" },
+    { "minGb": 8, "preset": "medium" },
+    { "minGb": 0, "preset": "low" }
+  ],
+  "unknownGpuPreset": "medium",
+  "rules": [
+    { "id": "integrated_gpu", "when": { "gameGpu": "integrated" }, "maxPreset": "low", "reasonKey": "Launcher_ReasonIntegratedGpu" },
+    { "id": "output_resolution", "fill": "outputFromDisplay", "reasonKey": "Launcher_ReasonOutputResolution" },
+    { "id": "frame_limit", "fill": "frameLimitFromRefresh", "reasonKey": "Launcher_ReasonFrameLimit" },
+    { "id": "performance_cores", "when": { "hybridCpu": true, "windowsBefore11": true }, "set": { "prefer_performance_cores": "true" }, "reasonKey": "Launcher_ReasonPerformanceCores" },
+    { "id": "preload", "when": { "gameDrive": "hdd", "minMemoryGb": 16 }, "set": { "preload_game_data": "true" }, "reasonKey": "Launcher_ReasonPreload" },
+    { "id": "steam_deck", "when": { "steamDeck": true }, "recommend": "steam_deck", "reasonKey": "Launcher_ReasonSteamDeck" }
+  ]
+}

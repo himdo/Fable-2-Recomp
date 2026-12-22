@@ -13,6 +13,7 @@ try
     LocalizationTests.Run(Path.Combine(testDirectory, "localization"));
     PrepareStepTests.Run(Path.Combine(testDirectory, "prepare"));
     HardwareProbeTests.Run();
+    RecommendedSettingsTests.Run(Path.Combine(testDirectory, "presets"));
     string configPath = Path.Combine(testDirectory, "fable_2.toml");
     const string original = "# existing config\nresolution = \"720p\" # keep this note\ncustom_mod = true\n";
     File.WriteAllText(configPath, original);

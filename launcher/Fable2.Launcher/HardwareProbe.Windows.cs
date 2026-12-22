@@ -20,7 +20,10 @@ public static partial class HardwareProbe
             Safe<ulong?>(WindowsMemory, null),
             Safe<DisplayInfo?>(WindowsDisplay, null),
             gameRoot is null ? DriveKind.Unknown : Safe(() => WindowsDrive(gameRoot), DriveKind.Unknown),
-            Safe(() => WindowsSteamDeck() || gpus.Any(IsSteamDeckGpu), false));
+            Safe(() => WindowsSteamDeck() || gpus.Any(IsSteamDeckGpu), false))
+        {
+            WindowsBuild = Environment.OSVersion.Version.Build,
+        };
     }
 
     // ---- GPUs: DXGI, plus DXCore for "integrated" ----
