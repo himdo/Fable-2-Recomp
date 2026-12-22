@@ -170,6 +170,57 @@ def test_merge_stamps_a_second_xex(cache, tmp_path):
     assert manifest["xex_sha256"] == ["ab" * 32, "cd" * 32]
 
 
+def bank_bytes(names, records=30, version=3, debug=0):
+    """A minimal ShaderBankFile v3: header plus NUL-terminated shader names."""
+    out = b"ShaderBankFile" + struct.pack(">I", version) + bytes([debug]) \
+        + struct.pack(">I", records)
+    for name in names:
+        out += name.encode() + b"\x00"
+    return out
+
+
+def test_bank_counts_the_named_variants(cache, tmp_path, capsys):
+    bank = tmp_path / "Shaders.sbk"
+    bank.write_bytes(bank_bytes([
+        "PSHADER_STANDARDMATERIAL_BLT1_GLT1_MIST0",
+        "PSHADER_STANDARDMATERIAL_BLT2_GLT1_MIST1",
+        "VSHADER_TREEMATERIAL_BLT1_GLT1_MIST0",
+        "PSHADER_CLOUDS",
+    ]))
+    golden_dir = tmp_path / "golden" / "shaders"
+    golden_shaders.cmd_capture(
+        type("Args", (), {"cache_dir": str(cache), "golden": str(golden_dir)})())
+
+    golden_shaders.cmd_bank(type("Args", (), {"bank": str(bank), "list": False})())
+    out = capsys.readouterr().out
+    assert "4 named shader variants" in out
+    assert "3 pixel (PSHADER), 1 vertex (VSHADER)" in out
+    assert "STANDARD" in out and "TREE" in out and "(special)" in out
+    # check folds the bank total in next to the recording.
+    golden_shaders.cmd_check(type("Args", (),
+                                  {"golden": str(golden_dir), "game_root": None,
+                                   "bank": str(bank)})())
+    assert "bank defines 4 named shader variants" in capsys.readouterr().out
+
+
+def test_bank_lists_every_variant_when_asked(tmp_path, capsys):
+    bank = tmp_path / "Shaders.sbk"
+    bank.write_bytes(bank_bytes(["PSHADER_CLOUDS", "VSHADER_TREEMATERIAL_BLT1"]))
+    golden_shaders.cmd_bank(type("Args", (), {"bank": str(bank), "list": True})())
+    out = capsys.readouterr().out
+    assert "PSHADER_CLOUDS" in out and "VSHADER_TREEMATERIAL_BLT1" in out
+
+
+def test_bank_rejects_a_foreign_file(tmp_path):
+    bank = tmp_path / "Shaders.sbk"
+    bank.write_bytes(b"NotABank" + bytes(32))
+    with pytest.raises(ValueError):
+        golden_shaders.parse_bank(bank)
+    bank.write_bytes(bank_bytes(["PSHADER_CLOUDS"], version=4))
+    with pytest.raises(ValueError):
+        golden_shaders.parse_bank(bank)
+
+
 def test_check_reports_the_recording_and_the_stamp(cache, tmp_path, capsys):
     golden_dir = tmp_path / "golden" / "shaders"
     golden_shaders.cmd_capture(

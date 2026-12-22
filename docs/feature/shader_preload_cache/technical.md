@@ -47,18 +47,34 @@ each (13 u32s) with parameter names inline: atmosphere
 records come two string items and the engine's shader-entry table (0x70-byte
 objects on a global vector the loader iterates last).
 
-So the game has **30 shader programs**; the cache records the *variants*
-the engine instantiates per material from them — childhood alone produced 223
-`.xsh` records (~7.4 variants per program). The variant total is finite but
-only discoverable by drawing; it converges with play, and `merge` saying
-"nothing new" is the completion signal.
+The 30 records are *parameter groups*, not the shader count. The real list is
+the bank's **named variant table**: `PSHADER_`/`VSHADER_` names, one per
+pixel/vertex stage variant the engine can bind — **1301 of them** (1012 pixel,
+289 vertex), grouped by material: STANDARD 608, TREE 240, REPEATED 144,
+LANDSCAPE 36, POSTPROCESSING 33, FUR 27, PARTICLE 17, OUTLINE 5, plus 191
+special/effect shaders (BINK, CLOUDS, GUI, DECAL, …). Only the **debug bank**
+(`Shaders.sbk`) keeps these names; `ShadersRelease.sbk` strips them, so the
+tool reads the debug bank for the checklist.
+
+So the game has a finite, named set of **1301 shader variants**; the cache
+records the subset the engine actually binds — childhood alone produced 223
+`.xsh` records. `python tools/golden_shaders.py bank [--list]` prints the whole
+checklist (and `check` folds the total in), so the open question "how many
+shaders are there" has a hard answer and the recording has a measurable target:
+223 of 1301 recorded, converging with play, with `merge` saying "nothing new"
+still the completion signal. (The bank stores the variants' ucode too, but the
+guest transforms it before binding, so a `.xsh` record cannot be mapped back to
+a bank name without reimplementing that transform — the checklist is the
+practical coverage meter.)
 
 How this was found: `default.xex` is AES-128-CBC encrypted with basic-compression
 blocks (decode: session key = AES-decrypt of the security info's `aes_key` with
 the retail key; blocks expand `{data_size, zero_size} + data`), yielding a PE
 image (PowerPC BE, ImageBase 0x82000000, sections placed at their VAs);
-IDA with the `ppc` processor analyses 37,918 functions from it. The decoded
-image and the IDA database live in `scratch/` (`default_ppc.bin`,
+IDA with the `ppc` processor analyses 37,918 functions from it. The variant
+names were then read straight out of the debug bank (a `[PV]SHADER_[A-Z0-9_]+`
+scan); `tools/golden_shaders.py bank` does the same parse. The decoded image
+and the IDA database live in `scratch/` (`default_ppc.bin`,
 `default_ppc.bin.i64`) — throwaway, but reusable for more xex archaeology.
 
 ## Design
@@ -160,6 +176,12 @@ It appears once per fresh install; returning players never see it.
    (or `capture` after an SDK/translator version change).
 3. Commit `golden/`. Fresh installs from that build replay the new recording.
 
+**What is the target?** `python tools/golden_shaders.py bank --list` prints the
+bank's 1301 named variants grouped by material (STANDARD, TREE, …), and `check`
+reports the recording against that total — so a golden run can be aimed at the
+materials not yet covered instead of played blind. The list is the finite
+upper bound; the recording converges on whatever the game actually binds.
+
 **Did the run find anything new?** The merge says so (`+N new … records added`
 per file, or `nothing new; recording unchanged`), and an empty merge leaves
 `golden/` byte-identical — so after a merge, `git status golden/` empty means
@@ -176,7 +198,9 @@ install is covered by the stamp.
 - `tests/test_golden_shaders.py` — synthetic `.xsh`/`.xpso` streams: capture
   round-trips bytes and counts; merge dedups by hash, adds new records and new
   streams, skips a header (version) mismatch, extends the stamp; `check`
-  reports counts and stamp matches.
+  reports counts and stamp matches; `bank` parses a synthetic bank's named
+  variants (counts, pixel/vertex split, material groups, `--list`) and rejects
+  a foreign file or wrong version.
 - `tests/tools/test_package_release.py` — the golden folder ships in both
   archives, and packaging tolerates its absence.
 

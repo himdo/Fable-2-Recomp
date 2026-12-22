@@ -14,6 +14,7 @@ Usage:
   python tools/golden_shaders.py capture <cache-dir>   # replace golden with <cache-dir>
   python tools/golden_shaders.py merge <cache-dir>     # add whatever <cache-dir> found
   python tools/golden_shaders.py check [--game-root D] # report the golden recording
+  python tools/golden_shaders.py bank [--list]         # the game's named shader variants
 
 <cache-dir> is the build's cache root (the folder holding ``shaders/`` and the
 ``default.xex.sha256`` marker), e.g. ``out/build/win-amd64-release/cache``.
@@ -37,11 +38,22 @@ from datetime import date
 import hashlib
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_GOLDEN = ROOT / "golden" / "shaders"
+
+# The game's static shader list: a "ShaderBankFile" v3 bank. Both
+# Shaders.sbk (debug) and ShadersRelease.sbk (release) carry the same shader
+# table, but only the debug bank keeps the PSHADER_/VSHADER_ names (the release
+# one strips them), so the debug bank is preferred for the named checklist.
+BANK_MAGIC = b"ShaderBankFile"
+BANK_CANDIDATES = [Path("data") / "Shaders" / "Shaders.sbk",
+                   Path("data") / "Shaders" / "ShadersRelease.sbk"]
+SHADER_NAME = re.compile(rb"[PV]SHADER_[A-Z0-9_]+")
+MATERIAL_OF = re.compile(r"[PV]SHADER_([A-Z0-9]+)MATERIAL")
 
 XSH_MAGIC = 0x48534558  # 'XESH'
 XPSO_MAGIC = 0x53504558  # 'XEPS'
@@ -185,6 +197,78 @@ def describe(streams):
     return total_shaders, total_pipelines
 
 
+def parse_bank(path):
+    """The named shader variants a ``.sbk`` bank defines.
+
+    The bank header is ``"ShaderBankFile"`` (14 bytes), a version u32 (3), a
+    debug/release flag byte, then a u32 record count (the parameter-group
+    records, 30 in Fable 2). The shader list itself is a table of NUL-terminated
+    ``PSHADER_``/``VSHADER_`` names - one per pixel/vertex stage variant the
+    engine can bind - which is the finite set the golden cache records from.
+    """
+    data = Path(path).read_bytes()
+    if data[:len(BANK_MAGIC)] != BANK_MAGIC:
+        raise ValueError(f"{Path(path).name}: not a shader bank (bad magic)")
+    version = struct.unpack_from(">I", data, 0x0E)[0]
+    if version != 3:
+        raise ValueError(f"{Path(path).name}: shader bank version {version}, expected 3")
+    names = sorted({match.group().decode() for match in SHADER_NAME.finditer(data)})
+    by_material = {}
+    for name in names:
+        match = MATERIAL_OF.match(name)
+        material = match.group(1) if match else "(special)"
+        by_material[material] = by_material.get(material, 0) + 1
+    return {
+        "version": version,
+        "debug": data[0x12],
+        "records": struct.unpack_from(">I", data, 0x13)[0],
+        "names": names,
+        "count": len(names),
+        "pixel": sum(1 for n in names if n.startswith("PSHADER")),
+        "vertex": sum(1 for n in names if n.startswith("VSHADER")),
+        "by_material": by_material,
+    }
+
+
+def resolve_bank(args):
+    """The bank path to read: --bank, else the first candidate under a root."""
+    if getattr(args, "bank", None):
+        return Path(args.bank)
+    for root in [getattr(args, "game_root", None), str(ROOT)]:
+        if not root:
+            continue
+        for rel in BANK_CANDIDATES:
+            candidate = Path(root) / rel
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def cmd_bank(args):
+    path = resolve_bank(args)
+    if path is None or not path.is_file():
+        raise SystemExit("golden_shaders: no shader bank found (pass --bank, or a "
+                         "--game-root holding data/Shaders/Shaders.sbk)")
+    bank = parse_bank(path)
+    print(f"{path}: ShaderBankFile v{bank['version']} "
+          f"({'debug' if bank['debug'] else 'release'}, "
+          f"{bank['records']} parameter records)")
+    print(f"  {bank['count']} named shader variants: "
+          f"{bank['pixel']} pixel (PSHADER), {bank['vertex']} vertex (VSHADER)")
+    print("  by material:")
+    for material, count in sorted(bank["by_material"].items(), key=lambda kv: (-kv[1], kv[0])):
+        print(f"    {material:<16} {count:>5}")
+    if getattr(args, "list", False):
+        current = None
+        for name in bank["names"]:
+            match = MATERIAL_OF.match(name)
+            material = match.group(1) if match else "(special)"
+            if material != current:
+                print(f"  {material}:")
+                current = material
+            print(f"    {name}")
+
+
 def cmd_capture(args):
     cache_dir = Path(args.cache_dir)
     golden_dir = Path(args.golden)
@@ -258,6 +342,11 @@ def cmd_check(args):
         print(f"  {name}: {len(stream.records)} {stream.kind} records")
     hashes = manifest.get("xex_sha256", [])
     print(f"  stamped default.xex: {', '.join(hashes) or 'none'}")
+    bank = resolve_bank(args)
+    if bank is not None and bank.is_file():
+        info = parse_bank(bank)
+        print(f"  bank defines {info['count']} named shader variants "
+              f"({info['pixel']} pixel, {info['vertex']} vertex) - {bank}")
     if args.game_root:
         actual = compute_xex_hash(Path(args.game_root))
         if actual is None:
@@ -271,18 +360,24 @@ def cmd_check(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["capture", "merge", "check"])
+    parser.add_argument("command", choices=["capture", "merge", "check", "bank"])
     parser.add_argument("cache_dir", nargs="?", help="the build's cache root")
     parser.add_argument("--golden", default=str(DEFAULT_GOLDEN),
                         help=f"golden folder (default {DEFAULT_GOLDEN})")
     parser.add_argument("--game-root", help="game content root, for check's xex match")
+    parser.add_argument("--bank", help="shader bank path (default the first of "
+                                       "data/Shaders/Shaders.sbk, ShadersRelease.sbk)")
+    parser.add_argument("--list", action="store_true",
+                        help="bank: list every named variant, not just the totals")
     args = parser.parse_args()
-    if args.command != "check" and not args.cache_dir:
+    if args.command in ("capture", "merge") and not args.cache_dir:
         parser.error(f"{args.command} needs <cache-dir>")
     if args.command == "capture":
         cmd_capture(args)
     elif args.command == "merge":
         cmd_merge(args)
+    elif args.command == "bank":
+        cmd_bank(args)
     else:
         cmd_check(args)
 
