@@ -1,7 +1,8 @@
 // PerfWindow.axaml.cs - the performance history window: the sessions the game
-// recorded (PerfHistory.cs), one at a time with its charts, or against a
-// second one with the settings that differ. Opened from the main window's
-// Performance button and its last-session card.
+// recorded (PerfHistory.cs), all of them side by side in the overview (the
+// list's first item), one at a time with its charts, or against a second one
+// with the settings that differ. Opened from the main window's Performance
+// button and its last-session card.
 //
 // Reading a session's frames.csv can take a moment for a long session, so it
 // runs off the UI thread; a load that finishes after another session was
@@ -10,6 +11,7 @@ using System.Globalization;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -34,6 +36,10 @@ public partial class PerfWindow : Window
     // Frames already read, by session name; a few sessions' worth.
     private readonly Dictionary<string, PerfFrames?> _framesCache = new();
     private int _loadVersion;
+    // The list item that stands for the overview.
+    private static readonly object OverviewTag = new();
+    // The overview's rows; null until worked out for the current list.
+    private List<PerfOverviewRow>? _overviewRows;
     private int _compareVersion;
     private bool _filling;
 
@@ -76,41 +82,57 @@ public partial class PerfWindow : Window
         CompareTitle.Text = T("Launcher_PerfCompare");
         CompareDescription.Text = T("Launcher_PerfCompareDescription");
         PcTitle.Text = T("Launcher_PerfPcAndSettings");
+        OverviewTitle.Text = T("Launcher_PerfOverview");
+        OverviewDescription.Text = T("Launcher_PerfOverviewDescription");
+        OverviewLoadingText.Text = T("Launcher_PerfOverviewLoading");
+        OverviewFootnote.Text = T("Launcher_PerfOverviewFromFrames");
+        CopyTableButton.Content = T("Launcher_PerfOverviewCopy");
+        ToolTip.SetTip(CopyTableButton, T("Launcher_PerfOverviewCopyTip"));
     }
 
     // ---- The session list ----
 
+    /// <param name="select">The session to show; null for the overview.</param>
     private async Task ReloadAsync(string? select)
     {
         _sessions = await Task.Run(() => PerfHistory.List(_sessionsFolder));
+        _overviewRows = null;
         _filling = true;
         SessionList.Items.Clear();
+        bool any = _sessions.Count > 0;
+        // The overview first, then the sessions, newest first.
+        if (any) SessionList.Items.Add(new ListBoxItem { Content = OverviewRow(), Tag = OverviewTag });
         foreach (PerfSessionInfo session in _sessions)
             SessionList.Items.Add(new ListBoxItem { Content = SessionRow(session), Tag = session });
         _filling = false;
 
-        bool any = _sessions.Count > 0;
         EmptyText.IsVisible = !any;
         NoSessionText.IsVisible = !any;
-        DetailScroll.IsVisible = any;
-        PinButton.IsEnabled = DeleteButton.IsEnabled = any;
         OpenFolderButton.IsEnabled = Directory.Exists(_sessionsFolder);
         if (!any)
         {
             _current = null;
+            DetailScroll.IsVisible = OverviewScroll.IsVisible = false;
+            SessionButtons.IsVisible = true;
+            PinButton.IsEnabled = DeleteButton.IsEnabled = false;
             return;
         }
-        int index = Math.Max(0, _sessions.FindIndex(s => s.Name == select));
-        if (SessionList.SelectedIndex == index) await ShowAsync(_sessions[index]);
+        int index = select is null ? 0 : _sessions.FindIndex(s => s.Name == select) + 1;
+        if (SessionList.SelectedIndex == index) await ShowItemAsync(SessionList.SelectedItem);
         else SessionList.SelectedIndex = index;
     }
 
+    private static Control OverviewRow() => new StackPanel
+    {
+        Children =
+        {
+            new TextBlock { Text = T("Launcher_PerfOverview"), FontWeight = FontWeight.SemiBold },
+            new TextBlock { Text = T("Launcher_PerfOverviewShort"), FontSize = 12, Foreground = MutedBrush, Margin = new Thickness(0, 2, 0, 0) },
+        },
+    };
+
     private static string When(PerfSessionInfo session) =>
         session.Start?.ToString("g", CultureInfo.CurrentCulture) ?? session.Name;
-
-    /// <summary>The headline numbers of a session: its gameplay ones, or every frame's when it had no gameplay.</summary>
-    private static PerfStats Headline(PerfSummary summary) =>
-        summary.Gameplay.Frames > 0 ? summary.Gameplay : summary.All;
 
     private static Control SessionRow(PerfSessionInfo session)
     {
@@ -118,7 +140,7 @@ public partial class PerfWindow : Window
         if (session.Error is not null) detail = T("Launcher_PerfUnreadableShort");
         else if (session.Summary is PerfSummary summary)
         {
-            PerfStats stats = Headline(summary);
+            PerfStats stats = PerfHistory.Headline(summary);
             detail = T("Launcher_PerfRowNumbers", PerfHistory.Number(stats.AvgFps), PerfHistory.Number(stats.Low1Fps),
                 PerfHistory.Duration(summary.All.Seconds));
         }
@@ -137,27 +159,36 @@ public partial class PerfWindow : Window
     private async void SessionSelected(object? sender, SelectionChangedEventArgs e)
     {
         if (_filling) return;
-        if (SessionList.SelectedItem is ListBoxItem { Tag: PerfSessionInfo session }) await ShowAsync(session);
+        await ShowItemAsync(SessionList.SelectedItem);
+    }
+
+    private async Task ShowItemAsync(object? item)
+    {
+        if (item is ListBoxItem { Tag: PerfSessionInfo session }) await ShowAsync(session);
+        else if (item is ListBoxItem { Tag: var tag } && tag == OverviewTag) await ShowOverviewAsync();
     }
 
     private async Task<PerfFrames?> FramesAsync(PerfSessionInfo session)
     {
         if (_framesCache.TryGetValue(session.Name, out PerfFrames? cached)) return cached;
-        string path = Path.Combine(session.Folder, "frames.csv");
-        PerfFrames? frames = await Task.Run(() =>
-        {
-            try
-            {
-                return File.Exists(path) ? PerfFrames.Load(path) : null;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                return null;
-            }
-        });
+        PerfFrames? frames = await Task.Run(() => ReadFrames(session));
         if (_framesCache.Count >= 4) _framesCache.Clear();
         _framesCache[session.Name] = frames;
         return frames;
+    }
+
+    /// <summary>A session's frames.csv, or null when it is missing or can't be read. Any thread.</summary>
+    private static PerfFrames? ReadFrames(PerfSessionInfo session)
+    {
+        string path = Path.Combine(session.Folder, "frames.csv");
+        try
+        {
+            return File.Exists(path) ? PerfFrames.Load(path) : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // ---- One session ----
@@ -166,6 +197,9 @@ public partial class PerfWindow : Window
     {
         int version = ++_loadVersion;
         _current = session;
+        OverviewScroll.IsVisible = false;
+        DetailScroll.IsVisible = true;
+        SessionButtons.IsVisible = PinButton.IsEnabled = DeleteButton.IsEnabled = true;
         PinButton.Content = T(session.Pinned ? "Launcher_PerfUnpin" : "Launcher_PerfPin");
         ActionText.IsVisible = false;
         SessionTitle.Text = session.Start?.ToString("f", CultureInfo.CurrentCulture) ?? session.Name;
@@ -211,7 +245,7 @@ public partial class PerfWindow : Window
         SessionSubtitle.Text = T("Launcher_PerfSessionLength", PerfHistory.Duration(summary.All.Seconds),
             PerfHistory.Duration(summary.Gameplay.Seconds));
         bool gameplay = summary.Gameplay.Frames > 0;
-        PerfStats big = Headline(summary);
+        PerfStats big = PerfHistory.Headline(summary);
         AddTile("Launcher_PerfAverageFps", "Launcher_PerfAverageFpsTip", PerfHistory.Number(big.AvgFps), PerfHistory.Number(summary.All.AvgFps));
         AddTile("Launcher_PerfLow1", "Launcher_PerfLow1Tip", PerfHistory.Number(big.Low1Fps), PerfHistory.Number(summary.All.Low1Fps));
         AddTile("Launcher_PerfLow01", "Launcher_PerfLow01Tip", PerfHistory.Number(big.Low01Fps), PerfHistory.Number(summary.All.Low01Fps));
@@ -254,6 +288,110 @@ public partial class PerfWindow : Window
         SettingsText.Text = PerfHistory.SettingsLine(session);
     }
 
+    // ---- The overview ----
+
+    private async Task ShowOverviewAsync()
+    {
+        int version = ++_loadVersion; // drops a session load still running
+        _current = null;
+        DetailScroll.IsVisible = false;
+        OverviewScroll.IsVisible = true;
+        SessionButtons.IsVisible = false;
+        OverviewActionText.IsVisible = false;
+        if (_overviewRows is null)
+        {
+            // Sessions the game didn't finish need their frames read; that can take a moment.
+            OverviewTable.Children.Clear();
+            OverviewFootnote.IsVisible = false;
+            CopyTableButton.IsEnabled = false;
+            OverviewLoadingText.IsVisible = true;
+            List<PerfSessionInfo> sessions = _sessions;
+            List<PerfOverviewRow> rows = await Task.Run(() => PerfHistory.Overview(sessions, ReadFrames));
+            if (sessions != _sessions) return; // reloaded meanwhile; that reload shows its own
+            _overviewRows = rows;
+            if (version != _loadVersion) return;
+        }
+        OverviewLoadingText.IsVisible = false;
+        FillOverview(_overviewRows);
+    }
+
+    private void FillOverview(List<PerfOverviewRow> rows)
+    {
+        OverviewTable.Children.Clear();
+        OverviewTable.RowDefinitions.Clear();
+        var columns = new ColumnDefinitions();
+        foreach (string _ in PerfHistory.OverviewColumns) columns.Add(new ColumnDefinition(GridLength.Auto));
+        columns.Add(new ColumnDefinition(GridLength.Star)); // the rows' highlight runs to the edge
+        OverviewTable.ColumnDefinitions = columns;
+        int span = columns.Count;
+
+        bool Numeric(int column) =>
+            column >= PerfHistory.OverviewFirstNumberColumn && column < PerfHistory.OverviewEndNumberColumn;
+        TextBlock Cell(int row, int column, string text, bool header)
+        {
+            var block = new TextBlock
+            {
+                Text = text,
+                FontSize = header ? 12 : 13,
+                Foreground = header ? MutedBrush : Brushes.White,
+                FontWeight = header || column > 0 ? FontWeight.Normal : FontWeight.SemiBold,
+                Margin = new Thickness(column == 0 ? 10 : 0, 7, 22, 7),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = Numeric(column) ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                IsHitTestVisible = false,
+            };
+            Grid.SetRow(block, row);
+            Grid.SetColumn(block, column);
+            OverviewTable.Children.Add(block);
+            return block;
+        }
+
+        OverviewTable.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        for (int column = 0; column < PerfHistory.OverviewColumns.Count; ++column)
+            Cell(0, column, T(PerfHistory.OverviewColumns[column]), header: true);
+        var line = new Border { Height = 1, Background = TileBrush, VerticalAlignment = VerticalAlignment.Bottom };
+        Grid.SetColumnSpan(line, span);
+        OverviewTable.Children.Add(line);
+
+        int index = 1;
+        foreach (PerfOverviewRow row in rows)
+        {
+            OverviewTable.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            // The row's background: hover shows it, a click opens the session.
+            var hit = new Border { CornerRadius = new CornerRadius(6), Cursor = new Cursor(StandardCursorType.Hand) };
+            hit.Classes.Add("overview-row");
+            ToolTip.SetTip(hit, T("Launcher_PerfOverviewOpen"));
+            PerfSessionInfo session = row.Session;
+            hit.PointerReleased += (_, _) => SelectSession(session);
+            Grid.SetRow(hit, index);
+            Grid.SetColumnSpan(hit, span);
+            OverviewTable.Children.Add(hit);
+            string[] cells = PerfHistory.OverviewCells(row, When(session));
+            for (int column = 0; column < cells.Length; ++column)
+            {
+                TextBlock cell = Cell(index, column, cells[column], header: false);
+                if (column == 1 && session.Version.Length == 0) cell.Foreground = MutedBrush;
+            }
+            ++index;
+        }
+        OverviewFootnote.IsVisible = rows.Any(row => row.FromFrames);
+        CopyTableButton.IsEnabled = rows.Count > 0;
+    }
+
+    private void SelectSession(PerfSessionInfo session)
+    {
+        int index = _sessions.IndexOf(session);
+        if (index >= 0) SessionList.SelectedIndex = index + 1; // after the overview
+    }
+
+    private async void CopyTableClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_overviewRows is null || Clipboard is null) return;
+        await Clipboard.SetTextAsync(PerfHistory.OverviewMarkdown(_overviewRows));
+        OverviewActionText.Text = T("Launcher_PerfOverviewCopied");
+        OverviewActionText.IsVisible = true;
+    }
+
     // ---- Comparing ----
 
     private void FillCompareChoices()
@@ -267,7 +405,7 @@ public partial class PerfWindow : Window
         {
             if (session == _current || session.Error is not null) continue;
             string label = session.Summary is PerfSummary summary
-                ? T("Launcher_PerfCompareChoice", When(session), PerfHistory.Number(Headline(summary).AvgFps))
+                ? T("Launcher_PerfCompareChoice", When(session), PerfHistory.Number(PerfHistory.Headline(summary).AvgFps))
                 : When(session);
             CompareCombo.Items.Add(new ComboBoxItem { Content = label, Tag = session });
             if (session.Name == keep) selected = CompareCombo.Items.Count - 1;

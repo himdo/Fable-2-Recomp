@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.RegularExpressions;
 using Fable2Launcher;
 
 /// <summary>
@@ -42,6 +43,8 @@ internal static class PerfTests
         Settings();
         Comparison();
         Sharing(root);
+        Overview(root);
+        LocaleKeys();
         Console.WriteLine("Performance session history passed.");
     }
 
@@ -408,5 +411,95 @@ internal static class PerfTests
         {
             Localization.UseLocaleFileForTest(null);
         }
+    }
+
+    /// <summary>The overview: one row per readable session, worked out from frames.csv only for the
+    /// sessions the game didn't finish, and the same cells as Markdown.</summary>
+    private static void Overview(string root)
+    {
+        string sessions = Path.Combine(root, "overview", "perf", "sessions");
+        string incompleteJson = CompleteJson.Replace("\"complete\": true", "\"complete\": false");
+        incompleteJson = incompleteJson[..incompleteJson.IndexOf("\"summary\"", StringComparison.Ordinal)] + "\"summary\": null\n}";
+        MakeSession(sessions, "20261222-100000", incompleteJson.Replace("1.8.0", "").Replace("2026-12-20T20:25:08", "2026-12-22T10:00:00"), FramesCsv());
+        MakeSession(sessions, "20261221-100000", incompleteJson.Replace("\"frame_limit\": \"60\"", "\"frame_limit\": \"0\"")
+            .Replace("2026-12-20T20:25:08", "2026-12-21T10:00:00"));
+        MakeSession(sessions, "20261220-202508", CompleteJson.Replace("1.8.0", "1.8|beta"));
+        MakeSession(sessions, "20261219-080000", "{ not json");
+        List<PerfSessionInfo> list = PerfHistory.List(sessions);
+
+        var read = new List<string>();
+        List<PerfOverviewRow> rows = PerfHistory.Overview(list, session =>
+        {
+            read.Add(session.Name);
+            string path = Path.Combine(session.Folder, "frames.csv");
+            return File.Exists(path) ? PerfFrames.Load(path) : null;
+        });
+        Check(rows.Count == 3 && rows[0].Session.Name == "20261222-100000" && rows[2].Session.Name == "20261220-202508",
+            "one row per readable session, in the order given");
+        Check(read.SequenceEqual(["20261222-100000", "20261221-100000"]), "frames read only for unfinished sessions: " + string.Join(",", read));
+        Check(rows[0].FromFrames && rows[0].Stats is { Frames: > 0 } && rows[0].Stats == PerfHistory.Headline(rows[0].Summary!), "an unfinished session's gameplay worked out from its frames");
+        Check(rows[1].Summary is null && rows[1].Stats is null && !rows[1].FromFrames, "no frames, no numbers");
+        Check(!rows[2].FromFrames && Near(rows[2].Stats!.AvgFps, 29.451), "the game's own summary, gameplay numbers");
+
+        string[] finished = PerfHistory.OverviewCells(rows[2], "when");
+        Check(finished.Length == PerfHistory.OverviewColumns.Count, "a cell per column");
+        Check(finished[0] == "when" && finished[1] == "1.8|beta" && finished[2] == "0:55", "date, version, game world time: " + string.Join(" / ", finished));
+        Check(finished[3] == "29.5" && finished[4] == "25.0" && finished[5] == "—" && finished[6] == "0.0" && finished[7] == "65%",
+            "numbers: " + string.Join(" / ", finished));
+        Check(finished[8] == PerfHistory.LimitedByText("gpu"), "held back by");
+        Check(PerfHistory.OverviewCells(rows[0], "when")[0] == "when *", "worked-out rows are marked");
+        Check(PerfHistory.OverviewCells(rows[0], "when")[1] == PerfHistory.VersionText(rows[0].Session)
+              && PerfHistory.VersionText(rows[0].Session) == PerfHistory.Text("Launcher_PerfLocalBuild"), "a local build has no version");
+        string[] empty = PerfHistory.OverviewCells(rows[1], "when");
+        Check(empty[2] == "—" && empty[3] == "—" && empty[8] == "—", "an empty row shows dashes");
+
+        string locales = Path.Combine(root, "overview", "locales.txt");
+        File.WriteAllText(locales,
+            "[Launcher_PerfOverviewSettings]\n  en = {0}× · {1}×{2} · {3}\n" +
+            "[Launcher_PerfNoLimit]\n  en = none\n" +
+            "[Launcher_PerfLocalBuild]\n  en = local build\n" +
+            "[Launcher_PerfColumnVersion]\n  en = Version\n" +
+            "[Launcher_PerfOverviewFromFrames]\n  en = Marked with *: worked out.\n");
+        Localization.UseLocaleFileForTest(locales);
+        try
+        {
+            Check(PerfHistory.ShortSettings(rows[2].Session) == "3× · 1920×1080 · 60", "short settings: " + PerfHistory.ShortSettings(rows[2].Session));
+            Check(PerfHistory.ShortSettings(rows[1].Session).EndsWith("· none", StringComparison.Ordinal), "no frame limit");
+            Check(PerfHistory.VersionText(rows[0].Session) == "local build", "local build text");
+
+            string markdown = PerfHistory.OverviewMarkdown(rows);
+            string[] lines = markdown.Split('\n');
+            string header = lines.First(line => line.StartsWith("| ", StringComparison.Ordinal));
+            Check(header.Split(" | ").Length == PerfHistory.OverviewColumns.Count && header.Contains("| Version |"), "Markdown header: " + header);
+            string align = lines[Array.IndexOf(lines, header) + 1];
+            Check(align == "|---|---|---:|---:|---:|---:|---:|---:|---|---|", "numbers right-aligned: " + align);
+            Check(lines.Count(line => line.StartsWith("| 2026-", StringComparison.Ordinal)) == 3, "a Markdown row per session");
+            Check(markdown.Contains("| 2026-12-22 10:00 * | local build |") && markdown.Contains("| 2026-12-20 20:25 | 1.8\\|beta | 0:55 | 29.5 |"),
+                "Markdown rows, pipes escaped: " + markdown);
+            Check(markdown.Contains("Marked with *: worked out."), "footnote when a row was worked out");
+            Check(!PerfHistory.OverviewMarkdown([rows[2]]).Contains("Marked with *"), "no footnote otherwise");
+        }
+        finally
+        {
+            Localization.UseLocaleFileForTest(null);
+        }
+    }
+
+    /// <summary>Every Launcher_Perf* key the history uses, and every overview column, has its English line.</summary>
+    private static void LocaleKeys()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !(File.Exists(Path.Combine(root, "locales.txt")) && Directory.Exists(Path.Combine(root, "launcher"))))
+            root = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        Check(root is not null, "repository root not found");
+        string locales = File.ReadAllText(Path.Combine(root!, "locales.txt"));
+        string launcher = Path.Combine(root!, "launcher", "Fable2.Launcher");
+        var used = new[] { "PerfHistory.cs", "PerfWindow.axaml.cs", "PerfCharts.cs", "MainWindow.axaml.cs" }
+            .SelectMany(file => Regex.Matches(File.ReadAllText(Path.Combine(launcher, file)), @"""(Launcher_Perf\w+)""").Select(m => m.Groups[1].Value))
+            .Concat(PerfHistory.OverviewColumns)
+            .ToHashSet();
+        Check(used.Count >= 90, "expected the Launcher_Perf keys in the code: " + used.Count);
+        foreach (string key in used)
+            Check(Regex.IsMatch(locales, @"^\[" + key + @"\]\r?\n\s+en = \S", RegexOptions.Multiline), $"{key} has no en line in locales.txt");
     }
 }

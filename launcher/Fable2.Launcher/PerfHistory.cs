@@ -39,6 +39,15 @@ public sealed class PerfComparison
     public bool Short;
 }
 
+/// <summary>One line of the overview table: a session and its numbers (null when it has none).</summary>
+public sealed record PerfOverviewRow(PerfSessionInfo Session, PerfSummary? Summary)
+{
+    /// <summary>The gameplay numbers, or every frame's when the session had no gameplay.</summary>
+    public PerfStats? Stats => Summary is null ? null : PerfHistory.Headline(Summary);
+    /// <summary>The game didn't finish the session, so the numbers were worked out from frames.csv.</summary>
+    public bool FromFrames => Summary?.FromFrames == true;
+}
+
 public static class PerfHistory
 {
     public const string PinnedFile = "pinned";
@@ -127,6 +136,91 @@ public static class PerfHistory
         if (session.Summary is not null) return session.Summary;
         if (frames is null || frames.Count == 0) return null;
         return PerfMetrics.Summarize(frames, session.TargetMs);
+    }
+
+    /// <summary>The headline numbers of a summary: its gameplay ones, or every frame's when it had no gameplay.</summary>
+    public static PerfStats Headline(PerfSummary summary) =>
+        summary.Gameplay.Frames > 0 ? summary.Gameplay : summary.All;
+
+    // ---- The overview: every session in one table ----
+
+    /// <summary>The overview's columns, as locale keys, in order.</summary>
+    public static readonly IReadOnlyList<string> OverviewColumns =
+    [
+        "Launcher_PerfColumnSession",
+        "Launcher_PerfColumnVersion",
+        "Launcher_PerfColumnGameWorld",
+        "Launcher_PerfAverageFps",
+        "Launcher_PerfLow1",
+        "Launcher_PerfLow01",
+        "Launcher_PerfStuttersPerMin",
+        "Launcher_PerfPacing",
+        "Launcher_PerfColumnLimitedBy",
+        "Launcher_PerfColumnSettings",
+    ];
+
+    /// <summary>The first column of numbers (right-aligned) and the one after the last.</summary>
+    public const int OverviewFirstNumberColumn = 2, OverviewEndNumberColumn = 8;
+
+    /// <summary>Every readable session in the order given, with its numbers. A session the game didn't
+    /// finish has no summary of its own, so <paramref name="loadFrames"/> reads its frames.csv; it is
+    /// called for those sessions only, and null from it means the row has no numbers.</summary>
+    public static List<PerfOverviewRow> Overview(IEnumerable<PerfSessionInfo> sessions, Func<PerfSessionInfo, PerfFrames?> loadFrames) =>
+        sessions.Where(session => session.Error is null)
+            .Select(session => new PerfOverviewRow(session, session.Summary ?? Summary(session, loadFrames(session))))
+            .ToList();
+
+    /// <summary>The release the session was played on; a build made on the player's own PC has none.</summary>
+    public static string VersionText(PerfSessionInfo session) =>
+        session.Version.Length > 0 ? session.Version : Text("Launcher_PerfLocalBuild");
+
+    /// <summary>Render scale, output size and frame limit: the settings that move the frame rate most.</summary>
+    public static string ShortSettings(PerfSessionInfo session)
+    {
+        string Get(string key) => session.Settings.TryGetValue(key, out string? v) && v.Length > 0 ? v : "?";
+        string limit = Get("frame_limit") == "0" ? Text("Launcher_PerfNoLimit") : Get("frame_limit");
+        return Text("Launcher_PerfOverviewSettings", Get("resolution_scale"), Get("window_width"), Get("window_height"), limit);
+    }
+
+    /// <summary>One row's cells, in <see cref="OverviewColumns"/> order. <paramref name="when"/> is the
+    /// session's date as the caller writes it; a session worked out from its frames gets a " *".</summary>
+    public static string[] OverviewCells(PerfOverviewRow row, string when)
+    {
+        PerfStats? stats = row.Stats;
+        return
+        [
+            row.FromFrames ? when + " *" : when,
+            VersionText(row.Session),
+            stats is null ? "—" : Duration(stats.Seconds),
+            Number(stats?.AvgFps),
+            Number(stats?.Low1Fps),
+            Number(stats?.Low01Fps),
+            Number(stats?.StuttersPerMin),
+            Percent(stats?.PacingShare),
+            row.Summary is null ? "—" : LimitedByText(row.Summary.LimitedBy),
+            ShortSettings(row.Session),
+        ];
+    }
+
+    /// <summary>The overview as a Markdown table, to paste into a message or an issue.</summary>
+    public static string OverviewMarkdown(IReadOnlyList<PerfOverviewRow> rows)
+    {
+        static string Escape(string cell) => cell.Replace("|", "\\|", StringComparison.Ordinal);
+        var text = new StringBuilder();
+        text.Append("### ").Append(Text("Launcher_PerfOverviewMarkdownTitle")).Append("\n\n");
+        text.Append("| ").Append(string.Join(" | ", OverviewColumns.Select(key => Escape(Text(key))))).Append(" |\n");
+        text.Append('|');
+        for (int column = 0; column < OverviewColumns.Count; ++column)
+            text.Append(column >= OverviewFirstNumberColumn && column < OverviewEndNumberColumn ? "---:|" : "---|");
+        text.Append('\n');
+        foreach (PerfOverviewRow row in rows)
+        {
+            string when = row.Session.Start?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? row.Session.Name;
+            text.Append("| ").Append(string.Join(" | ", OverviewCells(row, when).Select(Escape))).Append(" |\n");
+        }
+        text.Append('\n').Append(Text("Launcher_PerfOverviewNote")).Append('\n');
+        if (rows.Any(row => row.FromFrames)) text.Append('\n').Append(Text("Launcher_PerfOverviewFromFrames")).Append('\n');
+        return text.ToString();
     }
 
     // ---- Settings ----

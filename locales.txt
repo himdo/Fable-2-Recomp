@@ -714,6 +714,44 @@
   en = PC: {0}, {1} threads, {2} GB RAM, {3}
 [Launcher_PerfSettingsLine]
   en = Settings: {0}
+[Launcher_PerfOverview]
+  en = Overview
+[Launcher_PerfOverviewShort]
+  en = Every session side by side
+[Launcher_PerfOverviewDescription]
+  en = Every session the game kept, newest first: the game world only, like the big numbers of one session. Version is the release the session was played on, so two versions can be compared row by row. Click a row to open that session.
+[Launcher_PerfOverviewLoading]
+  en = Working out the numbers…
+[Launcher_PerfOverviewFromFrames]
+  en = Marked with *: the game didn't close normally, so the numbers were worked out from the frames it saved.
+[Launcher_PerfOverviewOpen]
+  en = Open this session
+[Launcher_PerfOverviewCopy]
+  en = Copy table
+[Launcher_PerfOverviewCopyTip]
+  en = Copies the table as Markdown, ready to paste into Discord or a GitHub issue.
+[Launcher_PerfOverviewCopied]
+  en = Table copied.
+[Launcher_PerfOverviewMarkdownTitle]
+  en = Fable II recomp: performance by session
+[Launcher_PerfOverviewNote]
+  en = Numbers are for the game world only (no loading screens or menus).
+[Launcher_PerfColumnSession]
+  en = Session
+[Launcher_PerfColumnVersion]
+  en = Version
+[Launcher_PerfColumnGameWorld]
+  en = Game world
+[Launcher_PerfColumnLimitedBy]
+  en = Held back by
+[Launcher_PerfColumnSettings]
+  en = Scale · output · limit
+[Launcher_PerfLocalBuild]
+  en = local build
+[Launcher_PerfNoLimit]
+  en = none
+[Launcher_PerfOverviewSettings]
+  en = {0}× · {1}×{2} · {3}
 [Launcher_PhotoMode]
   en = Photo Mode
   pt-br = Modo foto (credit: Matheus Lima)

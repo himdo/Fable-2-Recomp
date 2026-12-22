@@ -6,7 +6,19 @@
 
 The game records how every play session ran. The launcher now shows those sessions.
 
-**The Performance button** at the top opens the history. For each session you see:
+**The Performance button** at the top opens the history.
+
+**The overview** comes first: a table with every session the game kept, newest first. Each row shows:
+
+- when you played and **which version of the recomp** it was;
+- how long you were in the game world;
+- the average FPS, the lows, stutters and pacing;
+- what held the game back;
+- the render scale, output size and frame limit.
+
+That makes it easy to see whether a new version or a settings change made a difference. Click a row to open that session. **Copy table** copies the whole table, ready to paste into Discord or a GitHub issue. A build you made yourself shows "local build" as its version.
+
+For each session you see:
 
 - **Average FPS, the 1% and 0.1% lows, stutters per minute, and how much of the time the frames came on pace.** These are measured while you were in the game world, and the numbers for every frame are shown underneath. Hover over a number for what it means.
 - **What held the game back:**

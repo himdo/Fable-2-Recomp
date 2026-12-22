@@ -54,11 +54,21 @@ Only Fable2Launcher gets this, not RecompLauncher (a decision made for the proje
   - Text files (`.json`, `.log`, `.txt`, `.toml`) go through `Scrub`, which replaces the Windows user name and the PC name with `<user>`. Only whole words are replaced, in any case, so `C:\Users\<name>` and the JSON-escaped form both become `<user>`.
   - The zip is written to a `.tmp` file and then moved into place.
 - **`SummaryMarkdown`:** a table of gameplay and all-frames numbers, plus the limit, the PC and the settings line, for pasting into an issue.
+- **The overview:**
+  - `Overview(sessions, loadFrames)` gives a `PerfOverviewRow` per readable session, in the order given. Only a session the game didn't finish has its `frames.csv` read, through `loadFrames`, to work out its numbers. A session with neither gets a row of dashes.
+  - `OverviewCells(row, when)` gives the row's cells in `OverviewColumns` order: date (with ` *` when worked out from frames), version, game-world time, the five headline numbers (as `Headline`: gameplay, or every frame when there was none), what held it back, and `ShortSettings` (render scale, output size, frame limit).
+  - `VersionText` is the `build.version` the game wrote. That is the version `tools/package_release.py` stamps into `fable2_build.json`, so a release has it and a local build shows "local build".
+  - `OverviewMarkdown` makes the same cells into a Markdown table, with the number columns right-aligned and `|` escaped, plus a footnote when a row was worked out from frames.
 - **`PerfHistory.Text`:** every new string with values goes through this helper. `Localization.GetText(id, "a", "b")` binds to the `GetText(id, locale, args)` overload and leaves `{0}` unfilled. The off-screen render showed that on the chart labels before the fix, and a test now covers it.
 
 ### The window (`PerfWindow.axaml`, `PerfWindow.axaml.cs`, `PerfCharts.cs`)
 
-- **Left:** the session list, with each session's gameplay FPS, 1% low and length, or "Didn't finish" / "Can't be read", plus "pinned". Under it: Pin/Unpin, Delete (asks first, through the new `MsgBox.ConfirmAsync`) and Open folder (`Launcher.LaunchDirectoryInfoAsync`).
+- **Left:** "Overview" first, then the session list, with each session's gameplay FPS, 1% low and length, or "Didn't finish" / "Can't be read", plus "pinned". Under it: Pin/Unpin, Delete (asks first, through the new `MsgBox.ConfirmAsync`) and Open folder (`Launcher.LaunchDirectoryInfoAsync`). Pin and Delete are hidden on the overview.
+- **Overview:** the window opens on it (the Performance button and the card both pass no session).
+  - It shows a table of every session, as `OverviewCells` gives them: a header row and a `Grid` with auto-sized columns, which scrolls sideways when the window is narrow.
+  - Each row has a background `Border` (class `overview-row`) that lights up under the pointer; clicking it selects that session in the list.
+  - The rows are worked out on a worker thread the first time the overview is shown after a (re)load, with "Working out the numbers…" meanwhile, and kept until the list is reloaded (after a delete).
+  - **Copy table** puts `OverviewMarkdown` on the clipboard.
 - **Summary:**
   - five tiles: average FPS, 1% low, 0.1% low, stutters per minute and on pace. Each shows the gameplay value large, the all-frames value small, and an explanation in its tooltip;
   - "Held back by" with advice for each limit;
@@ -81,7 +91,7 @@ Only Fable2Launcher gets this, not RecompLauncher (a decision made for the proje
 
 ### Strings
 
-There are 95 new `Launcher_Perf*` keys in `locales.txt`, in English only. The window and the card reuse `Launcher_Performance` and `Launcher_Cancel`. Numbers use the invariant culture (`29.5`), so the tiles, charts and the Markdown agree. Dates use the user's culture.
+There are 114 new `Launcher_Perf*` keys in `locales.txt`, in English only (19 of them for the overview). A test checks that every `Launcher_Perf*` key the code uses, and every overview column, has its English line. The window and the card reuse `Launcher_Performance` and `Launcher_Cancel`. Numbers use the invariant culture (`29.5`), so the tiles, charts and the Markdown agree. Dates use the user's culture.
 
 ## What changed
 
@@ -119,6 +129,12 @@ After: see Results. Also checked:
 
   This is how the unfilled `{0}` chart labels were found, and why the frame chart's axis was moved from the 99.9th to the 99th percentile.
 - **Release build:** `dotnet build launcher/Fable2.Launcher -c Release` gives no warnings in the new files.
+- **By hand (later):** the session view was opened in the real launcher on the dev PC (GTX 1080 Ti) with three real sessions, two of them unfinished, built together with `feature/recommended-settings`. The tiles, both charts and the unfinished banner looked right.
+- **The overview (added later):**
+  - It was rendered off-screen on copies of those three sessions, at the default width (1120, where the table scrolls sideways) and at 1700.
+  - Its numbers match the session views in the by-hand screenshots: 40.9 / 5.3 / 17.1 / 15%, 29.5 / 25.0 / 0.0 / 0%, and 30.0 / 25.1 / 0.0 / 63%.
+  - A simulated click on the second row opened that session, and picking Overview again brought the table back.
+  - The copied Markdown table was checked by eye.
 
 ## Results
 
@@ -130,9 +146,11 @@ After: see Results. Also checked:
 
 ## Not tested
 
-- **Clicking through the real launcher window.** The checks were the off-screen render, which calls the same code, and the tests. Pin, Delete, Open folder, Copy summary and Export were not clicked by hand. Export's zip and scrubbing are covered by the tests.
+- **Clicking through the real launcher window.** Apart from opening sessions by hand (see Verification), the checks were the off-screen render, which calls the same code, and the tests. Pin, Delete, Open folder, Copy summary and Export were not clicked by hand. Export's zip and scrubbing are covered by the tests.
 - **Linux.** It should build the same: no Windows-only API, a monospace font list with Linux fallbacks, and `LaunchDirectoryInfoAsync` for Open folder. It hasn't been built or run there.
-- **Long sessions.** An hour at 30 FPS is about 108,000 rows, or about 10 MB of `frames.csv`. It is read off the UI thread, but the time it takes hasn't been measured.
+- **Long sessions.** An hour at 30 FPS is about 108,000 rows, or about 10 MB of `frames.csv`. It is read off the UI thread, but the time it takes hasn't been measured. The overview reads `frames.csv` of every unfinished session, so many long crashed sessions would make "Working out the numbers…" stay up longer.
+- **The overview with a release version.** Every real session so far is from a local build, so the version column has only shown "local build"; a version string is covered by the tests only.
+- **The overview, clicked by hand.** Its row click and Copy table were checked off-screen only.
 - **Translations:** English only.
 
 ## Follow-ups
