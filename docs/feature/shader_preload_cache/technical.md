@@ -58,14 +58,21 @@ tool reads the debug bank for the checklist.
 
 So the game has a finite, named set of **1301 shader variants**; the cache
 records the subset the engine actually binds — childhood alone produced 223
-`.xsh` records. `python tools/golden_shaders.py bank [--list]` prints the whole
-checklist (and `check` folds the total in), so the open question "how many
-shaders are there" has a hard answer and the recording has a measurable target:
-223 of 1301 recorded, converging with play, with `merge` saying "nothing new"
-still the completion signal. (The bank stores the variants' ucode too, but the
-guest transforms it before binding, so a `.xsh` record cannot be mapped back to
-a bank name without reimplementing that transform — the checklist is the
-practical coverage meter.)
+`.xsh` records. Those variants are not all distinct programs: each name carries
+a 6-byte trailer whose u16 is a **shared ucode reference** (variants naming the
+same reference bind the same bank program). The 1301 names resolve to **575
+ucode references across 146 programs** (`program = u16 >> 2`). `bank --list`
+prints the whole checklist grouped by program; `bank --missing` reports what the
+recording covers (223 ucodes against the 575 references, per material). So the
+open question "how many shaders are there" has a hard answer and the recording
+has a measurable target: 223 of 575 references recorded, converging with play,
+with `merge` saying "nothing new" still the completion signal.
+
+(The bank stores each program's ucode, but the guest compiles it into the ucodes
+it binds, so a `.xsh` record cannot be traced back to a bank name statically —
+the program/variant checklist is the practical coverage meter, and the per
+material ucode-reference counts in `bank --missing` are what a golden run plays
+against.)
 
 How this was found: `default.xex` is AES-128-CBC encrypted with basic-compression
 blocks (decode: session key = AES-decrypt of the security info's `aes_key` with
@@ -176,11 +183,12 @@ It appears once per fresh install; returning players never see it.
    (or `capture` after an SDK/translator version change).
 3. Commit `golden/`. Fresh installs from that build replay the new recording.
 
-**What is the target?** `python tools/golden_shaders.py bank --list` prints the
-bank's 1301 named variants grouped by material (STANDARD, TREE, …), and `check`
-reports the recording against that total — so a golden run can be aimed at the
-materials not yet covered instead of played blind. The list is the finite
-upper bound; the recording converges on whatever the game actually binds.
+**What is the target?** `python tools/golden_shaders.py bank --missing` reports
+what the recording covers (223 ucodes against the bank's 575 ucode references,
+per material), and `bank --list` prints the full 1301-variant checklist grouped
+by the 146 bank programs — so a golden run can be aimed at the materials and
+programs not yet covered instead of played blind. The list is the finite upper
+bound; the recording converges on whatever the game actually binds.
 
 **Did the run find anything new?** The merge says so (`+N new … records added`
 per file, or `nothing new; recording unchanged`), and an empty merge leaves

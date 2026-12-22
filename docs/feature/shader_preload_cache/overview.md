@@ -26,9 +26,10 @@ start, then no shader hitches for the rest of the game.
 - Both renderers are recorded: the D3D12 and the Vulkan pipeline caches ship
   side by side, and the game seeds whichever it loads.
 - The game's shader list is finite and known: its shader bank names **1301
-  variants** (`tools/golden_shaders.py bank`), so the recording has a
-  measurable target and golden runs can be aimed at the materials not yet
-  covered instead of played blind.
+  variants** across **146 programs** (`tools/golden_shaders.py bank`), and
+  `bank --missing` reports what the recording already covers — so golden runs
+  can be aimed at the materials and programs not yet covered instead of played
+  blind.
 
 ## What players need to do
 
