@@ -1,0 +1,114 @@
+warp level DLC2\DLC2_Past
+wait 30s
+warp level DLC2\DLC2_Present
+wait 30s
+warp level DLC2\DLC2_Future
+wait 30s
+warp level DLC2\DLC2_Colosseum
+wait 30s
+warp level WinterShrine
+wait 30s
+warp level SummerShrine
+wait 30s
+warp level MysteryIsland
+wait 30s
+warp level ChamberOfSeasons
+wait 30s
+warp level Bloodstone
+wait 30s
+warp level BowerLake
+wait 30s
+warp level BWSCemetary
+wait 30s
+warp level BWSMarket
+wait 30s
+warp level BWSSlums
+wait 30s
+warp level Brightwood
+wait 30s
+warp level Crucible
+wait 30s
+warp level Dreamworld
+wait 30s
+warp level FairfaxCastleGardens
+wait 30s
+warp level Ravenscar
+wait 30s
+warp level DunecrestNew
+wait 30s
+warp level TatteredSpire
+wait 30s
+warp level TempleOfEvil
+wait 30s
+warp level Westcliff
+wait 30s
+warp level Wraithmarsh
+wait 30s
+warp level Tombs\Wraithmarsh\AutumnShrine
+wait 30s
+warp level Caves\Bloodstone\Bloodstone_Assault
+wait 30s
+warp level Tombs\FairfaxCastleGardens\FairfaxTomb
+wait 30s
+warp level Caves\Brightwood\BWFarmCellar
+wait 30s
+warp level Caves\GargoylesCave
+wait 30s
+warp level Caves\BWSCemetary\GravekeepersCave
+wait 30s
+warp level Caves\Westcliff\WestcliffExterior
+wait 30s
+warp level Caves\BowerLake\ThagsCave
+wait 30s
+warp level Tombs\BWSCemetery\HallOfTheDead
+wait 30s
+warp level Caves\Dunecrest\HobbeCave
+wait 30s
+warp level Caves\Ravenscar\HobbesCavern
+wait 30s
+warp level Caves\Dunecrest\InnCave
+wait 30s
+warp level Tombs\BWSCemetery\LadyGreysTomb
+wait 30s
+warp level Caves\Westcliff\PalaceCave
+wait 30s
+warp level Tombs\BowerLake\RescueMyBabyTomb
+wait 30s
+warp level Caves\Ravenscar\RVSRitualCave
+wait 30s
+warp level Caves\Deepwood\RiverCave
+wait 30s
+warp level Tombs\Wraithmarsh\HOTCrypt
+wait 30s
+warp level Caves\Bloodstone\SinkHole
+wait 30s
+warp level Caves\Westcliff\SmugglersCave
+wait 30s
+warp level Caves\Bloodstone\TreasureIsland
+wait 30s
+warp level Tombs\Wraithmarsh\WraithmarshToBloodstoneTomb
+wait 30s
+warp level Caves\Dunecrest\WaterfallCave
+wait 30s
+warp level Caves\Brightwood\WellCave
+wait 30s
+warp level Caves\Wraithmarsh\WellCave
+wait 30s
+warp level DemonDoors\BloodstoneDD
+wait 30s
+warp level DemonDoors\BowerLakeDD
+wait 30s
+warp level DemonDoors\BrightwoodDD
+wait 30s
+warp level DemonDoors\RavenscarDD
+wait 30s
+warp level DemonDoors\MarcusMemorial
+wait 30s
+warp level DemonDoors\Homestead
+wait 30s
+warp level DemonDoors\DunecrestDD
+wait 30s
+warp level DemonDoors\WestcliffDD
+wait 30s
+warp level DemonDoors\DeepwoodDD
+wait 30s

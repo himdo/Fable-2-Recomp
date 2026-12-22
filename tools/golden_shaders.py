@@ -15,6 +15,7 @@ Usage:
   python tools/golden_shaders.py merge <cache-dir>     # add whatever <cache-dir> found
   python tools/golden_shaders.py check [--game-root D] # report the golden recording
   python tools/golden_shaders.py bank [--list]         # the game's named shader variants
+  python tools/golden_shaders.py bank --missing        # what the recording covers
 
 <cache-dir> is the build's cache root (the folder holding ``shaders/`` and the
 ``default.xex.sha256`` marker), e.g. ``out/build/win-amd64-release/cache``.
@@ -205,6 +206,12 @@ def parse_bank(path):
     records, 30 in Fable 2). The shader list itself is a table of NUL-terminated
     ``PSHADER_``/``VSHADER_`` names - one per pixel/vertex stage variant the
     engine can bind - which is the finite set the golden cache records from.
+
+    Each name is followed by a 6-byte trailer: ``00 <type> 00 00 <u16>`` where
+    type is 1 for a pixel shader and 2 for a vertex shader, and the u16 is a
+    shared ucode reference - variants that name the same u16 bind the same bank
+    program. ``program = u16 >> 2`` groups the references into the bank's
+    programs (the ucode blobs); the low 2 bits are a sub-variant.
     """
     data = Path(path).read_bytes()
     if data[:len(BANK_MAGIC)] != BANK_MAGIC:
@@ -212,12 +219,23 @@ def parse_bank(path):
     version = struct.unpack_from(">I", data, 0x0E)[0]
     if version != 3:
         raise ValueError(f"{Path(path).name}: shader bank version {version}, expected 3")
-    names = sorted({match.group().decode() for match in SHADER_NAME.finditer(data)})
+    entries = []
+    for match in SHADER_NAME.finditer(data):
+        name = match.group().decode()
+        ucode_ref = struct.unpack_from(">H", data, match.end() + 4)[0]
+        material_match = MATERIAL_OF.match(name)
+        entries.append({
+            "name": name,
+            "type": "P" if name.startswith("PSHADER") else "V",
+            "material": material_match.group(1) if material_match else "(special)",
+            "ucode_ref": ucode_ref,
+            "program": ucode_ref >> 2,
+            "sub": ucode_ref & 3,
+        })
+    names = sorted({entry["name"] for entry in entries})
     by_material = {}
-    for name in names:
-        match = MATERIAL_OF.match(name)
-        material = match.group(1) if match else "(special)"
-        by_material[material] = by_material.get(material, 0) + 1
+    for entry in entries:
+        by_material[entry["material"]] = by_material.get(entry["material"], 0) + 1
     return {
         "version": version,
         "debug": data[0x12],
@@ -227,6 +245,9 @@ def parse_bank(path):
         "pixel": sum(1 for n in names if n.startswith("PSHADER")),
         "vertex": sum(1 for n in names if n.startswith("VSHADER")),
         "by_material": by_material,
+        "entries": entries,
+        "ucode_refs": len({entry["ucode_ref"] for entry in entries}),
+        "programs": len({entry["program"] for entry in entries}),
     }
 
 
@@ -255,18 +276,56 @@ def cmd_bank(args):
           f"{bank['records']} parameter records)")
     print(f"  {bank['count']} named shader variants: "
           f"{bank['pixel']} pixel (PSHADER), {bank['vertex']} vertex (VSHADER)")
+    print(f"  {bank['ucode_refs']} ucode references across {bank['programs']} "
+          f"bank programs (variants sharing a reference bind the same program)")
     print("  by material:")
     for material, count in sorted(bank["by_material"].items(), key=lambda kv: (-kv[1], kv[0])):
         print(f"    {material:<16} {count:>5}")
+    if getattr(args, "missing", False):
+        _print_missing(bank, args)
     if getattr(args, "list", False):
-        current = None
-        for name in bank["names"]:
-            match = MATERIAL_OF.match(name)
-            material = match.group(1) if match else "(special)"
-            if material != current:
-                print(f"  {material}:")
-                current = material
-            print(f"    {name}")
+        by_program = {}
+        for entry in bank["entries"]:
+            by_program.setdefault(entry["program"], []).append(entry)
+        print(f"  {bank['programs']} programs; each instantiates into the variants "
+              f"listed under it:")
+        for program in sorted(by_program):
+            group = by_program[program]
+            pixel = sum(1 for e in group if e["type"] == "P")
+            print(f"  [{program:3d}] {pixel}P/{len(group) - pixel}V "
+                  f"({len(group)} variants):")
+            for entry in sorted(group, key=lambda e: e["name"]):
+                print(f"        {entry['name']}")
+
+
+def _print_missing(bank, args):
+    """What the golden recording covers, against the bank's finite set.
+
+    The guest compiles each bank program into the ucodes it binds, so a
+    recording cannot be traced back to a variant name statically; the coverage
+    is reported per ucode reference and per material, which is the target a
+    golden run plays against.
+    """
+    golden_dir = Path(args.golden)
+    _, streams, _ = load_golden(golden_dir)
+    recorded = sum(len(s.records) for s in streams.values() if s.kind == "shaders")
+    refs = bank["ucode_refs"]
+    print(f"  golden: {recorded} shader ucodes recorded ({golden_dir});")
+    print(f"          the bank defines {refs} ucode references - the recording "
+          f"covers at most {recorded} of them.")
+    stats = {}
+    for entry in bank["entries"]:
+        stat = stats.setdefault(entry["material"], {"v": 0, "refs": set(), "progs": set()})
+        stat["v"] += 1
+        stat["refs"].add(entry["ucode_ref"])
+        stat["progs"].add(entry["program"])
+    print(f"    {'material':<16} {'variants':>8} {'ucode-refs':>10} {'programs':>8}")
+    for material, stat in sorted(stats.items(), key=lambda kv: -kv[1]["v"]):
+        print(f"    {material:<16} {stat['v']:>8} {len(stat['refs']):>10} "
+              f"{len(stat['progs']):>8}")
+    if refs:
+        print(f"  {recorded} of {refs} ucode references recorded "
+              f"(about {100 * recorded // refs}%); `bank --list` is the checklist.")
 
 
 def cmd_capture(args):
@@ -369,6 +428,8 @@ def main():
                                        "data/Shaders/Shaders.sbk, ShadersRelease.sbk)")
     parser.add_argument("--list", action="store_true",
                         help="bank: list every named variant, not just the totals")
+    parser.add_argument("--missing", action="store_true",
+                        help="bank: report what the golden recording covers")
     args = parser.parse_args()
     if args.command in ("capture", "merge") and not args.cache_dir:
         parser.error(f"{args.command} needs <cache-dir>")

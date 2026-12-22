@@ -171,11 +171,22 @@ def test_merge_stamps_a_second_xex(cache, tmp_path):
 
 
 def bank_bytes(names, records=30, version=3, debug=0):
-    """A minimal ShaderBankFile v3: header plus NUL-terminated shader names."""
+    """A minimal ShaderBankFile v3: header plus NUL-terminated shader names.
+
+    Each name carries the 6-byte trailer (``00 <type> 00 00 <u16 ref>``); a
+    plain string gets a fresh reference per name, a ``(name, ref)`` tuple lets
+    two variants share one ucode reference.
+    """
     out = b"ShaderBankFile" + struct.pack(">I", version) + bytes([debug]) \
         + struct.pack(">I", records)
-    for name in names:
-        out += name.encode() + b"\x00"
+    for i, name in enumerate(names):
+        if isinstance(name, tuple):
+            name, ref = name
+        else:
+            ref = i * 4
+        type_byte = 1 if name.startswith("PSHADER") else 2
+        out += name.encode() + b"\x00" + bytes([type_byte]) + b"\x00\x00" \
+            + struct.pack(">H", ref)
     return out
 
 
@@ -209,6 +220,36 @@ def test_bank_lists_every_variant_when_asked(tmp_path, capsys):
     golden_shaders.cmd_bank(type("Args", (), {"bank": str(bank), "list": True})())
     out = capsys.readouterr().out
     assert "PSHADER_CLOUDS" in out and "VSHADER_TREEMATERIAL_BLT1" in out
+
+
+def test_bank_groups_variants_into_programs(tmp_path, capsys):
+    bank = tmp_path / "Shaders.sbk"
+    # Two variants share ucode reference 8 (program 2); the tree shader gets 12.
+    bank.write_bytes(bank_bytes([
+        ("PSHADER_STANDARDMATERIAL_BLT1_GLT1", 8),
+        ("PSHADER_STANDARDMATERIAL_BLT2_GLT1", 8),
+        ("VSHADER_TREEMATERIAL_BLT1", 12),
+    ]))
+    golden_shaders.cmd_bank(
+        type("Args", (), {"bank": str(bank), "list": True, "missing": False})())
+    out = capsys.readouterr().out
+    assert "2 ucode references across 2 bank programs" in out
+    assert "[  2] 2P/0V (2 variants):" in out
+    assert "[  3] 0P/1V (1 variants):" in out
+
+
+def test_bank_missing_reports_coverage(cache, tmp_path, capsys):
+    bank = tmp_path / "Shaders.sbk"
+    bank.write_bytes(bank_bytes(["PSHADER_CLOUDS", "VSHADER_TREEMATERIAL_BLT1"]))
+    golden_dir = tmp_path / "golden" / "shaders"
+    golden_shaders.cmd_capture(
+        type("Args", (), {"cache_dir": str(cache), "golden": str(golden_dir)})())
+    golden_shaders.cmd_bank(
+        type("Args", (), {"bank": str(bank), "list": False, "missing": True,
+                          "golden": str(golden_dir)})())
+    out = capsys.readouterr().out
+    assert "2 shader ucodes recorded" in out
+    assert "2 of 2 ucode references recorded" in out
 
 
 def test_bank_rejects_a_foreign_file(tmp_path):

@@ -3,11 +3,11 @@
   "xex_sha256": [
     "88c4ef2e18e65409444d1b068eff921d1f7e180a5ae64edc64ba6b0872372662"
   ],
-  "captured": "2026-12-21",
+  "captured": "2026-12-22",
   "files": {
     "4D5307F1.fbo.vk.xpso": {
       "kind": "pipelines",
-      "records": 607
+      "records": 704
     },
     "4D5307F1.rtv.d3d12.xpso": {
       "kind": "pipelines",
@@ -15,7 +15,7 @@
     },
     "4D5307F1.xsh": {
       "kind": "shaders",
-      "records": 223
+      "records": 230
     }
   }
 }
