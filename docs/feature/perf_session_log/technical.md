@@ -55,7 +55,7 @@ Each session goes in `<data>/perf/sessions/<yyyyMMdd-HHmmss>/`, where `<data>` i
 - **`frames.csv`**, one row per guest frame, with these columns:
   - `t_ms`, `frame_ms`;
   - the section times `idle`, `reg_wait`, `limiter`, `draw`, `fence_wait`, `pipeline_wait` and `present`;
-  - `draws`, `texture_loads`, `upload_kb`, `shaders`, `pipelines` (`shaders` and `pipelines` are counted on D3D12 as well as Vulkan from SDK commit e3d152b; sessions recorded on D3D12 before that show 0 there);
+  - `draws`, `texture_loads`, `upload_kb`, `shaders`, `pipelines` (`shaders` and `pipelines` are counted on D3D12 as well as Vulkan from himdo/rexglue-sdk#79 (e85f09f); sessions recorded on D3D12 before that show 0 there);
   - `state`.
 - **`seconds.csv`**, one row per second, with these columns:
   - `t_s`, `frames`, `fps`, `p99_ms`, `max_ms`, `stutters`;
@@ -118,7 +118,7 @@ Neither is a cvar, so `src/main.cpp` doesn't change. The launcher gets no UI for
 - `src/core/fable_2_app.h`: seed `frame_recorder`, start and stop the writer.
 - `src/core/fable2_photo_mode.h`: take the state sample in the world-update override.
 - The config: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, and the launcher roundtrip test.
-- `thirdparty/rexglue-sdk`: bumped to 4499959 (SDK branch `feature/frame-recorder-read`), later 1a5be59 on the same branch (4499959 plus `main`'s #58, which master uses). It needs merging into the SDK's `main` before this lands.
+- `thirdparty/rexglue-sdk`: bumped to 4499959 (SDK branch `feature/frame-recorder-read`), later 1a5be59 and e3d152b on the same branch. That branch merged into the SDK's `main` as himdo/rexglue-sdk#79 (e85f09f), and the submodule now points there. SDK `main` at e85f09f also has #61–#65 (Vulkan present recovery and audio changes), which master didn't have yet.
 
 ## Functions named
 
