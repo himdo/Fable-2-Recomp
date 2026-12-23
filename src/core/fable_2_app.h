@@ -74,6 +74,7 @@ void record_a_press(std::int64_t ms);
 #include "xex_verify.h"
 #include "game_branding.h"
 #include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
+#include "fable2_perf_session.h"  // [perf] session_log (OnPostSetup)
 
 namespace {
 // The `screenshot` command reads the game's rendered frame from the renderer's
@@ -288,6 +289,26 @@ class Fable2App : public rex::ReXApp {
           });
         },
         [this] { return GetWindowPresenter(window()); });
+    // The performance session log ([perf] session_log,
+    // docs/feature/performance_settings/): it reads the SDK's frame recorder,
+    // a GPU-plugin cvar, so the recorder is switched on here, after the plugin
+    // is loaded. A frame_recorder the player set themselves is kept. Stop() in
+    // OnShutdown finishes the session's files.
+    if (fable2::config::Get().session_log) {
+      if (rex::cvar::GetFlagSource("frame_recorder") == rex::cvar::Source::kDefault &&
+          rex::cvar::GetFlagByName("frame_recorder") == "0") {
+        if (rex::cvar::SetFlagByName("frame_recorder", "1")) {
+          REXSYS_INFO("[fable2-config] seeded frame_recorder=1 for the session log "
+                      "(session_log=true)");
+        }
+      }
+      fable2::perfsession::Options options;
+      options.exe_dir = rex::filesystem::GetExecutableFolder();
+      options.data_root = fable2::dataroot::Resolve(options.exe_dir);
+      options.keep = fable2::config::Get().session_keep;
+      options.presenter_provider = [this] { return GetWindowPresenter(window()); };
+      fable2::perfsession::Start(std::move(options));
+    }
     fable2::menu::SetQuitHandler([this] {
       app_context().CallInUIThread([this] {
         if (window()) window()->RequestClose();
@@ -728,6 +749,9 @@ class Fable2App : public rex::ReXApp {
     // Stop the title-bar fps sampler first: its refresh only posts to the UI
     // thread (fire-and-forget), so the join cannot deadlock against it.
     fable2::titlebar::Stop();
+    // Finish the performance session's files (summary, "complete": true), when
+    // the game ends some other way than closing the window (a no-op after that).
+    fable2::perfsession::Stop();
     // The panel unregisters itself from the ImGui drawer, which the SDK
     // destroys right after this hook.
     photo_dialog_.reset();
@@ -742,7 +766,14 @@ class Fable2App : public rex::ReXApp {
 
   // Hardcore saving: on a hero with saving locked, the close waits for a Save and Quit
   // (src/core/hotfunc/difficulty/Difficulty.cpp, technical.md 23).
-  bool OnWindowCloseRequested() override { return fable2::difficulty::OnWindowCloseRequested(); }
+  bool OnWindowCloseRequested() override {
+    const bool close = fable2::difficulty::OnWindowCloseRequested();
+    // Closing the window ends the process at once (ReXApp::OnClosing hard-exits
+    // without OnShutdown), so the performance session's files are finished
+    // here, once the close is going ahead.
+    if (close) fable2::perfsession::Stop();
+    return close;
+  }
 
   // Apply the game patches (see src/core/fable2_patches.h) once the SDK has
   // decrypted default.xex into the guest arena, before the module launches.
