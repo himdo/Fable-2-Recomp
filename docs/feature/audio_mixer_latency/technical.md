@@ -1,6 +1,6 @@
 # Audio mixer latency: technical notes
 
-**Status:** open rexglue-sdk PRs [#62](https://github.com/himdo/rexglue-sdk/pull/62), [#63](https://github.com/himdo/rexglue-sdk/pull/63), [#64](https://github.com/himdo/rexglue-sdk/pull/64), [#65](https://github.com/himdo/rexglue-sdk/pull/65) and [#66](https://github.com/himdo/rexglue-sdk/pull/66) (#66 stacked on #65), not built; the game-side submodule bump follows their merge · **Commits:** SDK 9fa8325, dd251b7, a3a6d84, a5de8ee, 3292723 · **Last checked against:** 86c7d0b (SDK main dadba2b)
+**Status:** rexglue-sdk [#62](https://github.com/himdo/rexglue-sdk/pull/62)–[#65](https://github.com/himdo/rexglue-sdk/pull/65) merged, [#66](https://github.com/himdo/rexglue-sdk/pull/66) open; submodule bump to #65 on branch `feature/audio-mixer-latency`, not built · **Commits:** SDK 632971d (#62), 521fe47 (#63), 8c6acc8 (#64), 22d2ca4 (#65) · **Last checked against:** c9b4832 (SDK main dadba2b)
 
 Ported from the audio part of NSA88's PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301), which shipped its SDK changes as a `.patch` file. That PR describes this area as "Remove an extra mixer wait, adjust the SDL buffer and XMA paths". The SDK changes here are real commits on an SDK branch instead; the game side needs only a submodule bump once the SDK PR merges.
 
@@ -42,13 +42,15 @@ Not ported from #301 (and why):
 
 SDK (`thirdparty/rexglue-sdk`), split into five PRs so each can merge on its own:
 
-| PR | Branch | Changes (numbered as in Design) |
-| --- | --- | --- |
-| [rexglue-sdk#62](https://github.com/himdo/rexglue-sdk/pull/62) | `fix/audio-worker-empty-wake` | 1, 2 |
-| [rexglue-sdk#63](https://github.com/himdo/rexglue-sdk/pull/63) | `fix/xma-kick-double-decode` | 9 |
-| [rexglue-sdk#64](https://github.com/himdo/rexglue-sdk/pull/64) | `feature/audio-timing-cvars` | 3, 4, 10 |
-| [rexglue-sdk#65](https://github.com/himdo/rexglue-sdk/pull/65) | `feature/sdl-audio-frame-pipe` | 5, 6, 7 |
-| [rexglue-sdk#66](https://github.com/himdo/rexglue-sdk/pull/66) | `feature/sdl-audio-underrun-fade` (stacked on #65) | 8 |
+| PR | Branch | Changes (numbered as in Design) | State |
+| --- | --- | --- | --- |
+| [rexglue-sdk#62](https://github.com/himdo/rexglue-sdk/pull/62) | `fix/audio-worker-empty-wake` | 1, 2 | merged, 632971d |
+| [rexglue-sdk#63](https://github.com/himdo/rexglue-sdk/pull/63) | `fix/xma-kick-double-decode` | 9 | merged, 521fe47 |
+| [rexglue-sdk#64](https://github.com/himdo/rexglue-sdk/pull/64) | `feature/audio-timing-cvars` | 3, 4, 10 | merged, 8c6acc8 |
+| [rexglue-sdk#65](https://github.com/himdo/rexglue-sdk/pull/65) | `feature/sdl-audio-frame-pipe` | 5, 6, 7 | merged, 22d2ca4 |
+| [rexglue-sdk#66](https://github.com/himdo/rexglue-sdk/pull/66) | `feature/sdl-audio-underrun-fade` (rebased onto main) | 8 | open |
+
+This branch pins `thirdparty/rexglue-sdk` at 22d2ca4 (#65 on SDK main). #66 gets its own bump after it merges.
 
 Files:
 
