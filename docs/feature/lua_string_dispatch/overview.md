@@ -1,0 +1,11 @@
+# Speed up plain Lua table reads
+
+**Status** Open PR · **Commits** Pending · **Last checked against** c9b4832
+
+World scripts often read a table using a text key. This option reduces the work needed to reach the existing string lookup for ordinary tables. Changes to a table take effect on the next read.
+
+To check gameplay, revisit a busy area, talk to several residents and interact with objects before and after reloading a save.
+
+## Try it
+
+The option is off by default. Set `native_string_dispatch = true` in the existing `[perf]` section of `fable2_config.toml` and restart. Set it back to `false` and restart to use the original routine.

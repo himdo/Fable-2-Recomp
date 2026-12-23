@@ -14,7 +14,7 @@ On master `3635c93` (1.6.0) the game crashed on the world thread, inside the gam
 - #184 (`fbf77ce`, merged 12 minutes after #177) had moved every other host RunScript into `console::service_world_thread`, which runs at the start of the world update. The new call from #177 wasn't moved.
 - `mousedirect::BootState().ShouldTry` retries the script start while the mouse moves and the script hasn't reported for 15 s. Coming back from alt-tab is exactly that case, so alt-tab set it off.
 - A RunScript from the render thread can land in the middle of the world update and corrupt the Lua VM.
-- **Repro (Plan claim, the #189 description):** on `3635c93`, 1 crash in 8 runs with the same top of stack (`HashLookupByKey_82228570` ← `ProcessAndDispatchTypedValue_822286D0`); with #189, 0 in 8. The #184 stress test crashed 4 of 4 runs with render-thread RunScript and 0 of 4 with world-thread RunScript (over 1500 calls each).
+- **Repro (Plan claim, the #189 description):** on `3635c93`, 1 crash in 8 runs with the same top of stack (`HashLookupByKey_82228570` ← `LuaTable_GetValue_822286D0`); with #189, 0 in 8. The #184 stress test crashed 4 of 4 runs with render-thread RunScript and 0 of 4 with world-thread RunScript (over 1500 calls each).
 
 ### Second hazard, fixed in the same PR
 

@@ -30950,18 +30950,11 @@ name = "CharProperty_Lookup_82CB1328"
 [entrypoint.functions."0x82BC59D0"]
 name = "ProcessAndReadConvertedValue_82BC59D0"
 
-# A processor that, when the type is 5, dispatches the value type, performs the hash lookup, and processes the result.
-# It takes a value (a), a structure (b: a pointer at b->0, a type at b->4, with the result at b->0->0, a flag at b->0->4,
-# and a value at b->0->12), a value (c), and a value (d). When the type (b->4) is 5, it dispatches the value type
-# (DispatchValueType_822285D8), checking the result (the flag at b->0->4). When the flag is zero, it reads the value
-# (b->0->12) and processes it (the per-value handling, and the hash lookup LuaTable_FindString_82228570, and the element
-# access sub_82A2C300 / sub_82A2C520 / sub_82A2FF50). This is the "when this type is 5, dispatch the value type, perform
-# the hash lookup, and process the result" routine for the 0x82228 typed-value cluster, used by 10 callers (the
-# 0x824EF/0x825A7/0x825AE/0x827F9/0x82A18/0x82A1E/0x82A26/0x82A28 range and GuildChest_ProcessItems_822DE008). Part of
-# the 0x82228 typed-value cluster (sibling of DispatchValueType_822285D8 / LuaTable_FindString_82228570). 202 lines, 6
-# callees. 10 callers.
+# Read a Lua value into the TValue at r6 using the object at r4 and key at r5.
+# A table (tag 5) calls DispatchValueType_822285D8, which sends string keys
+# to LuaTable_FindString_82228570. Nil results can trigger __index handling.
 [entrypoint.functions."0x822286D0"]
-name = "ProcessAndDispatchTypedValue_822286D0"
+name = "LuaTable_GetValue_822286D0"
 
 # A processor that sets the descriptor, then iterates the elements, calling the virtual function on each. It takes a
 # structure (a: a descriptor at a->0, an element array at a->4, a count at a->12). It sets the descriptor (a->0, the
@@ -31600,10 +31593,10 @@ name = "ProcessAndCopyReferenceAndHash_824EF160"
 # structure (b: a field at b->8). When the global value (the .data entry) is set, it takes the alternate path. Otherwise it
 # reads the .data pointer (the string base) and walks the bytes (advancing until the zero terminator), computing the byte
 # length. It then appends the string node (ProcessAndAppendStringNode_82A1EA18, on b, the length, and the byte length) and
-# performs the further processing (ProcessAndDispatchTypedValue_822286D0 and sub_822B9510). This is the "compute this string
+# performs the further processing (LuaTable_GetValue_822286D0 and sub_822B9510). This is the "compute this string
 # length (the byte length) and append the string node" routine for the 0x824EF string-append cluster, used by 2 callers (sub
 # _824EF160 = ProcessAndCopyReferenceAndHash and sub_825B0D28). Part of the 0x824EF string-append cluster (sibling of
-# ProcessAndAppendStringNode_82A1EA18 / ProcessAndDispatchTypedValue_822286D0). 138 lines, 3 callees. 2 callers.
+# ProcessAndAppendStringNode_82A1EA18 / LuaTable_GetValue_822286D0). 138 lines, 3 callees. 2 callers.
 [entrypoint.functions."0x824EF378"]
 name = "ProcessAndAppendStringWithLength_824EF378"
 
@@ -35309,7 +35302,7 @@ name = "ProcessAndConstructAndProcess2_82C67878"
 name = "ProcessAndConstructAndProcess3_82C680F8"
 
 # A processor that hashes and dispatches the data. It takes a value (a) and a value (b). It accesses an element (AccessElement8_82A1E620, with a). It then finds the first zero byte in b (a NUL-terminated
-# string) and computes a hash (ComputeStringHash_82227EA0, with a, b, and the string's length minus 1). It then dispatches a typed value (ProcessAndDispatchTypedValue_822286D0). This is the "hash and
+# string) and computes a hash (ComputeStringHash_82227EA0, with a, b, and the string's length minus 1). It then dispatches a typed value (LuaTable_GetValue_822286D0). This is the "hash and
 # dispatch this data" routine, part of the 0x82228 process cluster. 83 lines. 3 callees (AccessElement8, ComputeStringHash, and ProcessAndDispatchTypedValue). 12 callers (sub_825BCED0, sub_827F1DA0,
 # sub_82A28EB0, sub_824EEE50, sub_824EF558, sub_8260C260, sub_82433400, sub_82BFA208, sub_82A294B0, sub_82902EC0, sub_822A28A0, and sub_82844750).
 [entrypoint.functions."0x82228488"]
