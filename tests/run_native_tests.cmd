@@ -51,6 +51,8 @@ rem clock (EnumWindows, MonitorFromWindow, ...), so it needs user32. DXGI is
 rem loaded at run time, so it needs no library here.
 %CXX% -I"%SDK%\include" "%~dp0native\test_frame_limiter.cpp" "%SDK%\src\graphics\frame_limiter.cpp" %CATCH_MAIN% -luser32 -o "%OUT%\limiter.exe" || exit /b 1
 "%OUT%\limiter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_string_dispatch.cpp" %CATCH_MAIN% -o "%OUT%\native-string-dispatch.exe" || exit /b 1
+"%OUT%\native-string-dispatch.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_present_rate_limiter.cpp" %CATCH_MAIN% -o "%OUT%\present-limiter.exe" || exit /b 1
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
@@ -58,8 +60,6 @@ rem loaded at run time, so it needs no library here.
 rem Lua string lookup (synthetic word loads with the real PPC context).
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
 "%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1
-%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_string_dispatch.cpp" %CATCH_MAIN% -o "%OUT%\native-string-dispatch.exe" || exit /b 1
-"%OUT%\native-string-dispatch.exe" %RUN% || exit /b 1
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
