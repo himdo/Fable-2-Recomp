@@ -348,6 +348,14 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] native_refcount: DestructRefCounted_82214F08 and
+  // CopyAssign_RefCounted_821F0108 take the global lock once per update
+  // (src/core/hotfunc/refcount/NativeRefcount.cpp). Experimental.
+  bool native_refcount = false;
+  // [perf] native_overlapping_copy: an overlapping memcpy with dst below src
+  // becomes a host memmove (src/core/hotfunc/memory/NativeMemory.cpp).
+  // Experimental.
+  bool native_overlapping_copy = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".

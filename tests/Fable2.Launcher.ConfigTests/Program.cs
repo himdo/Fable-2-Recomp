@@ -445,6 +445,8 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        NativeRefcount = true,
+        NativeOverlappingCopy = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -479,6 +481,10 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(readBack.NativeRefcount, "native_refcount roundtrip failed");
+    Require(readBack.NativeOverlappingCopy, "native_overlapping_copy roundtrip failed");
+    Require(!new Fable2ConfigValues().NativeRefcount && !new Fable2ConfigValues().NativeOverlappingCopy,
+        "the experimental [perf] native_* settings must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
