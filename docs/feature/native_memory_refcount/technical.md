@@ -1,6 +1,6 @@
 # Native memory and refcount: technical notes
 
-**Status:** no commit yet (branch feature/native-memory-refcount; not built, not tested in game) · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** open PR #311 (branch feature/native-memory-refcount; not built, not tested in game) · **Commits:** a84352a · **Last checked against:** 86c7d0b
 
 ## Goal
 
