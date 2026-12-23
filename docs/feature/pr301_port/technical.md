@@ -11,6 +11,7 @@ Labels: **Verified** (read in the code), **Reported** (seen by someone, not repr
 bundles about fifteen unrelated changes. They span game performance, ReXGlue SDK performance,
 diagnostics, codegen flags, co-op, a gameplay mod, a second launcher with a binary-delta
 installer, and a README banner. himdo requested changes on 2026-12-21:
+
 - the PR is too large;
 - "N#" names (N1…N7) mean nothing outside it;
 - the SDK changes come as a `.patch` file;
@@ -62,6 +63,7 @@ then open the game PR.
 ### Testing so far
 
 All of this was made on a Mac, without the game files or `generated/`:
+
 - the Python tests, launcher tests and manifest checks were run on each game branch;
 - SDK files were syntax-checked with clang++ for x86-64;
 - the new Catch2 tests (`test_guest_memory_views.cpp`, the audio frame pipe and fade tests) were built and run with Apple clang.
@@ -102,6 +104,7 @@ for the SDK, Linux) checks.
 | S7 | Scheduling and pacing | `threading_win.cpp`, `clock.cpp`, `xthread.cpp`, `function_dispatcher.cpp`, `graphics_system.cpp`, `fable2_pacing.h`, `n1_vblank.h`, `n1_command_wake.h`, #301's `fable_fresh_present` (left out of S1) | Port once the profiler can measure it |
 
 Smaller follow-ups found on the way:
+
 - `fable2_modmenu.h` and the trace-window switch in `fps_meter.h` read the environment on every
   call.
 - `append_segment()`, `is_clone()` and the clone table in `fable2_text_append.h` are dead code.
