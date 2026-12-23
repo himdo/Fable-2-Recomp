@@ -573,6 +573,10 @@ prefer_performance_cores = false
 # Default: false
 preload_game_data = false
 
+# Pack animation transforms four components at a time.
+# Experimental. Read at startup. Default is false.
+native_pose_pack = false
+
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
 # surround. "auto" folds it to stereo when the sound device reports 2 channels
@@ -954,6 +958,9 @@ bool Load(const std::filesystem::path& path) {
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
+    values.native_pose_pack = Read<bool>(
+        perf_table, "perf", "native_pose_pack", "boolean",
+        values.native_pose_pack);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];

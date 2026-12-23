@@ -42144,7 +42144,7 @@ name = "ProcessAndProcessAndProcess1187_8229B650"
 [entrypoint.functions."0x822A0CF8"]
 name = "ProcessAndProcessAndProcess1188_822A0CF8"
 
-# Process a large structure (seven hundred and one hundred and one hundred and one hundred and one hundred and eighty-ninth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess843, sub_821799D0, sub_822C2628, sub_822C6288, sub_82A534C8) based on the result. Part of the 0x822A9 process cluster. 187 lines. 5 callees. 1 caller (ProcessAndProcessAndProcess1176).
+# Process a large structure (seven hundred and one hundred and one hundred and one hundred and one hundred and eighty-ninth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess843, sub_821799D0, GpuBuffer_EndWrite_822C2628, GpuBuffer_BeginWrite_822C6288, sub_82A534C8) based on the result. Part of the 0x822A9 process cluster. 187 lines. 5 callees. 1 caller (ProcessAndProcessAndProcess1176).
 [entrypoint.functions."0x822A9E60"]
 name = "ProcessAndProcessAndProcess1189_822A9E60"
 
@@ -42396,9 +42396,11 @@ name = "ProcessAndProcessAndProcess1249_8259D340"
 [entrypoint.functions."0x821F61D0"]
 name = "ProcessAndProcessAndProcess1250_821F61D0"
 
-# Process a structure by flushing the cache (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and fifty-first form). It takes a structure and flushes the cache (FlushCache). This is a very frequently-called helper in the 0x822C2 process cluster. 174 lines. 1 callee. 52 callers (including ProcessAndProcessAndProcess1189).
+# Finish a GPU buffer write. Updates the access counter atomically and handles
+# cache flushing. Pose_UploadTransforms_82207A90 passes the buffer's +8 field
+# and the aligned data address after the last packed row.
 [entrypoint.functions."0x822C2628"]
-name = "ProcessAndProcessAndProcess1251_822C2628"
+name = "GpuBuffer_EndWrite_822C2628"
 
 # Process a large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and two hundred and fifty-second form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess510) based on the result. Part of the 0x82A3C process cluster. 463 lines. 1 callee. 1 caller (sub_82A3BC58).
 [entrypoint.functions."0x82A3CEF0"]
@@ -44272,9 +44274,11 @@ name = "ProcessAndProcessAndProcess1700_82AAF1C0"
 [entrypoint.functions."0x82C2F060"]
 name = "ProcessAndProcessAndProcess1701_82C2F060"
 
-# Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and second form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess1250). This is a frequently-called helper in the 0x822C6 process cluster. 54 lines. 1 callee. 21 callers.
+# Return the CPU write cursor for a GPU buffer. Reads the buffer through r3
+# and uses the fields at +32 and +36. Pose_UploadTransforms_82207A90 calls
+# this with zero flags and writes the packed rows to the returned address.
 [entrypoint.functions."0x822C6288"]
-name = "ProcessAndProcessAndProcess1702_822C6288"
+name = "GpuBuffer_BeginWrite_822C6288"
 
 # Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and third form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess1120). This is a frequently-called helper in the 0x83222 process cluster. 59 lines. 1 callee. 7 callers.
 [entrypoint.functions."0x83222B80"]
@@ -49831,6 +49835,12 @@ name = "GuiManager_Update_82286B40"
 name = "Timer_GetElapsed_822B6D70"
 
 # --- Character pose blending (notes from Locme's interp-presets branch) ---
+
+# Upload the transforms produced by Pose_BlendForDraw_8222E300. Select the other
+# slot at owner+676, map its buffer, pack each 48-byte transform from the list
+# at r4+4..8 into three 8-byte rows, then release the buffer for drawing.
+[entrypoint.functions."0x82207A90"]
+name = "Pose_UploadTransforms_82207A90"
 
 # Draws a character's skeleton blended between its last two LF poses
 # (previous *(inst+516), current *(inst+512)) with the alpha in f1 (callers
