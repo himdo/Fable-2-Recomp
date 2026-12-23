@@ -2,6 +2,9 @@
 
 **Status:** in progress, 10 PRs open (4 here, 6 on rexglue-sdk) · **Commits:** see the tables · **Last checked against:** 86c7d0b
 
+The plan for the remaining work is in [plan.md](plan.md); how to pick it up is in
+[handover.md](handover.md).
+
 Labels: **Verified** (read in the code), **Reported** (seen by someone, not reproduced here),
 **Inference** (reasoned, not checked).
 
