@@ -490,6 +490,10 @@ hardcore_saving = false
 # Default: 1
 hotfunc_yield_every = 1
 
+# Inline world Lua string dispatch on table reads.
+# Experimental. Read at startup. Default is false.
+native_string_dispatch = false
+
 # Refresh GPU Memory Each Frame (SDK cvar clear_memory_page_state): at the end of
 # every frame the SDK forgets which guest memory it has already copied to the
 # GPU, so everything the next frame uses is copied again. It is a safety net for
