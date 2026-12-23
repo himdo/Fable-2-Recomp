@@ -537,6 +537,10 @@ hotfunc_yield_every = 1
 # false = trust the write tracking. Default: false
 refresh_gpu_memory_each_frame = false
 
+# Batch constant packet writes to the GPU command ring.
+# Experimental. Read at startup. Default is false.
+native_constant_packets = false
+
 # Idle yield sleep, in microseconds. Some guest threads wait for each other
 # by calling NtYieldExecution in a tight loop, which pins a CPU core at 100%
 # even when the game is idle (menus, loading, videos). When a thread yields
@@ -945,6 +949,9 @@ bool Load(const std::filesystem::path& path) {
     values.refresh_gpu_memory_each_frame = Read<bool>(
         perf_table, "perf", "refresh_gpu_memory_each_frame", "boolean",
         values.refresh_gpu_memory_each_frame);
+    values.native_constant_packets = Read<bool>(
+        perf_table, "perf", "native_constant_packets", "boolean",
+        values.native_constant_packets);
     values.idle_yield_sleep_us = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "idle_yield_sleep_us", "integer",
         values.idle_yield_sleep_us));
