@@ -94,15 +94,20 @@ inline uint32_t rd32(const uint8_t* base, uint32_t a) {
 }
 
 // ---- env / logging --------------------------------------------------------
+// Read once: the variable is set before the process starts, and this runs for
+// every UI text item, where getenv_s would take the CRT environment lock each time.
 inline bool enabled() {
+  static const bool on = [] {
 #ifdef _WIN32
-  char v[8] = {};
-  size_t n = 0;
-  return ::getenv_s(&n, v, sizeof(v), "FABLE2_DEADBEEF") == 0 && v[0] == '1';
+    char v[8] = {};
+    size_t n = 0;
+    return ::getenv_s(&n, v, sizeof(v), "FABLE2_DEADBEEF") == 0 && v[0] == '1';
 #else
-  const char* v = std::getenv("FABLE2_DEADBEEF");
-  return v != nullptr && v[0] == '1';
+    const char* v = std::getenv("FABLE2_DEADBEEF");
+    return v != nullptr && v[0] == '1';
 #endif
+  }();
+  return on;
 }
 
 inline bool logging() {
