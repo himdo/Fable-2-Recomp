@@ -648,6 +648,9 @@
   en = Quit
   pt-br = Sair (credit: lguscouto (github), human)
 
+[Game_PreparingShaders]
+  en = Preparing shaders…\n\nThis fresh install replays the recorded shader cache before the game starts, so gameplay stays free of shader hitches.
+
 [Game_PhotoMode_Toast_Saved]
   en = Photo Saved
 

@@ -29,6 +29,9 @@ def write_repo(root):
         root / "assets/fonts/Google Sans/GoogleSans.ttf": "keycap font",
         root / "assets/fonts/Google Sans/OFL.txt": "font licence",
         root / "assets/app-icon.png": "icon",
+        # The committed golden shader recording (tools/golden_shaders.py).
+        root / "golden/golden.json": '{"format": 1}',
+        root / "golden/shaders/4D5307F1.xsh": "shader storage",
     }.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -155,7 +158,8 @@ def describe_package():
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
             "recomplauncher.json", "data/scripts/recomp/F5.lua",
-            "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt")}
+            "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt",
+            "golden/golden.json", "golden/shaders/4D5307F1.xsh")}
         assert config == "repo config"
         assert locales == "repo locales"
         assert launcher_file == {"format": 1}
@@ -212,6 +216,15 @@ def describe_package():
         assert (inputs.dist / "SHA256SUMS").read_text() == expected
 
     # --- Bad flow ---------------------------------------------------------
+
+    def test_should_package_without_a_golden_recording(inputs):
+        # golden/ is committed, but packaging must not require it: a release
+        # built before the first capture simply ships without the recording.
+        shutil.rmtree(inputs.root / "golden")
+        release, _ = package(inputs)
+        with zipfile.ZipFile(release) as archive:
+            assert not [name for name in archive.namelist()
+                        if name.startswith("Fable 2 1.6.0/golden")]
 
     def test_should_stop_when_a_file_is_missing(inputs):
         (inputs.build / "rexruntime.dll").unlink()
@@ -334,7 +347,8 @@ def describe_package():
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
             "recomplauncher.json", "data/scripts/recomp/F5.lua",
-            "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt")}
+            "assets/fonts/Google Sans/GoogleSans.ttf", "assets/fonts/Google Sans/OFL.txt",
+            "golden/golden.json", "golden/shaders/4D5307F1.xsh")}
         assert game == b"game"
         # The archive carries each file's own mode, so the game and the launcher
         # unpack as programs. (Windows has no executable bit to carry.)

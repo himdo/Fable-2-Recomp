@@ -110,6 +110,21 @@ def font_files(root):
     return files
 
 
+def golden_files(root):
+    """Collect the committed golden shader recording (golden/shaders/* plus its
+    golden.json stamp), laid out the way CMake stages it next to the exe. A
+    fresh install seeds its empty shader cache from these (see
+    src/core/fable2_golden_cache.h), so the startup preload replays every
+    recorded shader before the game starts. Missing folder: packaging still
+    works, the recording just isn't there yet (tools/golden_shaders.py
+    capture creates it).
+    """
+    golden = root / "golden"
+    if not golden.is_dir():
+        return {}
+    return {p.relative_to(root).as_posix(): p for p in sorted(golden.rglob("*")) if p.is_file()}
+
+
 def release_files(root, build, launcher, platform=WINDOWS):
     files = {name: require(build / name) for name in platform.build_files}
     files[Path(launcher).name] = require(launcher)
@@ -132,6 +147,7 @@ def release_files(root, build, launcher, platform=WINDOWS):
     for script in scripts:
         files[f"data/scripts/recomp/{script.name}"] = script
     files.update(font_files(root))
+    files.update(golden_files(root))
     return files
 
 

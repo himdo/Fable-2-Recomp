@@ -32,9 +32,38 @@ local function out(s)
   box_buf[#box_buf + 1] = s
 end
 
+-- Split a console line into words. A word wrapped in single or double quotes
+-- keeps its spaces and loses the quotes, so names with spaces reach the game
+-- whole: warp level 'Tombs\BWSMarket\Nightmare Hollow'. A quote only groups a
+-- word at its first character (don't stays one word); an unterminated quote
+-- groups the rest of the line.
 local function words(s)
   local t = {}
-  for w in s:gmatch("%S+") do t[#t + 1] = w end
+  local pos = 1
+  while true do
+    local start = s:find("%S", pos)
+    if not start then break end
+    local q = s:sub(start, start)
+    if q == "'" or q == '"' then
+      local close = s:find(q, start + 1, true)
+      if close then
+        t[#t + 1] = s:sub(start + 1, close - 1)
+        pos = close + 1
+      else
+        t[#t + 1] = s:sub(start + 1)
+        break
+      end
+    else
+      local stop = s:find("%s", start)
+      if stop then
+        t[#t + 1] = s:sub(start, stop - 1)
+        pos = stop
+      else
+        t[#t + 1] = s:sub(start)
+        break
+      end
+    end
+  end
   return t
 end
 
@@ -313,7 +342,7 @@ end)
 
 -- Warp ----------------------------------------------------------------------
 section("warp")
-add("warp", "warp <x> <y> <z> | save <name> | <name> | list | level <region> [marker] [world] | rel <dx> <dy> <dz>", function(W)
+add("warp", "warp <x> <y> <z> | save <name> | <name> | list | level <region> [marker] [world] | rel <dx> <dy> <dz>  (single-quote a region that has spaces: level 'Tombs\\BWSMarket\\Nightmare Hollow')", function(W)
   local a = (W[2] or ""):lower()
   if a == "save" and W[3] then
     local x, y, z = hero_pos()
@@ -329,6 +358,8 @@ add("warp", "warp <x> <y> <z> | save <name> | <name> | list | level <region> [ma
   elseif a == "level" and W[3] then
     -- Debug.LoadLevel(world, region, marker): every script call passes "Albion" (or
     -- "TestWorld"), a region path and a start marker ("" = default). See travel list.
+    -- words() strips single/double quotes, so a region with spaces (Nightmare Hollow,
+    -- Reaver Beach) can be typed quoted and arrives whole.
     try("LoadLevel " .. W[3], dbgf("LoadLevel"), W[5] or "Albion", W[3], W[4] or "")
   elseif a == "rel" and tonumber(W[3]) and tonumber(W[4]) and tonumber(W[5]) then
     local x, y, z = hero_pos()
@@ -340,7 +371,7 @@ add("warp", "warp <x> <y> <z> | save <name> | <name> | list | level <region> [ma
     local p = C.places[a]
     warp_to(p[1], p[2], p[3])
   else
-    out("usage: warp <x> <y> <z> | warp save <name> | warp <name> | warp list | warp level <name> | warp rel <dx> <dy> <dz>")
+    out("usage: warp <x> <y> <z> | warp save <name> | warp <name> | warp list | warp level <name> (quote names with spaces) | warp rel <dx> <dy> <dz>")
   end
 end)
 

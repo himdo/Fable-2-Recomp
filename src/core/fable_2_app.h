@@ -72,6 +72,8 @@ void record_a_press(std::int64_t ms);
 }
 #endif  // FABLE2_REMOTE_CONTROL
 #include "xex_verify.h"
+#include "fable2_golden_cache.h"
+#include "preparing_shaders_dialog.h"
 #include "game_branding.h"
 #include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
 
@@ -148,6 +150,15 @@ class Fable2App : public rex::ReXApp {
   // first consumer (OnConfigureFonts, then the manifest heal) does not need
   // until ~500 ms in. Joined, not detached, so an early exit still waits.
   std::future<void> gui_build_;
+
+  // Seeding the committed golden shader recording into an empty cache
+  // (OnConfigurePaths, src/core/fable2_golden_cache.h). When a launch did
+  // seed it, OnPreLaunchModule shows the in-window "Preparing shaders"
+  // screen while the SDK's blocking shader preload runs right after it.
+  fable2::goldencache::Result golden_shaders_;
+  // The screen itself (src/core/preparing_shaders_dialog.h); created in
+  // OnCreateDialogs, shown and hidden by the launch hooks above.
+  std::unique_ptr<fable2::prepscreen::PreparingShadersDialog> prep_dialog_;
 
   // Photo mode settings panel (src/core/photo_mode_dialog.h). Created in
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
@@ -964,6 +975,14 @@ class Fable2App : public rex::ReXApp {
     paths.cache_root = data_dir / "cache";
     std::filesystem::create_directories(paths.cache_root, ec);
 
+    // Seed the committed golden shader recording (golden/shaders/, staged next
+    // to the exe by CMakeLists.txt and shipped by tools/package_release.py)
+    // into the empty cache, so a fresh install replays every recorded shader
+    // at startup instead of hitching through its first run. No-op once the
+    // cache holds any storage of its own; the SDK keeps recording from there.
+    golden_shaders_ =
+        fable2::goldencache::Seed(exe_dir, paths.game_data_root, paths.cache_root);
+
     // The SDK's cvar config (fable_2.toml, written by the F4 settings menu and
     // by the launcher) is the player's own file too, so it follows the same
     // rule. Same name as the SDK's own default when RECOMPLAUNCHER_DATA is
@@ -980,6 +999,41 @@ class Fable2App : public rex::ReXApp {
       }
     }
   }
+
+  // A fresh install that seeded the golden recording gets the "Preparing
+  // shaders" screen inside the game window: show it, ask for a paint, and run
+  // the base launch one loop iteration later. The loop processes the queued
+  // paint first, so the screen is presented while the UI thread is free; the
+  // base launch's blocking shader-storage preload (every stored pipeline
+  // created, every stored shader translated) then holds the thread, and the
+  // presented frame stays on screen while it works. The guest's first frame
+  // replaces it (OnPostLaunchModule hides the dialog).
+  void LaunchModule() override {
+    if (!golden_shaders_.seeded || !prep_dialog_) {
+      ReXApp::LaunchModule();
+      return;
+    }
+    prep_dialog_->SetText(fable2::menu::ResolveGameTextNarrow(
+        "Game_PreparingShaders", fable2::menu::LastGuestLocale()));
+    prep_dialog_->SetVisible(true);
+    if (window()) window()->RequestPaint();
+    app_context().CallInUIThreadDeferred([this]() { ReXApp::LaunchModule(); });
+  }
+
+  void OnPreLaunchModule() override {
+    if (golden_shaders_.seeded) {
+      REXSYS_INFO("[golden-shaders] {}", golden_shaders_.detail);
+    }
+  }
+
+  // The preload is done and the guest is about to resume: hide the screen.
+  // Its last painted frame stays on screen until the guest's first frame
+  // replaces it, which is exactly the hand-off we want.
+  void OnPostLaunchModule(rex::system::XThread* thread) override {
+    (void)thread;
+    if (prep_dialog_) prep_dialog_->SetVisible(false);
+  }
+
   std::filesystem::path XexHashMarker() {
     std::filesystem::path cache = cache_root();
     if (cache.empty()) cache = game_data_root() / "cache";
@@ -1040,6 +1094,10 @@ class Fable2App : public rex::ReXApp {
     // fable2::deadbeef_overlay::register_overlay(drawer);
     photo_dialog_ = std::make_unique<fable2::photomode::PhotoModeDialog>(drawer);
     difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
+    if (!prep_dialog_) {
+      prep_dialog_ =
+          std::make_unique<fable2::prepscreen::PreparingShadersDialog>(drawer);
+    }
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif
