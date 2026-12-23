@@ -51,7 +51,7 @@ Why it could be faster: sixteen DPPS (4 µops each on recent Intel, more on AMD)
 
 ### Register model
 
-Master's codegen keeps every register in `PPCContext`: the `[entrypoint]` register flags in `fable_2_manifest.toml` sit after a `[[entrypoint.midasm_hook]]` table, so TOML reads them as keys of that hook and codegen never sees them (see open PR #232). #301 was written for a build with `cr_as_local`, `ctr_as_local`, `xer_as_local` and `reserved_as_local` on. This function touches no CR, XER, CTR, reservation or MSR, and both builds keep GPRs, vector registers and `fpscr` in `ctx`, so every `ctx.` access in the override means the same in both (**Verified** against the SDK's `include/rex/ppc/context.h` and `pch_h.inja`).
+Master's codegen keeps every register in `PPCContext`: since #232 the eight register flags sit in `[entrypoint]`, where codegen reads them, and all are `false` (before #232 they sat under the last hook, where codegen never saw them, with the same effect). #301 was written for a build with `cr_as_local`, `ctr_as_local`, `xer_as_local` and `reserved_as_local` on. This function touches no CR, XER, CTR, reservation or MSR, and both builds keep GPRs, vector registers and `fpscr` in `ctx`, so every `ctx.` access in the override means the same in both (**Verified** against the SDK's `include/rex/ppc/context.h` and `pch_h.inja`).
 
 ### AVX2 and the compile flags
 
