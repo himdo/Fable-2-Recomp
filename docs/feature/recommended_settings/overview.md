@@ -1,6 +1,6 @@
 # Recommended settings: overview
 
-**Status:** no commit yet (branch `feature/recommended-settings`, stacked on `feature/hardware-probe`) · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5ffc7c2 · **Last checked against:** c9b4832
 
 ## What it does
 

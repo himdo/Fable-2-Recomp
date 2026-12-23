@@ -1,8 +1,8 @@
 # Performance session log: technical notes
 
-**Status:** no commit yet (branch `feature/perf-session-log`) · **Commits:** — · **Last checked against:** 5162170
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5c5e766 · **Last checked against:** c9b4832
 
-Part of the performance project (branch `feature/performance-research`, `docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c (`docs/feature/perf_history_screen/`).
+Part of the performance project (`docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c (`docs/feature/perf_history_screen/`).
 
 ## Goal
 
@@ -118,7 +118,7 @@ Neither is a cvar, so `src/main.cpp` doesn't change. The launcher gets no UI for
 - `src/core/fable_2_app.h`: seed `frame_recorder`, start and stop the writer.
 - `src/core/fable2_photo_mode.h`: take the state sample in the world-update override.
 - The config: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, and the launcher roundtrip test.
-- `thirdparty/rexglue-sdk`: bumped to 4499959 (SDK branch `feature/frame-recorder-read`; it needs merging into the SDK's `main` before this lands).
+- `thirdparty/rexglue-sdk`: bumped to 4499959 (SDK branch `feature/frame-recorder-read`), later 1a5be59 on the same branch (4499959 plus `main`'s #58, which master uses). It needs merging into the SDK's `main` before this lands.
 
 ## Functions named
 

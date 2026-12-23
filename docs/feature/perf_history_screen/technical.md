@@ -1,6 +1,6 @@
 # Performance history screen: technical notes
 
-**Status:** no commit yet (branch `feature/perf-history-screen`, stacked on `feature/perf-session-log`) · **Commits:** — · **Last checked against:** 5162170
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 86979d5, ba9adf1 · **Last checked against:** c9b4832
 
 Part of the performance project (`docs/feature/performance_settings/`): Phase 1c. It reads the files the game's session log writes (`docs/feature/perf_session_log/`, Phase 1b), so it lands after that branch.
 

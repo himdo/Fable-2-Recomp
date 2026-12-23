@@ -1,6 +1,6 @@
 # Performance session log: overview
 
-**Status:** no commit yet (branch `feature/perf-session-log`) · **Commits:** — · **Last checked against:** 5162170
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5c5e766 · **Last checked against:** c9b4832
 
 ## What it does
 

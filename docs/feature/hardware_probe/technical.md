@@ -1,8 +1,8 @@
 # Hardware probe ("Your PC"): technical notes
 
-**Status:** no commit yet (branch `feature/hardware-probe`) · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5c65a74 · **Last checked against:** c9b4832
 
-Phase 2a of the performance project (`docs/feature/performance_settings/`, on branch `feature/performance-research`). The recommended settings that replace Quick Presets (Phase 2b) need to know the machine; this PR adds that knowledge and shows it, and changes no setting.
+Phase 2a of the performance project (`docs/feature/performance_settings/`). The recommended settings that replace Quick Presets (Phase 2b) need to know the machine; this PR adds that knowledge and shows it, and changes no setting.
 
 ## Goal
 
@@ -139,4 +139,4 @@ The test table in `HardwareProbeTests.Rules` covers each case.
   - A hard disk with ≥16 GB of RAM turns on `preload_game_data`.
   - The refresh rate sets the frame limit.
 - Ask Linux and Steam Deck testers for their Copy details text, and add their formats to the tests.
-- The performance session log (`feature/perf-session-log`) records only the GPU vendor on D3D12. The launcher's card name could be shown with a session.
+- The performance session log (`docs/feature/perf_session_log/`) records only the GPU vendor on D3D12. The launcher's card name could be shown with a session.

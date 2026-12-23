@@ -1,6 +1,6 @@
 # Performance history screen: overview
 
-**Status:** no commit yet (branch `feature/perf-history-screen`, stacked on `feature/perf-session-log`) · **Commits:** — · **Last checked against:** 5162170
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 86979d5, ba9adf1 · **Last checked against:** c9b4832
 
 ## What it does
 

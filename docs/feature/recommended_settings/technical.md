@@ -1,8 +1,8 @@
 # Recommended settings: technical notes
 
-**Status:** no commit yet (branch `feature/recommended-settings`, stacked on `feature/hardware-probe`) · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5ffc7c2 · **Last checked against:** c9b4832
 
-Phase 2b of the performance project (`docs/feature/performance_settings/`, on branch `feature/performance-research`). It replaces Quick presets with presets picked for the machine, using the hardware probe (`docs/feature/hardware_probe/`).
+Phase 2b of the performance project (`docs/feature/performance_settings/`). It replaces Quick presets with presets picked for the machine, using the hardware probe (`docs/feature/hardware_probe/`).
 
 **The preset values and GPU tiers are placeholders.** There is no tester data yet: the Phase 0 comparison has no results, only reports that 1.7 felt about the same. They are set from the measured gains in the Phase 0 settings inventory and should be retuned once the tracker (Phase 1) and the protocol bring numbers.
 
@@ -27,7 +27,7 @@ Phase 2b of the performance project (`docs/feature/performance_settings/`, on br
 | `launcher/Fable2.Launcher/presets.json` | The data: presets, GPU tiers, VRAM tiers, rules. Embedded in the launcher (`EmbeddedResource`, logical name `presets.json`) |
 | `launcher/Fable2.Launcher/RecommendedSettings.cs` | `RecommendedSettings`: `Keys`, `Parse` (with every check), `Load`, `Recommend`, `Diff`, `Match`. `PresetState`: the first-launch flag and the Revert snapshot. Platform-neutral, no UI |
 | `MainWindow.axaml(.cs)` | The panel that replaces Quick presets; `ApplyPresetAsync`, `RevertPresetClicked`, `AskFirstLaunchAsync`; the Advanced page's new Prefer performance cores checkbox |
-| `MsgBox.cs` | `ConfirmAsync`, the same code as on `feature/perf-history-screen` so the two branches merge cleanly |
+| `MsgBox.cs` | `ConfirmAsync`, which the performance history uses too |
 | `Fable2ConfigFile.cs` | `PreferPerformanceCores` (`[perf] prefer_performance_cores`) read and written |
 | `HardwareProbe*.cs` | `HardwareReport.WindowsBuild`, for the Windows 10 rule |
 
