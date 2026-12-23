@@ -305,7 +305,7 @@ While the stamp is fresh (250 ms) and `[input] pubgame_mouse_cursor` is on:
 - **Broken letters: not this fix.** **Reported:** with `cvar pubgame_movie game` (the original
   movie, no recomp changes) the letters break as well, worse in places; it comes and goes between
   sessions, and redrawing the text (hover) can clear it. So the cause is outside the patched
-  movies (renderer side), to be fixed separately. Earlier notes: Only text drawn at a size not drawn before breaks (the selected bank
+  movies (renderer side); see `docs/fix/pub_game_text_glitch/technical.md`. Earlier notes: Only text drawn at a size not drawn before breaks (the selected bank
   line grows; the confirmation text is large), and the broken letters show pieces of other
   pictures. The patched movies don't touch fonts or text (new ids are above the movie's highest;
   only the icon sprite's glyph shapes change). **Inference:** the Flash player draws each letter

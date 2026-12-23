@@ -389,9 +389,9 @@ constexpr uint32_t kCloneSize = 256;   // element object
 constexpr uint32_t kDrawSize = 1024;    // draw object (>=672 bytes)
 constexpr uint32_t kSubSize = 128;      // glyph sub-item object
 
-// Last element actually drawn (tracked by the UITextElement_Draw hook). The
-// RenderSegment hook reads this AFTER __imp__ returns to anchor the append
-// on the last glyph of the segment just drawn.
+// Anchor for the element-clone append (append_segment). That path is disabled
+// (nothing calls append_segment; the append now shifts glyphs in
+// UIFont_EmitGlyphQuad), so nothing sets these any more and they stay 0.
 inline uint32_t& last_drawn_el() {
   static uint32_t v = 0;
   return v;
@@ -485,19 +485,6 @@ inline void write_u16_be(uint8_t* base, uint32_t a, uint16_t v) {
 inline void write_ptr_be(uint8_t* base, uint32_t a, uint32_t v) {
   uint32_t w = __builtin_bswap32(v);
   std::memcpy(base + (a >= 0xE0000000u ? a + 0x1000u : a), &w, 4);
-}
-
-// Recently-drawn element ring (filled by the UITextElement_Draw hook). Only
-// elements that were actually drawn this frame are safe append targets.
-inline std::vector<uint32_t>& recent_draws() {
-  static std::vector<uint32_t> v;
-  return v;
-}
-
-inline bool was_recently_drawn(uint32_t el) {
-  auto& v = recent_draws();
-  for (uint32_t e : v) if (e == el) return true;
-  return false;
 }
 
 // The element's draw object must be a committed object whose vtable lives in
@@ -825,19 +812,6 @@ extern "C" void ProcessAndProcessAndProcess758_82C52A80(PPCContext& __restrict c
 // ===========================================================================
 
 extern "C" void UITextElement_Draw(PPCContext& __restrict ctx, uint8_t* base) {
-  // Track which elements are actually being drawn (for safe append targets).
-  {
-    uint32_t el = (uint32_t)ctx.r3.u64;
-    if (el >= 0x3F000000u && el < 0x84000000u &&
-        !fable2::textappend::is_clone(el)) {
-      auto& v = fable2::textappend::recent_draws();
-      v.push_back(el);
-      if (v.size() > 4096) v.erase(v.begin(), v.begin() + 2048);
-      // Last-drawn anchor for the append.
-      fable2::textappend::last_drawn_el() = el;
-      fable2::textappend::last_drawn_ctx() = (uint32_t)ctx.r4.u64;
-    }
-  }
   if (fable2::textappend::probe_on()) {
     static std::atomic<int> n{0};
     const int step = fable2::textappend::every() > 0 ? fable2::textappend::every() : 40;
