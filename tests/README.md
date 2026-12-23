@@ -192,8 +192,12 @@ and the one-axis area-average shrink to it; see
 parses to, and how one player's own line — `player1_device` or
 `player2_device`, which is how RecompLauncher shows it — replaces that player's
 half of the string while a file without the line keeps it; see
-`src/input/device_routing.h`), and the version catalogue in each build profile.
-Test executables go under `out/tests`.
+`src/input/device_routing.h`), the native 4x4 matrix product behind
+`[perf] native_matrix` (bit for bit against the DPPS the recompiled code runs,
+under each rounding and flush mode, the registers it leaves behind, when it
+hands over to the recompiled code, and the address check; see
+`src/core/hotfunc/render/matrix_multiply.h`), and the version catalogue in each
+build profile. Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
 separate game folder (`src/core/recomp_scripts.h`), including the console's
