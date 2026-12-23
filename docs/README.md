@@ -71,6 +71,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [test_suite](feature/test_suite/overview.md) | merged | 8957735 (#166), be11165 (#174), ffa15b3 (#196), c764cba (#197), 5cc6513 (#229), #249–#251 | Known bugs (strict xfails), coverage gaps and quirks of the test suite |
 | [tester_builds](feature/tester_builds/overview.md) | open PR #275 (playtest scripts; the rest is a proposal) | 2a5723a, 6801b58, c01d29b | Playtest scripts that install the tools and build any branch from the tester's own disc image, and how testers could get PR builds without building |
 | [title_bar_renderer_fps](feature/title_bar_renderer_fps/overview.md) | no commit yet | — | The window title bar carries the game's name, the selected renderer and a live rate pair (`FPS/Host: real/internal`): the real system's present rate and the guest's internal frame rate, sampled once a second by a background thread |
+| [vulkan_descriptor_reuse](feature/vulkan_descriptor_reuse/overview.md) | open rexglue-sdk PRs #68 and #69 (not built) | SDK 9b6847e, f2e1f29 | From #301 (NSA88, darokk): an allocation-free texture descriptor set cache, an opt-in single descriptor set bind, an opt-in driver pipeline cache and placeholder skip, and fixes for a placeholder-pipeline race and pipeline storage lost at exit |
 
 ## Reference
 
