@@ -270,6 +270,8 @@ public partial class MainWindow : Window
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
         PreloadGameDataLabel.Text = Localization.GetText("Launcher_LabelPreloadGameData");
         PreloadGameDataDescription.Text = Localization.GetText("Launcher_DescriptionPreloadGameData");
+        MenuLayoutCacheLabel.Text = Localization.GetText("Launcher_LabelMenuLayoutCache");
+        MenuLayoutCacheDescription.Text = Localization.GetText("Launcher_DescriptionMenuLayoutCache");
         AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
         AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
         AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
@@ -1263,6 +1265,7 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
+            MenuLayoutCacheCheck.IsChecked = _advanced.MenuLayoutCache;
             SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             LoadPhotoMode();
             LoadDeviceAssignment();
@@ -2138,6 +2141,7 @@ public partial class MainWindow : Window
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
+        _advanced.MenuLayoutCache = MenuLayoutCacheCheck.IsChecked == true;
         _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();
         CollectPhotoMode();

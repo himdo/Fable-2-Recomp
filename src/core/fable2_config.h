@@ -348,6 +348,11 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] menu_layout_cache: the menu layout script in each Gameface menu
+  // (src/core/fable2_fit_window_ui.h) replays the moves it recorded instead
+  // of searching the element tree on every update, and stops after the first
+  // update at 16:9. Also lets fit_window_ui_log alone decide the layout log.
+  bool menu_layout_cache = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".
