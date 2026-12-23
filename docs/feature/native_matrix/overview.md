@@ -1,6 +1,6 @@
 # Native matrix product: overview
 
-**Status:** no commit yet (branch feature/native-matrix; not built, not tested in game) · **Commits:** — · **Last checked against:** 819fd85
+**Status:** open PR #312 (branch feature/native-matrix; not built, not tested in game) · **Commits:** 6f09676 · **Last checked against:** 819fd85
 
 ## What it does
 
