@@ -1,6 +1,6 @@
 # Vulkan presentation recovery after an invalid swapchain: technical notes
 
-**Status:** open [rexglue-sdk PR #61](https://github.com/himdo/rexglue-sdk/pull/61), not built; the game-side submodule bump follows its merge · **Commits:** SDK 446ee23 · **Last checked against:** 86c7d0b
+**Status:** SDK fix merged as [rexglue-sdk#61](https://github.com/himdo/rexglue-sdk/pull/61); submodule bump on branch `fix/vulkan-present-recovery`, not built · **Commits:** SDK e4d97b4 (rexglue-sdk#61) · **Last checked against:** c9b4832
 
 Ported from PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301) by
 NSA88, where it was one part of a single `rexglue-sdk.patch` file. This port
