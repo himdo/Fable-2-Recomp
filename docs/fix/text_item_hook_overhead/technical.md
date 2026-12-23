@@ -1,6 +1,6 @@
 # Wasted work in the UI text hooks: technical notes
 
-**Status:** open PR #309 (branch `fix/text-append-draw-tracking`) · **Commits:** a2b767e · **Last checked against:** 86c7d0b
+**Status:** merged · **Commits:** 47645a4 (#309) · **Last checked against:** c9b4832
 
 Labels: **Verified** (read in the code), **Reported** (seen by someone, not reproduced here),
 **Inference** (reasoned, not checked).
@@ -63,6 +63,8 @@ No test was added: the change removes dead work and caches two switches, and a s
 for "is this cached" would mostly test its own parser.
 
 ## Not tested
+
+Merged on 2026-12-23 as 47645a4 (#309). This list is what the PR itself didn't test; add any in-game check made since.
 
 - No build: made on a Mac, without the game files or `generated/`.
 - Not run in the game. Needed on Windows: text in menus and the HUD still draws, and
