@@ -323,6 +323,8 @@ struct Values {
   // [perf] refresh_gpu_memory_each_frame: false seeds the SDK cvar
   // clear_memory_page_state off (see the config file).
   bool refresh_gpu_memory_each_frame = false;
+  // Batch constant packet writes to the GPU command ring.
+  bool native_constant_packets = false;
   // [photo_mode] (src/core/fable2_photo_mode.h): free camera + settings panel.
   bool photo_mode_enabled = true;
   std::string photo_mode_toggle_key = "F6";

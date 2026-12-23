@@ -53,6 +53,8 @@ rem loaded at run time, so it needs no library here.
 "%OUT%\limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_present_rate_limiter.cpp" %CATCH_MAIN% -o "%OUT%\present-limiter.exe" || exit /b 1
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_constant_packets.cpp" %CATCH_MAIN% -o "%OUT%\native-constant-packets.exe" || exit /b 1
+"%OUT%\native-constant-packets.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
 "%OUT%\meter.exe" %RUN% || exit /b 1
 rem Lua string lookup (synthetic word loads with the real PPC context).

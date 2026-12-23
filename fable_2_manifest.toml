@@ -39327,9 +39327,11 @@ name = "ProcessAndProcessAndProcess531_8221A9B0"
 [entrypoint.functions."0x821FE308"]
 name = "CheckFloatToIntConversion_821FE308"
 
-# Process a bitmask by performing bit manipulation on its set bits (five hundred and thirty-second form). It takes a structure (a: fields at a->48 and a->52), a value (b, a bitmask), a value (c), and a value (d); it performs bit manipulation on the bitmask, processing each set bit. This is the "process this data" routine (five hundred and thirty-second form), part of the 0x8221D process cluster. 211 lines. 1 callee (sub_8228EAF0). 6 callers (many from the 0x822* cluster).
+# Emit float constant packets from r6, starting at register r5. Each set bit
+# in r4 selects four 16-byte vectors. Consecutive bits share a packet header.
+# The command cursor and refill limit are at r3+48 and r3+52.
 [entrypoint.functions."0x8221DF98"]
-name = "ProcessAndProcessAndProcess532_8221DF98"
+name = "Gpu_EmitFloatConstants_8221DF98"
 
 # Dispatch by type code, setting values in two output structures based on the code (a type-dispatch routine, third form). It takes a structure (a: fields at a->40, a->48, and a->36), and two output structures (b: field at b->0, and c: field at c->0); it dispatches on the type code and sets the output values accordingly. This is a "dispatch by type code" routine (third form), part of the 0x821FA type-dispatch cluster. 84 lines. 0 callees. 6 callers (many from the 0x821F*, 0x8300*, and 0x82B* clusters).
 [entrypoint.functions."0x821FAA08"]
@@ -39459,9 +39461,11 @@ name = "ProcessAndProcessAndProcess556_82270C80"
 [entrypoint.functions."0x8221B140"]
 name = "ProcessAndProcessAndProcess557_8221B140"
 
-# Process a structure by performing bit manipulation operations on its bitmask (five hundred and fifty-eighth form). It takes a structure (a: fields at a->1152, a->48, and a->52) and a value (b, a mask); it performs bit manipulation operations on the bitmask, and drives sub-operations based on the result. This is the "process this data" routine (five hundred and fifty-eighth form), part of the 0x8221D process cluster. 200 lines. 2 callees. 6 callers (all from the 0x8221*/0x8220* cluster).
+# Emit fetch constant packets for the mask in r4. Each selected six-word
+# block at r3+1152 maps to six registers starting at 0x4800. Advances the
+# command cursor at r3+48 past two trailing writes.
 [entrypoint.functions."0x8221D2E0"]
-name = "ProcessAndProcessAndProcess558_8221D2E0"
+name = "Gpu_EmitFetchConstants_8221D2E0"
 
 # Swap reference counts between two structures by decrementing one and incrementing the other (a reference count swap routine). It takes two structures (a and b: fields at ->4 and ->8); it decrements the reference count of one (DecrementRefcountAtomic) and increments the other (IncrementRefcountAtomic), then copies the reference count. This is a "swap refcount" routine. 73 lines. 2 callees. 11 callers (many from the 0x821*, 0x82A*, and 0x82B* clusters).
 [entrypoint.functions."0x821FBFC8"]

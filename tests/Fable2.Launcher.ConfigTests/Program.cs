@@ -444,6 +444,7 @@ try
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
+        NativeConstantPackets = true,
         PreloadGameData = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
@@ -478,6 +479,7 @@ try
     Require(!readBack.GuiEveryHfTick, "gui_every_hf_tick roundtrip failed");
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
+    Require(readBack.NativeConstantPackets, "native_constant_packets roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
