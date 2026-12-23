@@ -1,6 +1,6 @@
 # Audio mixer latency: technical notes
 
-**Status:** rexglue-sdk [#62](https://github.com/himdo/rexglue-sdk/pull/62)–[#65](https://github.com/himdo/rexglue-sdk/pull/65) merged, [#66](https://github.com/himdo/rexglue-sdk/pull/66) open; submodule bump to #65 on branch `feature/audio-mixer-latency`, not built · **Commits:** SDK 632971d (#62), 521fe47 (#63), 8c6acc8 (#64), 22d2ca4 (#65) · **Last checked against:** c9b4832 (SDK main dadba2b)
+**Status:** rexglue-sdk [#62](https://github.com/himdo/rexglue-sdk/pull/62)–[#65](https://github.com/himdo/rexglue-sdk/pull/65) merged, [#66](https://github.com/himdo/rexglue-sdk/pull/66) open; submodule bump to #65 in open PR #317, not built · **Commits:** SDK 632971d (#62), 521fe47 (#63), 8c6acc8 (#64), 22d2ca4 (#65) · **Last checked against:** c9b4832 (SDK main dadba2b)
 
 Ported from the audio part of NSA88's PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301), which shipped its SDK changes as a `.patch` file. That PR describes this area as "Remove an extra mixer wait, adjust the SDL buffer and XMA paths". The SDK changes here are real commits on an SDK branch instead; the game side needs only a submodule bump once the SDK PR merges.
 
