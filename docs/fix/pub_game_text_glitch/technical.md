@@ -1,6 +1,6 @@
 # Broken letters in the pub games: technical notes
 
-**Status:** fixed, confirmed in game; not yet merged (branch `fix/pub-game-text-glitch`, SDK branch `fix/pub-game-text-glitch`) · **Commits:** — · **Last checked against:** 5162170
+**Status:** fixed, confirmed in game; open PR #290 (branch `fix/pub-game-text-glitch`); SDK part merged as [rexglue-sdk#58](https://github.com/himdo/rexglue-sdk/pull/58) (dadba2b) · **Commits:** — · **Last checked against:** 86c7d0b
 
 Labels: **Verified** (read in the code), **Reported** (seen by a tester, not reproduced here),
 **Inference** (reasoned, not checked).
@@ -32,7 +32,7 @@ Labels: **Verified** (read in the code), **Reported** (seen by a tester, not rep
 - That would leave a new letter's place in the texture with whatever the memory held before, which
   fits all three reports. Both renderers (Direct3D 12 and Vulkan) share this code.
 
-## The fix (SDK)
+## The fix (SDK, rexglue-sdk#58, dadba2b)
 
 - `CommitPreparedTextureLoad` checks, in the same critical region as the watch registration, that
   the pages are still valid (`SharedMemory::IsRangeValid`). If not, the texture stays outdated and
