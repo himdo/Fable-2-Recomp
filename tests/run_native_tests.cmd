@@ -104,6 +104,10 @@ rem it gets the SDK includes like the other header tests.
 rem The pub games' movie patcher (keycaps, cursor script, 16:9 fit) and cursor state.
 %CXX% -I"%ROOT%\src" -I"%ROOT%\src\gui" -I"%ROOT%\src\input" "%~dp0native\test_swf_patch.cpp" %CATCH_MAIN% -o "%OUT%\swf-patch.exe" || exit /b 1
 "%OUT%\swf-patch.exe" %RUN% || exit /b 1
+rem Guest memory views: which ranges the native memcpy/memmove/memset touch as
+rem one host block, and when two views name the same bytes.
+%CXX% -I"%ROOT%\src\core\hotfunc\memory" "%~dp0native\test_guest_memory_views.cpp" %CATCH_MAIN% -o "%OUT%\guest-memory-views.exe" || exit /b 1
+"%OUT%\guest-memory-views.exe" %RUN% || exit /b 1
 rem The version check, once per build profile. It has its own main (--xex).
 for %%P in (goty-compatible goty-us-eu goty-german) do (
   %CXX% -DFABLE2_BUILD_PROFILE=\"%%P\" "%~dp0native\test_xex_verify.cpp" %CATCH_OBJS% -o "%OUT%\xex-%%P.exe" || exit /b 1

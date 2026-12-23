@@ -1520,14 +1520,23 @@ name = "BinarySearch_82C0BC08"
 # Release_RefCounted_821C67D8.
 
 # Args: obj (r3, this), src (r4, other). Sets obj->0 = 0. Atomically increments
-# a global counter (lwarx/stwcx. retry under the global lock) -- a side-effecting
-# generation/sequence counter. If src == obj, return (self-assign guard). Then:
+# a global counter (lwarx/stwcx. retry under the global lock): the global
+# live-object count at 0x83496EB8 (lis r11,-31927; addi r7,r11,28344), the same
+# word ConstructRefCounted_8222CF18 increments and DestructRefCounted_82214F08
+# decrements (Inference: from the instruction sequence #301 transcribed into its
+# override; the address matches the one ConstructRefCounted_8222CF18.cpp reads
+# from the generated code). If src == obj, return (self-assign guard). Then:
 # (1) RELEASE the old -- if obj->0 != 0, call Release_RefCounted_821C67D8(obj);
 # (2) ACQUIRE the new -- if src->0 != 0, copy it into obj->0 (obj->0 = src->0)
 # and atomically increment the new resource's refcount at (src->0 + 12) via the
 # same lwarx/stwcx. retry loop. Returns obj (r3). So this is the classic
 # refcounted copy-assign: Release(old), copy the pointer, AddRef(new). 2524
-# callers (sub_82690588, sub_82594EA0, sub_824B2540, ...).
+# callers (sub_82690588, sub_82594EA0, sub_824B2540, ...). Because obj->0 is
+# cleared before the release test, (1) only runs if another thread wrote obj->0
+# in between; together with the live-count increment that makes it act as a copy
+# constructor on a fresh slot (Inference; a rename would need the generated body
+# and the callers checked). Override: src/core/hotfunc/refcount/NativeRefcount.cpp,
+# behind [perf] native_refcount (one global-lock cycle fewer per update).
 [entrypoint.functions."0x821F0108"]
 name = "CopyAssign_RefCounted_821F0108"
 
@@ -2269,9 +2278,13 @@ name = "CopyAssign_RefCounted2_82265160"
 # counter.
 
 # Arg: obj (r3). Releases obj->0 via Release_RefCounted_821C67D8 (drops the reference to
-# the stored value). Then atomically decrements a global counter at a fixed address
-# (~0x82C489E0) via lwarx/stwcx under REX_ENTER_GLOBAL_LOCK -- a global live-object /
-# allocation count. Returns void. 5636 callers (sub_832A62A0, sub_82492428, 
+# the stored value). Then atomically decrements a global counter at 0x83496EB8
+# (lis r11,-31927; addi r8,r11,28344; Inference from the instruction sequence #301
+# transcribed into its override, the same word ConstructRefCounted_8222CF18 increments)
+# via lwarx/stwcx under REX_ENTER_GLOBAL_LOCK -- a global live-object /
+# allocation count. Then clears obj->0 again. Override:
+# src/core/hotfunc/refcount/NativeRefcount.cpp, behind [perf] native_refcount.
+# Returns void. 5636 callers (sub_832A62A0, sub_82492428, 
 # sub_82663CA0, ...). The object class and the exact meaning of the global counter aren't
 # resolvable, so the name states the mechanism: destruct a refcounted object (release its
 # value, decrement the global count).
@@ -2802,7 +2815,9 @@ name = "DestroyCircularList_82A0F5C0"
 # atomically increment the global live-object counter.
 
 # Args: obj (r3, ->0 = the stored value), value (r4). Sets obj->0 = 0. Atomically
-# increments the global counter at ~0x82C489E0 (lwarx/stwcx under REX_ENTER_GLOBAL_LOCK) --
+# increments the global counter at 0x83496EB8 (lis r9,-31927; addi r8,r9,28344, as
+# src/core/hotfunc/refcount/ConstructRefCounted_8222CF18.cpp reads it from the generated
+# code; lwarx/stwcx under REX_ENTER_GLOBAL_LOCK) --
 # the SAME global live-object count that DestructRefCounted_82214F08 decrements. If value
 # (r4) is non-null it does additional setup (Release_RefCounted_821C67D8 on the old value,
 # sub_822079D8). So it's the COM-style refcounted operator=/constructor: take a reference

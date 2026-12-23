@@ -191,7 +191,10 @@ and the one-axis area-average shrink to it; see
 parses to, and how one player's own line — `player1_device` or
 `player2_device`, which is how RecompLauncher shows it — replaces that player's
 half of the string while a file without the line keeps it; see
-`src/input/device_routing.h`), and the version catalogue in each build profile.
+`src/input/device_routing.h`), the guest memory views the native memcpy,
+memmove and memset check (which ranges are one contiguous host block, and when
+two views name the same bytes; see `src/core/hotfunc/memory/guest_memory_views.h`),
+and the version catalogue in each build profile.
 Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
