@@ -1,6 +1,6 @@
 # Vulkan presentation recovery after an invalid swapchain: overview
 
-**Status:** SDK fix merged as [rexglue-sdk#61](https://github.com/himdo/rexglue-sdk/pull/61); submodule bump on branch `fix/vulkan-present-recovery`, not built · **Commits:** SDK e4d97b4 (rexglue-sdk#61) · **Last checked against:** c9b4832
+**Status:** SDK fix merged as [rexglue-sdk#61](https://github.com/himdo/rexglue-sdk/pull/61); submodule bump in open PR #316, not built · **Commits:** SDK e4d97b4 (rexglue-sdk#61) · **Last checked against:** c9b4832
 
 ## What players saw
 
