@@ -445,7 +445,6 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
-        NativePosePack = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -480,7 +479,6 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
-    Require(readBack.NativePosePack, "native_pose_pack roundtrip failed");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
@@ -513,6 +511,11 @@ try
         "keybind build roundtrip failed");
     Require(string.IsNullOrEmpty(Fable2ConfigFile.BuildKeybinds(Fable2ConfigFile.ParseKeybinds(""))),
         "empty map should build to empty");
+    // The game owns this experimental setting. Saving Advanced Options must keep it.
+    string posePath = Path.Combine(testDirectory, "pose_config.toml");
+    File.WriteAllText(posePath, "[perf]\nnative_pose_pack = true\n");
+    Fable2ConfigFile.Write(posePath, Fable2ConfigFile.Read(posePath));
+    Require(File.ReadAllText(posePath).Contains("native_pose_pack = true"), "native_pose_pack was lost");
     // Second write: update a value and preserve unknown sections/keys.
     File.AppendAllText(advPath, "\n[custom_section]\nsome_key = \"keep me\"\n");
     advanced.MouseLookScale = 1024;

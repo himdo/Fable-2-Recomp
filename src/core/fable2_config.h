@@ -344,12 +344,12 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // Pack animation transforms four components at a time.
+  bool native_pose_pack = false;
   // [perf] preload_game_data: read the data folder into the OS file cache at
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
-  // Pack animation transforms four components at a time.
-  bool native_pose_pack = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".
