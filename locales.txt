@@ -172,6 +172,9 @@
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
   pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
 
+[Launcher_DescriptionMenuLayoutCache]
+  en = On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Also turns off the always-on UI layout log.
+
 [Launcher_DescriptionMouseLook]
   en = Turn the camera with the mouse. Disable to keep the cursor free.
   pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
@@ -433,6 +436,9 @@
 [Launcher_LabelEnablePhotoMode]
   en = Enable photo mode
   pt-br = Ativar modo foto (credit: Matheus Lima)
+
+[Launcher_LabelMenuLayoutCache]
+  en = Menu layout cache (experimental)
 
 [Launcher_LabelMouseLook]
   en = Mouse look (camera)

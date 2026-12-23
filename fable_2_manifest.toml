@@ -35987,12 +35987,20 @@ name = "ProcessAndFreeAndProcess_822F65E8"
 [entrypoint.functions."0x82306718"]
 name = "ProcessAndApplyAndProcess_82306718"
 
-# A processor that performs a vcall and processes the data (sixteenth form). It takes a value (a) and a structure (b: field at b->0). When b is non-zero and a .data flag is set it reads b->0 (a pointer) and performs a vcall via the
-# pointer's +20 field (bctrl). When the result is non-zero it applies and processes (ProcessAndApplyAndProcess_82306718, with a and the result). This is the "perform a vcall and process this data" routine (sixteenth form), part of the
-# 0x823F8 process cluster. 97 lines. 3 callees (ProcessAndApplyAndProcess, sub_823068E0, and sub_823077B8). 12 callers (sub_828DF1A8, sub_824F9B08, sub_8257D250, sub_8283FD80, sub_82411528, sub_828CBB40, sub_828ECC10, sub_8257EA18,
-# sub_82582E50, sub_825914F0, sub_82595098, and sub_826C71C8).
+# Runs a string of Lua source in a GUI presentation (a Gameface screen: the HUD,
+# a menu, the title). r3 = a refcounted string object holding the source (built
+# with ConstructRefCounted_8222CF18), r4 = the presentation. When r4 is non-zero
+# and a flag in .data is set, it reads the presentation's object at r4->0, gets
+# a context from its vtable slot +20 and hands it and the string to
+# ProcessAndApplyAndProcess_82306718. 12 callers, and the host: the fit-window
+# HUD and menu script (src/core/fable2_fit_window_ui.h, OnPresentationLoaded)
+# calls it with r3 = its string object and r4 = the presentation, and the
+# script then runs in that presentation's Lua state (Verified at runtime by
+# the fit-window work: the HUD and menus move on a wide window,
+# docs/feature/fit_window/). The vtable call is from the earlier automatic
+# description; what the +20 slot returns is Inference.
 [entrypoint.functions."0x823F8908"]
-name = "ProcessAndVcallAndProcess16_823F8908"
+name = "GuiPresentation_RunLuaString_823F8908"
 
 # A processor that validates and processes the data (third form). It takes a value (a) and a structure (b: fields at b->4, b->20, and b->24). It reads b->24 (a size); when the size is at least 16 it reads b->4 (a pointer), otherwise it uses
 # b+4 (a local buffer). It then validates and stores a pointer (ValidateAndStorePointer_8236F008, with a local buffer, b->20 plus the pointer, and b). This is the "validate and process this data" routine (third form), part of the 0x826C0
@@ -37038,9 +37046,20 @@ name = "ProcessAndProcessAndProcess19_823FC6E0"
 [entrypoint.functions."0x823FE828"]
 name = "ProcessAndProcessAndProcess20_823FE828"
 
-# A processor that processes the data (twenty-first form). It takes a structure (a: field at a->0) and a structure (b: field at b->0). It processes the data (a and b). This is the "process this data" routine (twenty-first form), part of the 0x823FE process cluster. 175 lines. 7 callees (ConstructRefCounted, DestructRefCounted, ProcessAndConstructAndProcess12, ProcessAndVcallAndProcess16, sub_823FECA0, sub_8259D6C8, and sub_82B3C670). 6 callers (sub_823FE5A0, sub_823FE6F0, sub_826CAF30, sub_82378FA0, sub_823790B8, and sub_823FACE0).
+# Runs the short Lua strings a GUI presentation (a Gameface screen) needs when
+# it loads, such as GUI:StoreScriptsDirectoryAndLoadAppropriateScripts(), each
+# through ConstructRefCounted_8222CF18 + GuiPresentation_RunLuaString_823F8908
+# + DestructRefCounted_82214F08. r4 = the presentation. 6 callers
+# (sub_823FE5A0, sub_823FE6F0, sub_826CAF30, sub_82378FA0, sub_823790B8 and
+# sub_823FACE0). The host overrides it in src/core/fable2_fit_window_ui.h: after
+# the original returns, OnPresentationLoaded runs the fit-window HUD and menu
+# script in the same presentation, and that script reaches the HUD, menu and
+# title screens (Verified at runtime by the fit-window work,
+# docs/feature/fit_window/). The Lua strings are from the comment the
+# fit-window work left in that file (Reported); that this is all it does is
+# Inference.
 [entrypoint.functions."0x823FE988"]
-name = "ProcessAndProcessAndProcess21_823FE988"
+name = "GuiPresentation_RunLoadScripts_823FE988"
 
 # A processor that processes the data (twenty-second form). It takes a structure (a: field at a->0) and a structure (b: fields at b->0 and b->4). It processes the data (a and b). This is the "process this data" routine (twenty-second form), part of the 0x823FE process cluster. 84 lines. 0 callees (leaf function — performs raw memory operations). 2 callers (ProcessAndProcessAndProcess21 and sub_823FE6F0).
 [entrypoint.functions."0x823FECA0"]

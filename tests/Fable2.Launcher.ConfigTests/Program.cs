@@ -445,6 +445,7 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        MenuLayoutCache = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -479,6 +480,7 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,

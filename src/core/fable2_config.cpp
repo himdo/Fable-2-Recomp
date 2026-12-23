@@ -573,6 +573,19 @@ prefer_performance_cores = false
 # Default: false
 preload_game_data = false
 
+# Menu Layout Cache: on a window that is not 16:9, the menus (main menu, pause
+# menu, shops, inventory books) are moved to the window's edges by a small
+# script that runs in every menu screen on every update. With this on, that
+# script remembers which parts it moves instead of searching each screen's
+# element tree again on every update, and at 16:9, where nothing needs to
+# move, it stops after the first update. It also stops the UI layout log (the
+# [ui-layout] lines in the game log), which is otherwise always on:
+# fit_window_ui_log (the console's `ws log on`) still turns that log on, and
+# the cache is skipped while the log is on.
+# Experimental.
+# false = search every update (original behaviour). Default: false
+menu_layout_cache = false
+
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
 # surround. "auto" folds it to stereo when the sound device reports 2 channels
@@ -954,6 +967,9 @@ bool Load(const std::filesystem::path& path) {
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
+    values.menu_layout_cache = Read<bool>(
+        perf_table, "perf", "menu_layout_cache", "boolean",
+        values.menu_layout_cache);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];
