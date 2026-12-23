@@ -1,6 +1,6 @@
 # GUI Lua queue read without its lock: overview
 
-**Status:** no commit yet (branch `fix/gui-lua-pending-race`) · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** open PR #308 (branch `fix/gui-lua-pending-race`) · **Commits:** c6335af · **Last checked against:** 86c7d0b
 
 ## What players saw
 
