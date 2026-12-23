@@ -1,6 +1,6 @@
 # Menu layout cache: overview
 
-**Status:** no commit yet · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** open PR #310 (branch `feature/menu-layout-cache`), not tested in game · **Commits:** aec2f3d · **Last checked against:** 86c7d0b
 
 Based on work by NSA88 in [PR #301](https://github.com/himdo/Fable-2-Recomp/pull/301).
 

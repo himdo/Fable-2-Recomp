@@ -1,6 +1,6 @@
 # Menu layout cache: technical notes
 
-**Status:** no commit yet · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** open PR #310 (branch `feature/menu-layout-cache`), not tested in game · **Commits:** aec2f3d · **Last checked against:** 86c7d0b
 
 Ported from NSA88's [PR #301](https://github.com/himdo/Fable-2-Recomp/pull/301) (the "Layout" part of its `docs/feature/lua_performance/`), with the environment switch replaced by a config key. NSA88 offered the PR's work for anyone to take.
 
