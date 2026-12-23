@@ -55,6 +55,9 @@ rem loaded at run time, so it needs no library here.
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
 "%OUT%\meter.exe" %RUN% || exit /b 1
+rem Lua string lookup (synthetic word loads with the real PPC context).
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
+"%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
