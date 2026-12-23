@@ -85,6 +85,8 @@ public class Fable2ConfigValues
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
+    // Experimental, no launcher control yet (docs/feature/native_matrix/).
+    public bool NativeMatrix { get; set; } = false;
 
     // [audio]
     // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
@@ -280,6 +282,7 @@ public static class Fable2ConfigFile
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    else if (key == "native_matrix") values.NativeMatrix = ParseBool(rawValue, values.NativeMatrix);
                     break;
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
@@ -352,6 +355,7 @@ public static class Fable2ConfigFile
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),

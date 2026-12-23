@@ -348,6 +348,9 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] native_matrix: Matrix_Multiply4x4_8221ACC0 runs as host SSE
+  // (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp). Experimental.
+  bool native_matrix = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".

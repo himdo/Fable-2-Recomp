@@ -54,6 +54,7 @@ are hand-written readable C++ rewrites (see
 | `yield/Yield_82CBD098.cpp` | nv (3) + batched yield |
 | `vblank/FrameLimiterWait_82242628.cpp` | **hand-tuned** (goto-free rewrite, volatile guest access; see below) |
 | `camera/AimCursorUpdate_827B80B0.cpp` | **wrapper**, not a copy: records "aiming now" for the mouse aim stick swap (`src/input/mouse_aim.h`), then calls `__imp__AimCursorUpdate_827B80B0`. Not in the generator's table. |
+| `render/Matrix_Multiply4x4_8221ACC0.cpp` | **hand-tuned**, behind `[perf] native_matrix` (default off): the 4x4 matrix product as SSE MULPS/ADDPS in DPPS's order instead of sixteen DPPS, same registers left behind; infinite or NaN results and unusual mappings go to the original (`render/matrix_multiply.h`, `docs/feature/native_matrix/`). Not in the generator's table. |
 
 Transforms:
 - **nv** — non-volatile `GV*/SV*` guest-RAM access (rules below).
@@ -103,6 +104,7 @@ decompiled guest-logic sketch in the header). Currently:
 - `entity/ProcessGameStateUpdate_821C9008.cpp`
 - `refcount/Release_RefCounted_821C67D8.cpp`
 - `vblank/FrameLimiterWait_82242628.cpp`
+- `render/Matrix_Multiply4x4_8221ACC0.cpp`
 
 **Mechanism (survives regeneration):**
 - The first line of the file is `// Hand-tuned override ...`. The generator's

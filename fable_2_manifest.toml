@@ -40949,9 +40949,19 @@ name = "ProcessAndProcessAndProcess902_82B9B7E8"
 [entrypoint.functions."0x82B9E848"]
 name = "ProcessAndProcessAndProcess903_82B9E848"
 
-# Process a very frequently-used structure (seven hundred and one hundred and ninety-fourth form). It takes a structure and checks its state, with no external sub-operations. This is one of the most frequently-called helpers in the recompiled binary. 122 lines. 0 callees. 84 callers.
+# (Named for the native matrix product, docs/feature/native_matrix/; was
+# ProcessAndProcessAndProcess904.) 4x4 float matrix product D = A x B, each
+# matrix four 16-byte rows: r3 = D, r4 = A, r5 = B. Loads all eight rows
+# (lvx), transposes B with vmrghw/vmrglw, takes the sixteen dot products with
+# vmsum4fp128 (broadcast into v14-v29), merges them into rows (v52-v63) and
+# stores D with stvx; r9/r10/r11 = 32/48/16 are the lvx index registers. No
+# calls, 84 callers, including the effect renderer. The instruction sequence
+# and register use are Inference here: transcribed by NSA88 in #301 from the
+# generated body (122 lines, 0 callees per the old description) and not yet
+# compared with it. Overridden behind [perf] native_matrix
+# (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp).
 [entrypoint.functions."0x8221ACC0"]
-name = "ProcessAndProcessAndProcess904_8221ACC0"
+name = "Matrix_Multiply4x4_8221ACC0"
 
 # Process a frequently-used structure (seven hundred and one hundred and ninety-fifth form). It takes a structure, checks its state, and drives sub-operations (sub_821E8D20, ProcessAndProcessAndProcess906) based on the result. This is a frequently-called helper in the 0x8219C process cluster. 150 lines. 2 callees. 18 callers.
 [entrypoint.functions."0x8219CE10"]
@@ -41472,7 +41482,7 @@ name = "ProcessAndProcessAndProcess1027_821B4B38"
 [entrypoint.functions."0x821F0918"]
 name = "ProcessAndProcessAndProcess1028_821F0918"
 
-# Process a large data structure (seven hundred and one hundred and one hundred and one hundred and twenty-ninth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess904, ProcessAndProcessAndProcess930, ProcessAndProcessAndProcess1027, sub_82293DA8) based on the result. Part of the 0x8228D process cluster. 271 lines. 4 callees. 1 caller (sub_8228DF78).
+# Process a large data structure (seven hundred and one hundred and one hundred and one hundred and twenty-ninth form). It takes a structure, checks its state, and drives sub-operations (Matrix_Multiply4x4_8221ACC0, ProcessAndProcessAndProcess930, ProcessAndProcessAndProcess1027, sub_82293DA8) based on the result. Part of the 0x8228D process cluster. 271 lines. 4 callees. 1 caller (sub_8228DF78).
 [entrypoint.functions."0x8228DDC8"]
 name = "ProcessAndProcessAndProcess1029_8228DDC8"
 
@@ -42111,7 +42121,7 @@ name = "ProcessAndProcessAndProcess1184_82240CF0"
 [entrypoint.functions."0x822757D0"]
 name = "ProcessAndProcessAndProcess1185_822757D0"
 
-# Process a large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and eighty-sixth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess904, sub_821B4D60, ProcessAndProcessAndProcess1185, sub_8228AE98, sub_8228B290, sub_8228DCE8) based on the result. Part of the 0x8228A process cluster. 577 lines. 6 callees. 3 callers (sub_821BA1D0, sub_821C38C8, sub_82A4F520).
+# Process a large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and eighty-sixth form). It takes a structure, checks its state, and drives sub-operations (Matrix_Multiply4x4_8221ACC0, sub_821B4D60, ProcessAndProcessAndProcess1185, sub_8228AE98, sub_8228B290, sub_8228DCE8) based on the result. Part of the 0x8228A process cluster. 577 lines. 6 callees. 3 callers (sub_821BA1D0, sub_821C38C8, sub_82A4F520).
 [entrypoint.functions."0x8228AFD0"]
 name = "ProcessAndProcessAndProcess1186_8228AFD0"
 
@@ -43476,7 +43486,7 @@ name = "ProcessAndProcessAndProcess1514_82A1B3E0"
 [entrypoint.functions."0x82A6CAD8"]
 name = "ProcessAndProcessAndProcess1515_82A6CAD8"
 
-# Process a large data structure by normalizing a vector (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and sixteenth form). It takes a structure, normalizes a vector (NormalizeVector), processes a vector (ProcessVector2), and drives sub-operations (ProcessAndProcessAndProcess904, ProcessAndProcessAndProcess1514) based on the result. This is a vector processor in the 0x82A83 cluster. 402 lines. 4 callees. 1 caller (ProcessAndProcessAndProcess1477).
+# Process a large data structure by normalizing a vector (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and sixteenth form). It takes a structure, normalizes a vector (NormalizeVector), processes a vector (ProcessVector2), and drives sub-operations (Matrix_Multiply4x4_8221ACC0, ProcessAndProcessAndProcess1514) based on the result. This is a vector processor in the 0x82A83 cluster. 402 lines. 4 callees. 1 caller (ProcessAndProcessAndProcess1477).
 [entrypoint.functions."0x82A83778"]
 name = "ProcessAndProcessAndProcess1516_82A83778"
 
