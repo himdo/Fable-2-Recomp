@@ -55,7 +55,7 @@ Each session goes in `<data>/perf/sessions/<yyyyMMdd-HHmmss>/`, where `<data>` i
 - **`frames.csv`**, one row per guest frame, with these columns:
   - `t_ms`, `frame_ms`;
   - the section times `idle`, `reg_wait`, `limiter`, `draw`, `fence_wait`, `pipeline_wait` and `present`;
-  - `draws`, `texture_loads`, `upload_kb`, `shaders`, `pipelines`;
+  - `draws`, `texture_loads`, `upload_kb`, `shaders`, `pipelines` (`shaders` and `pipelines` are counted on D3D12 as well as Vulkan from SDK commit e3d152b; sessions recorded on D3D12 before that show 0 there);
   - `state`.
 - **`seconds.csv`**, one row per second, with these columns:
   - `t_s`, `frames`, `fps`, `p99_ms`, `max_ms`, `stutters`;
