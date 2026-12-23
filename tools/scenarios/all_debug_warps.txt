@@ -1,7 +1,8 @@
 # Debug warp tour: warps the hero to every level and waits at each stop, so
 # the game draws its shaders across the whole game - the golden-shader grand
 # tour (see docs/feature/shader_preload_cache). Needs a loaded save; each stop
-# waits 30s for the level to settle before the next warp.
+# waits 30s for the level to settle before the next warp. The quoted stops are
+# the levels whose names contain spaces; warp level strips the quotes.
 #
 warp level DLC2\DLC2_Past
 wait 30s
@@ -53,6 +54,8 @@ warp level Tombs\Wraithmarsh\AutumnShrine
 wait 30s
 warp level Caves\Bloodstone\Bloodstone_Assault
 wait 30s
+warp level 'Reaver Beach (Bloodtsone)'
+wait 30s
 warp level Tombs\FairfaxCastleGardens\FairfaxTomb
 wait 30s
 warp level Caves\Brightwood\BWFarmCellar
@@ -74,6 +77,8 @@ wait 30s
 warp level Caves\Dunecrest\InnCave
 wait 30s
 warp level Tombs\BWSCemetery\LadyGreysTomb
+wait 30s
+warp level 'Tombs\BWSMarket\Nightmare Hollow'
 wait 30s
 warp level Caves\Westcliff\PalaceCave
 wait 30s
