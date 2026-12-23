@@ -1,6 +1,6 @@
 # Wasted work in the UI text hooks: technical notes
 
-**Status:** no commit yet (branch `fix/text-append-draw-tracking`) · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** open PR #309 (branch `fix/text-append-draw-tracking`) · **Commits:** a2b767e · **Last checked against:** 86c7d0b
 
 Labels: **Verified** (read in the code), **Reported** (seen by someone, not reproduced here),
 **Inference** (reasoned, not checked).
