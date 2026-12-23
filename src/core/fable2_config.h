@@ -344,6 +344,8 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // Pack animation transforms four components at a time.
+  bool native_pose_pack = false;
   // [perf] preload_game_data: read the data folder into the OS file cache at
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).

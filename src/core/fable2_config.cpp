@@ -561,6 +561,10 @@ idle_yield_sleep_us = -1
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
 
+# Pack animation transforms four components at a time.
+# Experimental. Read at startup. Default is false.
+native_pose_pack = false
+
 # Preload Game Data: read every file in the game's data folder once at start-up,
 # so Windows keeps it in its file cache and later loads (new areas, streaming)
 # come from RAM instead of the disk. Helps most when the game is on a hard disk
@@ -951,6 +955,9 @@ bool Load(const std::filesystem::path& path) {
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+    values.native_pose_pack = Read<bool>(
+        perf_table, "perf", "native_pose_pack", "boolean",
+        values.native_pose_pack);
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
