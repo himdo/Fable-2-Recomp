@@ -32,6 +32,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [title_bar_fps_overcount](fix/title_bar_fps_overcount/overview.md) | no commit yet (branch Feature/WindowVulkanRenderer) | — | With VSync on the title bar reported refresh + guest FPS (120 on a 60 Hz screen): the vsync present gate's skipped paints were counted as presents. New `PaintResult::kPresentSkipped` in the SDK, so `present_count()` counts what the display received |
 | [two_controller_black_menu](fix/two_controller_black_menu/overview.md) | merged | a4b0274 | Black main menu when a second controller pressed A |
 | [vulkan_green_glow](fix/vulkan_green_glow/overview.md) | open (branch fix/vulkan-green-glow; SDK branch fix/vulkan-green-glow) | — | Green dot grid and glow on glass and shiny surfaces in the Vulkan mode: the SPIR-V translator emitted a redundant predicated jump as a real branch, splitting 2x2 quads and corrupting explicit-gradient texture fetches |
+| [vulkan_present_recovery](fix/vulkan_present_recovery/overview.md) | open rexglue-sdk PR #61 (not built) | SDK 446ee23 | Vulkan: a dropped present (out-of-date or lost swapchain/surface) could leave the window frozen until a resize; the presenter now reconnects in the same paint. Ported from NSA88's #301 |
 
 ## Features
 
