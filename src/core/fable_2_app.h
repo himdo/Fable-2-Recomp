@@ -50,6 +50,7 @@
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
 #include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
+#include "look_invert.h"  // invert_camera / invert_aim
 #include "menu_items.h"
 #include "game_locales.h"
 #include "mouse_wheel_listener.h"
@@ -654,6 +655,36 @@ class Fable2App : public rex::ReXApp {
     seed_cvar("mouse_aim_y_ratio", std::to_string(cfg.mouse_aim_y_ratio));
     seed_cvar("mouse_aim_invert_y", cfg.mouse_aim_invert_y ? "true" : "false");
     seed_cvar("mouse_aim_scale", std::to_string(cfg.mouse_aim_scale));
+    // invert_camera / invert_aim also live in fable2_config.toml and change in the game
+    // (Options > Controls), so they work like disable_msaa above.
+    {
+      namespace li = fable2::lookinvert;
+      const auto link = [this](const char* cvar, const std::string& value,
+                               std::atomic<li::Axes>& live, bool (*save)(const std::string&)) {
+        const auto source = rex::cvar::GetFlagSource(cvar);
+        if (source != rex::cvar::Source::kCommandLine && source != rex::cvar::Source::kEnvironment) {
+          rex::cvar::SetFlagByName(cvar, value);
+        }
+        live.store(li::Parse(rex::cvar::GetFlagByName(cvar)).value_or(li::Axes::kGame));
+        // The console changes cvars on a game thread, so the file is always written from the UI
+        // thread.
+        rex::cvar::RegisterChangeCallback(cvar, [this, &live, save](std::string_view, std::string_view text) {
+          const auto axes = li::Parse(text);
+          if (!axes) return;
+          live.store(*axes);
+          app_context().CallInUIThread([save, axes] { save(li::Name(*axes)); });
+        });
+      };
+      link("invert_camera", cfg.invert_camera, li::Camera(), &fable2::config::SaveInvertCamera);
+      link("invert_aim", cfg.invert_aim, li::Aim(), &fable2::config::SaveInvertAim);
+      // Accept on Options > Controls runs on a game thread; the file is written from here.
+      li::SetSaver([this](li::Settings chosen) {
+        app_context().CallInUIThread([chosen] {
+          rex::cvar::SetFlagByName("invert_camera", li::Name(chosen.camera));
+          rex::cvar::SetFlagByName("invert_aim", li::Name(chosen.aim));
+        });
+      });
+    }
     // NOTE: the hero/dog readback fix (readback_resolve_force_addresses) is a
     // GPU-PLUGIN cvar, so it is seeded in OnPostSetup() (after the plugin is
     // loaded) rather than here - see plans/hero-dog-texture-readback.md.

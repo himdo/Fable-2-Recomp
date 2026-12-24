@@ -71,6 +71,7 @@
 #include "fable2_patches.h"   // fable2::patches::GuestBase
 #include "fable2_ui_events.h" // FINISHED_TRANSITIONING_TO_GAME
 #include "game_locales.h"     // the level names the player sees (locales.txt)
+#include "hotfunc/guest_entity.h"  // guest memory, FindComponent, Player1Entity
 #include "guest_language.h"   // the slot label's locale
 
 extern "C" void __imp__FrontMenu_HandleCardEvent_826C9188(PPCContext& ctx, uint8_t* base);
@@ -109,6 +110,8 @@ extern "C" void Game_QuitToFrontEnd_8233CAC8(PPCContext& ctx, uint8_t* base);
 
 namespace {
 
+using namespace fable2::guest;
+
 // --- The multipliers (overview decision 6) -----------------------------------------
 
 using Multipliers = fable2::difficulty::LevelInfo;
@@ -120,69 +123,6 @@ constexpr std::array<Multipliers, fable2::difficulty::kLevelCount> kLevels = {{
     {"Hard", "GuildMaster", 0.7, 1.3, 2.0, 1.5, 0.7},
     {"Hardcore", "Archon's Heir", 0.65, 1.4, 2.5, 2.0, 0.65},
 }};
-
-// --- Guest memory (big-endian) ------------------------------------------------------
-
-uint8_t* Mem(uint32_t a) {
-  return fable2::patches::GuestBase() + a + (a >= 0xE0000000u ? 0x1000u : 0u);
-}
-uint32_t U32(uint32_t a) {
-  uint32_t v;
-  std::memcpy(&v, Mem(a), 4);
-  return __builtin_bswap32(v);
-}
-uint8_t U8(uint32_t a) { return *Mem(a); }
-void W32(uint32_t a, uint32_t v) {
-  v = __builtin_bswap32(v);
-  std::memcpy(Mem(a), &v, 4);
-}
-
-// Only follow pointers the game itself would follow, and never page zero.
-bool Ptr(uint32_t a) { return a >= 0x10000u; }
-
-// An entity's component of the given type, as the game looks it up (read in the
-// generated code of Item_GetBuyPrice_828E7F78 and Shopkeeper_GetStockComponent_827B0358):
-// presence bit `type & 31` of the word at entity + 36 + 4 * (type >> 5), then the fast
-// slot table at entity+140, or a binary search of the 8-byte {type, comp} pairs in
-// [entity+72, entity+76).
-uint32_t FindComponent(uint32_t ent, uint32_t type) {
-  if (!Ptr(ent)) return 0;
-  if (((U32(ent + 36 + 4 * (type >> 5)) >> (type & 31)) & 1u) == 0) return 0;
-  const uint32_t vec = U32(ent + 72);
-  const uint32_t end = U32(ent + 76);
-  const uint32_t table = U32(ent + 140);
-  if (!Ptr(vec)) return 0;
-  if (Ptr(table)) return U32(vec + 8u * U8(table + type) + 4);
-  uint32_t lo = vec;
-  int32_t n = static_cast<int32_t>(end - vec) / 8;
-  while (n > 0) {
-    const int32_t half = n >> 1;
-    const uint32_t mid = lo + 8u * static_cast<uint32_t>(half);
-    if (static_cast<int32_t>(U32(mid)) < static_cast<int32_t>(type)) {
-      lo = mid + 8;
-      n -= half + 1;
-    } else {
-      n = half;
-    }
-  }
-  return (lo != end && U32(lo) == type) ? U32(lo + 4) : 0;
-}
-
-// Player 1's entity: the player object *(*(*(*(*(0x83496920)+12)+88)+4)+0), then the
-// weak handle at +104, whose record pointer sits at +108 (Player_GetEntity_8222C210,
-// inlined the same way in Item_GetBuyOpinionFactor_828E8C80). Same as the probe's
-// lookup, which matched the game's own player-1 checks in game (16.1).
-uint32_t Player1Entity() {
-  if (fable2::patches::GuestBase() == nullptr) return 0;
-  uint32_t a = U32(0x83496920u);
-  for (const uint32_t off : {12u, 88u, 4u, 0u}) {
-    if (!Ptr(a)) return 0;
-    a = U32(a + off);
-  }
-  if (!Ptr(a)) return 0;
-  const uint32_t handle = U32(a + 108);
-  return Ptr(handle) ? U32(handle) : 0;
-}
 
 // --- The current level --------------------------------------------------------------
 
@@ -1250,10 +1190,6 @@ bool HostRange(uint32_t a, size_t n) {
 }
 
 uint16_t U16(uint32_t a) { return static_cast<uint16_t>((U8(a) << 8) | U8(a + 1)); }
-void W16(uint32_t a, uint16_t v) {
-  *Mem(a) = static_cast<uint8_t>(v >> 8);
-  *Mem(a + 1) = static_cast<uint8_t>(v & 0xFF);
-}
 
 constexpr uint32_t kMaxChars = 1024;
 

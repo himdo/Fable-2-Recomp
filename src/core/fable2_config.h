@@ -92,6 +92,10 @@ struct Values {
   double mouse_aim_y_ratio = 1.0;          // range 0.1..10 (cvar constraint)
   bool mouse_aim_invert_y = false;
   int32_t mouse_aim_scale = 256;  // stick aim; range 1..4096 (cvar constraint)
+  // Invert Camera and Invert Aim for player 1 (src/input/look_invert.h): "game" (the hero's own
+  // saved Invert Aim), "off", "vertical", "horizontal" or "both".
+  std::string invert_camera = "game";
+  std::string invert_aim = "game";
   // Enable co-op: when true, player 1 and player 2 each get exactly the device
   // device_assignment picked for them (src/input/device_routing.h), instead of
   // every controller driving player 1. false = the original single-player
@@ -375,6 +379,10 @@ bool SaveSetting(std::string_view section, std::string_view key, std::string_vie
 bool SavePhotoModeGamepadToggle(const std::string& combo);
 // [patches] disable_msaa, written back when the F4 settings menu changes it.
 bool SaveDisableMsaa(bool disable);
+// [input] invert_camera / invert_aim, written back when Options > Controls or the F4 settings
+// menu changes them. Nothing is written for the value the file already has.
+bool SaveInvertCamera(const std::string& axes);
+bool SaveInvertAim(const std::string& axes);
 
 // The default template written when the file is missing. Must match
 // config/fable2_config.toml in the repo (staged next to the exe by the build).
