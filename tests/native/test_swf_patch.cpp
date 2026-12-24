@@ -437,6 +437,23 @@ TEST_CASE("the script works where the pointer is drawn and measures hitTest") {
     CHECK(menu.hide_back == (std::string(menu.method) == "ShimPauseMenu"));
 }
 
+TEST_CASE("in Fortune's Tower the newest fade on a clip wins") {
+  const auto code = pubgame::BuildCursorScript();
+  const std::string text(code.begin(), code.end());
+  // Only where the Fortune's Tower class is: wraps Fade.Init (numbers each fade)
+  // and Fade's IncrementTime (retires older fades on the same clip from the pool).
+  for (const char* s : {"WizardsTower", "Fade", "recompInit", "recompIncrementTime", "recompSeq",
+                        "recompRetired", "Preallocated", "InUse", "callbackData", "StartAlpha",
+                        "FinalAlpha", "PercentDone"}) {
+    INFO(s);
+    CHECK(text.find(s) != std::string::npos);
+  }
+  // Still one valid movie.
+  swf::Movie m = IconMovie();
+  REQUIRE(pubgame::AddCursorScript(m));
+  CHECK(swf::Movie::Parse(m.Write()));
+}
+
 TEST_CASE("dialog prompts are words while the mouse is the way in") {
   CHECK(pubgame::MouseWords(true, true, true, 200, 100));
   CHECK(pubgame::MouseWords(true, true, true, 100, 100));
