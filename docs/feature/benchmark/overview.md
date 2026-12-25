@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress, not usable in the game yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research) · **Last checked against:** bb79306
+**Status:** in progress, not usable in the game yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
 
 ## What it will do
 
@@ -15,6 +15,7 @@ Each run measures two things: a **frozen** scene, which mostly tests drawing, an
 - **There is a good scene for it.** Towns are never the same twice, because people walk around as they like. Memory Lane, a quiet area behind a demon door, has nobody in it, so the benchmark can place its own people there.
 - **The results repeat.** The game was restarted eight times on one PC. The average FPS stayed within 2% for the frozen part and within 3% for the living part.
 - **Small differences mean little.** Below about 3% is noise. Once, in 13 launches, the game ran about 6% faster for no reason we could find, so it's worth running the benchmark twice before trusting a small gain.
+- **Towns can join in when they are empty.** The game can clear Bowerstone Market of people, and the empty town square gave the same FPS after a restart. It can become an extra test that shows only the scenery.
 - **Your save is safe.** Saving is switched off during the test and works again afterwards.
 
 ## What's different now

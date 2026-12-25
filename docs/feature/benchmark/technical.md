@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research and the results code are done, the run itself isn't built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research) · **Last checked against:** bb79306
+**Status:** in progress: the research and the results code are done, the run itself isn't built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -44,6 +44,21 @@ This document covers the research (is there a scene that repeats well enough, an
 - **Use photo mode's camera hook** (`src/core/fable2_photo_mode.h`). It works with the world frozen or running.
 - **Don't use the console's `freecam`.** It stops the world and with it the game's scripts, so the console gets no more replies. (Verified)
 - With the world frozen and the hero left behind, the scenery is still fully detailed about 25 m away. Flying straight ahead leaves the level by about 50 m, so the path has to follow the lane. (Verified; the distances are estimates from speed and time)
+
+### Tours: emptying a town
+
+A tour is a camera flight through a town or area, frozen and without people. The game's own script functions (`scripts\quests\miscfunctions.lua`) empty Bowerstone Market (`BWSMarket`). (Verified in the game)
+
+1. `ScriptFunction.TurnOffTransientsInLevel("Albion", "BWSMarket", true)`, and the same call for `TurnOffGuardsInLevel`, `TurnOffWhoresInLevel` and `TurnOffCoachDriversAndShipCaptainsInLevel`. They stop new arrivals, and `true` also removes the ones already there. Each has a `TurnOn...` counterpart.
+2. `ScriptFunction.DebugPutVillageInLimbo()` takes the villagers away.
+3. **Three quest characters stay behind** on the save used, and one of them walks around the tavern. Terminate their behaviour and call `Destroy()` on them, as the functions above do. Which ones stay depends on the save's quests, so search for them rather than naming them: `SearchTools.FilterWithEC(SearchTools.StartNewSearch("creature"), Villager.GetECType())`.
+
+This only suits a run with saving blocked that ends at the title. The runner also has to:
+
+- **Place the dog.** It follows the hero in one launch and stays behind in the next.
+- **Start outside.** The save used starts in a tavern. The town square has the marker `Travel_BWSMTownSquare` (`Debug.GetEntityWithName`).
+
+**The camera can leave the hero behind.** With the hero about 50 m away or right below the camera, the same view had 2631 and 2630 draws and looked the same. (Verified for one view across the bridge; farther away not tested)
 
 ### Saves
 
@@ -91,6 +106,14 @@ A local build had nothing that said which code it was. `tools/stamp_build_info.p
 - CMake configures the file in `build_info/` in the build folder. The exe's folder is CMake's own output folder, so a reconfigure would otherwise put the file back without its commit.
 - Without git the key is left out, and the build goes on.
 
+### What the living part can hide
+
+The living part's slow frames sit on multiples of 66.7 ms: in each of the 13 launches with a cast, 92% to 100% of the gaps between slow frames (more than 1.2 ms above the median) were within 10 ms of one. The frozen part has no such frames. (Verified in `frames.csv`; what runs at that rhythm isn't known)
+
+When three frames fit exactly in one 66.7 ms step, the average can stay at 45 FPS. Launches `20261224-183152` and `20261224-183855` both averaged 45.01 FPS, although the first was about 6% faster in the empty scene. (The numbers are Verified, the cause is Inference)
+
+So the **frozen part is the one to trust for small differences**, and the results screen should say so.
+
 ## What changed
 
 - **Named in the manifest:**
@@ -131,6 +154,22 @@ There were two causes. The cast differed per launch, and launch 2 (`20261224-183
 - **`python -m pytest`:** 796 passed before, 802 after (3 skipped and 15 xfailed both times). The six new ones are the standard checks on the new scenario file.
 - **`tools/check_manifest_names.py`:** OK, three renamed entries.
 
+### Bowerstone Market, emptied
+
+Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same PC and settings as above. World frozen, camera still, 20 s per view.
+
+| | Launches | Average FPS | Spread | Draws per frame | Spread |
+| --- | --- | --- | --- | --- | --- |
+| Town square, everyone removed | 2 | 49.2 and 49.2 | below 0.1% | 3606 and 3619 | 0.4% |
+| Tavern, three characters left | 3 | 56.7–59.1 | 4.2% | 2650–2706 | 2.1% |
+
+- **Villagers:** 54 at the start, 50 after the four switches, 3 after the limbo call, 0 after removing the rest. The 3 were still 3 after two minutes, so nobody new came.
+- The tavern misses the limits (3% FPS, 1% draws). One of the characters left behind, and the dog, were somewhere else each time.
+- In the square, the dog was in view in only one of the two launches, which probably explains the 13 draws. (Inference)
+- The graphics card's clock speed wasn't logged in these launches.
+- Only two launches used the final setup, not the planned three. The tour gets its own test over five launches before it goes in the menu.
+- Save files matched the backup after every launch.
+
 ### Results code and commit stamp
 
 - **Native tests:** `bench-metrics.exe` passes. It covers laps that count and laps that don't, the verdict limits, runs with other settings, writing and reading back, a file cut off at every possible place, and finding the previous run.
@@ -141,7 +180,8 @@ There were two causes. The cast differed per launch, and launch 2 (`20261224-183
 
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
-- **Whether scenery loads around the camera or the hero** beyond about 25 m, and any camera distance with the world running.
+- **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
+- **Tours:** a moving camera, a save with other quests, and any area besides Bowerstone Market.
 - **A moving camera**, other PCs, Vulkan and Linux.
 - **Saves other than one single-player save** with a living dog.
 
@@ -157,6 +197,11 @@ Still to build, as small pull requests on top of the performance tracker:
 
 Things the runner has to do:
 
+- Read the player's settings before it lifts VSync and the frame limit. `session.json` has them as they were at exit, so it can't be the source.
+- Decide for itself which frames count, by lap. The session log's gameplay label still covers the first moments of a quit or a load.
+- Allow for a single frame of about 5.3 s while Memory Lane loads.
+- Remove leftover characters and place the dog before the first measured part.
+- Give no better or worse verdict on the slowest frame or the number of stutters.
 - Be separate from the console queue: photo mode's commands wait behind a running scenario.
 - Follow real time, so a slow PC flies the same path in the same time.
 - Void a lap interrupted by alt-tab, minimising, a menu or a cutscene.
