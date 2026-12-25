@@ -94,11 +94,13 @@ inline std::string ReadText(const std::filesystem::path& path) {
   return text.str();
 }
 
-// The "version" a packaged release stamps into fable2_build.json, or "" for a
-// local build (the launcher's UpdateChecker reads the same key).
-inline std::string BuildVersion(const std::filesystem::path& exe_dir) {
+// A text value from fable2_build.json, or "" when it isn't there:
+//   "version"  a packaged release has one, a local build doesn't (the
+//              launcher's UpdateChecker reads the same key);
+//   "commit"   what the exe was built from (tools/stamp_build_info.py).
+inline std::string BuildInfo(const std::filesystem::path& exe_dir, const std::string& name) {
   const std::string text = ReadText(exe_dir / "fable2_build.json");
-  const size_t key = text.find("\"version\"");
+  const size_t key = text.find("\"" + name + "\"");
   if (key == std::string::npos) return {};
   const size_t open = text.find('"', text.find(':', key) + 1);
   if (open == std::string::npos) return {};
@@ -457,7 +459,8 @@ class Writer {
     j += "  \"complete\": " + std::string(complete ? "true" : "false") + ",\n";
     j += "  \"start\": " + JsonString(started_) + ",\n";
     j += "  \"end\": " + (complete ? JsonString(NowLocalIso()) : std::string("null")) + ",\n";
-    j += "  \"build\": {\"version\": " + JsonString(BuildVersion(options_.exe_dir)) +
+    j += "  \"build\": {\"version\": " + JsonString(BuildInfo(options_.exe_dir, "version")) +
+         ", \"commit\": " + JsonString(BuildInfo(options_.exe_dir, "commit")) +
          ", \"renderer\": " + JsonString(branding::RendererName()) + "},\n";
     j += "  \"pc\": {\"os\": " + JsonString(pc_.os) + ", \"cpu\": " + JsonString(pc_.cpu) +
          ", \"logical_cores\": " + std::to_string(pc_.logical_cores) +

@@ -93,6 +93,9 @@ rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's fold
 rem The performance session log's maths: lows, stutters, pacing, retention.
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_perf_metrics.cpp" %CATCH_MAIN% -o "%OUT%\perf-metrics.exe" || exit /b 1
 "%OUT%\perf-metrics.exe" %RUN% || exit /b 1
+rem The in-game benchmark's results: laps, verdicts, and finding the previous run.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_metrics.cpp" %CATCH_MAIN% -o "%OUT%\bench-metrics.exe" || exit /b 1
+"%OUT%\bench-metrics.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1

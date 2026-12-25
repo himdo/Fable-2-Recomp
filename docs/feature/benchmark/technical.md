@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** research only, nothing built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** no commit yet · **Last checked against:** d061983
+**Status:** in progress: the research and the results code are done, the run itself isn't built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research) · **Last checked against:** bb79306
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -10,7 +10,7 @@ The performance session log ([perf_session_log](../perf_session_log/technical.md
 
 One run has two measured parts: **frozen** (the world stands still, so the drawing load is identical) and **living** (the world runs, so game logic counts too).
 
-This document covers the research: is there a scene that repeats well enough, and what does the build have to respect? The runner, camera path, result file and results screen don't exist yet.
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results. The runner, camera path and results screen don't exist yet, so nothing in the game writes a result so far.
 
 ## Result
 
@@ -67,6 +67,30 @@ This document covers the research: is there a scene that repeats well enough, an
 - **One launch in 13 was about 6% faster** (see below). A difference under 6% between two launches should be confirmed with a second run before anyone relies on it.
 - These limits come from one PC and a camera that doesn't move. The camera path will need its own measurement.
 
+### Results and comparison
+
+`src/core/fable2_bench_metrics.h` (standard library only) holds everything about a run's numbers. The frame maths comes from `fable2_perf_metrics.h`, so a benchmark and the session log agree on the same frames.
+
+- **`PartRecorder`** collects one part's frames, a lap at a time. A lap's frames count only once it has ended undisturbed. The stutter detector starts afresh for each lap, because the camera jumps back to the start.
+- **`SaveRun`** writes `<data>/perf/benchmarks/<yyyyMMdd-HHmmss>/result.json` through a temp file. It holds the scene and its version, the build (version, commit, renderer), the settings and the stats per part. No user names or paths.
+- **`LoadPrevious`** returns the newest earlier run that finished, with the same scene and scene version. Raise the scene version whenever its route, cast or location changes. It passes over damaged files: the reader accepts complete JSON only, so a file cut off by a crash never reads as zeros.
+- **`CompareRuns`** matches the parts by name, gives a verdict per number and lists the settings, build and renderer that differ. A setting the older run didn't record isn't listed.
+
+| Difference | Average FPS | 1% low |
+| --- | --- | --- |
+| Below 3% | Noise | Noise |
+| 3% to 6% | Small: run again to confirm | Noise |
+| 6% to 7% | Better or worse | Noise |
+| 7% and up | Better or worse | Better or worse |
+
+### Commit stamp
+
+A local build had nothing that said which code it was. `tools/stamp_build_info.py` now runs after each link of the game and writes a `commit` key into the `fable2_build.json` next to the exe: the short commit id, with `-dirty` when tracked files had uncommitted changes. The session log's `build` has it too.
+
+- It isn't the `version` key, because the launcher treats a build with a version as a release.
+- CMake configures the file in `build_info/` in the build folder. The exe's folder is CMake's own output folder, so a reconfigure would otherwise put the file back without its commit.
+- Without git the key is left out, and the build goes on.
+
 ## What changed
 
 - **Named in the manifest:**
@@ -74,7 +98,9 @@ This document covers the research: is there a scene that repeats well enough, an
   - `0x824EC748` `LuaSaveManager_SetSavingAsAllowed_824EC748` (was `sub_824EC748`)
   - `0x8249A910` `LuaTiming_SetTimeAsStopped_8249A910` (was `sub_8249A910`)
 - `tools/scenarios/benchmark_stage.txt`: sets up the scene and checks it, with its entry in `tests/tools/test_run_scenario.py` and `tests/README.md`.
-- No game code changed.
+- `src/core/fable2_bench_metrics.h` and `tests/native/test_bench_metrics.cpp`, added to `tests/run_native_tests.cmd`.
+- `tools/stamp_build_info.py` and `tests/tools/test_stamp_build_info.py`, called from `CMakeLists.txt`.
+- `src/core/fable2_perf_session.h`: `BuildVersion` became `BuildInfo(folder, key)`, and `session.json` has `build.commit`.
 
 ## Verification
 
@@ -105,6 +131,12 @@ There were two causes. The cast differed per launch, and launch 2 (`20261224-183
 - **`python -m pytest`:** 796 passed before, 802 after (3 skipped and 15 xfailed both times). The six new ones are the standard checks on the new scenario file.
 - **`tools/check_manifest_names.py`:** OK, three renamed entries.
 
+### Results code and commit stamp
+
+- **Native tests:** `bench-metrics.exe` passes. It covers laps that count and laps that don't, the verdict limits, runs with other settings, writing and reading back, a file cut off at every possible place, and finding the previous run.
+- **`python -m pytest`:** 802 passed before, 811 after (3 skipped and 15 xfailed both times).
+- **`stamp_build_info.py`** was run by hand on an existing build's file and gave the right commit. The CMake step gave the same result in a small test project, also after a reconfigure, and `src/main.cpp` compiles with the changed session log. A full build of this branch, and a session log written by it, are still to be checked.
+
 ## Not tested
 
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
@@ -115,12 +147,13 @@ There were two causes. The cast differed per launch, and launch 2 (`20261224-183
 
 ## Follow-ups
 
-The build gets its own plan. Suggested as small pull requests on top of the performance tracker:
+Still to build, as small pull requests on top of the performance tracker:
 
-1. Metrics, comparison, result file and a commit stamp for local builds, with native tests.
+1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
 2. The runner, camera path and staging, started with `f2 bench`.
 3. The results screen, menu item and `locales.txt` keys.
-4. Optional: a launcher view, automatic comparison of settings, and Bowerstone Market as a less exact extra scene.
+4. Tours: camera flights through an area with the people removed, Bowerstone Market first.
+5. Optional: a launcher view and automatic comparison of settings.
 
 Things the runner has to do:
 

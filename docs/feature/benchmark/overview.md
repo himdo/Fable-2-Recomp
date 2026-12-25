@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** research only, nothing built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** no commit yet · **Last checked against:** d061983
+**Status:** in progress, not usable in the game yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research) · **Last checked against:** bb79306
 
 ## What it will do
 
@@ -8,7 +8,7 @@ You start the benchmark from the game. It plays the same short scene every time 
 
 Each run measures two things: a **frozen** scene, which mostly tests drawing, and the same scene **living**, with the game running as normal.
 
-**It isn't built yet.** This page describes the research that came first.
+**You can't run it yet.** The part that stores and compares results is written. The test scene, the camera flight and the results screen are next.
 
 ## What we found
 
@@ -19,7 +19,8 @@ Each run measures two things: a **frozen** scene, which mostly tests drawing, an
 
 ## What's different now
 
-Nothing in the game yet. Contributors get a small script that sets up the scene and checks that it still works.
+- **For players:** nothing in the game yet.
+- **For contributors:** a small script sets up the scene and checks that it still works. A build you make yourself now remembers which commit it came from, and so does its performance log.
 
 ## What players need to do
 

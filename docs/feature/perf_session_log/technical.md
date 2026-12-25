@@ -47,7 +47,7 @@ Each session goes in `<data>/perf/sessions/<yyyyMMdd-HHmmss>/`, where `<data>` i
 
 - **`session.json`**, written at start with `"complete": false` and rewritten at exit through a temp file. It holds:
   - `format` and `start`/`end`;
-  - `build`: the `version` from `fable2_build.json` (empty for local builds) and the renderer name the title bar shows;
+  - `build`: the `version` (empty for local builds) and `commit` from `fable2_build.json`, and the renderer name the title bar shows;
   - `pc`: OS, CPU name, logical cores, performance and efficiency cores (Windows, from `GetSystemCpuSetInformation` as in `fable2_cpu_affinity.h`), and RAM;
   - `settings`: the cvars the launcher manages, read with `rex::cvar::GetFlagByName`;
   - `settings_files`: the raw text of both `fable2_config.toml` and `fable_2.toml` at start;
