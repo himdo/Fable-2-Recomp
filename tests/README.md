@@ -304,6 +304,7 @@ start-up screens, so only `smoke.txt` uses it):
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
 | `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
+| `benchmark_stage.txt` | a loaded save with everything saved; run it last | the benchmark's scene sets up the same way: Memory Lane loads, 20 guards appear and stay put, frozen and running (`lua assert`). It blocks saving and ends by quitting to the title without saving |
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable

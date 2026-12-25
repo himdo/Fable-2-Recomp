@@ -1,0 +1,132 @@
+# In-game benchmark: technical notes
+
+**Status:** research only, nothing built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** no commit yet · **Last checked against:** d061983
+
+Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
+
+## Goal
+
+The performance session log ([perf_session_log](../perf_session_log/technical.md)) records whatever the player happens to do, so two sessions are never the same test. The benchmark should play the same scene every time and end with a table: **Current | Previous | Difference**. Players use it to see whether a setting helped, developers to spot a slowdown between builds.
+
+One run has two measured parts: **frozen** (the world stands still, so the drawing load is identical) and **living** (the world runs, so game logic counts too).
+
+This document covers the research: is there a scene that repeats well enough, and what does the build have to respect? The runner, camera path, result file and results screen don't exist yet.
+
+## Result
+
+| Question | Answer |
+| --- | --- |
+| Can saves be kept safe? | Yes |
+| Is there a scene without a random crowd? | Yes: Memory Lane, with our own cast |
+| Is the frozen part repeatable across restarts? | Yes: average FPS within 1.6%, draw calls identical |
+| Is the living part repeatable across restarts? | Yes: average FPS within 2.8% |
+| Can one run be trusted? | Mostly. One launch in 13 was about 6% faster for a reason we don't know |
+
+## Design
+
+### The scene
+
+- **Memory Lane**, the area behind a demon door: `Debug.LoadLevel("Albion", "DemonDoors\\DunecrestDD", "DDStartFromDune")`. Outdoors, with no villagers or creature spawners found in its data. (Verified)
+- It loads directly from a save in Bowerstone Market in about 9 s, without a cutscene. (Verified) Whether that save had already opened the door isn't known.
+- **The usual "loaded" event can't be used.** `FINISHED_TRANSITIONING_TO_GAME` did not fire within 45 s of this jump, although it does after loading a save. (Verified) The runner needs another signal, such as the level name plus a draw count that has settled.
+- **Clock:** `time 12`, then `key = Timing.SetTimeAsStopped(true)`. Keep the key: `LuaTiming_SetTimeAsStopped_8249A910` ignores `false` without it. (Verified)
+
+### The cast
+
+- **20 guards** (`CreatureVillagerGuard`), created with `Debug.CreateEntityAtPosition`, four across and five deep in the lane.
+- **Villagers don't work.** Their records pick random clothes, so every launch drew something else. (Verified)
+- **Keep them off the rock slope** on the right. In the first test, characters placed there weren't visible in every launch.
+- **To hold them still:** `AIManager:ReplaceEntityBrain(e, "IdleBrain")`, `ScriptFunction.DisableSimBehaviours`, `Navigation.StopMoving`, `Navigation.SetMovementPaused(e, true)` and `Health.SetAsInvulnerable(e, true)`. Their reported positions didn't change during a run, or between eight launches. They still sway and turn a little. (Verified)
+- **Dog:** `ScriptFunction.DogTeleportToSitAtPosition(position, {direction = vector})` puts it exactly at the position, and it stays there. (Verified) Left alone it stays in place too, but switches between lying and sitting.
+
+### The camera
+
+- **Use photo mode's camera hook** (`src/core/fable2_photo_mode.h`). It works with the world frozen or running.
+- **Don't use the console's `freecam`.** It stops the world and with it the game's scripts, so the console gets no more replies. (Verified)
+- With the world frozen and the hero left behind, the scenery is still fully detailed about 25 m away. Flying straight ahead leaves the level by about 50 m, so the path has to follow the lane. (Verified; the distances are estimates from speed and time)
+
+### Saves
+
+- `SetSavingAsAllowed(false)` (`LuaSaveManager_SetSavingAsAllowed_824EC748`) clears the byte that `SaveManager_CanSave_824EBF30` checks at the start of `SaveManager_Save_824E8990`. An autosave asked for while it was off wrote nothing. (Verified)
+- After quitting to the title (`Game_QuitToFrontEnd_8233CAC8`) and loading a save, the same autosave did write. (Verified) `SaveManager_Reset_824EC530` sets the byte back to 1; that the quit is what reaches it is Inference.
+- So the run should **block saving before it loads the scene and end at the title screen**, also after an error or a cancel.
+
+### Settings
+
+- `vsync` and `frame_limit` take effect while the game runs, and can be put back: a limit of 30 gave 30 FPS, no limit gave 51 FPS with about 111 screen updates a second. (Verified)
+- Resolution scale, MSAA and the renderer need a restart, so comparing those always means comparing two launches.
+
+### What the table should call noise
+
+| Measure | Largest difference seen | Suggested "within noise" |
+| --- | --- | --- |
+| Average FPS | 2.8% (living, 8 launches) | below 3% |
+| 1% low | 6.4% (empty scene, 8 launches) | below 7% |
+
+- The plan's 5% for the 1% low is too tight.
+- **One launch in 13 was about 6% faster** (see below). A difference under 6% between two launches should be confirmed with a second run before anyone relies on it.
+- These limits come from one PC and a camera that doesn't move. The camera path will need its own measurement.
+
+## What changed
+
+- **Named in the manifest:**
+  - `0x824EC530` `SaveManager_Reset_824EC530` (was `sub_824EC530`)
+  - `0x824EC748` `LuaSaveManager_SetSavingAsAllowed_824EC748` (was `sub_824EC748`)
+  - `0x8249A910` `LuaTiming_SetTimeAsStopped_8249A910` (was `sub_8249A910`)
+- `tools/scenarios/benchmark_stage.txt`: sets up the scene and checks it, with its entry in `tests/tools/test_run_scenario.py` and `tests/README.md`.
+- No game code changed.
+
+## Verification
+
+**Setup:** Windows 11, i5-8600K, GTX 1080 Ti, D3D12, 2560x1440 with resolution scale 2, VSync and the frame limit off, a local Release build of `feature/performance-optimizations` (d061983), which may include uncommitted work on an MSAA option. Every launch was a full restart. FPS is the game's own frame rate, from `frames.csv` of the session log. The camera stood still.
+
+### Eight launches with the final cast
+
+Sessions `20261225-231519` to `20261225-233321`, 20 s per part.
+
+| Part | Average FPS | Spread | 1% low | Spread | Draws per frame |
+| --- | --- | --- | --- | --- | --- |
+| Empty scene | 50.5–51.4 | 1.8% | 42.7–45.5 | 6.4% | 2668, identical |
+| Frozen | 45.6–46.4 | **1.6%** (limit 2%) | 42.9–44.7 | 4.2% | 3534, identical (limit 1%) |
+| Living | 41.5–42.7 | **2.8%** (limit 5%) | 36.2–37.9 | 4.5% | 3541, within 0.01% |
+
+Spread is the highest minus the lowest, divided by the mean. The graphics card ran at 1936 MHz in every launch, and no new pipelines were created while measuring.
+
+### Five launches with a mixed villager cast (rejected)
+
+Sessions `20261224-182929` to `20261224-183855`, 24 s per part. Frozen: average FPS spread 5.3%, draws 4.8%. Living: average FPS spread 2.8%, 1% low 8.5%.
+
+There were two causes. The cast differed per launch, and launch 2 (`20261224-183152`) was faster by itself: its empty scene ran at 53.8 FPS against 50.8–51.1 in the other four, with the same number of draws. Its wait for the graphics card was shorter. The clock speed wasn't logged that day, and it didn't happen again in the eight later launches, so the cause is unknown.
+
+### Other checks
+
+- **Saves:** file hashes matched the backup after each of the 14 staged launches. In the session that tested saving, only the deliberate autosave changed a file.
+- **`benchmark_stage.txt`:** PASS in the game (45 s), straight after `smoke.txt`. The picture shows the guards and the sitting dog, the game was still running after the quit to the title, and the saves were unchanged.
+- **`python -m pytest`:** 796 passed before, 802 after (3 skipped and 15 xfailed both times). The six new ones are the standard checks on the new scenario file.
+- **`tools/check_manifest_names.py`:** OK, three renamed entries.
+
+## Not tested
+
+- **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
+- **Followers.** None were seen on the save used.
+- **Whether scenery loads around the camera or the hero** beyond about 25 m, and any camera distance with the world running.
+- **A moving camera**, other PCs, Vulkan and Linux.
+- **Saves other than one single-player save** with a living dog.
+
+## Follow-ups
+
+The build gets its own plan. Suggested as small pull requests on top of the performance tracker:
+
+1. Metrics, comparison, result file and a commit stamp for local builds, with native tests.
+2. The runner, camera path and staging, started with `f2 bench`.
+3. The results screen, menu item and `locales.txt` keys.
+4. Optional: a launcher view, automatic comparison of settings, and Bowerstone Market as a less exact extra scene.
+
+Things the runner has to do:
+
+- Be separate from the console queue: photo mode's commands wait behind a running scenario.
+- Follow real time, so a slow PC flies the same path in the same time.
+- Void a lap interrupted by alt-tab, minimising, a menu or a cutscene.
+- Restore settings and end at the title after an error or a cancel.
+
+Found along the way: `tools/scenarios/time.txt` ends with `stoptime off`, which passes no key. By the code above, that leaves the clock stopped. (Inference, not checked in the game)
