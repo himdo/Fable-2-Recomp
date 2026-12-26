@@ -21,7 +21,8 @@
   },
   "start": {
     "program": ["fable_2.exe", "fable_2"],
-    "args": ["--game_data_root={data}/game"]
+    "args": ["--game_data_root={data}/game"],
+    "opens": "game"
   },
   "config": [
     {
@@ -249,5 +250,8 @@
   ],
   "exit_codes": {
     "1": "The game stopped before it could start. Its log in the Logs folder says why."
+  },
+  "system": {
+    "minimum": { "storage": "About 7 GB of free space" }
   }
 }
