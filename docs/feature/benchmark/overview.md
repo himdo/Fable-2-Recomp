@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress, not usable in the game yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress, only from the developer console so far (branch `feature/benchmark-npc-test`, on top of `feature/benchmark`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run) · **Last checked against:** f0d5a65
 
 ## What it will do
 
@@ -9,11 +9,11 @@ You start the benchmark from the game. It plays the same short scene every time 
 There will be two kinds of test:
 
 - **Flying tours** show only the scenery. The camera flies through a town at noon, with everybody gone and the world standing still. **Bowerstone Market** will be the first: from the city gate, past the clock tower and into the tavern.
-- **A test with people** will add 5, 10, 15 and 20 guards to an empty lane, to show what a crowd costs.
+- **A test with people** starts in an empty lane and brings in five guards at a time, up to twenty, to show what a crowd costs. Each step is measured twice: with the world standing still, and with the world moving. It takes a little over five minutes.
 
 During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run.
 
-**You can't run it yet.** The part that plays a run, measures it and compares the results is written. The first scene to play comes next, then the menu.
+**The test with people can be run from the developer console,** with a save loaded: `f2 bench run crowd`. The menu comes later.
 
 ## What we found
 
@@ -21,6 +21,7 @@ During a run, text at the top of the screen says what is happening. Your control
 - **The results repeat.** The game was restarted eight times on one PC. The average FPS stayed within 2% for the frozen part and within 3% for the living part.
 - **Small differences mean little.** Below about 3% is noise. Once, in 13 launches, the game ran about 6% faster for no reason we could find, so it's worth running the benchmark twice before trusting a small gain.
 - **Towns can join in when they are empty.** The game can clear Bowerstone Market of people, and the empty town square gave the same FPS after a restart. That made the flying tours possible.
+- **Twenty guards cost about 12% of the FPS** on one PC when the world stands still, and about 17% when it moves. Two runs in a row agreed within 1% and a little over 2%.
 - **Your save is safe.** Saving is switched off during the test and works again afterwards.
 
 ## What's different now

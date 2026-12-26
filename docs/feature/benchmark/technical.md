@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research, the results code and the code that plays a run are written; the scenes, the menu and the results screen aren't (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress: the research, the results code, the code that plays a run and the test with people (from the console) are written; the menu and the results screen aren't (branch `feature/benchmark-npc-test`, on top of `feature/benchmark`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run) · **Last checked against:** f0d5a65
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -11,9 +11,9 @@ The performance session log ([perf_session_log](../perf_session_log/technical.md
 There are two kinds of test:
 
 - **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market comes first, then Westcliff, then maybe Wraithmarsh.
-- **The test with people, in Memory Lane** (not written yet): 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
+- **[The test with people](#the-test-with-people), in Memory Lane:** 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
 
-This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. There is no scene to play yet, and no menu item or results screen. Those come in changes of their own, on top of this one.
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. The test with people is the first scene to play. The Bowerstone Market tour, the menu item and the results screen come in changes of their own.
 
 ## Result
 
@@ -140,6 +140,26 @@ A route is a list of points, each a place and a look direction. The first point 
 - **The text doesn't change during a lap,** so it costs the same in every run.
 - **Raise the scene's version** when its route or staging changes. Older results then no longer count as "previous".
 
+### The test with people
+
+`f2 bench run crowd` measures what a crowd costs, in Memory Lane. It takes a little over five minutes.
+
+| Step | Guards | Measured |
+| --- | --- | --- |
+| 1 and 2 | 0 | 20 s frozen, then 20 s living |
+| 3 and 4 | 5 | Same |
+| 5 and 6 | 10 | Same |
+| 7 and 8 | 15 | Same |
+| 9 and 10 | 20 | Same |
+
+- **The guards are the only thing that changes.** The camera hangs still, 3 m above the ground, with all twenty places in view. The hero and the dog are below it, out of view.
+- **The same places in the same order:** rows of four, the front row first. These are the places [the cast](#the-cast) was measured in.
+- **Placing five more:** the world runs, `people` creates them, `hold` stops them from thinking 3 s later, and they get 8 s to settle before the next part.
+- **The check after every part:** exactly the expected number of characters is there, and every guard is within 1 m of their place. Otherwise the run fails.
+- **The area counts as deserted** (`deserted` in `bench_stage.lua`), so the switches that empty a town aren't used. Whoever is there is still removed, and the run starts only at zero.
+- **The result has ten parts,** `frozen-0`, `living-0`, `frozen-5` and so on, each compared with the same part of the previous run. `CostOfCrowd` gives the difference with nobody there, in FPS and in milliseconds per frame. Milliseconds are the fairer measure per guard: the same extra work costs more FPS in a faster scene.
+- An interrupted step is measured again with the same guards.
+
 ### Commit stamp
 
 A local build had nothing that said which code it was. `tools/stamp_build_info.py` now runs after each link of the game and writes a `commit` key into the `fable2_build.json` next to the exe: the short commit id, with `-dirty` when tracked files had uncommitted changes. The session log's `build` has it too.
@@ -232,8 +252,32 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 - **Native tests:** `bench-run.exe` passes. It covers a whole run, a step that fails, an area that won't empty, somebody turning up during the laps, a load that never ends, stopping at three moments, and interrupted laps.
 - **In the game:** tried with the Bowerstone Market tour, which is a change of its own. Its results are there.
 
+### The test with people
+
+- **Native tests:** `bench-run.exe` and `bench-metrics.exe` pass. They cover the order of the steps, more people each time, somebody else turning up, a guard who is missing or walked away, an interruption while placing and while measuring, and the cost against nobody there.
+- **`bench_stage.lua`** ran in Lua 5.1 against a small imitation of the game: every step answers, and the places are within 1 cm of the ones measured in the research.
+- **`python -m pytest`:** 814 passed, 1 skipped, 15 xfailed, before and after. The build succeeds.
+
+**In the game:** two runs in one start, `20261226-235317` and `20261226-235923`, on the same PC and settings as above. A run takes 5 min 20 s.
+
+| Guards | Frozen FPS | Against none | Living FPS | Against none | Draws per frame |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 53.0 and 52.7 | | 51.9 and 51.2 | | 2562 and 2561 |
+| 5 | 50.6 and 50.2 | +0.9 ms | 48.3 and 47.7 | +1.4 ms | 2785 and 2784 |
+| 10 | 49.1 and 48.8 | +1.5 ms | 45.1 and 45.0 | +2.8 ms | 2976 and 2977 |
+| 15 | 47.9 and 47.7 | +2.0 ms | 45.0 and 44.0 | +3.1 ms | 3165 and 3167 |
+| 20 | 46.5 and 46.1 | +2.7 ms | 42.9 and 42.1 | +4.1 ms | 3402 and 3404 |
+
+- **The two runs agree** within 0.9% (frozen) and 2.2% (living) for the average FPS. The 1% low agrees within 1.6% (frozen), and in the living parts within 1.1% except for one that differs 7.4% (15 guards).
+- **A guard costs about 0.13 ms a frame** when frozen and 0.2 ms when living, on this PC.
+- **The steps can be told apart when frozen:** neighbours differ by 2.3% to 4.6%, more than the 0.9% between the runs.
+- **Not always when living:** 10 and 15 guards both gave 45 FPS in the first run. That is the 45 FPS effect described [above](#what-the-living-part-can-hide), so don't read it as "five more guards are free".
+- **The view:** all twenty places are visible, and the hero and the dog aren't. The game outlines one guard in purple, the one the hero would target, and it was the same guard in every step. So the first five also pay for that outline.
+- No stutters, every count right, the player's limits back after the first run, saves identical to the backup. The graphics card ran at 1936 MHz during all measured parts of the second run (not logged in the first). Pictures were taken during the first run, so the second is the cleaner one.
+
 ## Not tested
 
+- **The test with people after a restart.** Both runs were in one start of the game. Five launches come first. Interrupting or stopping it in the game wasn't tried either, only in the native test.
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
 - **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
@@ -246,7 +290,7 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
-2. Written: the runner, camera path and staging. Next, each a change of its own: the Bowerstone Market tour, and the test with people in Memory Lane.
+2. Written: the runner, camera path and staging, and the test with people in Memory Lane. The Bowerstone Market tour is a change of its own.
 3. The results screen, menu item and `locales.txt` keys.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
 5. A hero that is the same for everyone. Until then, don't compare results from different saves.

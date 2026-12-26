@@ -1102,20 +1102,32 @@
 [Game_PhotoMode_Toast_ShortcutUnchanged]
   en = Shortcut unchanged
 
+[Game_Benchmark_Scene_Crowd]
+  en = Benchmark: a crowd in Memory Lane
+
 [Game_Benchmark_Step_Loading]
   en = Loading the area
 
 [Game_Benchmark_Step_Clearing]
-  en = Clearing the streets
+  en = Clearing the area
 
 [Game_Benchmark_Step_WarmUp]
-  en = Warm-up lap: nothing is measured yet
+  en = Warm-up: nothing is measured yet
 
 [Game_Benchmark_Step_Lap]
   en = Measuring: lap {0} of {1}
 
+[Game_Benchmark_Step_Placing]
+  en = Bringing in more guards, up to {0}
+
+[Game_Benchmark_Step_Frozen]
+  en = Step {0} of {1}: {2} guards, the world stands still
+
+[Game_Benchmark_Step_Living]
+  en = Step {0} of {1}: {2} guards, the world moves
+
 [Game_Benchmark_Step_Interrupted]
-  en = Interrupted: this lap starts again when you're back
+  en = Interrupted: this step starts again when you're back
 
 [Game_Benchmark_Step_Leaving]
   en = Returning to the title screen. Nothing is saved.
@@ -1125,6 +1137,9 @@
 
 [Game_Benchmark_Finished]
   en = Finished: {0} FPS on average, 1% low {1} FPS
+
+[Game_Benchmark_Finished_Crowd]
+  en = Finished: {0} FPS with nobody there, {1} FPS with {2} guards
 
 [Game_Benchmark_Stopped]
   en = Stopped

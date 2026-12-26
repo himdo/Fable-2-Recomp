@@ -10,13 +10,39 @@
 
 -- Per scene: region and start (a marker) for Debug.LoadLevel; hero, dog and
 -- dog_looks, where the two wait out of the camera's view; exits to remove and
--- doors to open.
-local SCENES = {}
+-- doors to open; deserted, when nobody lives there; crowd, who joins and where.
+local SCENES = {
+  -- Memory Lane, the area behind a demon door.
+  crowd = {
+    region = "DemonDoors\\DunecrestDD",
+    start = "DDStartFromDune",
+    deserted = true,
+    -- Right below the camera, which looks down the lane.
+    hero = { 97.93, 110.06, 18.4 },
+    dog = { 97.2, 111.6, 18.4 },
+    dog_looks = { -0.951, 0.257, 0 },
+    exits = {},
+    doors = {},
+    -- Rows of four from the front, 1.5 m apart, the rows 2.5 m. Further to the
+    -- right is a slope, where they weren't visible in every launch. Guards,
+    -- because villagers get random clothes.
+    crowd = {
+      record = "CreatureVillagerGuard",
+      first = { 94.51, 112.51, 18.58 },
+      next_in_row = { -0.386, -1.427 },
+      next_row = { -2.378, 0.643 },
+    },
+  },
+}
 
 local f = loadfile("scripts/recomp/bench_run.lua")
 if not f then return end
 local got, number, name, step = pcall(f)
 if not got or type(number) ~= "number" then return end
+
+-- A step can be about some of the crowd: "people 6 10".
+local action, first, last = tostring(step):match("^(%a+) ?(%d*) ?(%d*)$")
+first, last = tonumber(first) or 1, tonumber(last) or 0
 
 local scene = SCENES[name]
 local function vector(v) return CVector3(v[1], v[2], v[3]) end
@@ -35,6 +61,21 @@ local function others()
     if e ~= QuestManager.HeroEntity and not Dog.IsAvailable(e) then found[#found + 1] = e end
   end
   return found
+end
+
+-- Guard number i: the name it is found by in a later step, and its place.
+local function guard_name(i) return "F2BenchGuard" .. i end
+local function guard_place(i)
+  local c = scene.crowd
+  local row, column = math.floor((i - 1) / 4), (i - 1) % 4
+  return c.first[1] + column * c.next_in_row[1] + row * c.next_row[1],
+         c.first[2] + column * c.next_in_row[2] + row * c.next_row[2],
+         c.first[3]
+end
+local function guard(i)
+  local e = Debug.GetEntityWithName(guard_name(i))
+  if not (e and e:IsAlive()) then error("guard " .. i .. " isn't there") end
+  return e
 end
 
 local STEPS = {}
@@ -61,12 +102,14 @@ end
 function STEPS.clear()
   Timing.SetTimeOfDay(12)
   Timing.SetTimeAsStopped(true)
-  -- The first four also stop new ones from coming.
-  ScriptFunction.TurnOffTransientsInLevel("Albion", scene.region, true)
-  ScriptFunction.TurnOffGuardsInLevel("Albion", scene.region, true)
-  ScriptFunction.TurnOffWhoresInLevel("Albion", scene.region, true)
-  ScriptFunction.TurnOffCoachDriversAndShipCaptainsInLevel("Albion", scene.region, true)
-  ScriptFunction.DebugPutVillageInLimbo()
+  if not scene.deserted then
+    -- The first four also stop new ones from coming.
+    ScriptFunction.TurnOffTransientsInLevel("Albion", scene.region, true)
+    ScriptFunction.TurnOffGuardsInLevel("Albion", scene.region, true)
+    ScriptFunction.TurnOffWhoresInLevel("Albion", scene.region, true)
+    ScriptFunction.TurnOffCoachDriversAndShipCaptainsInLevel("Albion", scene.region, true)
+    ScriptFunction.DebugPutVillageInLimbo()
+  end
   for _, exit in ipairs(scene.exits) do
     local e = Debug.GetEntityWithName(exit)
     if e and e:IsAlive() then e:Destroy() end
@@ -96,7 +139,34 @@ function STEPS.empty()
   return tostring(#left)
 end
 
+-- Guards first to last appear.
+function STEPS.people()
+  for i = first, last do
+    Debug.CreateEntityAtPosition(scene.crowd.record, guard_name(i), CVector3(guard_place(i)))
+  end
+  return ""
+end
+
+-- Those guards stop thinking for themselves, so they stay where they are.
+function STEPS.hold()
+  for i = first, last do
+    local e = guard(i)
+    AIManager:ReplaceEntityBrain(e, "IdleBrain")
+    ScriptFunction.DisableSimBehaviours(e)
+    Navigation.StopMoving(e)
+    Navigation.SetMovementPaused(e, true)
+    Health.SetAsInvulnerable(e, true)
+  end
+  return ""
+end
+
+-- Everyone there. Guards first to last must still be in their places.
 function STEPS.count()
+  for i = first, last do
+    local x, y = position(guard(i))
+    local px, py = guard_place(i)
+    if math.abs(x - px) > 1 or math.abs(y - py) > 1 then error("guard " .. i .. " walked away") end
+  end
   return tostring(#others())
 end
 
@@ -106,5 +176,5 @@ function STEPS.quit()
 end
 
 local ok, answer = false, "unknown scene or step"
-if scene and STEPS[step] then ok, answer = pcall(STEPS[step]) end
+if scene and STEPS[action] then ok, answer = pcall(STEPS[action]) end
 pcall(cprint, "[bench] " .. number .. (ok and " ok " or " error ") .. tostring(answer))

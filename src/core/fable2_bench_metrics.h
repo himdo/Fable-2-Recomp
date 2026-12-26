@@ -1,8 +1,9 @@
 // fable2_bench_metrics.h - the results of the in-game benchmark, and how two
 // runs compare (docs/feature/benchmark/technical.md).
 //
-// A run plays one scene. The scene has one or more parts ("frozen", "living"),
-// and each part is flown in a few laps. This header:
+// A run plays one scene. The scene has one or more parts ("frozen", or
+// "frozen-10" and "living-10" with ten people), and each part is flown in one or
+// more laps. This header:
 //
 //   - collects a part's frames lap by lap, and drops a lap that was disturbed
 //     (PartRecorder);
@@ -51,7 +52,7 @@ inline constexpr double kLow1Noise = 0.07;
 // --- Results ------------------------------------------------------------------
 
 struct PartResult {
-  std::string id;  // "frozen", "living"
+  std::string id;  // "frozen", or PartId()
   int laps = 0;
   perf::FrameStats stats;
   double draws_per_frame = -1.0;
@@ -69,6 +70,28 @@ struct RunResult {
   std::vector<std::pair<std::string, std::string>> settings;  // cvar name, value
   std::vector<PartResult> parts;
 };
+
+// The name of a part of a scene with people: "frozen-10", "living-10".
+inline std::string PartId(bool living, int people) {
+  return (living ? "living-" : "frozen-") + std::to_string(people);
+}
+
+// What the people in a part cost, against the same part with nobody there.
+struct CrowdCost {
+  double fps = 0.0;  // of the FPS with nobody there: -0.10 is 10% less
+  double ms = 0.0;   // more per frame
+};
+// Nothing for a part without people, or when there is nothing to compare with.
+inline std::optional<CrowdCost> CostOfCrowd(const RunResult& run, const PartResult& part) {
+  const std::string empty = part.id.substr(0, part.id.find('-')) + "-0";
+  if (part.id == empty || !(part.stats.avg_fps > 0.0)) return std::nullopt;
+  for (const PartResult& other : run.parts) {
+    if (other.id != empty || !(other.stats.avg_fps > 0.0)) continue;
+    return CrowdCost{part.stats.avg_fps / other.stats.avg_fps - 1.0,
+                     1000.0 / part.stats.avg_fps - 1000.0 / other.stats.avg_fps};
+  }
+  return std::nullopt;
+}
 
 // Collects one part's frames. Frames count only once their lap has ended
 // undisturbed, so a lap interrupted by alt-tab or a menu leaves nothing behind.
