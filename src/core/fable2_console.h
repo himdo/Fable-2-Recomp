@@ -49,6 +49,7 @@
 #include <thread>
 #include <vector>
 
+#include "fable2_bench.h"  // `bench run`: the in-game benchmark
 #include "fable2_console_replies.h"
 #include "fable2_f5_lua.h"
 #include "host_keys.h"  // host key reads (Win32 / SDL3); also pulled in by fable2_f5_lua.h
@@ -816,14 +817,14 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   }
   if (name == "help") {
     out("help", "host commands: wait waitfor exec echo peek poke expect find <number> freeze unfreeze trace status cvars dumpmem "
-                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo traceworld shot. "
+                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo bench traceworld shot. "
                 "Chain with ';'. Lua commands follow (their text appears in the log).");
     return false;  // Lua prints its own command list too
   }
   if (name == "hosthelp") {
     out("help",
         "host commands: wait waitfor exec echo peek poke expect find freeze unfreeze trace status cvars dumpmem "
-        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo traceworld shot. "
+        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo bench traceworld shot. "
         "Everything else (warp, god, gold, giveall, ...) runs in Lua: type help. "
         "Separate commands with ';'. Addresses are hex guest addresses.");
     return true;
@@ -896,6 +897,22 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     const bool on = pm::want_active().load();
     if (m == "toggle" || (m == "on" && !on) || (m == "off" && on)) pm::request_toggle();
     out("photo", std::string("photo mode ") + (pm::want_active().load() ? "requested on" : "requested off"));
+    return true;
+  }
+  // bench run <scene> | cancel: the in-game benchmark (fable2_bench.h).
+  if (name == "bench") {
+    const std::string m = W.size() > 1 ? W[1] : "";
+    if (m == "run" && W.size() > 2) {
+      const std::string wrong = fable2::bench::Start(
+          W[2], s.root, [](const std::string& line, bool error) { out("bench", line, error); });
+      out("bench", wrong.empty() ? "started" : wrong, !wrong.empty());
+    } else if (m == "cancel") {
+      const bool running = fable2::bench::Running();
+      if (running) fable2::bench::run_state().stop = true;
+      out("bench", running ? "stopping" : "no benchmark is running", !running);
+    } else {
+      out("bench", "usage: bench run <scene> | cancel", true);
+    }
     return true;
   }
   // traceworld [n]: trace the next n world updates (default 1) to
@@ -2304,6 +2321,8 @@ inline void service_world_thread(PPCContext& ctx, uint8_t* base) {
     out("lua", "readying Lua commands (world thread)");
   }
   if (s.step_wanted.exchange(false)) run_world_script(ctx, base, "scripts/recomp/console_step.lua");
+  if (fable2::bench::run_state().script_wanted.exchange(false))
+    run_world_script(ctx, base, "scripts/recomp/bench_stage.lua");
 }
 
 // Direct mouse camera (src/input/mouse_direct.h): start
@@ -2369,7 +2388,7 @@ inline void poll_pause_key() {
   const bool edge = down && !prev;
   prev = down;
   if (!edge) return;
-  if (!fable2::hostkeys::AppFocused()) return;
+  if (!fable2::hostkeys::AppFocused() || fable2::bench::Running()) return;
   State& s = S();
   s.paused = !s.paused;
   s.step_frames = 0;
@@ -2783,6 +2802,7 @@ extern "C" void sub_82A19CD8(PPCContext& ctx, uint8_t* base) {
   }();
   static const std::string kTag = "[console] ";
   static const std::string kDiag = "[f2diag] ";  // scripts/recomp/mouse_diag.lua
+  static const std::string kBench = "[bench] ";  // scripts/recomp/bench_stage.lua
   static const std::string kMouse = "[f2mouse] ";  // scripts/recomp/mouse_direct.lua
 
   // Copies the first argument into `text` when it is a string starting with
@@ -2866,6 +2886,11 @@ extern "C" void sub_82A19CD8(PPCContext& ctx, uint8_t* base) {
     if (tagged_arg(kDiag, text)) {
       fable2::mousediag::Diag::Get().OnLuaLine(std::string_view(text).substr(kDiag.size()));
       ctx.r3.u64 = 0;  // a Lua C function returns its result count in r3
+      return;
+    }
+    if (tagged_arg(kBench, text)) {
+      fable2::bench::run_state().OnAnswer(std::string_view(text).substr(kBench.size()));
+      ctx.r3.u64 = 0;
       return;
     }
     if ((s.active.load(std::memory_order_relaxed) || fable2::console::enabled()) &&

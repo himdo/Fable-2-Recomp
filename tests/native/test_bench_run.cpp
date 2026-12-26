@@ -1,0 +1,226 @@
+// A whole benchmark run (src/core/fable2_bench_run.h) against a game that isn't
+// there: a clock that only Sleep() moves, and a note of everything it was asked.
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "catch_amalgamated.hpp"
+
+#include "fable2_bench_run.h"
+
+using namespace fable2::bench;
+using Catch::Approx;
+
+namespace {
+
+struct FakeGame : Host {
+  // How this game behaves.
+  std::map<std::string, std::vector<std::string>> answers = {
+      {"block", {"blocked"}}, {"arrived", {"yes"}}, {"count", {"0"}}};
+  std::string broken_step;
+  double load_seconds = 10.0;
+  double stop_at = 1e9;
+  std::vector<std::pair<double, double>> away;  // when something is in the way
+  bool stop_in_lap = false;                     // the player stops during lap 1
+
+  // What was asked of it.
+  double now = 100.0;
+  std::vector<std::string> steps;
+  std::vector<Banner> banners;
+  std::vector<double> flights;                     // when each lap began
+  std::vector<std::pair<double, double>> windows;  // the frames that were counted
+  bool limits_lifted = false, ever_lifted = false, camera = false;
+  double loaded_at = 1e9;
+
+  bool Asked(const std::string& step) const {
+    return std::find(steps.begin(), steps.end(), step) != steps.end();
+  }
+
+  double Now() override { return now; }
+  void Sleep(double seconds) override { now += seconds; }
+  bool StopRequested() override {
+    return now >= stop_at || (stop_in_lap && flights.size() == 2 && now > flights[1] + 5.0);
+  }
+  std::optional<std::string> Script(const std::string& step, double) override {
+    steps.push_back(step);
+    now += 0.1;
+    if (step == broken_step) return std::nullopt;
+    if (step == "load") loaded_at = now + load_seconds;
+    auto& list = answers[step];
+    if (list.empty()) return std::string();
+    const std::string answer = list.front();
+    if (list.size() > 1) list.erase(list.begin());
+    return answer;
+  }
+  bool Loaded() override { return now >= loaded_at; }
+  void LiftLimits() override { limits_lifted = ever_lifted = true; }
+  void RestoreLimits() override { limits_lifted = false; }
+  void HoldCamera(bool hold) override { camera = hold; }
+  bool CameraHeld() override { return camera; }
+  void Fly(const CameraPath&, double start) override { flights.push_back(start); }
+  bool Disturbed() override {
+    for (const auto& [from, to] : away)
+      if (now >= from && now < to) return true;
+    return false;
+  }
+  std::vector<Frame> Frames(double from, double to) override {
+    windows.push_back({from, to});
+    Frame frame;
+    frame.zones.frame_ms = 20.0;
+    frame.draws = 3000;
+    return std::vector<Frame>(size_t((to - from) * 50.0), frame);
+  }
+  void Show(Banner banner, int, int) override { banners.push_back(banner); }
+};
+
+Outcome Run(FakeGame& game) {
+  const Scene lane{"lane", 1, "", {{0, 0, 2, 0, 0}, {0, 50, 2, 0, 0}}};
+  RunResult result;
+  result.started = "20261226-120000";
+  return RunScene(game, lane, result);
+}
+
+// However a run ends, the player gets their game back.
+void CheckPutBack(const FakeGame& game) {
+  CHECK_FALSE(game.limits_lifted);
+  CHECK_FALSE(game.camera);
+}
+
+}  // namespace
+
+TEST_CASE("A benchmark run", "[bench-run]") {
+  FakeGame game;
+
+  SECTION("prepares the area, measures two laps after a warm-up, and quits") {
+    const Outcome out = Run(game);
+    REQUIRE(out.end == End::kFinished);
+    CHECK(game.steps == std::vector<std::string>{"block", "load", "arrived", "clear", "empty",
+                                                 "count", "count", "quit"});
+    CHECK(game.flights.size() == 3);
+    REQUIRE(game.windows.size() == 2);
+    CHECK(game.windows[0].first == game.flights[1]);  // not the warm-up
+    CHECK(game.windows[0].second == Approx(game.flights[1] + 30.0));
+    CheckPutBack(game);
+
+    CHECK(out.result.complete);
+    CHECK(out.result.started == "20261226-120000");
+    CHECK(out.result.scene == "lane");
+    REQUIRE(out.result.parts.size() == 1);
+    CHECK(out.result.parts[0].id == "frozen");
+    CHECK(out.result.parts[0].laps == 2);
+    CHECK(out.result.parts[0].stats.avg_fps == Approx(50.0));
+    CHECK(out.result.parts[0].draws_per_frame == Approx(3000.0));
+  }
+
+  SECTION("changes nothing when no game is loaded") {
+    game.broken_step = "block";
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kFailed);
+    CHECK(game.steps == std::vector<std::string>{"block"});  // no quit either
+    CHECK_FALSE(game.ever_lifted);
+    CheckPutBack(game);
+  }
+
+  SECTION("quits when a step doesn't work") {
+    game.broken_step = "clear";
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kFailed);
+    CHECK(out.error.find("clear") != std::string::npos);
+    CHECK(game.steps.back() == "quit");
+    CHECK_FALSE(out.result.complete);
+  }
+
+  SECTION("empties the area again when someone is left") {
+    game.answers["count"] = {"3", "1", "0"};
+    CHECK(Run(game).end == End::kFinished);
+    CHECK(std::count(game.steps.begin(), game.steps.end(), "empty") == 3);
+  }
+
+  SECTION("doesn't measure an area that won't empty") {
+    game.answers["count"] = {"2"};
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kFailed);
+    CHECK(game.flights.empty());
+    CHECK(game.steps.back() == "quit");
+  }
+
+  SECTION("doesn't count when someone turned up during the laps") {
+    game.answers["count"] = {"0", "1"};
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kFailed);
+    CHECK_FALSE(out.result.complete);
+    CheckPutBack(game);
+  }
+
+  SECTION("gives up on a load that never ends") {
+    game.load_seconds = 1e6;
+    CHECK(Run(game).end == End::kFailed);
+    CHECK(game.now < 1000.0);
+    CHECK(game.steps.back() == "quit");
+  }
+}
+
+TEST_CASE("Stopping a benchmark run", "[bench-run]") {
+  FakeGame game;
+
+  SECTION("during a lap gives everything back and has no result") {
+    game.stop_in_lap = true;
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kStopped);
+    CHECK_FALSE(out.result.complete);
+    CHECK(game.windows.empty());
+    CHECK(game.steps.back() == "quit");
+    CheckPutBack(game);
+  }
+
+  SECTION("while the area loads quits only once it's there") {
+    game.stop_at = 103.0;
+    CHECK(Run(game).end == End::kStopped);
+    CHECK(game.steps == std::vector<std::string>{"block", "load", "quit"});
+    CHECK(game.now > game.loaded_at);
+  }
+
+  SECTION("before it began does nothing") {
+    game.stop_at = 0.0;
+    CHECK(Run(game).end == End::kStopped);
+    CHECK(game.steps.empty());
+  }
+}
+
+TEST_CASE("A lap that is interrupted", "[bench-run]") {
+  FakeGame game;
+  // The first measured lap begins at about 159 s of this game's clock.
+  const double lap_one = [] {
+    FakeGame undisturbed;
+    Run(undisturbed);
+    return undisturbed.flights[1];
+  }();
+
+  SECTION("is flown again from its start, once the player is back") {
+    game.away = {{lap_one + 10.0, lap_one + 50.0}};
+    const Outcome out = Run(game);
+    REQUIRE(out.end == End::kFinished);
+    CHECK(game.flights.size() == 4);
+    CHECK(game.windows.size() == 2);
+    CHECK(game.windows[0].first > lap_one + 50.0);
+    CHECK(out.result.parts[0].laps == 2);
+    CHECK(std::count(game.banners.begin(), game.banners.end(), Banner::kInterrupted) == 1);
+  }
+
+  SECTION("ends the run when the player stays away") {
+    game.away = {{lap_one + 10.0, 1e9}};
+    CHECK(Run(game).end == End::kFailed);
+    CheckPutBack(game);
+  }
+
+  SECTION("ends the run when it keeps happening") {
+    for (double t = lap_one + 1.0; t < lap_one + 2000.0; t += 10.0) game.away.push_back({t, t + 1.0});
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kFailed);
+    CHECK(out.error == "interrupted too often");
+  }
+}

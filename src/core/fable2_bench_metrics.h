@@ -163,8 +163,8 @@ struct Delta {
 };
 
 // Compares two FPS values (more is better). Below `noise` the difference means
-// nothing, from there to `small` it needs a second run.
-inline Delta CompareFps(double current, double previous, double noise, double small) {
+// nothing, from there to `small_change` it needs a second run.
+inline Delta CompareFps(double current, double previous, double noise, double small_change) {
   Delta out;
   if (!(current > 0.0) || !(previous > 0.0)) return out;
   out.change = (current - previous) / previous;
@@ -172,7 +172,7 @@ inline Delta CompareFps(double current, double previous, double noise, double sm
   const bool better = out.change > 0.0;
   if (size < noise) {
     out.verdict = Verdict::kNoise;
-  } else if (size < small) {
+  } else if (size < small_change) {
     out.verdict = better ? Verdict::kSmallBetter : Verdict::kSmallWorse;
   } else {
     out.verdict = better ? Verdict::kBetter : Verdict::kWorse;
