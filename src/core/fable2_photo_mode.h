@@ -56,6 +56,7 @@
 #include <rex/ui/color_grade.h>
 #include <rex/ui/presenter.h>
 
+#include "fable2_bench_route.h"  // marking and previewing a benchmark route
 #include "fable2_bench_state.h"  // a running benchmark flies this camera
 #include "coop_gate.h"  // co-op: publish "gameplay is running" for device routing
 #include "fable2_config.h"
@@ -677,6 +678,49 @@ inline void integrate(float dt) {
   }
 }
 
+// A benchmark route being marked or previewed (fable2_bench_route.h): its
+// requests, its messages, and the camera while a preview flies.
+inline void step_bench_route() {
+  namespace bench = fable2::bench;
+  using News = bench::RouteTool::News;
+  if (!bench::route_tool().is_open()) return;
+  State& g = st();
+  const double now =
+      std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  const auto update = bench::route_tool().Step(
+      now, {g.pos.x, g.pos.y, g.pos.z, g.yaw / kDeg, g.pitch / kDeg});
+  if (update.camera) {
+    g.pos = mouselook::Vec3{float(update.camera->x), float(update.camera->y), float(update.camera->z)};
+    g.yaw = float(update.camera->yaw_deg) * kDeg;
+    g.pitch = float(update.camera->pitch_deg) * kDeg;
+    std::lock_guard<std::mutex> lock(settings_mutex());
+    settings_unlocked().roll_deg = g.s.roll_deg = 0.0f;
+    settings_unlocked().fov_deg = g.s.fov_deg = bench::kRouteFovDeg;
+  }
+  // A file write doesn't belong on the game's thread.
+  if (update.save) {
+    std::thread([] {
+      if (!bench::route_tool().Save()) log_line("the benchmark route could not be saved");
+    }).detach();
+  }
+  const char* key = nullptr;
+  switch (update.news) {
+    case News::kNone: return;
+    case News::kMarked: key = "Game_Benchmark_Route_Marked"; break;
+    case News::kAlreadyThere: key = "Game_Benchmark_Route_AlreadyThere"; break;
+    case News::kUnmarked: key = "Game_Benchmark_Route_Unmarked"; break;
+    case News::kNothingToUnmark: key = "Game_Benchmark_Route_NothingToUnmark"; break;
+    case News::kNeedsPoints: key = "Game_Benchmark_Route_NeedsPoints"; break;
+    case News::kPreviewStarted: key = "Game_Benchmark_Route_PreviewStarted"; break;
+    case News::kPreviewDone: key = "Game_Benchmark_Route_PreviewDone"; break;
+    case News::kPreviewStopped: key = "Game_Benchmark_Route_PreviewStopped"; break;
+  }
+  if (update.news == News::kPreviewStarted) panel_visible().store(false);  // see where it clips
+  set_status(fable2::menu::ResolveGameTextF(
+      key, fable2::menu::LastGuestLocale(),
+      {std::to_string(update.point), std::to_string(update.points)}));
+}
+
 // A running benchmark (fable2_bench.h) decides everything photo mode does: the
 // player's own photo mode settings and the camera keys don't count.
 inline Settings bench_settings() {
@@ -753,6 +797,7 @@ inline void enter(PPCContext& ctx, uint8_t* base) {
 
 inline void leave(PPCContext& ctx, uint8_t* base) {
   State& g = st();
+  fable2::bench::route_tool().Leave();
   pad_rebinding().store(false);
   // Lock again the expressions the poses had to make available (the console
   // runs this once the world runs).
@@ -1061,6 +1106,7 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
       step_bench_run();
     } else {
       integrate(dt);
+      step_bench_route();
     }
   }
 

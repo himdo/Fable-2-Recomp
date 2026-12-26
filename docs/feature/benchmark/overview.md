@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress, not usable in the game yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress, only from the developer console so far (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
 
 ## What it will do
 
@@ -8,12 +8,12 @@ You start the benchmark from the game. It plays the same short scene every time 
 
 There will be two kinds of test:
 
-- **Flying tours** show only the scenery. The camera flies through a town at noon, with everybody gone and the world standing still. **Bowerstone Market** will be the first: from the city gate, past the clock tower and into the tavern.
+- **Flying tours** show only the scenery. The camera flies through a town at noon, with everybody gone and the world standing still. **Bowerstone Market** is the first: from the city gate, past the clock tower and into the tavern.
 - **A test with people** will add 5, 10, 15 and 20 guards to an empty lane, to show what a crowd costs.
 
 During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run.
 
-**You can't run it yet.** The part that plays a run, measures it and compares the results is written. The first scene to play comes next, then the menu.
+**There is no menu for it yet.** Developers can start the Bowerstone Market tour from the console, which also prints the result.
 
 ## What we found
 
@@ -26,7 +26,7 @@ During a run, text at the top of the screen says what is happening. Your control
 ## What's different now
 
 - **For players:** nothing in the game yet.
-- **For contributors:** a small script sets up the scene and checks that it still works. A build you make yourself now remembers which commit it came from, and so does its performance log.
+- **For contributors:** `f2 bench run market` plays the tour and prints the result. A small script sets up the scene and checks that it still works. A build you make yourself now remembers which commit it came from, and so does its performance log.
 
 ## What players need to do
 
@@ -34,6 +34,6 @@ Nothing.
 
 ## Known issues
 
-- It has only been tried on one PC, with a camera that doesn't move.
+- It has only been tried on one PC, mostly with a camera that doesn't move.
 - The benchmark will end at the title screen without saving, so save your game before you start it.
 - Results from different saves shouldn't be compared: your hero, your dog and how far you are in the story can change the numbers.

@@ -1102,6 +1102,9 @@
 [Game_PhotoMode_Toast_ShortcutUnchanged]
   en = Shortcut unchanged
 
+[Game_Benchmark_Scene_Market]
+  en = Benchmark: Bowerstone Market
+
 [Game_Benchmark_Step_Loading]
   en = Loading the area
 
@@ -1131,6 +1134,30 @@
 
 [Game_Benchmark_Failed]
   en = The benchmark couldn't finish. The log says why.
+
+[Game_Benchmark_Route_Marked]
+  en = Point {0} of {1} marked
+
+[Game_Benchmark_Route_AlreadyThere]
+  en = Point {0} is already here
+
+[Game_Benchmark_Route_Unmarked]
+  en = Point {0} removed, {1} left
+
+[Game_Benchmark_Route_NothingToUnmark]
+  en = No earlier point to remove
+
+[Game_Benchmark_Route_NeedsPoints]
+  en = Mark at least two points first
+
+[Game_Benchmark_Route_PreviewStarted]
+  en = Preview started: P stops it
+
+[Game_Benchmark_Route_PreviewDone]
+  en = Preview finished
+
+[Game_Benchmark_Route_PreviewStopped]
+  en = Stopped after point {0}. The next mark goes here.
 
 [Game_ErrorDialog_HashMismatch]
   en = default.xex hash mismatch\n\nThis build only supports verified original GOTY executables.\nThe XEX in the selected game folder is not supported.\n\nFile:     {0}\nActual:   {1}\nExpected: {2}\n\nYou can check the hash yourself in a Windows terminal:\n  certutil -hashfile "{3}" SHA256\n(PowerShell: Get-FileHash "{4}" -Algorithm SHA256)\n\nSelect a complete matching GOTY dump and start again.\nDo not mix an XEX from another version with these game files.
