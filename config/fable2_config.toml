@@ -513,6 +513,9 @@ refresh_gpu_memory_each_frame = false
 # Default: -1
 idle_yield_sleep_us = -1
 
+# Native Lua integer lookup (experimental, off by default).
+native_integer_lookup = false
+
 # Prefer Performance Cores (Windows): on a CPU with performance and efficiency
 # cores (Intel 12th gen and later), run the game only on the performance cores.
 # Windows 10 has no Thread Director, so the game's main or render thread can
