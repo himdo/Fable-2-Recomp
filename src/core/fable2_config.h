@@ -288,6 +288,9 @@ struct Values {
   bool shadow_near_receiver_uv = true;
   bool shadow_far_receiver_uv = true;
 
+  // [patches] smooth_light_flicker: ease animated light output in real time.
+  bool smooth_light_flicker = false;
+
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel
   // (c47.zw times the resolution scale) and scales its filter radius (c77.x).

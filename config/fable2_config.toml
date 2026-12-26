@@ -402,6 +402,12 @@ dog_fur_depth_bias = true
 shadow_near_receiver_uv = true
 shadow_far_receiver_uv = true
 
+# Smooth flickering lights using real time. Each light eases between targets
+# spaced 2 to 3 seconds apart. Halves brightness and radius variation without
+# slowing flame particles. Applies to all lights using this modulation path.
+# Default: false
+smooth_light_flicker = false
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers

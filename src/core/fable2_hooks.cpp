@@ -22,6 +22,7 @@
 
 #include <fmt/format.h>
 
+#include "light_flicker.h"
 #include "shadow_receiver.h"
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
@@ -838,4 +839,24 @@ void fable2_hook_shadow_near_receiver_uv(PPCRegister& cascade, PPCRegister& uplo
 void fable2_hook_shadow_far_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
   if (fable2::config::Get().shadow_far_receiver_uv)
     CorrectShadowReceiver(cascade.u32, upload.u32);
+}
+
+// Light_UpdateModulation_821F0918 has already advanced the seed and stored
+// its state. f13 is the copy consumed by both output calculations.
+void fable2_hook_light_flicker_sample(PPCRegister& light, PPCRegister& sample,
+                                      PPCRegister& rate, PPCRegister& brightness,
+                                      PPCRegister& radius) {
+  if (!fable2::config::Get().smooth_light_flicker) return;
+  sample.f64 = fable2::lighting::RealtimeSample(light.u32, sample.f64, rate.f64,
+                                                brightness.f64, radius.f64);
+}
+
+void fable2_hook_light_flicker_radius(PPCRegister& radius) {
+  if (fable2::config::Get().smooth_light_flicker)
+    radius.f64 = fable2::lighting::HalfModulation(radius.f64);
+}
+
+void fable2_hook_light_flicker_brightness(PPCRegister& brightness) {
+  if (fable2::config::Get().smooth_light_flicker)
+    brightness.f64 = fable2::lighting::HalfModulation(brightness.f64);
 }

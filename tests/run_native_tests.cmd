@@ -99,6 +99,9 @@ rem Recomp Lua scripts copied into a separate game folder.
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
+rem Real-time variation for animated lights.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_light_flicker.cpp" %CATCH_MAIN% -o "%OUT%\light-flicker.exe" || exit /b 1
+"%OUT%\light-flicker.exe" %RUN% || exit /b 1
 rem Title bar: the composed title (name + renderer + live fps meter) and the
 rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
 rem it gets the SDK includes like the other header tests.
