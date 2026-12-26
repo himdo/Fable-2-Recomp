@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research, the results code, marking a route and the run itself (Bowerstone Market, from the console) are written; the menu, the results screen and the test with people aren't (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress: the research, the results code, marking a route and the run itself (Bowerstone Market, from the console) are written; the menu, the results screen and the test with people aren't (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market) · **Last checked against:** 53b665e
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -268,13 +268,30 @@ Before clearing there were 53 villagers and 3 crows. Afterwards only the hero an
 - VSync, the 60 FPS limit and the frame recorder had the player's values after every one of these. The saves matched the backup.
 - The Start button on a controller wasn't tried.
 
+### Five launches of the market tour
+
+One run per start of the game, 26 December 17:10 to 17:25, same PC and settings as the two runs above. Each run was the first thing the game did after loading the save.
+
+| Run | Average FPS | 1% low | Slowest frame | Draws per frame |
+| --- | --- | --- | --- | --- |
+| `20261226-171046` | 55.2 | 48.8 | 21.4 ms | 3209 |
+| `20261226-171353` | 55.0 | 48.9 | 21.1 ms | 3213 |
+| `20261226-171706` | 55.3 | 49.9 | 20.9 ms | 3207 |
+| `20261226-172014` | 55.0 | 49.9 | 21.4 ms | 3212 |
+| `20261226-172322` | 55.3 | 49.7 | 21.6 ms | 3208 |
+| **Spread** | **0.6%** | **2.3%** | 3.3% | 0.2% |
+
+- **Within the limit** of 3% for a frozen part. No run had a stutter, nobody was left on the map before or after the laps, and the saves matched the backup after every launch.
+- The graphics card ran at 1936 MHz in all five, at 41 to 45 °C, and was 67% to 68% busy.
+- **The two runs of 50 minutes earlier were about 3% slower** (53.6 and 53.5 FPS), so all seven together spread 3.3%. Both the time spent on draws (5.8 ms a frame against 5.4 to 5.5) and the wait for the graphics card (9.4 ms against 9.2) were longer. Why isn't known: the clock speed wasn't logged then, and the game was rebuilt in between, with the same drawing code. So compare runs made shortly after each other, and don't trust a difference of about 3% between two moments of the day.
+- `limited_by` says `gpu`: waiting for the graphics card takes half of each frame. The card is still idle for a third of the time, because the processor and the card partly wait for each other. (Inference)
+
 ## Not tested
 
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
 - **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
 - **Tours:** a save with other quests, and any area besides Bowerstone Market.
-- **How well a run with a moving camera repeats after a restart.** The two runs so far were in one start of the game. Five launches come first.
 - **Other PCs, Vulkan and Linux.**
 - **Saves other than one single-player save** with a living dog.
 

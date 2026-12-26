@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress, only from the developer console so far (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress, only from the developer console so far (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market) · **Last checked against:** 53b665e
 
 ## What it will do
 
@@ -19,6 +19,7 @@ During a run, text at the top of the screen says what is happening. Your control
 
 - **There is a good scene for it.** Towns are never the same twice, because people walk around as they like. Memory Lane, a quiet area behind a demon door, has nobody in it, so the benchmark can place its own people there.
 - **The results repeat.** The game was restarted eight times on one PC. The average FPS stayed within 2% for the frozen part and within 3% for the living part.
+- **The Bowerstone Market tour repeats even better.** Over five restarts the average FPS stayed within 0.6%. Two runs from an hour earlier were 3% slower for a reason we don't know, so run the "before" and "after" shortly after each other.
 - **Small differences mean little.** Below about 3% is noise. Once, in 13 launches, the game ran about 6% faster for no reason we could find, so it's worth running the benchmark twice before trusting a small gain.
 - **Towns can join in when they are empty.** The game can clear Bowerstone Market of people, and the empty town square gave the same FPS after a restart. That made the flying tours possible.
 - **Your save is safe.** Saving is switched off during the test and works again afterwards.
@@ -34,6 +35,6 @@ Nothing.
 
 ## Known issues
 
-- It has only been tried on one PC, mostly with a camera that doesn't move.
+- It has only been tried on one PC.
 - The benchmark will end at the title screen without saving, so save your game before you start it.
 - Results from different saves shouldn't be compared: your hero, your dog and how far you are in the story can change the numbers.
