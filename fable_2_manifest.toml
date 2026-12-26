@@ -360,10 +360,14 @@ size = 740
 name = "SwitchDispatch_8217F250"
 size = 0x00F0
 
-# Per-entity distance and visibility. The refresh routine takes an optional
-# view position in r4. The range test takes its radius in f1 and the view in r5.
+# Refreshes the entity's cached distance and visibility. The guest reads
+# the view position from r4 when supplied and updates the check timestamp
+# even on a skipped phase, before it writes the full refresh timestamp.
 [entrypoint.functions."0x822142E0"]
 name = "EntityVisibility_Refresh_822142E0"
+
+# Tests the entity against the view in r5. The guest compares the cached
+# squared distance with the square of f1 and consults recent visibility.
 [entrypoint.functions."0x82214420"]
 name = "EntityVisibility_InRange_82214420"
 
