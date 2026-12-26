@@ -39,6 +39,7 @@ Only Fable2Launcher gets this, not RecompLauncher (a decision made for the proje
 - **`SetPinned`:** creates or removes the `pinned` file. The game's retention never deletes a pinned session (`SessionsToDelete`).
 - **`Delete`:** deletes a folder only if it is directly inside the sessions folder and has a session name; anything else throws.
 - **`DiffSettings`:**
+  - a setting that changed while the game ran (`settings_changed` in `session.json`) shows both values, such as `60 → 0`, here and in the settings lines. Pacing isn't worked out for a session whose frame limit changed;
   - the settings are flattened into one list of keys: `fable_2.toml`'s keys, overlaid with the values the game reported (which include defaults the file leaves out), plus `fable2_config.toml`'s keys as `section.key`;
   - comments are removed, but a `#` inside quotes is kept;
   - `"3"` and `3` count as the same value.

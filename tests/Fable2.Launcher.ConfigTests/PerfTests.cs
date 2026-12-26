@@ -135,9 +135,47 @@ internal static class PerfTests
         f.Counts('O', 21.0);
         Check(!f.Counts('G', 25.0) && f.Counts('G', 35.0), "wait again after the next load");
 
+        // The same cases as "Gameplay totals" in tests/native/test_perf_metrics.cpp.
+        PerfSummary counted = PerfMetrics.Summarize(Played(('G', 30), ('g', 0.24), ('G', 1.8), ('O', 5)), 0);
+        Check(counted.Gameplay.Stutters == 0 && counted.All.Stutters == 1, "a load's own hitch is no gameplay stutter");
+        Check(Near(counted.Gameplay.Frames, 20.0 * 50 - 0.46 * 50, 2), "the seconds before a load are left out: " + counted.Gameplay.Frames);
+        counted = PerfMetrics.Summarize(Played(('G', 30), ('g', 0.24), ('G', 3), ('O', 5)), 0);
+        Check(counted.Gameplay.Stutters == 1, "an earlier stutter stays");
+        counted = PerfMetrics.Summarize(Played(('G', 30), ('g', 0.24), ('G', 1), ('o', 5.3)), 0);
+        Check(counted.Gameplay.Stutters == 0, "measured from the start of the load's first frame");
+        counted = PerfMetrics.Summarize(Played(('G', 30), ('g', 0.24), ('M', 1), ('g', 0.24)), 0);
+        Check(counted.Gameplay.Stutters == 2, "a menu or the end of the session is no load");
+        PerfFrames loaded = Played(('G', 30), ('g', 0.24), ('G', 1.8), ('O', 5));
+        Check(PerfMetrics.GameplayOrAllFrameTimes(loaded).Count == PerfMetrics.Summarize(loaded, 0).Gameplay.Frames,
+            "the curve is over the same frames as the numbers");
+
         IReadOnlyList<(double share, double ms)> curve = PerfMetrics.PercentileCurve([.. Repeat(20.0, 998), 200.0, 200.0]);
         Check(curve.Count == 60 && Near(curve[0].share, 0.5) && Near(curve[^1].share, 0.001), "curve spans 50% to 0.1%");
         Check(Near(curve[0].ms, 20.0) && Near(curve[^1].ms, 200.0), "curve ends at the slowest frames");
+    }
+
+    // Frames for stretches of a state: 20 ms each, or one long frame for a lower-case state.
+    private static PerfFrames Played(params (char state, double seconds)[] stretches)
+    {
+        var times = new List<double>(); var ms = new List<double>(); var states = new List<char>();
+        double t = 0;
+        foreach ((char state, double seconds) in stretches)
+        {
+            bool single = char.IsLower(state);
+            int count = single ? 1 : (int)Math.Round(seconds * 50);
+            for (int i = 0; i < count; ++i)
+            {
+                double frame = single ? seconds * 1000 : 20;
+                t += frame;
+                times.Add(t); ms.Add(frame); states.Add(char.ToUpperInvariant(state));
+            }
+        }
+        double[] none = new double[times.Count];
+        return new PerfFrames
+        {
+            Count = times.Count, TMs = [.. times], FrameMs = [.. ms], State = [.. states],
+            IdleMs = none, RegWaitMs = none, LimiterMs = none, FenceWaitMs = none, PipelineWaitMs = none,
+        };
     }
 
     // A session's frames.csv: 2 s of front end, then 30 s of gameplay at 30 FPS with one hitch.
@@ -233,6 +271,15 @@ internal static class PerfTests
         Check(complete.Pc.Cpu == "Test CPU" && complete.Pc.RamMb == 32725 && complete.Pc.LogicalCores == 6, "PC");
         Check(complete.Settings["resolution_scale"] == "3", "settings");
         Check(Near(complete.TargetMs, 1000.0 / 60.0), "target from the frame limit");
+        Check(complete.SettingsChanged.Count == 0 && complete.SettingText("frame_limit") == "60"
+              && complete.SettingText("nonsense") == "?", "settings that never changed");
+        string changedFolder = MakeSession(Path.Combine(root, "changed"), "20261222-100000", CompleteJson.Replace(
+            "\"settings_files\"", "\"settings_changed\": {\"frame_limit\": \"0\"},\n  \"settings_files\""));
+        PerfSessionInfo changed = PerfSessionReader.Read(changedFolder);
+        Check(changed.Settings["frame_limit"] == "60" && changed.SettingText("frame_limit") == "60 → 0", "a changed setting shows both values");
+        Check(changed.TargetMs == 0.0, "no pacing target once the limit changed");
+        Check(PerfHistory.ShortSettings(changed).Contains("60 → 0", StringComparison.Ordinal), "the overview shows the change");
+        Check(PerfHistory.DiffSettings(complete, changed) is [{ Key: "frame_limit" }], "a comparison shows the change");
         PerfSummary? summary = PerfHistory.Summary(complete, null);
         Check(summary is not null && !summary.FromFrames, "the game's own summary is used");
         Check(Near(summary!.Gameplay.AvgFps, 29.451) && summary.Gameplay.Low01Fps is null, "gameplay numbers, null kept");

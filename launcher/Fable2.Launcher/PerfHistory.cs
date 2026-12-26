@@ -177,7 +177,7 @@ public static class PerfHistory
     /// <summary>Render scale, output size and frame limit: the settings that move the frame rate most.</summary>
     public static string ShortSettings(PerfSessionInfo session)
     {
-        string Get(string key) => session.Settings.TryGetValue(key, out string? v) && v.Length > 0 ? v : "?";
+        string Get(string key) => session.SettingText(key);
         string limit = Get("frame_limit") == "0" ? Text("Launcher_PerfNoLimit") : Get("frame_limit");
         return Text("Launcher_PerfOverviewSettings", Get("resolution_scale"), Get("window_width"), Get("window_height"), limit);
     }
@@ -277,6 +277,7 @@ public static class PerfHistory
             foreach ((string key, string value) in FlattenToml(recomp)) all[key] = value;
         // The same value written two ways ("3" in the report, 3 in a file) is the same.
         foreach (string key in all.Keys.ToList()) all[key] = Unquote(all[key]);
+        foreach (string key in session.SettingsChanged.Keys) all[key] = session.SettingText(key);
         return all;
     }
 
@@ -503,7 +504,7 @@ public static class PerfHistory
     /// <summary>The settings that matter most for speed, in one line.</summary>
     public static string SettingsLine(PerfSessionInfo session)
     {
-        string Get(string key) => session.Settings.TryGetValue(key, out string? v) && v.Length > 0 ? v : "?";
+        string Get(string key) => session.SettingText(key);
         var parts = new List<string>
         {
             session.Renderer.Length > 0 ? session.Renderer : "?",

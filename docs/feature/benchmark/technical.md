@@ -197,7 +197,7 @@ Still to build, as small pull requests on top of the performance tracker:
 
 Things the runner has to do:
 
-- Read the player's settings before it lifts VSync and the frame limit. `session.json` has them as they were at exit, so it can't be the source.
+- Read the player's settings before it lifts VSync and the frame limit. Otherwise the result lists the benchmark's own values.
 - Decide for itself which frames count, by lap. The session log's gameplay label still covers the first moments of a quit or a load.
 - Allow for a single frame of about 5.3 s while Memory Lane loads.
 - Remove leftover characters and place the dog before the first measured part.

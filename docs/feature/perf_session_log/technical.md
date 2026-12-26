@@ -1,6 +1,6 @@
 # Performance session log: technical notes
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5c5e766 · **Last checked against:** c9b4832
+**Status:** in review, PR #318 (branch `feature/performance-tracking`) · **Commits:** 5c5e766 · **Last checked against:** c9b4832
 
 Part of the performance project (`docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c (`docs/feature/perf_history_screen/`).
 
@@ -41,6 +41,9 @@ Record how the game ran during every play session, in files the launcher can rea
 | O | The world update hasn't been sampled for 1 s: front end, loading |
 | P | Photo mode is on |
 
+- **O comes late.** The state only changes once the world has been still for a second, so the first moments of a load or a quit are still marked G. The gameplay numbers leave them out (see Metrics); `frames.csv` keeps the state as it was sampled.
+- **The pause menu can be O instead of M.** The one pause menu in the 22 sessions recorded from 20 to 26 December 2026 was. The gameplay numbers leave out both, but after O the 10 s settle time starts again.
+
 ### Files
 
 Each session goes in `<data>/perf/sessions/<yyyyMMdd-HHmmss>/`, where `<data>` is `fable2::dataroot::Resolve` (RecompLauncher's `{data}`, or the exe folder). A second start within the same second gets a `_2` suffix.
@@ -49,7 +52,8 @@ Each session goes in `<data>/perf/sessions/<yyyyMMdd-HHmmss>/`, where `<data>` i
   - `format` and `start`/`end`;
   - `build`: the `version` (empty for local builds) and `commit` from `fable2_build.json`, and the renderer name the title bar shows;
   - `pc`: OS, CPU name, logical cores, performance and efficiency cores (Windows, from `GetSystemCpuSetInformation` as in `fable2_cpu_affinity.h`), and RAM;
-  - `settings`: the cvars the launcher manages, read with `rex::cvar::GetFlagByName`;
+  - `settings`: the cvars the launcher manages, as the game started with them, read with `rex::cvar::GetFlagByName`;
+  - `settings_changed`: those that changed while the game ran, with the last other value they had. Checked once a second, and saved right away. A setting that was put back stays listed, because part of the session ran with the other value;
   - `settings_files`: the raw text of both `fable2_config.toml` and `fable_2.toml` at start;
   - `summary`: the `all` and `gameplay` stats, `target_ms`, `frames_dropped`, the mean gameplay section times and `limited_by`.
 - **`frames.csv`**, one row per guest frame, with these columns:
@@ -76,11 +80,15 @@ These are the definitions in `docs/feature/performance_settings/technical.md`:
 - **average FPS** = frames ÷ time;
 - **1% / 0.1% low** = the mean of the slowest 1% / 0.1% of frames, as FPS; the 0.1% low needs at least 3000 frames;
 - **stutter** = more than 2× the mean of the previous 30 frames, and at least 50 ms;
-- **pacing** = the share of frames within ±2 ms of the rhythm the game ran at: the `frame_limit` frame time, or the multiple of it nearest the median frame (`PacingTarget`). There is no pacing number when `frame_limit` is 0.
-  - **Why the multiple:** Fable II waits two vblanks a frame, so with a 60 FPS limit the world runs at 33.3 ms frames.
+- **pacing** = the share of frames within ±2 ms of the rhythm the game ran at: the `frame_limit` frame time, or the multiple of it nearest the median frame (`PacingTarget`). There is no pacing number when `frame_limit` is 0, or when it changed during the session.
+  - **Why the multiple:** a PC that can't reach the limit with vsync on shows its frames at a multiple of it, and 33.3 ms frames are then even.
+  - **Not because the game waits two vblanks a frame**, as this page used to say. With the same 60 FPS limit and vsync, `20261224-181710` averaged 21.1 ms and `20261222-221329` 24.5 ms a frame, and `reg_wait` was 0 in all four sessions checked. The first test ran at about 33 ms because it was limited by the graphics card.
   - **What the first test showed:** against 16.7 ms itself, 0% of the gameplay frames were "on time". Against 33.3 ms, 70% were (69.9%; the launcher's copy of the maths and a separate Python check agree).
 
-The gameplay set leaves out the first 10 s after a load: any change from O to G, including the session start.
+The gameplay set leaves out:
+
+- **the first 10 s after a load:** any change from O to G, including the session start;
+- **the last 2.5 s before a load or a quit to the title** (`kGameplayBeforeLoadSeconds`, `GameplayTotals`), measured back from the start of the first O frame. The load's own hitches fall there: in the 22 recorded sessions they came up to 2.07 s before the state changed. A real stutter in those seconds is lost too. A session that ends during play keeps its last seconds.
 
 `limited_by` picks the section furthest over its share of the frame:
 
@@ -130,10 +138,21 @@ None new. The override it extends, `GameWorldState_Update_821D43D8`, already has
   - the averages, lows, percentiles, pacing and stutter counts;
   - the stutter detector;
   - `LimitedBy`;
-  - the gameplay filter;
+  - the gameplay filter, the seconds left out before a load, and settings that change during the session;
   - retention, folder names and JSON escaping;
   - the game-state flag.
 - **Python and launcher tests:** `python -m pytest` and the launcher ConfigTests, including the new keys' roundtrip and the config-template checks.
+- **Replay of 22 recorded sessions** (20 to 26 December 2026, one PC), with and without the 2.5 s before a load. The C++ and the launcher's copy gave the same numbers for all of them.
+
+  | Session | Gameplay stutters | 1% low (FPS) |
+  | --- | --- | --- |
+  | `20261225-233852`, quits to the title | 2 → 0 | 13.6 → 38.0 |
+  | `20261224-181710`, several loads | 13 → 10 | 25.9 → 27.6 |
+  | `20261222-221329`, real pipeline hitches | 14 → 13 | 5.3 → 5.0 |
+  | `20261225-235634`, one real stutter | 1 → 1 | 35.1 → 35.1 |
+  | The other 18 | 0 → 0 | unchanged |
+
+- **Not tested:** `settings_changed` written by a running game. The code compiles, and its logic and the launcher's reading of it have tests.
 - **In game:** see Results.
 
 ## Results
@@ -156,7 +175,7 @@ None new. The override it extends, `GameWorldState_Update_821D43D8`, already has
 | Hand check from `frames.csv` | Average 39.69 FPS and 1% low 13.608 FPS for all frames, the same as `summary.all` |
 | Gameplay numbers | 29.45 FPS, 1% low 25.0, no stutters |
 | `limited_by` | `gpu`: the GPU wait averaged 17.1 ms of 33.7 ms frames |
-| Per-second rows | About 30 frames, 60 host presents, 47–51% process CPU, 3.4 GB working set |
+| Per-second rows | About 30 frames, 60 host presents, 47–51% process CPU, 1.5 GB working set |
 
 **Not measured yet:** the recorder's cost. The game was at its 30 FPS gameplay rhythm, so FPS can't show it there. It needs an uncapped spot, comparing `frame_recorder 0` and `1`.
 

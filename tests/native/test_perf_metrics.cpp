@@ -89,7 +89,7 @@ TEST_CASE("Frame stats", "[perf-metrics]") {
   }
 
   SECTION("measures pacing at the rhythm the game ran at, a multiple of the limit") {
-    // A 60 FPS limit, but the game waits two vblanks: 33.3 ms frames are on time.
+    // A 60 FPS limit the PC can't reach: with vsync, 33.3 ms frames are on time.
     std::vector<double> frames = Repeat(33.4, 9);
     frames.push_back(50.0);
     CHECK(Stats(frames, 1000.0 / 60.0).pacing_share == Approx(0.9));
@@ -246,6 +246,99 @@ TEST_CASE("Gameplay filter", "[perf-metrics]") {
     f.Counts(GameState::kOther, 21.0);
     CHECK_FALSE(f.Counts(GameState::kGameplay, 25.0));
     CHECK(f.Counts(GameState::kGameplay, 35.0));
+  }
+}
+
+TEST_CASE("Gameplay totals", "[perf-metrics]") {
+  // Plays `seconds` of 20 ms frames in one state, and returns when they end.
+  auto play = [](GameplayTotals& totals, GameState state, double from, double seconds) {
+    ZoneMeans z;
+    z.frame_ms = 20.0;
+    z.fence_wait_ms = 10.0;
+    const int frames = static_cast<int>(seconds * 50.0 + 0.5);
+    for (int i = 1; i <= frames; ++i) totals.Add(state, from + i * 0.02, z, false);
+    return from + frames * 0.02;
+  };
+  auto hitch = [](GameplayTotals& totals, GameState state, double from, double ms) {
+    ZoneMeans z;
+    z.frame_ms = ms;
+    totals.Add(state, from + ms / 1000.0, z, true);
+    return from + ms / 1000.0;
+  };
+
+  SECTION("leave out the hitches of a load that has already begun") {
+    GameplayTotals totals;
+    double t = play(totals, GameState::kGameplay, 0.0, 30.0);
+    t = hitch(totals, GameState::kGameplay, t, 240.0);
+    t = play(totals, GameState::kGameplay, t, 1.8);  // still marked gameplay
+    play(totals, GameState::kOther, t, 5.0);
+    totals.Finish();
+    CHECK(totals.stutters() == 0);
+    // 10 s to settle and the last 2.5 s left out: 0.46 s of those before the hitch.
+    CHECK(static_cast<double>(totals.frame_ms().size()) == Approx(20.0 * 50 - 0.46 * 50).margin(2));
+  }
+
+  SECTION("keep a stutter from before that") {
+    GameplayTotals totals;
+    double t = play(totals, GameState::kGameplay, 0.0, 30.0);
+    t = hitch(totals, GameState::kGameplay, t, 240.0);
+    t = play(totals, GameState::kGameplay, t, 3.0);
+    play(totals, GameState::kOther, t, 5.0);
+    totals.Finish();
+    CHECK(totals.stutters() == 1);
+    CHECK(totals.stutter_ms() == Approx(240.0));
+  }
+
+  SECTION("measure back from the start of a load's first frame, which can take seconds") {
+    GameplayTotals totals;
+    double t = play(totals, GameState::kGameplay, 0.0, 30.0);
+    t = hitch(totals, GameState::kGameplay, t, 240.0);
+    t = play(totals, GameState::kGameplay, t, 1.0);
+    hitch(totals, GameState::kOther, t, 5300.0);
+    totals.Finish();
+    CHECK(totals.stutters() == 0);
+  }
+
+  SECTION("keep the last seconds before a menu, and those of a session that ends in play") {
+    GameplayTotals totals;
+    double t = play(totals, GameState::kGameplay, 0.0, 30.0);
+    t = hitch(totals, GameState::kGameplay, t, 240.0);
+    t = play(totals, GameState::kMenu, t, 1.0);
+    hitch(totals, GameState::kGameplay, t, 240.0);
+    totals.Finish();
+    CHECK(totals.stutters() == 2);
+  }
+
+  SECTION("give the mean times of the frames that counted") {
+    GameplayTotals totals;
+    CHECK(totals.Means().frame_ms == 0.0);
+    play(totals, GameState::kGameplay, 0.0, 30.0);
+    totals.Finish();
+    CHECK(totals.Means().frame_ms == Approx(20.0));
+    CHECK(totals.Means().fence_wait_ms == Approx(10.0));
+  }
+}
+
+TEST_CASE("Tracked settings", "[perf-metrics]") {
+  SECTION("aren't news while they stay as they were") {
+    TrackedSetting s{"frame_limit", "60", ""};
+    CHECK_FALSE(s.Note("60"));
+    CHECK(s.changed_to.empty());
+  }
+
+  SECTION("keep the start value, and are news once per change") {
+    TrackedSetting s{"frame_limit", "60", ""};
+    CHECK(s.Note("0"));
+    CHECK_FALSE(s.Note("0"));
+    CHECK(s.start == "60");
+    CHECK(s.changed_to == "0");
+  }
+
+  SECTION("still count as changed once they are put back") {
+    TrackedSetting s{"frame_limit", "60", ""};
+    s.Note("0");
+    CHECK_FALSE(s.Note("60"));
+    CHECK(s.changed_to == "0");
   }
 }
 
