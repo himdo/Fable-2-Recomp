@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research, the results code, the code that plays a run and the test with people (from the console) are written; the menu and the results screen aren't (branch `feature/benchmark-npc-test`, on top of `feature/benchmark`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run) · **Last checked against:** f0d5a65
+**Status:** in progress: the research, the results code, the code that plays a run and the test with people (from the console) are written; the menu and the results screen aren't (branch `feature/benchmark-npc-test`, on top of `feature/benchmark`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 9436183 (the test with people) · **Last checked against:** 9436183
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -275,9 +275,33 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 - **The view:** all twenty places are visible, and the hero and the dog aren't. The game outlines one guard in purple, the one the hero would target, and it was the same guard in every step. So the first five also pay for that outline.
 - No stutters, every count right, the player's limits back after the first run, saves identical to the backup. The graphics card ran at 1936 MHz during all measured parts of the second run (not logged in the first). Pictures were taken during the first run, so the second is the cleaner one.
 
+### Five launches of the test with people
+
+One run per start of the game, `20261227-001709` to `20261227-004231`, same PC and settings.
+
+| Part | Launch 1 | Launches 2 to 5 | Spread of 2 to 5 | Spread of all five |
+| --- | --- | --- | --- | --- |
+| `frozen-0` | 56.1 | 52.8–53.1 | 0.7% | **6.3%** |
+| `frozen-5` | 53.3 | 50.4–50.7 | 0.5% | 5.6% |
+| `frozen-10` | 51.7 | 49.0–49.3 | 0.7% | 5.6% |
+| `frozen-15` | 50.4 | 47.8–48.1 | 0.6% | 5.3% |
+| `frozen-20` | 48.7 | 46.2–46.5 | 0.7% | 5.4% |
+| `living-0` | 54.6 | 51.6–52.1 | 1.0% | 5.7% |
+| `living-5` | 50.8 | 48.2–48.5 | 0.7% | 5.3% |
+| `living-10` | 48.5 | 45.0–46.0 | 2.2% | 7.6% |
+| `living-15` | 46.1 | 44.5–45.0 | 1.0% | 3.4% |
+| `living-20` | 45.0 | 42.6–42.9 | 0.8% | 5.5% |
+
+- **Not within the limits** of 3% (frozen) and 5% (living), because of launch 1. The other four are well within them.
+- **Launch 1 was 5% to 6% faster in nearly every part,** from the start to the end. The draws were the same. In the session log, the wait for the graphics card was about 1 ms shorter per frame (9.96 against 10.89 to 11.04 ms in the empty lane); the other times were almost the same. The card ran at 1936 MHz in all five launches. This is what launch `20261224-183152` did too, and it's now the second in about 25 launches. The cause is still unknown. The speed of the card's memory wasn't logged.
+- **What a crowd costs doesn't depend on the launch.** Twenty guards added 2.68 to 2.71 ms per frozen frame in all five launches, the fast one included. The comparison is made within one run, so whatever makes a launch fast drops out. Living, it was 3.9 to 4.2 ms.
+- **The limits for the verdict are too tight for this.** Launch 1 is 6.3% above launch 2 in `frozen-0`, and from 6% `CompareRuns` says "better" instead of "run again to confirm".
+- **A real interruption:** in launch 5 the player switched to another window for a moment during `frozen-20`. The step was measured again, and its result fits the other launches.
+- No stutters, all counts right, and the saves matched the backup before and after every launch.
+
 ## Not tested
 
-- **The test with people after a restart.** Both runs were in one start of the game. Five launches come first. Interrupting or stopping it in the game wasn't tried either, only in the native test.
+- **Stopping the test with people** in the game, only in the native test.
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
 - **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
@@ -293,8 +317,9 @@ Still to build, as small pull requests on top of the performance tracker:
 2. Written: the runner, camera path and staging, and the test with people in Memory Lane. The Bowerstone Market tour is a change of its own.
 3. The results screen, menu item and `locales.txt` keys.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
-5. A hero that is the same for everyone. Until then, don't compare results from different saves.
-6. Optional: a launcher view and automatic comparison of settings.
+5. Raise the limits of the verdict, so a fast launch isn't called an improvement, and find out why some launches are about 6% faster.
+6. A hero that is the same for everyone. Until then, don't compare results from different saves.
+7. Optional: a launcher view and automatic comparison of settings.
 
 The results screen must give no better or worse verdict on the slowest frame or the number of stutters.
 

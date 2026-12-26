@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress, only from the developer console so far (branch `feature/benchmark-npc-test`, on top of `feature/benchmark`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run) · **Last checked against:** f0d5a65
+**Status:** in progress, only from the developer console so far (branch `feature/benchmark-npc-test`, on top of `feature/benchmark`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 9436183 (the test with people) · **Last checked against:** 9436183
 
 ## What it will do
 
@@ -19,9 +19,9 @@ During a run, text at the top of the screen says what is happening. Your control
 
 - **There is a good scene for it.** Towns are never the same twice, because people walk around as they like. Memory Lane, a quiet area behind a demon door, has nobody in it, so the benchmark can place its own people there.
 - **The results repeat.** The game was restarted eight times on one PC. The average FPS stayed within 2% for the frozen part and within 3% for the living part.
-- **Small differences mean little.** Below about 3% is noise. Once, in 13 launches, the game ran about 6% faster for no reason we could find, so it's worth running the benchmark twice before trusting a small gain.
+- **Small differences mean little.** Below about 3% is noise. Twice, in about 25 launches, the game ran about 6% faster for no reason we could find. So restart the game and run the benchmark again before trusting a gain of that size.
 - **Towns can join in when they are empty.** The game can clear Bowerstone Market of people, and the empty town square gave the same FPS after a restart. That made the flying tours possible.
-- **Twenty guards cost about 12% of the FPS** on one PC when the world stands still, and about 17% when it moves. Two runs in a row agreed within 1% and a little over 2%.
+- **Twenty guards cost about 12% of the FPS** on one PC when the world stands still, and about 17% when it moves. That cost was nearly the same after each of five restarts.
 - **Your save is safe.** Saving is switched off during the test and works again afterwards.
 
 ## What's different now
