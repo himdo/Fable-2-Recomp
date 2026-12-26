@@ -16408,6 +16408,12 @@ name = "ProcessRecursive3_82C20680"
 # particular result, a particular size / a
 # particular allocation).
 
+# Tests a collision group pair. Matching nonzero systems check both subgroup
+# exclusions in r5/r6. Otherwise a layer row at r4+52 selects a bit. The
+# single-byte result is written through r3 on both paths.
+[entrypoint.functions."0x82DB0650"]
+name = "CollisionGroup_IsEnabled_82DB0650"
+
 # Sun shadow receiver upload, called once per directional cascade (r3 = the
 # cascade, r4 = which cascade, r5 = the camera matrix to combine with). It
 # multiplies the cascade's world-to-texture matrix (cascade+0x200) by r5 into a

@@ -65,6 +65,9 @@ rem Co-op device routing (device_assignment parsing, CoopDeviceAssignment) and t
 rem gameplay gate that keeps player 2 off the front end.
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_coop_routing.cpp" %CATCH_MAIN% -o "%OUT%\coop.exe" || exit /b 1
 "%OUT%\coop.exe" %RUN% || exit /b 1
+rem Native collision group filtering.
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_collision_filter.cpp" %CATCH_MAIN% -o "%OUT%\collision-filter.exe" || exit /b 1
+"%OUT%\collision-filter.exe" %RUN% || exit /b 1
 rem Mouse-look helpers (stick mapping, inject plan, diagnostics summary).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_mouse_look.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\mouse.exe" || exit /b 1
 "%OUT%\mouse.exe" %RUN% || exit /b 1

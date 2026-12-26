@@ -529,6 +529,9 @@ hardcore_saving = false
 # Default: 1
 hotfunc_yield_every = 1
 
+# Native collision group filtering (experimental, off by default).
+native_collision_filter = false
+
 # Refresh GPU Memory Each Frame (SDK cvar clear_memory_page_state): at the end of
 # every frame the SDK forgets which guest memory it has already copied to the
 # GPU, so everything the next frame uses is copied again. It is a safety net for
@@ -942,6 +945,9 @@ bool Load(const std::filesystem::path& path) {
     values.hotfunc_yield_every = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "hotfunc_yield_every", "integer",
         values.hotfunc_yield_every));
+    values.native_collision_filter = Read<bool>(
+        perf_table, "perf", "native_collision_filter", "boolean",
+        values.native_collision_filter);
     values.refresh_gpu_memory_each_frame = Read<bool>(
         perf_table, "perf", "refresh_gpu_memory_each_frame", "boolean",
         values.refresh_gpu_memory_each_frame);
