@@ -19,7 +19,7 @@ During a run, text at the top of the screen says what is happening. Your control
 
 - **There is a good scene for it.** Towns are never the same twice, because people walk around as they like. Memory Lane, a quiet area behind a demon door, has nobody in it, so the benchmark can place its own people there.
 - **The results repeat.** The game was restarted eight times on one PC. The average FPS stayed within 2% for the frozen part and within 3% for the living part.
-- **Small differences mean little.** Below about 3% is noise. Once, in 13 launches, the game ran about 6% faster for no reason we could find, so it's worth running the benchmark twice before trusting a small gain.
+- **Small differences mean little.** Below about 3% is noise. Twice, in about 25 launches, the game ran about 6% faster for no reason we could find. So up to 8% the benchmark asks you to restart the game and run it again.
 - **Towns can join in when they are empty.** The game can clear Bowerstone Market of people, and the empty town square gave the same FPS after a restart. That made the flying tours possible.
 - **Your save is safe.** Saving is switched off during the test and works again afterwards.
 
