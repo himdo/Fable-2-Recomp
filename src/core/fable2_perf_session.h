@@ -285,18 +285,18 @@ inline void PruneSessions(const std::filesystem::path& sessions_dir, int keep) {
   }
 }
 
-inline std::string CvarJson(std::string_view name) {
-  return perf::JsonString(rex::cvar::GetFlagByName(name));
-}
+// The settings the launcher shows.
+inline constexpr const char* kSettings[] = {
+    "gpu_plugin", "resolution_scale", "window_width",         "window_height",
+    "fullscreen", "vsync",            "frame_limit",          "host_frame_limit",
+    "swap_post_effect", "anisotropic_override", "frame_recorder"};
 
 // Running totals over the session, for the summary.
 struct Totals {
   std::vector<double> all_ms;
-  std::vector<double> gameplay_ms;
-  uint64_t all_stutters = 0, gameplay_stutters = 0;
-  double all_stutter_ms = 0.0, gameplay_stutter_ms = 0.0;
-  perf::ZoneMeans gameplay_zone_sums;  // sums, divided at the end
-  uint64_t dropped = 0;
+  uint64_t all_stutters = 0;
+  double all_stutter_ms = 0.0;
+  perf::GameplayTotals gameplay;
 };
 
 class Writer {
@@ -330,6 +330,8 @@ class Writer {
     pc_ = ReadPcInfo();
     settings_fable2_ = ReadText(options_.data_root / "fable2_config.toml");
     settings_sdk_ = ReadText(options_.data_root / "fable_2.toml");
+    for (const char* name : kSettings)
+      settings_.push_back({name, rex::cvar::GetFlagByName(name), ""});
     const std::string limit = rex::cvar::GetFlagByName("frame_limit");
     target_ms_ = 0.0;
     try {
@@ -364,9 +366,10 @@ class Writer {
     EndSecond(std::chrono::steady_clock::now(), perfstate::Current());
     frames_.close();
     seconds_.close();
+    totals_.gameplay.Finish();
     WriteSessionJson(true);
     REXSYS_INFO("[perf] session_log: {} frames ({} of gameplay) in {}", totals_.all_ms.size(),
-                totals_.gameplay_ms.size(), folder_.string());
+                totals_.gameplay.frame_ms().size(), folder_.string());
   }
 
  private:
@@ -395,20 +398,14 @@ class Writer {
       ++totals_.all_stutters;
       totals_.all_stutter_ms += frame_ms;
     }
-    if (filter_.Counts(state, t_ms / 1000.0)) {
-      totals_.gameplay_ms.push_back(frame_ms);
-      if (stutter) {
-        ++totals_.gameplay_stutters;
-        totals_.gameplay_stutter_ms += frame_ms;
-      }
-      perf::ZoneMeans& z = totals_.gameplay_zone_sums;
-      z.frame_ms += frame_ms;
-      z.limiter_ms += ms(FrameZone::kLimiter);
-      z.reg_wait_ms += ms(FrameZone::kRegWait);
-      z.fence_wait_ms += ms(FrameZone::kFenceWait);
-      z.idle_ms += ms(FrameZone::kIdle);
-      z.pipeline_wait_ms += ms(FrameZone::kPipelineWait);
-    }
+    perf::ZoneMeans z;
+    z.frame_ms = frame_ms;
+    z.limiter_ms = ms(FrameZone::kLimiter);
+    z.reg_wait_ms = ms(FrameZone::kRegWait);
+    z.fence_wait_ms = ms(FrameZone::kFenceWait);
+    z.idle_ms = ms(FrameZone::kIdle);
+    z.pipeline_wait_ms = ms(FrameZone::kPipelineWait);
+    totals_.gameplay.Add(state, t_ms / 1000.0, z, stutter);
     second_ms_.push_back(frame_ms);
     if (stutter) ++second_stutters_;
   }
@@ -447,6 +444,20 @@ class Writer {
     seconds_.flush();
     second_ms_.clear();
     second_stutters_ = 0;
+    NoteSettings();
+  }
+
+  // Keeps the settings that change while the game runs. Saved at once, so a
+  // session cut short has them too.
+  void NoteSettings() {
+    bool news = false;
+    for (perf::TrackedSetting& setting : settings_) {
+      if (!setting.Note(rex::cvar::GetFlagByName(setting.name))) continue;
+      news = true;
+      // No single rhythm to measure pacing against any more.
+      if (setting.name == "frame_limit") target_ms_ = 0.0;
+    }
+    if (news) WriteSessionJson(false);
   }
 
   void WriteSessionJson(bool complete) {
@@ -466,35 +477,27 @@ class Writer {
          ", \"efficiency_cores\": " +
          (pc_.efficiency_cores < 0 ? "null" : std::to_string(pc_.efficiency_cores)) +
          ", \"ram_mb\": " + std::to_string(pc_.ram_mb) + "},\n";
-    // The settings the launcher shows, as the game had them, then both files
-    // as they were when the game started.
-    j += "  \"settings\": {";
-    const char* cvars[] = {"gpu_plugin",       "resolution_scale", "window_width",
-                           "window_height",    "fullscreen",       "vsync",
-                           "frame_limit",      "host_frame_limit", "swap_post_effect",
-                           "anisotropic_override", "frame_recorder"};
-    bool first = true;
-    for (const char* name : cvars) {
-      j += first ? "" : ", ";
-      first = false;
-      j += JsonString(name) + ": " + CvarJson(name);
+    // The settings as the game started with them, those that changed while it
+    // ran, then both files as they were when the game started.
+    std::string started, changed;
+    for (const perf::TrackedSetting& setting : settings_) {
+      started += (started.empty() ? "" : ", ") + JsonString(setting.name) + ": " +
+                 JsonString(setting.start);
+      if (!setting.changed_to.empty())
+        changed += (changed.empty() ? "" : ", ") + JsonString(setting.name) + ": " +
+                   JsonString(setting.changed_to);
     }
-    j += "},\n";
+    j += "  \"settings\": {" + started + "},\n";
+    j += "  \"settings_changed\": {" + changed + "},\n";
     j += "  \"settings_files\": {\"fable2_config.toml\": " + JsonString(settings_fable2_) +
          ", \"fable_2.toml\": " + JsonString(settings_sdk_) + "},\n";
     if (complete) {
       const perf::FrameStats all = perf::ComputeStats(totals_.all_ms, totals_.all_stutters,
                                                       totals_.all_stutter_ms, target_ms_);
-      const perf::FrameStats gameplay = perf::ComputeStats(
-          totals_.gameplay_ms, totals_.gameplay_stutters, totals_.gameplay_stutter_ms, target_ms_);
-      perf::ZoneMeans z = totals_.gameplay_zone_sums;
-      const double n = static_cast<double>(std::max<size_t>(totals_.gameplay_ms.size(), 1));
-      z.frame_ms /= n;
-      z.limiter_ms /= n;
-      z.reg_wait_ms /= n;
-      z.fence_wait_ms /= n;
-      z.idle_ms /= n;
-      z.pipeline_wait_ms /= n;
+      const perf::FrameStats gameplay =
+          perf::ComputeStats(totals_.gameplay.frame_ms(), totals_.gameplay.stutters(),
+                             totals_.gameplay.stutter_ms(), target_ms_);
+      const perf::ZoneMeans z = totals_.gameplay.Means();
       j += "  \"summary\": {\n";
       j += "    \"target_ms\": " + JsonNumber(target_ms_ > 0.0 ? target_ms_ : -1.0) + ",\n";
       j += "    \"frames_dropped\": " + std::to_string(cursor_.dropped) + ",\n";
@@ -534,13 +537,13 @@ class Writer {
   std::string settings_fable2_;
   std::string settings_sdk_;
   PcInfo pc_;
+  std::vector<perf::TrackedSetting> settings_;
   double target_ms_ = 0.0;
   rex::perf::FrameRecorderCursor cursor_{};
   FrameRecord batch_[kReadBatch];
   bool have_first_ = false;
   uint64_t first_end_us_ = 0;
   perf::StutterDetector detector_;
-  perf::GameplayFilter filter_;
   Totals totals_;
   std::vector<double> second_ms_;
   uint64_t second_stutters_ = 0;

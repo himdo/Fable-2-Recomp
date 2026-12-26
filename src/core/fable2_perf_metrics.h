@@ -13,8 +13,8 @@
 //     FPS, so a fixed 33 ms threshold would trip on ordinary jitter);
 //   - pacing: the share of frames within kPacingToleranceMs of the rhythm the
 //     game ran at: the frame limit's frame time, or the multiple of it nearest
-//     the median frame (Fable II waits two vblanks a frame, so a 60 FPS limit
-//     often means 33.3 ms frames);
+//     the median frame (a PC that can't reach a 60 FPS limit with vsync on
+//     runs evenly at 33.3 ms frames);
 //   - a "limited by" hint from the frame recorder's sections.
 //
 // It also holds the small pieces of the writer that are worth testing on their
@@ -49,6 +49,12 @@ inline constexpr uint64_t kMinFramesFor01Low = 3000;
 // of gameplay are left out of the gameplay numbers: streaming and shader
 // compiles settle there.
 inline constexpr double kGameplaySettleSeconds = 10.0;
+// Before a load or a quit to the title, this many seconds of gameplay are left
+// out too. The world stops updating before the game state can tell (up to
+// perfstate::kStaleMs late), so the hitches of a load that has already begun
+// are still marked gameplay. In 22 recorded sessions they came up to 2.07 s
+// before the state changed.
+inline constexpr double kGameplayBeforeLoadSeconds = 2.5;
 
 // What the game was doing when a frame was recorded.
 enum class GameState : char {
@@ -235,6 +241,95 @@ class GameplayFilter {
  private:
   bool after_load_ = true;  // a session starts at the front end
   double settle_until_ = 0.0;
+};
+
+// The gameplay numbers' running totals. GameplayFilter can't know that a load
+// is about to follow, so a frame is held here for kGameplayBeforeLoadSeconds
+// and only counts when no load came in that time.
+class GameplayTotals {
+ public:
+  // Adds one frame, in recording order. `t_seconds` is when it ended, `zones`
+  // its own times, `stutter` what StutterDetector said of it.
+  void Add(GameState state, double t_seconds, const ZoneMeans& zones, bool stutter) {
+    // From the frame's start: a load's first frame can itself take seconds.
+    Release(t_seconds - zones.frame_ms / 1000.0 - kGameplayBeforeLoadSeconds);
+    if (state == GameState::kOther) held_.clear();
+    if (filter_.Counts(state, t_seconds)) held_.push_back({t_seconds, zones, stutter});
+  }
+
+  // The session ended without a load: the last frames count as well.
+  void Finish() {
+    for (const Held& frame : held_) Count(frame);
+    held_.clear();
+  }
+
+  const std::vector<double>& frame_ms() const { return frame_ms_; }
+  uint64_t stutters() const { return stutters_; }
+  double stutter_ms() const { return stutter_ms_; }
+
+  ZoneMeans Means() const {
+    ZoneMeans z = sums_;
+    const double n = static_cast<double>(std::max<size_t>(frame_ms_.size(), 1));
+    z.frame_ms /= n;
+    z.limiter_ms /= n;
+    z.reg_wait_ms /= n;
+    z.fence_wait_ms /= n;
+    z.idle_ms /= n;
+    z.pipeline_wait_ms /= n;
+    return z;
+  }
+
+ private:
+  struct Held {
+    double t_seconds;
+    ZoneMeans zones;
+    bool stutter;
+  };
+
+  void Release(double until) {
+    while (!held_.empty() && held_.front().t_seconds <= until) {
+      Count(held_.front());
+      held_.pop_front();
+    }
+  }
+
+  void Count(const Held& frame) {
+    const ZoneMeans& z = frame.zones;
+    frame_ms_.push_back(z.frame_ms);
+    if (frame.stutter) {
+      ++stutters_;
+      stutter_ms_ += z.frame_ms;
+    }
+    sums_.frame_ms += z.frame_ms;
+    sums_.limiter_ms += z.limiter_ms;
+    sums_.reg_wait_ms += z.reg_wait_ms;
+    sums_.fence_wait_ms += z.fence_wait_ms;
+    sums_.idle_ms += z.idle_ms;
+    sums_.pipeline_wait_ms += z.pipeline_wait_ms;
+  }
+
+  GameplayFilter filter_;
+  std::deque<Held> held_;
+  std::vector<double> frame_ms_;
+  uint64_t stutters_ = 0;
+  double stutter_ms_ = 0.0;
+  ZoneMeans sums_;
+};
+
+// A setting as the session started with it, and the last other value it had
+// while the game ran ("" when it never changed). Putting it back doesn't
+// clear that: part of the session ran with the other value.
+struct TrackedSetting {
+  std::string name;
+  std::string start;
+  std::string changed_to;
+
+  // Takes the value it has now; true when that is news.
+  bool Note(const std::string& value) {
+    if (value == start || value == changed_to) return false;
+    changed_to = value;
+    return true;
+  }
 };
 
 // One stored session folder, for retention.

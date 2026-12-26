@@ -88,8 +88,11 @@ public sealed class PerfSessionInfo
     public string Version = "";
     public string Renderer = "";
     public PerfPc Pc = new();
-    /// <summary>The key settings, as the game had them.</summary>
+    /// <summary>The key settings, as the game started with them (sessions from before
+    /// "settings_changed" existed have them as they were at the end).</summary>
     public Dictionary<string, string> Settings = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The key settings that changed while the game ran, with the last other value they had.</summary>
+    public Dictionary<string, string> SettingsChanged = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The raw text of fable2_config.toml and fable_2.toml at the start of the session.</summary>
     public Dictionary<string, string> SettingsFiles = new(StringComparer.OrdinalIgnoreCase);
     public PerfSummary? Summary;
@@ -98,9 +101,18 @@ public sealed class PerfSessionInfo
     /// <summary>Why session.json could not be read; null when it could.</summary>
     public string? Error;
 
-    /// <summary>The frame limit's frame time from the settings: what the game measured pacing against.</summary>
+    /// <summary>A key setting as text: "60", "60 → 0" when it changed while the game ran, "?" when unknown.</summary>
+    public string SettingText(string key)
+    {
+        string text = Settings.TryGetValue(key, out string? value) && value.Length > 0 ? value : "?";
+        return SettingsChanged.TryGetValue(key, out string? changed) ? $"{text} → {changed}" : text;
+    }
+
+    /// <summary>The frame limit's frame time from the settings: what the game measured pacing against.
+    /// 0 when the limit changed while the game ran.</summary>
     public double TargetMs =>
-        Settings.TryGetValue("frame_limit", out string? limit)
+        !SettingsChanged.ContainsKey("frame_limit")
+        && Settings.TryGetValue("frame_limit", out string? limit)
         && int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fps) && fps > 0
             ? 1000.0 / fps
             : 0.0;
@@ -240,6 +252,7 @@ public static class PerfSessionReader
             info.Pc.RamMb = (long)(Number(pc, "ram_mb") ?? 0);
         }
         ReadStrings(root, "settings", info.Settings);
+        ReadStrings(root, "settings_changed", info.SettingsChanged);
         ReadStrings(root, "settings_files", info.SettingsFiles);
         if (root.TryGetProperty("summary", out JsonElement summary) && summary.ValueKind == JsonValueKind.Object)
         {
@@ -318,6 +331,7 @@ public static class PerfMetrics
     public const double PacingToleranceMs = 2.0;
     public const int MinFramesFor01Low = 3000;
     public const double GameplaySettleSeconds = 10.0;
+    public const double GameplayBeforeLoadSeconds = 2.5;
 
     /// <summary>Flags a frame as a stutter against the moving average of the frames before it.</summary>
     public sealed class StutterDetector
@@ -362,6 +376,23 @@ public static class PerfMetrics
             }
             return tSeconds >= _settleUntil;
         }
+    }
+
+    /// <summary>Which rows of frames.csv the gameplay numbers are over: what GameplayFilter
+    /// says, less the last seconds before a load or a quit, whose hitches are the load's own
+    /// (GameplayTotals in fable2_perf_metrics.h).</summary>
+    public static bool[] GameplayFrames(PerfFrames frames)
+    {
+        var filter = new GameplayFilter();
+        var counts = new bool[frames.Count];
+        for (int i = 0; i < frames.Count; ++i)
+        {
+            counts[i] = filter.Counts(frames.State[i], frames.TMs[i] / 1000.0);
+            if (frames.State[i] != 'O' || i == 0 || frames.State[i - 1] == 'O') continue;
+            double from = (frames.TMs[i] - frames.FrameMs[i]) / 1000.0 - GameplayBeforeLoadSeconds;
+            for (int j = i - 1; j >= 0 && frames.TMs[j] / 1000.0 > from; --j) counts[j] = false;
+        }
+        return counts;
     }
 
     /// <summary>Nearest-rank percentile of an ascending, non-empty list.</summary>
@@ -461,7 +492,7 @@ public static class PerfMetrics
     public static PerfSummary Summarize(PerfFrames frames, double targetMs)
     {
         var detector = new StutterDetector();
-        var filter = new GameplayFilter();
+        bool[] counts = GameplayFrames(frames);
         var all = new List<double>(frames.Count);
         var gameplay = new List<double>(frames.Count);
         long allStutters = 0, gameplayStutters = 0;
@@ -477,7 +508,7 @@ public static class PerfMetrics
                 ++allStutters;
                 allStutterMs += ms;
             }
-            if (!filter.Counts(frames.State[i], frames.TMs[i] / 1000.0)) continue;
+            if (!counts[i]) continue;
             gameplay.Add(ms);
             if (stutter)
             {
@@ -513,10 +544,10 @@ public static class PerfMetrics
     /// gameplay numbers), or every frame when there are fewer than <paramref name="minimum"/>.</summary>
     public static List<double> GameplayOrAllFrameTimes(PerfFrames frames, int minimum = 300)
     {
-        var filter = new GameplayFilter();
+        bool[] counts = GameplayFrames(frames);
         var gameplay = new List<double>(frames.Count);
         for (int i = 0; i < frames.Count; ++i)
-            if (filter.Counts(frames.State[i], frames.TMs[i] / 1000.0)) gameplay.Add(frames.FrameMs[i]);
+            if (counts[i]) gameplay.Add(frames.FrameMs[i]);
         return gameplay.Count >= minimum ? gameplay : frames.FrameMs.ToList();
     }
 
