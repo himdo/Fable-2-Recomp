@@ -360,6 +360,13 @@ size = 740
 name = "SwitchDispatch_8217F250"
 size = 0x00F0
 
+# Per-entity distance and visibility. The refresh routine takes an optional
+# view position in r4. The range test takes its radius in f1 and the view in r5.
+[entrypoint.functions."0x822142E0"]
+name = "EntityVisibility_Refresh_822142E0"
+[entrypoint.functions."0x82214420"]
+name = "EntityVisibility_InRange_82214420"
+
 # These are the loading screen functions when starting a new game
 [entrypoint.functions."0x822142D0"]
 name = "GetNewGameLoadingGlobal"
