@@ -1,6 +1,6 @@
 # Vulkan presentation recovery after an invalid swapchain: technical notes
 
-**Status:** SDK fix merged as [rexglue-sdk#61](https://github.com/himdo/rexglue-sdk/pull/61); submodule bump in open PR #316, not built · **Commits:** SDK e4d97b4 (rexglue-sdk#61) · **Last checked against:** c9b4832
+**Status:** merged, not tested in game: [rexglue-sdk#61](https://github.com/himdo/rexglue-sdk/pull/61), in `master` since #318 moved the submodule to e85f09f · **Commits:** SDK e4d97b4 (rexglue-sdk#61), pin in 779aa24 (#318) · **Last checked against:** 779aa24
 
 Ported from PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301) by
 NSA88, where it was one part of a single `rexglue-sdk.patch` file. This port
@@ -65,7 +65,7 @@ class `rex::ui::Presenter`).
 ## What changed
 
 SDK only (`thirdparty/rexglue-sdk`, branch `fix/vulkan-present-recovery`).
-The game repo will change only the submodule pointer, once the SDK PR merges.
+In the game repo only the submodule pointer changed, in #318 (779aa24).
 
 `src/ui/presenter.cpp`:
 
@@ -112,7 +112,8 @@ code only.
   SDK's include folders and the fmt, spdlog and toml++ submodules, on macOS
   (Apple clang 21). It passes. This checks only that the code compiles: the
   Windows-only (`REX_PLATFORM_WIN32`) parts of the file were not compiled.
-- Nothing was built or run in the game.
+- The game was built with this change in #318 (Windows Release, SDK e85f09f).
+  The fix itself was not tested in the game.
 
 ## Not tested
 
@@ -134,8 +135,6 @@ dropped" followed by normal output, and no repeating reconnect lines.
 
 ## Follow-ups
 
-- Once the SDK PR merges: bump `thirdparty/rexglue-sdk` in a game-repo PR,
-  then fill in the commits and status here.
 - The guest output thread path (`RefreshGuestOutput` in
   `kGuestOutputThreadImmediately`) still waits for a UI paint after a dropped
   present. It hangs the same way if that request is lost. #301 did not change
