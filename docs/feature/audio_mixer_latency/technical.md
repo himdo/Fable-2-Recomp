@@ -1,8 +1,8 @@
 # Audio mixer latency: technical notes
 
-**Status:** rexglue-sdk [#62](https://github.com/himdo/rexglue-sdk/pull/62)–[#65](https://github.com/himdo/rexglue-sdk/pull/65) merged, [#66](https://github.com/himdo/rexglue-sdk/pull/66) open; submodule bump to #65 in open PR #317, not built · **Commits:** SDK 632971d (#62), 521fe47 (#63), 8c6acc8 (#64), 22d2ca4 (#65) · **Last checked against:** c9b4832 (SDK main dadba2b)
+**Status:** rexglue-sdk [#62](https://github.com/himdo/rexglue-sdk/pull/62)–[#65](https://github.com/himdo/rexglue-sdk/pull/65) merged, [#66](https://github.com/himdo/rexglue-sdk/pull/66) open; #62–#65 are in `master` since #318 moved the submodule to e85f09f, not tested in game · **Commits:** SDK 632971d (#62), 521fe47 (#63), 8c6acc8 (#64), 22d2ca4 (#65), pin in 779aa24 (#318) · **Last checked against:** 779aa24 (SDK main e85f09f)
 
-Ported from the audio part of NSA88's PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301), which shipped its SDK changes as a `.patch` file. That PR describes this area as "Remove an extra mixer wait, adjust the SDL buffer and XMA paths". The SDK changes here are real commits on an SDK branch instead; the game side needs only a submodule bump once the SDK PR merges.
+Ported from the audio part of NSA88's PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301), which shipped its SDK changes as a `.patch` file. That PR describes this area as "Remove an extra mixer wait, adjust the SDL buffer and XMA paths". The SDK changes here are real commits on an SDK branch instead; the game side needed only a submodule bump, which came with #318 (779aa24).
 
 ## Goal
 
@@ -50,7 +50,7 @@ SDK (`thirdparty/rexglue-sdk`), split into five PRs so each can merge on its own
 | [rexglue-sdk#65](https://github.com/himdo/rexglue-sdk/pull/65) | `feature/sdl-audio-frame-pipe` | 5, 6, 7 | merged, 22d2ca4 |
 | [rexglue-sdk#66](https://github.com/himdo/rexglue-sdk/pull/66) | `feature/sdl-audio-underrun-fade` (rebased onto main) | 8 | open |
 
-This branch pins `thirdparty/rexglue-sdk` at 22d2ca4 (#65 on SDK main). #66 gets its own bump after it merges.
+`master` pins `thirdparty/rexglue-sdk` at e85f09f since #318 (779aa24), which includes #62–#65. #66 gets its own bump after it merges.
 
 Files:
 
@@ -66,7 +66,7 @@ Game repo: these docs only. No manifest entries were added or renamed; the two g
 
 - Frame pipe and gap ramp tests: 9 test cases built with Apple clang on macOS and run, also under ThreadSanitizer and AddressSanitizer + UBSan. All passed; ThreadSanitizer reported nothing for the two-thread test (20,000 frames).
 - Every changed SDK source passes `clang++ -fsyntax-only` for x86-64 (`-march=x86-64-v2`) with the SDK's include paths.
-- The SDK and the game were **not built**, and nothing was played.
+- The game was built with #62–#65 in #318 (Windows Release, SDK e85f09f). The audio changes themselves were **not tested in the game**.
 
 ## Not tested
 
