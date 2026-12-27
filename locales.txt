@@ -1147,6 +1147,9 @@
 [Game_Benchmark_Stopped]
   en = Stopped
 
+[Game_Benchmark_Resized]
+  en = The window changed size, so this run doesn't count. Please run it again.
+
 [Game_Benchmark_Failed]
   en = The benchmark couldn't finish. The log says why.
 
