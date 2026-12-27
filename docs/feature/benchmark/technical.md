@@ -23,7 +23,7 @@ This document covers the research (is there a scene that repeats well enough, an
 | Is there a scene without a random crowd? | Yes: Memory Lane, with our own cast |
 | Is the frozen part repeatable across restarts? | Yes: average FPS within 1.6%, draw calls identical |
 | Is the living part repeatable across restarts? | Yes: average FPS within 2.8% |
-| Can one run be trusted? | Mostly. One launch in 13 was about 6% faster for a reason we don't know |
+| Can one run be trusted? | Mostly. Two launches in about 25 were about 6% faster for a reason we don't know |
 
 ## Design
 
@@ -79,14 +79,15 @@ This only suits a run with saving blocked that ends at the title. The runner als
 
 ### What the table should call noise
 
-| Measure | Largest difference seen | Suggested "within noise" |
-| --- | --- | --- |
-| Average FPS | 2.8% (living, 8 launches) | below 3% |
-| 1% low | 6.4% (empty scene, 8 launches) | below 7% |
+| Measure | Most launches agree within | Largest difference between two launches | Noise | Run again to confirm |
+| --- | --- | --- | --- | --- |
+| Average FPS | 2.8% (living, 8 launches) | 7.8% | below 3% | 3% to 8% |
+| 1% low | 6.4% (empty scene, 8 launches) | 12.6% | below 9% | 9% to 13% |
 
-- The plan's 5% for the 1% low is too tight.
-- **One launch in 13 was about 6% faster** (see below). A difference under 6% between two launches should be confirmed with a second run before anyone relies on it.
-- These limits come from one PC and a camera that doesn't move. The camera path will need its own measurement.
+- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches so far. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
+- The limits were first 6% (average FPS) and 7% (1% low). Seven runs of the finished test with people, one of them in such a fast launch, showed that this is too tight: of the 420 comparisons between two of those runs, 21 reached 6% although nothing had changed. None reached 8%. Those runs are described under [Five launches of the test with people](#five-launches-of-the-test-with-people).
+- **To confirm a difference, restart the game** and run again. A second run in the same launch would be just as fast.
+- These limits come from one PC.
 
 ### Results and comparison
 
@@ -100,9 +101,10 @@ This only suits a run with saving blocked that ends at the title. The runner als
 | Difference | Average FPS | 1% low |
 | --- | --- | --- |
 | Below 3% | Noise | Noise |
-| 3% to 6% | Small: run again to confirm | Noise |
-| 6% to 7% | Better or worse | Noise |
-| 7% and up | Better or worse | Better or worse |
+| 3% to 8% | Small: run again to confirm | Noise |
+| 8% to 9% | Better or worse | Noise |
+| 9% to 13% | Better or worse | Small: run again to confirm |
+| 13% and up | Better or worse | Better or worse |
 
 ### The camera's route
 
@@ -295,7 +297,7 @@ One run per start of the game, `20261227-001709` to `20261227-004231`, same PC a
 - **Not within the limits** of 3% (frozen) and 5% (living), because of launch 1. The other four are well within them.
 - **Launch 1 was 5% to 6% faster in nearly every part,** from the start to the end. The draws were the same. In the session log, the wait for the graphics card was about 1 ms shorter per frame (9.96 against 10.89 to 11.04 ms in the empty lane); the other times were almost the same. The card ran at 1936 MHz in all five launches. This is what launch `20261224-183152` did too, and it's now the second in about 25 launches. The cause is still unknown. The speed of the card's memory wasn't logged.
 - **What a crowd costs doesn't depend on the launch.** Twenty guards added 2.68 to 2.71 ms per frozen frame in all five launches, the fast one included. The comparison is made within one run, so whatever makes a launch fast drops out. Living, it was 3.9 to 4.2 ms.
-- **The limits for the verdict are too tight for this.** Launch 1 is 6.3% above launch 2 in `frozen-0`, and from 6% `CompareRuns` says "better" instead of "run again to confirm".
+- **The limits for the verdict were too tight for this.** Launch 1 is 6.3% above launch 2 in `frozen-0`, and `CompareRuns` said "better" from 6%. They have been [raised](#what-the-table-should-call-noise) since.
 - **A real interruption:** in launch 5 the player switched to another window for a moment during `frozen-20`. The step was measured again, and its result fits the other launches.
 - No stutters, all counts right, and the saves matched the backup before and after every launch.
 
@@ -317,7 +319,7 @@ Still to build, as small pull requests on top of the performance tracker:
 2. Written: the runner, camera path and staging, and the test with people in Memory Lane. The Bowerstone Market tour is a change of its own.
 3. The results screen, menu item and `locales.txt` keys.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
-5. Raise the limits of the verdict, so a fast launch isn't called an improvement, and find out why some launches are about 6% faster.
+5. Find out why some launches are about 6% faster.
 6. A hero that is the same for everyone. Until then, don't compare results from different saves.
 7. Optional: a launcher view and automatic comparison of settings.
 

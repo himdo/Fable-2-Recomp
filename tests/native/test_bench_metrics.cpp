@@ -133,14 +133,15 @@ TEST_CASE("Benchmark verdicts", "[bench-metrics]") {
     CHECK(average(100.0, 100.0) == Verdict::kNoise);
   }
 
-  SECTION("ask for a second run between 3% and 6%") {
+  SECTION("ask for a second run between 3% and 8%") {
     CHECK(average(103.1, 100.0) == Verdict::kSmallBetter);
-    CHECK(average(94.1, 100.0) == Verdict::kSmallWorse);
+    CHECK(average(107.9, 100.0) == Verdict::kSmallBetter);  // a launch that is fast by itself
+    CHECK(average(92.1, 100.0) == Verdict::kSmallWorse);
   }
 
-  SECTION("say better or worse above 6%") {
-    CHECK(average(106.1, 100.0) == Verdict::kBetter);
-    CHECK(average(93.9, 100.0) == Verdict::kWorse);
+  SECTION("say better or worse above 8%") {
+    CHECK(average(108.1, 100.0) == Verdict::kBetter);
+    CHECK(average(91.9, 100.0) == Verdict::kWorse);
   }
 
   SECTION("give the change as a share of the previous value") {
@@ -148,8 +149,13 @@ TEST_CASE("Benchmark verdicts", "[bench-metrics]") {
   }
 
   SECTION("give the 1% low more room") {
-    CHECK(CompareFps(106.9, 100.0, kLow1Noise, kLow1Noise).verdict == Verdict::kNoise);
-    CHECK(CompareFps(107.1, 100.0, kLow1Noise, kLow1Noise).verdict == Verdict::kBetter);
+    auto low = [](double current) {
+      return CompareFps(current, 100.0, kLow1Noise, kLow1Small).verdict;
+    };
+    CHECK(low(108.9) == Verdict::kNoise);
+    CHECK(low(109.1) == Verdict::kSmallBetter);
+    CHECK(low(87.1) == Verdict::kSmallWorse);
+    CHECK(low(113.1) == Verdict::kBetter);
   }
 
   SECTION("stay silent when either number is missing") {
