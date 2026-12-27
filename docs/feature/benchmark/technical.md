@@ -23,7 +23,8 @@ This document covers the research (is there a scene that repeats well enough, an
 | Is there a scene without a random crowd? | Yes: Memory Lane, with our own cast |
 | Is the frozen part repeatable across restarts? | Yes: average FPS within 1.6%, draw calls identical |
 | Is the living part repeatable across restarts? | Yes: average FPS within 2.8% |
-| Can one run be trusted? | Mostly. Two launches in about 25 were about 6% faster for a reason we don't know |
+| Can one run be trusted? | Mostly. On the first PC, two launches in about 25 were about 6% faster for a reason we don't know |
+| Does it work on an AMD card? | Yes: [ten runs on a second PC](#a-second-pc-with-an-amd-card), none more than 6.2% apart |
 
 ## Design
 
@@ -84,10 +85,10 @@ This only suits a run with saving blocked that ends at the title. The runner als
 | Average FPS | 2.8% (living, 8 launches) | 7.8% | below 3% | 3% to 8% |
 | 1% low | 6.4% (empty scene, 8 launches) | 12.6% | below 9% | 9% to 13% |
 
-- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches so far. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
+- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches on the first PC and not in ten on the second. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
 - The limits were first 6% (average FPS) and 7% (1% low). Seven runs of the finished test with people, one of them in such a fast launch, showed that this is too tight: of the 420 comparisons between two of those runs, 21 reached 6% although nothing had changed. None reached 8%. Those runs are described under [Five launches of the test with people](#five-launches-of-the-test-with-people).
 - **To confirm a difference, restart the game** and run again. A second run in the same launch would be just as fast.
-- These limits come from one PC.
+- These limits come from one PC. Ten runs on [a second one](#a-second-pc-with-an-amd-card) stayed within them.
 
 ### Results and comparison
 
@@ -376,6 +377,42 @@ One run per start of the game, `20261227-001709` to `20261227-004231`, same PC a
 - **A real interruption:** in launch 5 the player switched to another window for a moment during `frozen-20`. The step was measured again, and its result fits the other launches.
 - No stutters, all counts right, and the saves matched the backup before and after every launch.
 
+### A second PC, with an AMD card
+
+Five starts per test on 27 December (`20261227-170102` to `20261227-174055`), after one practice run each, with a build of 6a6d4b1. D3D12, 2560x1440 at resolution scale 2, and the same save and picture settings as on the first PC. AMD's own frame generation, upscaling and limits were reported off.
+
+| | First PC | Second PC |
+| --- | --- | --- |
+| Processor | Intel Core i5-8600K | Intel Core Ultra 7 270K Plus |
+| Graphics card | NVIDIA GTX 1080 Ti | AMD Radeon RX 9070 XT (driver 32.0.32031.5009) |
+
+The FPS below is the middle one of five runs. The first PC's numbers are the five launches described above, its fast launch included.
+
+| Part | First PC | Second PC | Times as fast | 1% low, first and second | Spread, second PC |
+| --- | --- | --- | --- | --- | --- |
+| Market tour | 55.2 | 109.6 | 1.99 | 49.7 and 92.4 | 1.7% |
+| `frozen-0` | 53.0 | 143.3 | 2.70 | 50.5 and 125.1 | 2.3% |
+| `frozen-5` | 50.6 | 134.5 | 2.66 | 48.2 and 116.6 | 2.1% |
+| `frozen-10` | 49.1 | 127.6 | 2.60 | 47.1 and 109.6 | 3.0% |
+| `frozen-15` | 48.0 | 121.8 | 2.54 | 45.8 and 104.1 | 2.0% |
+| `frozen-20` | 46.4 | 115.8 | 2.49 | 44.3 and 100.0 | 2.1% |
+| `living-0` | 51.9 | 133.4 | 2.57 | 45.5 and 94.9 | 4.6% |
+| `living-5` | 48.5 | 119.7 | 2.47 | 42.4 and 89.4 | 3.4% |
+| `living-10` | 45.8 | 109.0 | 2.38 | 40.6 and 82.9 | 4.5% |
+| `living-15` | 45.0 | 104.9 | 2.33 | 42.2 and 81.4 | 1.0% |
+| `living-20` | 42.9 | 98.4 | 2.30 | 37.7 and 74.1 | 6.1% |
+
+- **It works on an AMD card.** All ten runs finished the first time, without stutters, and the saves were unchanged. The draws per frame are within 0.2% of the first PC's, so both drew the same scene.
+- **The limits for the verdict hold there too.** Of the 220 comparisons between two of these runs, 31 reached 3% and none reached 8%; the largest was 6.2%. All but one of the 31 were in living parts. The 1% low differed by 7.4% at most, below its 9%.
+- **The runs agree a little less well** than on the first PC, where the frozen parts spread 0.5% to 0.7% without the fast launch. No launch stood out as a fast one here.
+- **Twenty guards cost less time, but a larger share.** They added 1.6 to 1.8 ms to a frozen frame (2.7 ms on the first PC). That is 19% to 20% of the FPS, against 12% to 13%. Living, it was 2.3 to 2.9 ms.
+- **`limited_by` says `gpu` in every part.** Waiting for the card took about half of each frame, yet the card was only about 70% busy, much like on the first PC.
+- **In the market the card ran at only about 1600 MHz,** against roughly 2300 to 3200 MHz in the test with people, at a similar load. It was about 50 °C at its hottest point, so heat isn't the reason. The wait for the card became 1.9 times as short in the market, and 2.8 to 3.2 times in the frozen parts with people. The low clock may be why the market gained less, for example because the driver saves power while the card is partly idle. (Inference) If so, the market tour also measures what the driver does with the clock.
+- **The [45 FPS effect](#what-the-living-part-can-hide) is hardly visible there.** `living-15` averaged 104.4 to 105.4 FPS in all five runs, close to seven frames per world update, but the frame times don't show a clear lock.
+- **What this can't tell:** the processor and the card both differ, so the share of each is unknown.
+- **The builds differ.** The first PC's runs came from earlier builds of the benchmark. One run of the test with people there with a later build (f0de943, `20261227-141456`) gave 52.5 FPS in `frozen-0` and 46.2 in `frozen-20`, in line with launches 2 to 5.
+- The first PC had a 60 FPS limit in its settings and the second had none. The benchmark lifts the limit, and `limiter` was 0 ms during the runs on both.
+
 ### The menu and the results screen
 
 - **Native tests:** `bench-menu.exe` passes. It covers the buttons (one press at a time, and none that reaches the game by accident), the table for both kinds of test, a first run without a previous one, and the notes. `bench-run.exe` also covers the wait after a load.
@@ -391,7 +428,8 @@ One run per start of the game, `20261227-001709` to `20261227-004231`, same PC a
 - **Followers.** None were seen on the save used.
 - **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
 - **Tours:** a save with other quests, and any area besides Bowerstone Market.
-- **Other PCs, Vulkan and Linux.**
+- **Vulkan and Linux,** and PCs other than [these two](#a-second-pc-with-an-amd-card).
+- **The market tour with the AMD card's clock held high,** which would show whether the low clock costs FPS. A higher resolution scale wasn't tried there either.
 - **Saves other than one single-player save** with a living dog.
 
 ## Follow-ups
