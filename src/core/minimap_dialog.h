@@ -68,7 +68,10 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     }
     // No fresh snapshot: a menu, a loading screen or the title.
     if (std::chrono::steady_clock::now() - s.when > std::chrono::milliseconds(300)) return;
-    if (!UsePicture(s.level.picture) || s.cutscene) return;
+    // The game's cutscene flag can go off for a moment between two scenes: stay hidden for a
+    // second after it was last on, so the map doesn't flash there.
+    if (s.cutscene) cutscene_at_ = s.when;
+    if (!UsePicture(s.level.picture) || s.when - cutscene_at_ < std::chrono::seconds(1)) return;
 
     const float size = io.DisplaySize.y * 0.26f, margin = io.DisplaySize.y * 0.03f;
     const ImVec2 mid(io.DisplaySize.x - margin - size * 0.5f, io.DisplaySize.y - margin - size * 0.5f);
@@ -132,6 +135,7 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
   std::unique_ptr<rex::ui::ImmediateTexture> texture_;
   std::future<gameicons::Image> pending_;
   uint32_t have_ = 0, pending_id_ = 0;
+  std::chrono::steady_clock::time_point cutscene_at_{};  // the last snapshot with a cutscene on
 };
 
 }  // namespace fable2::minimap
