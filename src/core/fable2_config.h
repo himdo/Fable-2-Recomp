@@ -348,6 +348,11 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] session_log: write the performance session log
+  // (src/core/fable2_perf_session.h) and turn on the frame recorder for it.
+  bool session_log = true;
+  // [perf] session_keep: sessions kept in perf/sessions, the newest first.
+  int32_t session_keep = 50;
   // [perf] native_refcount: DestructRefCounted_82214F08 and
   // CopyAssign_RefCounted_821F0108 take the global lock once per update
   // (src/core/hotfunc/refcount/NativeRefcount.cpp). Experimental.
