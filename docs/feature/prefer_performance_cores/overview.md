@@ -16,6 +16,8 @@ With `prefer_performance_cores = true`, the game runs only on the performance co
 
 It is off by default. To try it, set `prefer_performance_cores = true` in the `[perf]` section of `fable2_config.toml` and restart the game.
 
+Since the recommended settings (`docs/feature/recommended_settings/`), the launcher has a **Prefer performance cores** switch under Advanced Options → Performance. Its recommended settings also turn it on for a hybrid CPU on Windows 10.
+
 ## Known issues
 
 - It was tested on one machine (Windows 10, i5-13600K). Windows 11 schedules hybrid processors better on its own, so the gain there may be smaller.

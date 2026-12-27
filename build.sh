@@ -9,6 +9,13 @@
 #   ./build.sh                 build the full recompiled executable (Release)
 #   ./build.sh -debug [t]      build as Debug instead of Release
 #   ./build.sh -clean          wipe the build dir for the config
+#   ./build.sh fable_2_profiler  Release (-O3) + symbols and frame pointers,
+#                              for profilers (mirrors build.cmd fable_2_profiler)
+#   ./build.sh launcher        build the launcher (self-contained by default;
+#                              needs only the .NET SDK, like build.cmd launcher)
+#   ./build.sh launcher-dev    build the small framework-dependent launcher
+#   ./build.sh package         Release + the launcher + the release archives in
+#                              out/dist (mirrors build.cmd package)
 #   ./build.sh <target>        build any other CMake target
 #
 # Needs default.xex in the project root (see README "How to extract").
@@ -21,15 +28,35 @@ ROOT="$PWD"
 CONFIG=Release
 TARGET=fable_2
 CLEAN=0
+LAUNCHER_MODE=
+PROFILER=0
+PACKAGE=0
 for arg in "$@"; do
     case "$arg" in
         -debug|-d) CONFIG=Debug ;;
         -release|-r) CONFIG=Release ;;
         -clean|-c) CLEAN=1 ;;
+        launcher) LAUNCHER_MODE=self-contained ;;
+        launcher-dev) LAUNCHER_MODE=framework-dependent ;;
+        fable_2_profiler) PROFILER=1; TARGET=fable_2 ;;
+        package) PACKAGE=1 ;;
         *) TARGET="$arg" ;;
     esac
 done
+
+# The launcher only needs the .NET SDK, not the much larger C++ toolchain
+# (mirrors build.cmd launcher / launcher-dev). Self-contained is the default
+# so the published executable needs no .NET install.
+if [ -n "$LAUNCHER_MODE" ]; then
+    exec "$ROOT/launcher/build-launcher.sh" "$LAUNCHER_MODE"
+fi
 PRESET="linux-amd64-$(echo "$CONFIG" | tr '[:upper:]' '[:lower:]')"
+if [ "$PROFILER" = 1 ]; then
+    # Profiler build (mirrors the win-amd64-release-profiling preset):
+    # Release (-O3 -DNDEBUG) + symbols + frame pointers for clean profiler
+    # stacks. NO_PE_CLEAN is a Windows-only option but passed for parity.
+    PRESET="linux-amd64-release-profiling"
+fi
 BUILD="$ROOT/out/build/$PRESET"
 
 if [ "$CLEAN" = 1 ]; then
@@ -93,6 +120,14 @@ if [ ! -f /usr/include/X11/extensions/scrnsaver.h ]; then
     SDL_ARGS+=(-DSDL_X11_XSCRNSAVER=OFF)
 fi
 
+EXTRA_ARGS=()
+if [ "$PROFILER" = 1 ]; then
+    EXTRA_ARGS+=(
+        -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g" -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -g" \
+        -DFABLE2_PROFILER_FRIENDLY=ON -DFABLE2_NO_PE_CLEAN=ON
+    )
+fi
+
 configure() {
     cmake -S "$ROOT" -B "$BUILD" -G Ninja \
         -DCMAKE_BUILD_TYPE="$CONFIG" \
@@ -100,6 +135,7 @@ configure() {
         -DCMAKE_C_FLAGS="-march=x86-64-v2" -DCMAKE_CXX_FLAGS="-march=x86-64-v2" \
         -DREXSDK_DIR="$SDKSRC" \
         -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF \
+        "${EXTRA_ARGS[@]}" \
         "${SDL_ARGS[@]}"
 }
 
@@ -111,3 +147,12 @@ if [ ! -f "$ROOT/generated/default/sources.cmake" ]; then
     configure
 fi
 cmake --build "$BUILD" --target "$TARGET"
+
+# The player release (mirrors build.cmd package): the game above, the launcher
+# next to it, then the archives. Linux ships the folder twice, as a .tar.gz and
+# as an AppImage, which is what RecompLauncher asks for; the AppImage needs
+# appimagetool and is skipped with a note when the machine has no copy of it.
+if [ "$PACKAGE" = 1 ]; then
+    "$ROOT/launcher/build-launcher.sh" self-contained
+    python3 "$ROOT/tools/package_release.py" --platform linux
+fi

@@ -1,13 +1,35 @@
-﻿using Microsoft.Win32;
+// The Linux launcher's main window: the port of the WPF MainWindow.xaml.cs
+// (launcher/Fable2.Launcher/MainWindow.xaml.cs) onto Avalonia, over the same
+// shared logic files. The structure and every handler name follow the WPF
+// version so the two stay diffable; the WPF-only idioms are replaced:
+//
+//   MessageBox.Show            -> MsgBox.Show (MsgBox.cs)
+//   OpenFileDialog/OpenFolder  -> StorageProvider pickers (async)
+//   Dispatcher.BeginInvoke     -> Dispatcher.UIThread.Post
+//   PreviewKeyDown             -> tunneling KeyDown handler
+//   Border.MouseDown + button  -> PointerPressed + PointerUpdateKind
+//   OnClosing override         -> Closing event
+//   Visibility.Collapsed       -> IsVisible = false
+//   fable_2.exe / Fable2Launcher.exe -> UpgradePaths.Game / .Launcher
+//
+// One WPF feature has no Avalonia 11 equivalent and is dropped: the device
+// dropdowns refreshed their labels on DropdownOpened (the event does not
+// exist on Avalonia's ComboBox). It only mattered for the connected-pad
+// labels, which Linux reports as "unknown" anyway (ConnectedGamepads).
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace Fable2Launcher;
 
@@ -24,7 +46,6 @@ public partial class MainWindow : Window
     private AvailableUpdate? _update;
     private string? _installedVersion;
     private string? _appVersion;
-    private string? _selectedPreset;
     private CancellationTokenSource? _updateCancel;
     private bool _updating;
     private bool _updateInstalling;
@@ -56,15 +77,17 @@ public partial class MainWindow : Window
 
     private KeybindEditor? _binds1;
     private KeybindEditor? _binds2;
+    // The pub game table keys (pubgame_key_map), laid over player 1's map at a table.
+    private KeybindEditor? _pubgameKeys;
 
     // Co-op device assignment: "keyboard" or "gamepad1".."gamepad4" per player.
     private string _player1Device = "keyboard";
     private string _player2Device = "gamepad1";
-    // Set once Windows.Gaming.Input's add/remove events are wired (see LoadDeviceAssignment).
+    // Set once the pad add/remove events are wired (see LoadDeviceAssignment).
     private bool _gamepadEventsHooked;
-    private static readonly SolidColorBrush MutedBrush = new(Color.FromRgb(0x8A, 0x99, 0x92));
+    private static readonly IBrush MutedBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x99, 0x92));
     // Red accent for unstable/experimental patches.
-    private static readonly SolidColorBrush UnstableBrush = new(Color.FromRgb(0xE0, 0x66, 0x66));
+    private static readonly IBrush UnstableBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x66, 0x66));
 
     // Keybind capture field: the press-to-set host key box.
     private sealed class KeyCaptureField
@@ -74,16 +97,18 @@ public partial class MainWindow : Window
         public string Value = "";
     }
 
-    private static readonly Brush KeyIdleBackground = new SolidColorBrush(Color.FromRgb(0xF3, 0xEE, 0xE4));
-    private static readonly Brush KeyIdleBorder = new SolidColorBrush(Color.FromArgb(0x88, 0x7C, 0x6A, 0x48));
-    private static readonly Brush KeyListeningBackground = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xF8));
-    private static readonly Brush KeyListeningBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x90, 0xD9));
-    private static readonly Brush KeyFieldText = new SolidColorBrush(Color.FromRgb(0x17, 0x20, 0x20));
+    private static readonly IBrush KeyIdleBackground = new SolidColorBrush(Color.FromRgb(0xF3, 0xEE, 0xE4));
+    private static readonly IBrush KeyIdleBorder = new SolidColorBrush(Color.FromArgb(0x88, 0x7C, 0x6A, 0x48));
+    private static readonly IBrush KeyListeningBackground = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xF8));
+    private static readonly IBrush KeyListeningBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x90, 0xD9));
+    private static readonly IBrush KeyFieldText = new SolidColorBrush(Color.FromRgb(0x17, 0x20, 0x20));
 
     public MainWindow()
     {
         InitializeComponent();
-        PreviewKeyDown += MainWindow_PreviewKeyDown;
+        LoadPresetCatalog();
+        // Tunnel so the keybind capture sees a press before the focused control.
+        AddHandler(KeyDownEvent, MainWindow_PreviewKeyDown, RoutingStrategies.Tunnel);
         SetDefaults();
         // Before anything reads the folder: an upgrade that was cut short is undone here.
         UpgradeRecovery recovery = ReleaseUpgrader.Recover(AppContext.BaseDirectory);
@@ -94,17 +119,32 @@ public partial class MainWindow : Window
             StatusText.Text = "An update was interrupted, so the previous version was put back. You can update again.";
         Loaded += async (_, _) =>
         {
+            Task hardware = ProbeHardwareAsync();
             if (recovery == UpgradeRecovery.Failed)
-                MessageBox.Show(this,
+                MsgBox.Show(this,
                     "An earlier update did not finish and could not be undone automatically.\n\n" +
                     $"Your previous files are in \"{UpgradePaths.WorkFolder}\\backup\" in the launcher's folder. " +
                     "Close the game and every other launcher window, then start the launcher again. " +
                     "If this message stays, copy those files back over the launcher's folder.",
-                    "Update not finished", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    "Update not finished");
             await ShowAvailableUpdateAsync();
+            await hardware; // Runs alongside the update check; never throws.
+            await AskFirstLaunchAsync();
         };
         _appVersion = UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory) ?? "???";
         InitLocalization();
+        Closing += (_, e) =>
+        {
+            // Closing while files are being switched would leave the next start to undo
+            // it, so the window waits: the switch takes about a second. Before that,
+            // closing cancels.
+            if (_updating)
+            {
+                e.Cancel = true;
+                _closeAfterUpdate = true;
+                if (!_updateInstalling) _updateCancel?.Cancel();
+            }
+        };
     }
 
     // ---- Localized strings (locales.txt) ----
@@ -119,7 +159,7 @@ public partial class MainWindow : Window
         RefreshLocalizedText();
     }
 
-    private void LocaleSelectorChanged(object sender, SelectionChangedEventArgs e)
+    private void LocaleSelectorChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
         if (e.AddedItems.Count == 0 || e.AddedItems[0] is not ComboBoxItem { Tag: string code }) return;
@@ -139,8 +179,13 @@ public partial class MainWindow : Window
         RemovePortugueseItem.Header = Localization.GetText("Launcher_RemovePortuguesePack");
 
         AdvancedOptionsButton.Content = Localization.GetText("Launcher_AdvancedOptions");
+        PerformanceButton.Content = Localization.GetText("Launcher_Performance");
+        LastSessionTitle.Text = Localization.GetText("Launcher_PerfLastSession");
+        LastSessionButton.Content = Localization.GetText("Launcher_PerfOpenHistory");
         SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
         LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
+        RendererLabel.Text = Localization.GetText("Launcher_Renderer");
+        ToolTip.SetTip(RendererCombo, Localization.GetText("Launcher_TooltipRenderer"));
         SaveAdvancedButton.Content = Localization.GetText("Launcher_SaveAdvancedSettings");
         BackButton.Content = Localization.GetText("Launcher_BackToLauncher");
         ExtractButton.Content = Localization.GetText("Launcher_ExtractFromISO");
@@ -153,7 +198,8 @@ public partial class MainWindow : Window
         UpdateCloseButton.Content = Localization.GetText("Launcher_NotNow");
 
         GraphicsTitle.Text = Localization.GetText("Launcher_Graphics");
-        QuickPresetsTitle.Text = Localization.GetText("Launcher_QuickPresets");
+        RecommendedTitle.Text = Localization.GetText("Launcher_RecommendedSettings");
+        RevertPresetButton.Content = Localization.GetText("Launcher_RevertPreset");
         GameLocationTitle.Text = Localization.GetText("Launcher_GameLocation");
         OriginalGameFilesLabel.Text = Localization.GetText("Launcher_OriginalGameFiles");
         EffectiveQualityTitle.Text = Localization.GetText("Launcher_EffectiveQuality");
@@ -163,15 +209,7 @@ public partial class MainWindow : Window
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
 
-        OriginalPresetButton.Content = Localization.GetText("Launcher_PresetOriginal");
-        BalancedPresetButton.Content = Localization.GetText("Launcher_PresetBalanced");
-        EnhancedPresetButton.Content = Localization.GetText("Launcher_PresetEnhanced");
-        UltraPresetButton.Content = Localization.GetText("Launcher_PresetUltra");
-        PresetDescription.Text = SelectedPresetDescriptionKey() is string key
-            ? Localization.GetText(key)
-            : Localization.GetText("Launcher_PresetDescriptionDefault");
-
-        // Static XAML text panels: field labels, bold labels and descriptions.
+        // Static text panels: field labels, bold labels and descriptions.
         // Every one of these carries a Launcher_* key in locales.txt; a locale
         // missing one falls back to English.
         OutputResolutionLabel.Text = Localization.GetText("Launcher_FieldOutputResolution");
@@ -191,9 +229,15 @@ public partial class MainWindow : Window
         AddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
         ResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
         HostKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionHostKeyHint");
+        PubGamesTitle.Text = Localization.GetText("Launcher_PubGames");
+        PubgameMouseCursorLabel.Text = Localization.GetText("Launcher_LabelPubgameMouseCursor");
+        PubgameMouseCursorDescription.Text = Localization.GetText("Launcher_DescriptionPubgameMouseCursor");
+        PubgameHostKeyToGuestInputLabel.Text = Localization.GetText("Launcher_FieldHostKeyToGuestInput");
+        PubgameAddBindingButton.Content = Localization.GetText("Launcher_ButtonAddBinding");
+        PubgameResetKeybindsButton.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
+        PubgameKeyHintDescription.Text = Localization.GetText("Launcher_DescriptionPubgameKeyHint");
 
-        // The co-op panel and player 2's keybind panel. The XAML keeps the English text so the
-        // designer shows something; these assignments are what the launcher actually displays.
+        // The co-op panel and player 2's keybind panel.
         CoopTitle.Text = Localization.GetText("Launcher_Coop");
         CoopDescription.Text = Localization.GetText("Launcher_DescriptionCoop");
         EnableCoopCheck.Content = Localization.GetText("Launcher_LabelEnableCoop");
@@ -207,7 +251,7 @@ public partial class MainWindow : Window
         AddBinding2Button.Content = Localization.GetText("Launcher_ButtonAddBinding");
         ResetKeybinds2Button.Content = Localization.GetText("Launcher_ButtonResetKeybinds");
         ClearKeybinds2Button.Content = Localization.GetText("Launcher_ButtonClearBindings");
-        ClearKeybinds2Button.ToolTip = Localization.GetText("Launcher_TooltipClearPlayer2Bindings");
+        ToolTip.SetTip(ClearKeybinds2Button, Localization.GetText("Launcher_TooltipClearPlayer2Bindings"));
         // The device dropdown items and the hint line under them are built in code.
         RefreshGamepadConnectionLabels();
 
@@ -223,6 +267,13 @@ public partial class MainWindow : Window
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
         HotFuncYieldDescription.Text = Localization.GetText("Launcher_DescriptionHotFuncYield");
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
+        PreloadGameDataLabel.Text = Localization.GetText("Launcher_LabelPreloadGameData");
+        PreloadGameDataDescription.Text = Localization.GetText("Launcher_DescriptionPreloadGameData");
+        PerformanceCoresLabel.Text = Localization.GetText("Launcher_LabelPerformanceCores");
+        PerformanceCoresDescription.Text = Localization.GetText("Launcher_DescriptionPerformanceCores");
+        AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
+        AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
+        AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
         EnablePhotoModeLabel.Text = Localization.GetText("Launcher_LabelEnablePhotoMode");
         EnablePhotoModeDescription.Text = Localization.GetText("Launcher_DescriptionEnablePhotoMode");
         ToggleKeyLabel.Text = Localization.GetText("Launcher_FieldToggleKey");
@@ -256,10 +307,108 @@ public partial class MainWindow : Window
             ["detect"] = "Launcher_AimModeDetect",
             ["off"] = "Launcher_AimModeOff",
         });
+        SetComboItemTexts(AudioOutputCombo, new Dictionary<string, string>
+        {
+            ["auto"] = "Launcher_AudioOutputAuto",
+            ["stereo"] = "Launcher_AudioOutputStereo",
+            ["surround"] = "Launcher_AudioOutputSurround",
+        });
 
         // Patch rows (built by BuildPatchRows): refresh the text in place so the
         // checkbox state and the two-part layout are preserved on locale change.
         RefreshPatchRows();
+        RefreshLastSession();
+
+        YourPcTitle.Text = Localization.GetText("Launcher_HwYourPc");
+        YourPcCopyButton.Content = Localization.GetText("Launcher_HwCopyDetails");
+        RenderHardware();
+        RenderPresets();
+    }
+
+    // ---- Your PC (HardwareProbe.cs) ----
+
+    private HardwareReport? _hardware;
+    private bool _hardwareProbed;
+
+    private static string HardwareText(string id, object[] args) => Localization.GetText(id, null, args);
+
+    /// <summary>Looks at the PC off the UI thread (about 50 ms on Windows; nvidia-smi can take longer on Linux).</summary>
+    private async Task ProbeHardwareAsync()
+    {
+        try
+        {
+            string executable = Path.Combine(_executableDirectory ?? AppContext.BaseDirectory, UpgradePaths.Game);
+            string? gameRoot = _gameDirectory;
+            _hardware = await Task.Run(() => HardwareProbe.Probe(executable, gameRoot));
+        }
+        catch
+        {
+            _hardware = null; // Probe catches its own failures; the panel then says it could not tell.
+        }
+        _hardwareProbed = true;
+        RenderHardware();
+        RecommendFromHardware();
+    }
+
+    private void RenderHardware()
+    {
+        YourPcRows.Children.Clear();
+        YourPcWarnings.Children.Clear();
+        HardwareReport? report = _hardware;
+        YourPcStatus.Text = Localization.GetText(_hardwareProbed ? "Launcher_HwProbeFailed" : "Launcher_HwChecking");
+        YourPcStatus.IsVisible = report is null;
+        YourPcCopyButton.IsVisible = report is not null;
+        YourPcWarnings.IsVisible = report is { WarningKeys.Count: > 0 };
+        if (report is null) return;
+
+        // The game's GPU first, then any other.
+        GpuInfo? gameGpu = report.GameGpu;
+        if (report.Gpus.Count == 0) AddHardwareRow("Launcher_HwGpu", "?");
+        foreach (GpuInfo gpu in report.Gpus.OrderBy(gpu => ReferenceEquals(gpu, gameGpu) ? 0 : 1))
+            AddHardwareRow(ReferenceEquals(gpu, gameGpu) ? "Launcher_HwGpu" : "Launcher_HwOtherGpu",
+                HardwareProbe.DescribeGpu(gpu, HardwareText));
+        AddHardwareRow("Launcher_HwCpu", HardwareProbe.DescribeCpu(report.Cpu, HardwareText));
+        AddHardwareRow("Launcher_HwMemory", report.MemoryBytes is ulong memory ? HardwareProbe.FormatMemory(memory) : "?");
+        AddHardwareRow("Launcher_HwDisplay", HardwareProbe.DescribeDisplay(report.Display, HardwareText));
+        AddHardwareRow("Launcher_HwGameDrive", HardwareProbe.DescribeDrive(report.GameDrive, HardwareText));
+        if (report.SteamDeck) AddHardwareRow("Launcher_HwDevice", "Steam Deck");
+
+        foreach (string key in report.WarningKeys)
+            YourPcWarnings.Children.Add(new TextBlock
+            {
+                Text = Localization.GetText(key),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = this.TryFindResource("AccentBrush", out object? accent) && accent is IBrush brush ? brush : Brushes.Goldenrod,
+            });
+    }
+
+    private void AddHardwareRow(string labelKey, string value)
+    {
+        var label = new TextBlock
+        {
+            Text = Localization.GetText(labelKey).ToUpper(CultureInfo.CurrentCulture),
+            Margin = new Thickness(0, 0, 0, 2),
+        };
+        label.Classes.Add("field-label");
+        var row = new StackPanel();
+        row.Children.Add(label);
+        row.Children.Add(new TextBlock { Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap });
+        YourPcRows.Children.Add(row);
+    }
+
+    private async void YourPcCopyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_hardware is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(HardwareProbe.ToText(_hardware, HardwareText));
+            YourPcCopyButton.Content = Localization.GetText("Launcher_HwCopied");
+        }
+        catch
+        {
+            // An async void handler must not throw: a busy clipboard just leaves the label as it was.
+        }
     }
 
     private static void SetComboItemTexts(ComboBox combo, Dictionary<string, string> idsByTag)
@@ -271,24 +420,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private string? SelectedPresetDescriptionKey()
-    {
-        return _selectedPreset switch
-        {
-            "original" => "Launcher_PresetDescriptionOriginal",
-            "balanced" => "Launcher_PresetDescriptionBalanced",
-            "enhanced" => "Launcher_PresetDescriptionEnhanced",
-            "ultra" => "Launcher_PresetDescriptionUltra",
-            _ => null
-        };
-    }
-
     // ---- Update check and in-place upgrade ----
 
     private async Task ShowAvailableUpdateAsync()
     {
         string? installed = UpdateChecker.ReadInstalledVersion(AppContext.BaseDirectory);
         if (installed is null) return;
+        // RecompLauncher installs and updates the release itself (issue #244):
+        // a second updater here would replace files under it and undo the
+        // version tracking it keeps, so the update button stays hidden.
+        if (Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1") return;
         AvailableUpdate? update = await UpdateChecker.CheckAsync(installed);
         // The launcher that ran the last upgrade may still have been closing when this one
         // started, and it can't delete its own exe. By now it is gone.
@@ -300,9 +441,9 @@ public partial class MainWindow : Window
         // Without a zip that can be checked, the button opens the release page as before.
         UpdateButton.Content = update.Package is null
             ? $"Update available: {update.Version}" : $"Update to {update.Version}";
-        UpdateButton.ToolTip = update.Package is null
-            ? "Open the release page" : "Download this release and install it in this folder";
-        UpdateButton.Visibility = Visibility.Visible;
+        ToolTip.SetTip(UpdateButton, update.Package is null
+            ? "Open the release page" : "Download this release and install it in this folder");
+        UpdateButton.IsVisible = true;
     }
 
     private void OpenUpdatePage()
@@ -311,7 +452,7 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo(_update.PageUrl) { UseShellExecute = true });
     }
 
-    private void UpdateClicked(object sender, RoutedEventArgs e)
+    private void UpdateClicked(object? sender, RoutedEventArgs e)
     {
         if (_update is null || _extracting) return;
         if (_update.Package is null)
@@ -326,9 +467,9 @@ public partial class MainWindow : Window
             "checks it, and replaces the program files in this folder.\n\n" +
             "Your saves, settings and extracted game files stay as they are.\n\n" +
             "Close Fable II first if it is running.";
-        UpdateProgressPanel.Visibility = Visibility.Collapsed;
+        UpdateProgressPanel.IsVisible = false;
         ShowUpdateButtons("Update now", "Release notes", "Not now");
-        UpdateOverlay.Visibility = Visibility.Visible;
+        SetOverlay(UpdateOverlay, true);
         UpdateStartButton.Focus();
     }
 
@@ -340,15 +481,15 @@ public partial class MainWindow : Window
                      (UpdateStartButton, start), (UpdatePageButton, page), (UpdateCloseButton, close),
                  })
         {
-            button.Visibility = label is null ? Visibility.Collapsed : Visibility.Visible;
+            button.IsVisible = label is not null;
             button.IsEnabled = true;
             if (label is not null) button.Content = label;
         }
     }
 
-    private void UpdatePageClicked(object sender, RoutedEventArgs e) => OpenUpdatePage();
+    private void UpdatePageClicked(object? sender, RoutedEventArgs e) => OpenUpdatePage();
 
-    private async void UpdateStartClicked(object sender, RoutedEventArgs e)
+    private async void UpdateStartClicked(object? sender, RoutedEventArgs e)
     {
         if (_updated)
         {
@@ -365,7 +506,7 @@ public partial class MainWindow : Window
         UpdateProgressBar.IsIndeterminate = true;
         UpdatePercentText.Text = "";
         UpdateBytesText.Text = "";
-        UpdateProgressPanel.Visibility = Visibility.Visible;
+        UpdateProgressPanel.IsVisible = true;
         ShowUpdateButtons(null, null, "Cancel");
         try
         {
@@ -377,7 +518,7 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
-            UpdateOverlay.Visibility = Visibility.Collapsed;
+            SetOverlay(UpdateOverlay, false);
             StatusText.Text = "Update cancelled. Nothing was changed.";
         }
         catch (UpgradeException exception)
@@ -433,7 +574,7 @@ public partial class MainWindow : Window
     {
         UpdateTitleText.Text = $"Updated to {result.Version}";
         UpdatePhaseText.Text = "Your saves, settings and game files were left as they were.";
-        UpdateProgressPanel.Visibility = Visibility.Collapsed;
+        UpdateProgressPanel.IsVisible = false;
         int edited = result.Files.Count(file => file.Modified);
         UpdateDetailText.Text = result.KeptFolder is null
             ? "Restart the launcher to finish."
@@ -447,16 +588,16 @@ public partial class MainWindow : Window
     {
         UpdateTitleText.Text = "Update not installed";
         UpdatePhaseText.Text = "";
-        UpdateProgressPanel.Visibility = Visibility.Collapsed;
+        UpdateProgressPanel.IsVisible = false;
         UpdateDetailText.Text = reason + "\n\nYou can try again, or download the release from its page and install it by hand.";
         ShowUpdateButtons("Try again", "Open release page", "Close");
     }
 
-    private void UpdateCloseClicked(object sender, RoutedEventArgs e)
+    private void UpdateCloseClicked(object? sender, RoutedEventArgs e)
     {
         if (!_updating)
         {
-            UpdateOverlay.Visibility = Visibility.Collapsed;
+            SetOverlay(UpdateOverlay, false);
             return;
         }
         if (_updateInstalling) return;
@@ -480,24 +621,13 @@ public partial class MainWindow : Window
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception
                                               or InvalidOperationException or IOException)
         {
-            MessageBox.Show(this, $"The update is installed, but the launcher could not restart itself ({exception.Message}).\n\n" +
+            MsgBox.Show(this, $"The update is installed, but the launcher could not restart itself ({exception.Message}).\n\n" +
                                   $"Start {UpgradePaths.Launcher} again yourself.",
-                "Restart the launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Restart the launcher");
         }
-        Application.Current.Shutdown();
-    }
-
-    // Closing while files are being switched would leave the next start to undo it, so
-    // the window waits: the switch takes about a second. Before that, closing cancels.
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
-    {
-        if (_updating)
-        {
-            e.Cancel = true;
-            _closeAfterUpdate = true;
-            if (!_updateInstalling) _updateCancel?.Cancel();
-        }
-        base.OnClosing(e);
+        if (Application.Current?.ApplicationLifetime is
+            Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime lifetime)
+            lifetime.Shutdown();
     }
 
     private void SetDefaults()
@@ -515,6 +645,10 @@ public partial class MainWindow : Window
             foreach (var option in Constants.GraphicsOptions.HostFrameLimits)
                 HostFrameLimitCombo.Items.Add(new ComboBoxItem { Tag = option.Value, Content = option.Label });
         SelectByTag(HostFrameLimitCombo, "0");
+        if (RendererCombo.Items.Count == 0)
+            foreach (var option in Constants.GraphicsOptions.Renderers)
+                RendererCombo.Items.Add(new ComboBoxItem { Tag = option.Value, Content = option.Label });
+        SelectByTag(RendererCombo, Constants.GraphicsOptions.DefaultRenderer);
         VsyncCheck.IsChecked = true;
     }
 
@@ -524,8 +658,8 @@ public partial class MainWindow : Window
         string? configuredPath = LauncherState.LoadGameDirectory();
         if (!string.IsNullOrWhiteSpace(configuredPath) &&
             File.Exists(Path.Combine(configuredPath, "default.xex")) &&
-            (File.Exists(Path.Combine(launcherDirectory, "fable_2.exe")) ||
-             File.Exists(Path.Combine(configuredPath, "fable_2.exe"))))
+            (File.Exists(Path.Combine(launcherDirectory, UpgradePaths.Game)) ||
+             File.Exists(Path.Combine(configuredPath, UpgradePaths.Game))))
         {
             SetGameDirectory(configuredPath);
             return;
@@ -540,10 +674,11 @@ public partial class MainWindow : Window
     private void SetGameDirectory(string directory)
     {
         _gameDirectory = Path.GetFullPath(directory);
-        _executableDirectory = File.Exists(Path.Combine(AppContext.BaseDirectory, "fable_2.exe"))
+        _executableDirectory = File.Exists(Path.Combine(AppContext.BaseDirectory, UpgradePaths.Game))
             ? AppContext.BaseDirectory : _gameDirectory;
         GamePathText.Text = _gameDirectory;
         RefreshLocaleMenu();
+        RefreshLastSession();
         LauncherState.SaveGameDirectory(_gameDirectory);
         try
         {
@@ -560,17 +695,17 @@ public partial class MainWindow : Window
         }
     }
 
-    private void MergeLocalesOpened(object sender, RoutedEventArgs e) => RefreshLocaleMenu();
+    private void MergeLocalesOpened(object? sender, RoutedEventArgs e) => RefreshLocaleMenu();
 
     private void RefreshLocaleMenu()
     {
         bool installed = _gameDirectory != null && BrazilianPortuguesePack.IsInstalled(_gameDirectory);
         MergePortugueseItem.IsEnabled = !installed && _gameDirectory != null &&
             File.Exists(Path.Combine(_gameDirectory, "data", "language", "cultures.txt"));
-        RemovePortugueseItem.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+        RemovePortugueseItem.IsVisible = installed;
     }
 
-    private void PortuguesePackClicked(object sender, RoutedEventArgs e)
+    private async void PortuguesePackClicked(object? sender, RoutedEventArgs e)
     {
         if (_extracting || _updating || _updated || _gameDirectory == null) return;
         try
@@ -585,16 +720,25 @@ public partial class MainWindow : Window
             {
                 var compatibility = GameCompatibilityInspector.Inspect(_gameDirectory);
                 if (!compatibility.Supported) throw new InvalidOperationException(compatibility.Message);
-                var dialog = new OpenFileDialog { Title = Localization.GetText("Launcher_ChoosePack"), Filter = "Translation ZIP (*.zip)|*.zip" };
-                if (dialog.ShowDialog(this) != true) return;
-                BrazilianPortuguesePack.Install(_gameDirectory, dialog.FileName);
+                IReadOnlyList<IStorageFile> picked = await StorageProvider.OpenFilePickerAsync(
+                    new FilePickerOpenOptions
+                    {
+                        Title = Localization.GetText("Launcher_ChoosePack"),
+                        AllowMultiple = false,
+                        FileTypeFilter =
+                        [
+                            new FilePickerFileType("Translation ZIP") { Patterns = ["*.zip"] },
+                        ],
+                    });
+                if (picked.Count == 0) return;
+                BrazilianPortuguesePack.Install(_gameDirectory, picked[0].Path.LocalPath);
                 message = "Brazilian Portuguese merged. In the game, choose Language → Portuguese (Brazil).";
             }
-            MessageBox.Show(this, message, "Merge Locales", MessageBoxButton.OK, MessageBoxImage.Information);
+            MsgBox.Show(this, message, "Merge Locales");
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "PT-BR language pack", MessageBoxButton.OK, MessageBoxImage.Error);
+            MsgBox.Show(this, ex.Message, "PT-BR language pack");
         }
         finally { RefreshLocaleMenu(); }
     }
@@ -625,6 +769,15 @@ public partial class MainWindow : Window
             SelectByTag(AntiAliasingCombo, Unquote(GetValue("swap_post_effect", "none")));
             SelectByTag(FrameLimitCombo, GetValue("frame_limit", "0"));
             SelectByTag(HostFrameLimitCombo, GetValue("host_frame_limit", "0"));
+
+            // The renderer (gpu_plugin). A value this system does not offer
+            // (e.g. a Windows "xenos-vulkan" in a config shared with Linux)
+            // falls back to the default instead of leaving the combo empty.
+            string renderer = Unquote(GetValue("gpu_plugin", Constants.GraphicsOptions.DefaultRenderer));
+            if (!Constants.GraphicsOptions.Renderers.Any(option =>
+                    string.Equals(option.Value, renderer, StringComparison.OrdinalIgnoreCase)))
+                renderer = Constants.GraphicsOptions.DefaultRenderer;
+            SelectByTag(RendererCombo, renderer);
 
             bool fullscreen = ParseBool(GetValue("fullscreen", "true"), true);
             bool exclusive = ParseBool(GetValue("fullscreen_exclusive", "false"), false);
@@ -665,19 +818,24 @@ public partial class MainWindow : Window
 
     private Dictionary<string, string> CollectSettings()
     {
-        return GraphicsSettings.Create(SelectedTag(ResolutionCombo) ?? "1080p",
+        Dictionary<string, string> settings = GraphicsSettings.Create(SelectedTag(ResolutionCombo) ?? "1080p",
             SelectedTag(RenderScaleCombo) ?? "2", SelectedTag(AnisotropicCombo) ?? "5",
             SelectedTag(AntiAliasingCombo) ?? "none", SelectedTag(DisplayModeCombo) ?? "borderless",
             VsyncCheck.IsChecked == true, SelectedTag(FrameLimitCombo) ?? "0",
             SelectedTag(HostFrameLimitCombo) ?? "0");
+        // The renderer is the gpu_plugin cvar: the combo's tag, quoted like the
+        // other string cvals (toml++ rejects a bare word and the SDK would
+        // discard the whole of fable_2.toml over it).
+        settings["gpu_plugin"] = "\"" + (SelectedTag(RendererCombo) ?? Constants.GraphicsOptions.DefaultRenderer) + "\"";
+        return settings;
     }
 
     private bool SaveConfiguration()
     {
-        if (_gameDirectory is null || _executableDirectory is null || !File.Exists(Path.Combine(_executableDirectory, "fable_2.exe")))
+        if (_gameDirectory is null || _executableDirectory is null || !File.Exists(Path.Combine(_executableDirectory, UpgradePaths.Game)))
         {
-            MessageBox.Show(this, "Choose the folder containing fable_2.exe first.",
-                "Game not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MsgBox.Show(this, $"Choose the folder containing {UpgradePaths.Game} first.",
+                "Game not found");
             return false;
         }
 
@@ -693,8 +851,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Could not save settings",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MsgBox.Show(this, exception.Message, "Could not save settings");
             return false;
         }
 
@@ -721,11 +878,12 @@ public partial class MainWindow : Window
                 _preloading = true;
                 LaunchButton.IsEnabled = false;
                 ExtractButton.IsEnabled = false;
-                ConfigStateText.Text = "Preparing game";
+                ConfigStateText.Text = Localization.GetText("Launcher_PreparingGame");
                 IReadOnlyList<string> files = GameDataPreloader.Files(plan.GameRoot);
                 await Task.Run(() => GameDataPreloader.Read(files, (done, total) =>
-                    Dispatcher.BeginInvoke(() => StatusText.Text =
-                        $"Loading game data into RAM… {done / 1073741824.0:0.0} / {total / 1073741824.0:0.0} GB")));
+                    Dispatcher.UIThread.Post(() => StatusText.Text = Localization.GetText(
+                        "Launcher_PreloadingGameData", (done / 1073741824.0).ToString("0.0"),
+                        (total / 1073741824.0).ToString("0.0")))));
             }
             var startInfo = new ProcessStartInfo
             {
@@ -743,8 +901,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Could not launch Fable II",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MsgBox.Show(this, exception.Message, "Could not launch Fable II");
         }
         finally
         {
@@ -777,69 +934,302 @@ public partial class MainWindow : Window
         {
             ConfigStateText.Text = Localization.GetText("Launcher_UnsavedChanges");
         }
+        // Editing a preset-controlled setting turns the picker to Custom.
+        if (!_loading) RenderPresets();
     }
 
-    private void SettingChanged(object sender, RoutedEventArgs e)
+    private void SettingChanged(object? sender, RoutedEventArgs e)
     {
         if (!_loading) RefreshSummary(markDirty: true);
     }
 
-    private void SettingChanged(object sender, SelectionChangedEventArgs e)
+    private void SettingChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!_loading) RefreshSummary(markDirty: true);
     }
 
-    private void PresetClicked(object sender, RoutedEventArgs e)
+    // ---- Recommended settings (RecommendedSettings.cs, presets.json) ----
+
+    private PresetCatalog? _catalog;
+    private string? _catalogProblem;
+    private Recommendation? _recommendation;
+    private bool _presetBusy;
+
+    /// <summary>Where the settings files live: next to fable_2.exe.</summary>
+    private string SettingsDirectory => _executableDirectory ?? AppContext.BaseDirectory;
+
+    private void LoadPresetCatalog()
     {
-        string preset = (sender as Button)?.Tag?.ToString() ?? "balanced";
-        _selectedPreset = preset;
-        switch (preset)
+        try
         {
-            case "original":
-                SelectByTag(ResolutionCombo, "720p");
-                SelectByTag(RenderScaleCombo, "1");
-                SelectByTag(AnisotropicCombo, "-1");
-                break;
-            case "balanced":
-                SelectByTag(ResolutionCombo, "1080p");
-                SelectByTag(RenderScaleCombo, "2");
-                SelectByTag(AnisotropicCombo, "4");
-                break;
-            case "enhanced":
-                SelectByTag(ResolutionCombo, "4k");
-                SelectByTag(RenderScaleCombo, "3");
-                SelectByTag(AnisotropicCombo, "5");
-                break;
-            case "ultra":
-                SelectByTag(ResolutionCombo, "4k");
-                SelectByTag(RenderScaleCombo, "4");
-                SelectByTag(AnisotropicCombo, "5");
-                break;
+            _catalog = RecommendedSettings.Load(AppContext.BaseDirectory, out _catalogProblem);
         }
-        PresetDescription.Text = Localization.GetText(SelectedPresetDescriptionKey() ?? "Launcher_PresetDescriptionDefault");
-        SelectByTag(DisplayModeCombo, "borderless");
-        SelectByTag(AntiAliasingCombo, "none");
-        VsyncCheck.IsChecked = true;
-        RefreshSummary(markDirty: true);
+        catch (Exception exception)
+        {
+            _catalog = null;
+            _catalogProblem = exception.Message;
+        }
     }
 
-    private void BrowseClicked(object sender, RoutedEventArgs e)
+    /// <summary>Picks the preset once the hardware probe has answered (or failed: then the GPU is unknown).</summary>
+    private void RecommendFromHardware()
     {
-        var dialog = new OpenFolderDialog
+        if (_catalog is null) return;
+        HardwareReport report = _hardware ?? new HardwareReport("?", OperatingSystem.IsWindows(), [], GpuPreference.NotSet,
+            new CpuInfo(null, null, null, null, null, false, false), null, null, DriveKind.Unknown, false);
+        try { _recommendation = RecommendedSettings.Recommend(_catalog, report); }
+        catch { _recommendation = null; }
+        RenderPresets();
+    }
+
+    private string PresetName(string id) =>
+        _catalog?.Find(id) is Preset preset ? Localization.GetText(preset.NameKey) : id;
+
+    private ComboBox? PresetCombo(string key) => key switch
+    {
+        "output_resolution" => ResolutionCombo,
+        "resolution_scale" => RenderScaleCombo,
+        "anisotropic_override" => AnisotropicCombo,
+        "swap_post_effect" => AntiAliasingCombo,
+        "frame_limit" => FrameLimitCombo,
+        _ => null,
+    };
+
+    /// <summary>The current value of every preset key: the main page's controls and the saved fable2_config.toml.</summary>
+    private Dictionary<string, string> CurrentPresetValues()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (PresetKey key in RecommendedSettings.Keys)
+            if (PresetCombo(key.Id) is ComboBox combo && SelectedTag(combo) is string tag)
+                values[key.Id] = tag;
+        try
         {
-            Title = "Choose original gamefiles (default.xex and data)",
-            Multiselect = false
-        };
-        if (dialog.ShowDialog(this) == true)
+            Fable2ConfigValues config = Fable2ConfigFile.Read(AdvancedConfigPath());
+            values["disable_msaa"] = config.DisableMsaa ? "true" : "false";
+            values["prefer_performance_cores"] = config.PreferPerformanceCores ? "true" : "false";
+            values["preload_game_data"] = config.PreloadGameData ? "true" : "false";
+        }
+        catch
         {
-            if (!File.Exists(Path.Combine(dialog.FolderName, "default.xex")))
+            // Unknown values only make the settings read as Custom.
+        }
+        return values;
+    }
+
+    private void RenderPresets()
+    {
+        PresetButtons.Children.Clear();
+        RecommendedReasons.Children.Clear();
+        PresetProblemText.IsVisible = _catalogProblem is not null;
+        if (_catalogProblem is not null)
+            PresetProblemText.Text = Localization.GetText("Launcher_PresetsFileProblem", null, _catalogProblem);
+        Recommendation? recommendation = _recommendation;
+        RecommendedText.IsVisible = recommendation is not null;
+        RevertPresetButton.IsVisible = recommendation is not null && HasPresetSnapshot();
+        if (recommendation is null)
+        {
+            PresetCurrentText.Text = Localization.GetText(_catalog is null ? "Launcher_PresetsUnavailable" : "Launcher_HwChecking");
+            return;
+        }
+
+        string? current = RecommendedSettings.Match(recommendation, CurrentPresetValues());
+        foreach (Preset preset in recommendation.Visible)
+        {
+            var button = new Button { Content = Localization.GetText(preset.NameKey), Tag = preset.Id };
+            button.Classes.Add("preset");
+            if (preset.Id == recommendation.PresetId) button.Classes.Add("recommended");
+            if (preset.Id == current) button.Classes.Add("current");
+            ToolTip.SetTip(button, Localization.GetText(preset.DescriptionKey));
+            button.Click += PresetButtonClicked;
+            PresetButtons.Children.Add(button);
+        }
+        RecommendedText.Text = Localization.GetText("Launcher_RecommendedFor", null, PresetName(recommendation.PresetId));
+        foreach (Reason reason in recommendation.Reasons)
+            RecommendedReasons.Children.Add(new TextBlock
             {
-                MessageBox.Show(this, "This folder does not contain default.xex.",
-                    "Game not found", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Text = "• " + Localization.GetText(reason.Key, null, reason.Args),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = this.TryFindResource("MutedTextBrush", out object? muted) && muted is IBrush brush ? brush : Brushes.Gray,
+            });
+        PresetCurrentText.Text = current is null
+            ? Localization.GetText("Launcher_PresetCurrentCustom")
+            : Localization.GetText("Launcher_PresetCurrent", null, PresetName(current));
+    }
+
+    private bool HasPresetSnapshot()
+    {
+        try { return PresetState.HasSnapshot(SettingsDirectory); }
+        catch { return false; }
+    }
+
+    private string PresetValueText(PresetKey key, string? value)
+    {
+        if (value is null) return "?";
+        if (key.Target == PresetTarget.Config)
+            return Localization.GetText(value == "true" ? "Launcher_SettingOn" : "Launcher_SettingOff");
+        if (PresetCombo(key.Id) is ComboBox combo)
+            foreach (object item in combo.Items)
+                if (item is ComboBoxItem { Tag: string tag } comboItem && tag == value)
+                    return comboItem.Content?.ToString() ?? value;
+        return value;
+    }
+
+    private string DescribeChange(SettingChange change) =>
+        "• " + Localization.GetText("Launcher_PresetChangeLine", null,
+            Localization.GetText(change.Key.LabelKey), PresetValueText(change.Key, change.From),
+            PresetValueText(change.Key, change.To), Localization.GetText(change.Key.ImpactKey));
+
+    private async void PresetButtonClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Button)?.Tag is string id) await ApplyPresetAsync(id, firstLaunch: false);
+    }
+
+    /// <summary>
+    /// Shows exactly what <paramref name="id"/> changes and, if the player agrees,
+    /// keeps a copy of their own settings (Revert) and saves both settings files.
+    /// Never throws: it is awaited from async void handlers.
+    /// </summary>
+    private async Task ApplyPresetAsync(string id, bool firstLaunch)
+    {
+        if (_presetBusy || _recommendation is not Recommendation recommendation || _updating || _updated || _extracting) return;
+        string directory = SettingsDirectory;
+        if (!File.Exists(Path.Combine(directory, UpgradePaths.Game)) || !recommendation.Resolved.TryGetValue(id, out var target))
+            return;
+        _presetBusy = true;
+        try
+        {
+            Dictionary<string, string> current = CurrentPresetValues();
+            IReadOnlyList<SettingChange> changes = RecommendedSettings.Diff(current, target);
+            string name = PresetName(id);
+            if (changes.Count == 0)
+            {
+                StatusText.Text = Localization.GetText("Launcher_PresetAlreadyUsed", null, name);
                 return;
             }
-            SetGameDirectory(dialog.FolderName);
+
+            var message = new System.Text.StringBuilder();
+            if (firstLaunch)
+            {
+                message.AppendLine(Localization.GetText("Launcher_PresetFirstLaunchIntro", null, name));
+                foreach (Reason reason in recommendation.Reasons)
+                    message.AppendLine("• " + Localization.GetText(reason.Key, null, reason.Args));
+                message.AppendLine();
+            }
+            message.AppendLine(Localization.GetText("Launcher_PresetConfirmIntro", null, name));
+            foreach (SettingChange change in changes) message.AppendLine(DescribeChange(change));
+            message.AppendLine();
+            message.Append(Localization.GetText("Launcher_PresetConfirmRevert"));
+            bool apply = await MsgBox.ConfirmAsync(this, message.ToString(), Localization.GetText("Launcher_RecommendedSettings"),
+                Localization.GetText(firstLaunch ? "Launcher_PresetUseRecommended" : "Launcher_PresetApply"),
+                Localization.GetText(firstLaunch ? "Launcher_PresetKeepMine" : "Launcher_Cancel"));
+            if (!apply) return;
+
+            // The player's own settings, kept for Revert: taken when they are not a
+            // preset already, so trying Low and then High still reverts to their own.
+            if (RecommendedSettings.Match(recommendation, current) is null || !PresetState.HasSnapshot(directory))
+                PresetState.TakeSnapshot(directory);
+
+            if (changes.Any(change => change.Key.Target == PresetTarget.Config))
+            {
+                Fable2ConfigValues config = Fable2ConfigFile.Read(AdvancedConfigPath());
+                foreach (SettingChange change in changes.Where(change => change.Key.Target == PresetTarget.Config))
+                {
+                    bool on = change.To == "true";
+                    switch (change.Key.Id)
+                    {
+                        case "disable_msaa": config.DisableMsaa = on; break;
+                        case "prefer_performance_cores": config.PreferPerformanceCores = on; break;
+                        case "preload_game_data": config.PreloadGameData = on; break;
+                    }
+                }
+                Fable2ConfigFile.Write(AdvancedConfigPath(), config);
+            }
+            _loading = true;
+            try
+            {
+                foreach (SettingChange change in changes)
+                    if (PresetCombo(change.Key.Id) is ComboBox combo) SelectByTag(combo, change.To);
+            }
+            finally { _loading = false; }
+            if (SaveConfiguration())
+                StatusText.Text = Localization.GetText("Launcher_PresetApplied", null, name);
         }
+        catch (Exception exception)
+        {
+            MsgBox.Show(this, exception.Message, Localization.GetText("Launcher_RecommendedSettings"));
+        }
+        finally
+        {
+            _presetBusy = false;
+            RefreshSummary();
+        }
+    }
+
+    private async void RevertPresetClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_presetBusy || !HasPresetSnapshot()) return;
+        _presetBusy = true;
+        try
+        {
+            if (!await MsgBox.ConfirmAsync(this, Localization.GetText("Launcher_RevertPresetConfirm"),
+                    Localization.GetText("Launcher_RecommendedSettings"), Localization.GetText("Launcher_RevertPresetYes"),
+                    Localization.GetText("Launcher_Cancel")))
+                return;
+            PresetState.Revert(SettingsDirectory);
+            LoadConfiguration();
+            StatusText.Text = Localization.GetText("Launcher_PresetReverted");
+        }
+        catch (Exception exception)
+        {
+            MsgBox.Show(this, exception.Message, Localization.GetText("Launcher_RecommendedSettings"));
+        }
+        finally
+        {
+            _presetBusy = false;
+            RenderPresets();
+        }
+    }
+
+    /// <summary>
+    /// Once per install: offers the recommended preset, listing what it would
+    /// change. Never a silent overwrite; closing the question keeps the settings.
+    /// </summary>
+    private async Task AskFirstLaunchAsync()
+    {
+        if (_recommendation is null || _updating || _updated || _extracting || UpdateOverlay.IsVisible) return;
+        string directory = SettingsDirectory;
+        if (!File.Exists(Path.Combine(directory, UpgradePaths.Game))) return;
+        try
+        {
+            if (PresetState.Read(directory).Prompted) return;
+            // Before asking, so a closed dialog or a crash counts as answered.
+            PresetState.MarkPrompted(directory);
+        }
+        catch
+        {
+            return; // A folder the launcher cannot write: never ask on every start.
+        }
+        if (RecommendedSettings.Match(_recommendation, CurrentPresetValues()) == _recommendation.PresetId) return;
+        await ApplyPresetAsync(_recommendation.PresetId, firstLaunch: true);
+    }
+
+    private async void BrowseClicked(object? sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions
+            {
+                Title = "Choose original gamefiles (default.xex and data)",
+                AllowMultiple = false,
+            });
+        if (picked.Count == 0) return;
+        string folder = picked[0].Path.LocalPath;
+        if (!File.Exists(Path.Combine(folder, "default.xex")))
+        {
+            MsgBox.Show(this, "This folder does not contain default.xex.", "Game not found");
+            return;
+        }
+        SetGameDirectory(folder);
     }
 
     private bool _extracting;
@@ -851,31 +1241,43 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, CheckBox> _rootChecks = new(StringComparer.OrdinalIgnoreCase);
     private long _lastUiPush;
     private double _lastPushedPercent = -1;
-    private static readonly SolidColorBrush DoneBrush = new(Color.FromRgb(0x7F, 0xE0, 0xA6));
-    private static readonly SolidColorBrush ItemBrush = new(Color.FromRgb(0xD0, 0xD8, 0xD2));
+    private static readonly IBrush DoneBrush = new SolidColorBrush(Color.FromRgb(0x7F, 0xE0, 0xA6));
+    private static readonly IBrush ItemBrush = new SolidColorBrush(Color.FromRgb(0xD0, 0xD8, 0xD2));
 
-    private void ExtractClicked(object sender, RoutedEventArgs e)
+    // The overlays cover the window; the menu bar goes with them (the WPF
+    // XAML did this with DataTriggers on the overlay visibilities).
+    private void SetOverlay(Border overlay, bool visible)
+    {
+        overlay.IsVisible = visible;
+        MenuBar.IsEnabled = !ExtractionOverlay.IsVisible && !UpdateOverlay.IsVisible;
+    }
+
+    private async void ExtractClicked(object? sender, RoutedEventArgs e)
     {
         if (_extracting || _updating || _updated) return;
         if (BrazilianPortuguesePack.IsInstalled(AppContext.BaseDirectory))
         {
-            MessageBox.Show(this, "Remove the PT-BR pack before re-extracting into this folder.",
-                "PT-BR language pack", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MsgBox.Show(this, "Remove the PT-BR pack before re-extracting into this folder.",
+                "PT-BR language pack");
             return;
         }
 
-        var isoDialog = new OpenFileDialog
-        {
-            Title = "Choose an ISO",
-            Filter = "ISO (*.iso)|*.iso",
-            CheckFileExists = true
-        };
-        if (isoDialog.ShowDialog(this) != true) return;
-        string isoPath = isoDialog.FileName;
+        IReadOnlyList<IStorageFile> isoPick = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Choose an ISO",
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("ISO") { Patterns = ["*.iso"] },
+                ],
+            });
+        if (isoPick.Count == 0) return;
+        string isoPath = isoPick[0].Path.LocalPath;
 
         // No destination prompt: extract straight into the folder the launcher is
-        // running from, so the game data lands beside fable_2.exe and becomes
-        // launchable in place.
+        // running from, so the game data lands beside the game executable and
+        // becomes launchable in place.
         string outDir = AppContext.BaseDirectory;
 
         _extracting = true;
@@ -887,7 +1289,7 @@ public partial class MainWindow : Window
         // Show the overlay immediately (indeterminate) so there is no perceptible
         // delay; the folder checklist and byte total fill in once the disc layout
         // has been read on the worker thread.
-        ExtractionOverlay.Visibility = Visibility.Visible;
+        SetOverlay(ExtractionOverlay, true);
         ExtractionProgressBar.IsIndeterminate = true;
         ExtractionPercentText.Text = "…";
         ExtractionBytesText.Text = "Scanning…";
@@ -895,7 +1297,7 @@ public partial class MainWindow : Window
         ExtractionFileText.Text = "Scanning for the GDFX header…";
         ExtractionFolderList.Children.Clear();
         _rootChecks.Clear();
-        HashPrompt.Visibility = Visibility.Collapsed;
+        HashPrompt.IsVisible = false;
 
         Task.Run(async () =>
         {
@@ -909,9 +1311,9 @@ public partial class MainWindow : Window
                 List<RootItem> plan = disc.Plan.ToList();
 
                 var progress = new ExtractionProgress(plan, () => _stopRequested);
-                progress.Changed += p => Dispatcher.BeginInvoke(() => PushExtractionUi(p));
+                progress.Changed += p => Dispatcher.UIThread.Post(() => PushExtractionUi(p));
                 progress.RootCompleted += name =>
-                    Dispatcher.BeginInvoke(new Action(() => MarkRootDone(name)));
+                    Dispatcher.UIThread.Post(() => MarkRootDone(name));
 
                 // If Stop was pressed while the layout was being read, bail now.
                 if (_stopRequested)
@@ -920,7 +1322,7 @@ public partial class MainWindow : Window
                 // The overlay is already on screen (indeterminate); now that the
                 // layout is known, build the checklist and switch to the byte-
                 // accurate determinate bar.
-                Dispatcher.Invoke(() =>
+                Dispatcher.UIThread.Invoke(() =>
                 {
                     BuildFolderChecklist(plan);
                     ResetExtractionUi(progress);
@@ -943,7 +1345,7 @@ public partial class MainWindow : Window
                     var decision = new TaskCompletionSource<bool>(
                         TaskCreationOptions.RunContinuationsAsynchronously);
                     _hashDecision = decision;
-                    Dispatcher.Invoke(() => ShowHashPrompt(message));
+                    Dispatcher.UIThread.Invoke(() => ShowHashPrompt(message));
                     bool extractAnyways = await decision.Task;
                     if (ReferenceEquals(_hashDecision, decision))
                         _hashDecision = null;
@@ -981,7 +1383,7 @@ public partial class MainWindow : Window
                 error = exception.Message;
             }
 
-            Dispatcher.Invoke(() =>
+            Dispatcher.UIThread.Invoke(() =>
             {
                 _extracting = false;
                 _stopRequested = false;
@@ -989,35 +1391,34 @@ public partial class MainWindow : Window
                 LaunchButton.IsEnabled = true;
                 if (cancelled)
                 {
-                    ExtractionOverlay.Visibility = Visibility.Collapsed;
-                    ExtractionStatusText.Visibility = Visibility.Visible;
+                    SetOverlay(ExtractionOverlay, false);
+                    ExtractionStatusText.IsVisible = true;
                     ExtractionStatusText.Text = "Extraction stopped.";
                     return;
                 }
                 if (error is not null)
                 {
-                    ExtractionOverlay.Visibility = Visibility.Collapsed;
-                    ExtractionStatusText.Visibility = Visibility.Visible;
+                    SetOverlay(ExtractionOverlay, false);
+                    ExtractionStatusText.IsVisible = true;
                     ExtractionStatusText.Text = "Extraction failed.";
-                    MessageBox.Show(this, error, "Could not extract ISO",
-                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    MsgBox.Show(this, error, "Could not extract ISO");
                     return;
                 }
                 ExtractionProgressBar.Value = 100;
                 ExtractionPercentText.Text = "100%";
                 ExtractionPhaseText.Text = "Done";
-                ExtractionStatusText.Visibility = Visibility.Visible;
+                ExtractionStatusText.IsVisible = true;
                 ExtractionStatusText.Text =
                     $"Extracted {files:N0} files ({DiscExtraction.FormatSize(bytes)}) from {Path.GetFileName(isoPath)}.";
-                // SetGameDirectory reports readiness (including whether fable_2.exe
-                // is staged) in the status line and configuration badge.
+                // SetGameDirectory reports readiness (including whether the game
+                // executable is staged) in the status line and configuration badge.
                 SetGameDirectory(outDir);
                 HideOverlayAfter(900);
             });
         });
     }
 
-    private void StopClicked(object sender, RoutedEventArgs e)
+    private void StopClicked(object? sender, RoutedEventArgs e)
     {
         if (!_extracting) return;
         if (_hashDecision is not null)
@@ -1032,7 +1433,7 @@ public partial class MainWindow : Window
 
     // The large "Cancel" button on the "unrecognized XEX" prompt: declines the
     // extraction (same as the top Stop button while the prompt is showing).
-    private void CancelClicked(object sender, RoutedEventArgs e)
+    private void CancelClicked(object? sender, RoutedEventArgs e)
     {
         DeclineHashDecision();
     }
@@ -1044,26 +1445,26 @@ public partial class MainWindow : Window
         if (_hashDecision is null) return;
         _hashDecision.TrySetResult(false);
         StopButton.IsEnabled = false;
-        HashPrompt.Visibility = Visibility.Collapsed;
+        HashPrompt.IsVisible = false;
         ExtractionPhaseText.Text = "Stopping…";
     }
 
-    private void ExtractAnywaysClicked(object sender, RoutedEventArgs e)
+    private void ExtractAnywaysClicked(object? sender, RoutedEventArgs e)
     {
         if (_hashDecision is null) return;
         _hashDecision.TrySetResult(true);
-        HashPrompt.Visibility = Visibility.Collapsed;
+        HashPrompt.IsVisible = false;
         ExtractionPhaseText.Text = "Extracting…";
     }
 
     // Show the "unrecognized XEX" prompt on the overlay (called on the UI
-    // thread via Dispatcher.Invoke from the worker).
+    // thread via Dispatcher from the worker).
     private void ShowHashPrompt(string message)
     {
         HashPromptText.Text = message;
         ExtractionPhaseText.Text = "Unrecognized default.xex";
         StopButton.IsEnabled = true;   // the user can still abort
-        HashPrompt.Visibility = Visibility.Visible;
+        HashPrompt.IsVisible = true;
     }
 
     private void BuildFolderChecklist(List<RootItem> plan)
@@ -1078,7 +1479,7 @@ public partial class MainWindow : Window
                 IsChecked = false,
                 IsHitTestVisible = false,   // display-only progress checkbox
                 FontSize = 14,
-                FontWeight = item.IsDirectory ? FontWeights.SemiBold : FontWeights.Normal,
+                FontWeight = item.IsDirectory ? FontWeight.SemiBold : FontWeight.Normal,
                 Foreground = ItemBrush,
                 Margin = new Thickness(0, 3, 0, 3),
                 VerticalContentAlignment = VerticalAlignment.Center
@@ -1132,13 +1533,48 @@ public partial class MainWindow : Window
         {
             timer.Stop();
             if (!_extracting)   // a new extraction may have started in the meantime
-                ExtractionOverlay.Visibility = Visibility.Collapsed;
+                SetOverlay(ExtractionOverlay, false);
         };
         timer.Start();
     }
 
-    private void SaveClicked(object sender, RoutedEventArgs e) => SaveConfiguration();
-    private void LaunchClicked(object sender, RoutedEventArgs e) => LaunchGame();
+    private void SaveClicked(object? sender, RoutedEventArgs e) => SaveConfiguration();
+    private void LaunchClicked(object? sender, RoutedEventArgs e) => LaunchGame();
+
+    // ---- Performance history (PerfWindow, PerfHistory.cs) ----
+
+    // The card on the main page: the newest session the game recorded.
+    private void RefreshLastSession()
+    {
+        PerfSessionInfo? last = _executableDirectory is null
+            ? null
+            : PerfHistory.Newest(PerfHistory.SessionsFolder(_executableDirectory));
+        LastSessionPanel.IsVisible = last is not null;
+        if (last is null) return;
+        LastSessionWhen.Text = last.Start?.ToString("f", CultureInfo.CurrentCulture) ?? last.Name;
+        if (last.Summary is PerfSummary summary)
+        {
+            PerfStats stats = summary.Gameplay.Frames > 0 ? summary.Gameplay : summary.All;
+            LastSessionNumbers.Text = PerfHistory.Text("Launcher_PerfLastSessionNumbers",
+                PerfHistory.Number(stats.AvgFps), PerfHistory.Number(stats.Low1Fps), PerfHistory.Number(stats.StuttersPerMin));
+            LastSessionLimit.Text = PerfHistory.Text("Launcher_PerfLimitedByLine", PerfHistory.LimitedByText(summary.LimitedBy));
+            LastSessionLimit.IsVisible = true;
+        }
+        else
+        {
+            LastSessionNumbers.Text = PerfHistory.Text(last.Error is null
+                ? "Launcher_PerfLastSessionUnfinished" : "Launcher_PerfUnreadableShort");
+            LastSessionLimit.IsVisible = false;
+        }
+    }
+
+    private async void PerformanceClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_executableDirectory is null) return;
+        await new PerfWindow(_executableDirectory, null).ShowDialog(this);
+        // Sessions may have been deleted.
+        RefreshLastSession();
+    }
 
     // ---- Advanced Options page ----
 
@@ -1147,20 +1583,20 @@ public partial class MainWindow : Window
 
     private void SetPage(bool advanced)
     {
-        MainContent.Visibility = advanced ? Visibility.Collapsed : Visibility.Visible;
-        AdvancedContent.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
-        MainFooter.Visibility = advanced ? Visibility.Collapsed : Visibility.Visible;
-        AdvancedFooter.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
-        AdvancedOptionsButton.Visibility = advanced ? Visibility.Collapsed : Visibility.Visible;
+        MainContent.IsVisible = !advanced;
+        AdvancedContent.IsVisible = advanced;
+        MainFooter.IsVisible = !advanced;
+        AdvancedFooter.IsVisible = advanced;
+        AdvancedOptionsButton.IsVisible = !advanced;
     }
 
-    private void AdvancedOptionsClicked(object sender, RoutedEventArgs e)
+    private void AdvancedOptionsClicked(object? sender, RoutedEventArgs e)
     {
         LoadAdvanced();
         SetPage(true);
     }
 
-    private void BackClicked(object sender, RoutedEventArgs e) => SetPage(false);
+    private void BackClicked(object? sender, RoutedEventArgs e) => SetPage(false);
 
 
     private void LoadAdvanced()
@@ -1178,12 +1614,18 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
+            PerformanceCoresCheck.IsChecked = _advanced.PreferPerformanceCores;
+            SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             LoadPhotoMode();
             LoadDeviceAssignment();
             _binds1 ??= new KeybindEditor(KeybindList);
             _binds2 ??= new KeybindEditor(KeybindList2);
             BuildKeybindRows(_binds1, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap));
             BuildKeybindRows(_binds2, Fable2ConfigFile.ParseKeybinds(_advanced.KeyboardGamepadMap2));
+            _pubgameKeys ??= new KeybindEditor(PubgameKeybindList);
+            BuildKeybindRows(_pubgameKeys, Fable2ConfigFile.ParseKeybinds(_advanced.PubgameKeyMap));
+            PubgameMouseCursorCheck.IsChecked = _advanced.PubgameMouseCursor;
+            PubgameMouseCursorChanged(PubgameMouseCursorCheck, new RoutedEventArgs());
             BuildPatchRows();
         }
         finally { _loading = false; }
@@ -1202,22 +1644,37 @@ public partial class MainWindow : Window
         RefreshGamepadConnectionLabels();
         UpdateDeviceComboBoxes();
 
-        // Controllers get plugged in while the page is open, so follow the WinRT
-        // add/remove events instead of only relabelling when a dropdown opens. They
-        // arrive on a thread-pool thread, hence the dispatch. Hooked once: the static
-        // events outlive a page load, and the handler tolerates being called when the
-        // Advanced page isn't showing.
+        // Controllers get plugged in while the page is open, so follow the
+        // add/remove events instead of only relabelling when a dropdown opens.
+        // They arrive on a thread-pool thread, hence the dispatch. Hooked once:
+        // the static events outlive a page load, and the handler tolerates
+        // being called when the Advanced page isn't showing. On Linux there is
+        // no event source yet (TrySubscribe reports false), so this is the
+        // Windows path only.
         if (!_gamepadEventsHooked)
         {
             _gamepadEventsHooked = ConnectedGamepads.TrySubscribe(() =>
-                Dispatcher.BeginInvoke(new Action(RefreshGamepadConnectionLabels)));
+                Dispatcher.UIThread.Post(RefreshGamepadConnectionLabels));
         }
     }
 
     // Marks each "Gamepad N" item as connected/not connected (ConnectedGamepads.cs).
-    // A null count means Windows.Gaming.Input could not be reached at all, so the
+    // A null count means the platform could not be reached at all, so the
     // items keep the plain "Gamepad N" label rather than claiming "not connected"
     // about pads nothing was able to look for.
+    // The WPF launcher relabels the device dropdowns when they open, so the
+    // connected/not-connected state is current (Windows: the only place the
+    // count is known; elsewhere the labels are already plain).
+    private void GamepadComboDropDownOpened(object? sender, EventArgs e) => RefreshGamepadConnectionLabels();
+
+    // Picking a known controller shortcut fills the free-text box; the box
+    // remains the value that is saved.
+    private void PhotoModeGamepadComboChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (PhotoModeGamepadCombo.SelectedItem is string value)
+            PhotoModeGamepadText.Text = value;
+    }
+
     private void RefreshGamepadConnectionLabels()
     {
         int? connectedCount = ConnectedGamepads.GetConnectedCount();
@@ -1242,9 +1699,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void GamepadComboDropDownOpened(object sender, EventArgs e) => RefreshGamepadConnectionLabels();
-
-    private void EnableCoopChanged(object sender, RoutedEventArgs e)
+    private void EnableCoopChanged(object? sender, RoutedEventArgs e)
     {
         if (DeviceAssignmentGrid != null)
             DeviceAssignmentGrid.IsEnabled = EnableCoopCheck?.IsChecked == true;
@@ -1322,7 +1777,7 @@ public partial class MainWindow : Window
         _ => Localization.GetText("Launcher_DeviceKeyboardMouse"),
     };
 
-    private void Player1DeviceChanged(object sender, SelectionChangedEventArgs e)
+    private void Player1DeviceChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_loading || Player1DeviceCombo == null) return;
         string picked = GetDeviceFromIndex(Player1DeviceCombo.SelectedIndex);
@@ -1335,7 +1790,7 @@ public partial class MainWindow : Window
         UpdateDeviceComboBoxes();
     }
 
-    private void Player2DeviceChanged(object sender, SelectionChangedEventArgs e)
+    private void Player2DeviceChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_loading || Player2DeviceCombo == null) return;
         string picked = GetDeviceFromIndex(Player2DeviceCombo.SelectedIndex);
@@ -1372,7 +1827,7 @@ public partial class MainWindow : Window
                     "Launcher_DescriptionPlayer1BindingsUnused", null, DeviceLabel(_player1Device));
 
             KeybindsSubtitle.Text = subtitle ?? "";
-            KeybindsSubtitle.Visibility = subtitle == null ? Visibility.Collapsed : Visibility.Visible;
+            KeybindsSubtitle.IsVisible = subtitle != null;
         }
     }
 
@@ -1392,9 +1847,7 @@ public partial class MainWindow : Window
         // keyboard & mouse map above (src/input/keyboard_gamepad.h), so a second
         // editor there would be a list of keys nothing reads.
         if (Player2KeybindPanel != null)
-            Player2KeybindPanel.Visibility = coop && p1Keyboard && p2Keyboard
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            Player2KeybindPanel.IsVisible = coop && p1Keyboard && p2Keyboard;
 
         if (CoopHintText != null)
             CoopHintText.Text = CoopHint(coop, p1Keyboard, p2Keyboard);
@@ -1444,7 +1897,7 @@ public partial class MainWindow : Window
                         _player1Device == "keyboard" && _player2Device == "keyboard";
         if (!relevant || _binds1 == null || _binds2 == null)
         {
-            KeybindConflictText.Visibility = Visibility.Collapsed;
+            KeybindConflictText.IsVisible = false;
             return;
         }
 
@@ -1454,7 +1907,7 @@ public partial class MainWindow : Window
                                     .ToList();
         if (shared.Count == 0)
         {
-            KeybindConflictText.Visibility = Visibility.Collapsed;
+            KeybindConflictText.IsVisible = false;
             return;
         }
 
@@ -1462,7 +1915,7 @@ public partial class MainWindow : Window
         KeybindConflictText.Text = shared.Count == 1
             ? Localization.GetText("Launcher_WarningSharedKey", null, shared[0])
             : Localization.GetText("Launcher_WarningSharedKeys", null, string.Join(", ", shared));
-        KeybindConflictText.Visibility = Visibility.Visible;
+        KeybindConflictText.IsVisible = true;
     }
 
     private static IEnumerable<string> KeysOf(KeybindEditor editor) =>
@@ -1489,8 +1942,7 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(4),
             MinHeight = 38,
             Padding = new Thickness(10, 4, 10, 4),
-            Cursor = Cursors.Hand,
-            SnapsToDevicePixels = true,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             Tag = capture,
         };
         capture.Border = keyField;
@@ -1503,30 +1955,30 @@ public partial class MainWindow : Window
             FontSize = 14,
         };
         keyField.Child = capture.Text;
-        // A single MouseDown handler captures every mouse button via
-        // e.ChangedButton (WPF doesn't expose per-button routed events for the
-        // middle and X buttons on a plain Border). The first LMB press enters
-        // listening mode; any press while listening sets that button as the key.
-        keyField.MouseDown += (s, e) =>
+        // One PointerPressed handler captures every mouse button via the
+        // PointerUpdateKind (Avalonia, like WPF, does not route per-button
+        // events on a plain Border). The first LMB press enters listening mode;
+        // any press while listening sets that button as the key.
+        keyField.PointerPressed += (s, e) =>
         {
-            string? button = e.ChangedButton switch
+            string? buttonName = e.GetCurrentPoint(keyField).Properties.PointerUpdateKind switch
             {
-                MouseButton.Left => "LMB",
-                MouseButton.Right => "RMB",
-                MouseButton.Middle => "MMB",
-                MouseButton.XButton1 => "XMB1",
-                MouseButton.XButton2 => "XMB2",
+                PointerUpdateKind.LeftButtonPressed => "LMB",
+                PointerUpdateKind.RightButtonPressed => "RMB",
+                PointerUpdateKind.MiddleButtonPressed => "MMB",
+                PointerUpdateKind.XButton1Pressed => "XMB1",
+                PointerUpdateKind.XButton2Pressed => "XMB2",
                 _ => null
             };
-            if (button == null) return;
+            if (buttonName == null) return;
 
-            if (button == "LMB" && !ReferenceEquals(_activeKeyField, keyField))
+            if (buttonName == "LMB" && !ReferenceEquals(_activeKeyField, keyField))
             {
                 BeginKeyCapture(keyField);   // first LMB click enters listening mode
                 return;
             }
             if (ReferenceEquals(_activeKeyField, keyField))
-                SetKeyCaptureValue(keyField, button);
+                SetKeyCaptureValue(keyField, buttonName);
         };
 
 
@@ -1536,9 +1988,9 @@ public partial class MainWindow : Window
         {
             Content = "✕",
             MinWidth = 30,
-            ToolTip = "Remove this binding",
-            Style = (Style)FindResource("SecondaryButton"),
         };
+        ToolTip.SetTip(removeButton, "Remove this binding");
+        removeButton.Classes.Add("secondary");
 
         removeButton.Click += (s, e) =>
         {
@@ -1599,8 +2051,9 @@ public partial class MainWindow : Window
         field.BorderBrush = KeyIdleBorder;
     }
 
-    // Map a WPF Key to the host-key name rex::ui::ParseVirtualKey expects (see
-    // Fable2ConfigFile.KeyNames). Returns null for keys that cannot be bound.
+    // Map an Avalonia Key to the host-key name rex::ui::ParseVirtualKey expects
+    // (see Fable2ConfigFile.KeyNames). Returns null for keys that cannot be bound.
+    // Avalonia's Key enum carries the same Win32-style names as WPF's.
     private static string? KeyToName(Key key)
     {
         if (key >= Key.A && key <= Key.Z) return ((char)('A' + (key - Key.A))).ToString();
@@ -1653,7 +2106,7 @@ public partial class MainWindow : Window
         };
     }
 
-    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void MainWindow_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (_activeKeyField == null) return;
         if (e.Key == Key.Escape)
@@ -1663,8 +2116,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
-        string? name = KeyToName(key);
+        string? name = KeyToName(e.Key);
         if (name != null)
         {
             SetKeyCaptureValue(_activeKeyField, name);
@@ -1701,25 +2153,25 @@ public partial class MainWindow : Window
         UpdateCoopUi();
     }
 
-    private void AddKeybindClicked(object sender, RoutedEventArgs e)
+    private void AddKeybindClicked(object? sender, RoutedEventArgs e)
     {
         if (_binds1 != null) AddKeybindRow(_binds1, "", Fable2ConfigFile.ButtonNames[0]);
     }
 
     // Restore the built-in default keyboard -> gamepad map (rebuilds the rows from the
     // C++ default). The user still has to press Save to persist it.
-    private void ResetKeybindsClicked(object sender, RoutedEventArgs e)
+    private void ResetKeybindsClicked(object? sender, RoutedEventArgs e)
     {
         if (_binds1 != null)
             BuildKeybindRows(_binds1, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap));
     }
 
-    private void AddKeybind2Clicked(object sender, RoutedEventArgs e)
+    private void AddKeybind2Clicked(object? sender, RoutedEventArgs e)
     {
         if (_binds2 != null) AddKeybindRow(_binds2, "", Fable2ConfigFile.ButtonNames[0]);
     }
 
-    private void ResetKeybinds2Clicked(object sender, RoutedEventArgs e)
+    private void ResetKeybinds2Clicked(object? sender, RoutedEventArgs e)
     {
         if (_binds2 != null)
             BuildKeybindRows(_binds2, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultKeyboardGamepadMap2));
@@ -1728,9 +2180,35 @@ public partial class MainWindow : Window
     // An empty player 2 map is how "no keyboard for player 2" is spelled in the config
     // (src/input/keyboard_gamepad.h only enumerates the second synthetic pad once that
     // map has a binding), so it needs to be reachable from here.
-    private void ClearKeybinds2Clicked(object sender, RoutedEventArgs e)
+    private void ClearKeybinds2Clicked(object? sender, RoutedEventArgs e)
     {
         if (_binds2 != null) BuildKeybindRows(_binds2, new List<KeybindEntry>());
+    }
+
+    private void AddPubgameKeybindClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_pubgameKeys != null) AddKeybindRow(_pubgameKeys, "", Fable2ConfigFile.ButtonNames[0]);
+    }
+
+    // Restore the built-in pub game table keys. Saved with the Save button.
+    private void ResetPubgameKeybindsClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_pubgameKeys != null)
+            BuildKeybindRows(_pubgameKeys, Fable2ConfigFile.ParseKeybinds(Fable2ConfigValues.DefaultPubgameKeyMap));
+    }
+
+    // The table keys only apply with the pub game cursor on: grey them out when it is off.
+    private void PubgameMouseCursorChanged(object? sender, RoutedEventArgs e)
+    {
+        if (PubgameKeysPanel == null) return;  // raised while the XAML is still loading
+        bool on = PubgameMouseCursorCheck.IsChecked == true;
+        if (!on && _activeKeyField != null && _pubgameKeys?.KeyFields.Contains(_activeKeyField) == true)
+        {
+            SetKeyCaptureIdle(_activeKeyField);
+            _activeKeyField = null;
+        }
+        PubgameKeysPanel.IsEnabled = on;
+        PubgameKeysPanel.Opacity = on ? 1.0 : 0.5;
     }
 
     private static string CollectKeybinds(KeybindEditor? editor)
@@ -1759,7 +2237,7 @@ public partial class MainWindow : Window
         var nameBlock = new TextBlock
         {
             Text = PatchRowName(nameKey, unstable),
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeight.SemiBold,
         };
         if (unstable) nameBlock.Foreground = UnstableBrush;
         labelStack.Children.Add(nameBlock);
@@ -1888,13 +2366,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void MouseSensitivitySliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void MouseSensitivitySliderChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
         if (MouseSensitivityBox is not null)
             MouseSensitivityBox.Text = ((int)e.NewValue).ToString(CultureInfo.InvariantCulture);
     }
 
-    private void MouseSensitivityBoxLostFocus(object sender, RoutedEventArgs e)
+    private void MouseSensitivityBoxLostFocus(object? sender, RoutedEventArgs e)
     {
         if (int.TryParse(MouseSensitivityBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture,
             out int value))
@@ -1909,13 +2387,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void HotFuncYieldSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void HotFuncYieldSliderChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
         if (HotFuncYieldBox is not null)
             HotFuncYieldBox.Text = ((int)e.NewValue).ToString(CultureInfo.InvariantCulture);
     }
 
-    private void HotFuncYieldBoxLostFocus(object sender, RoutedEventArgs e)
+    private void HotFuncYieldBoxLostFocus(object? sender, RoutedEventArgs e)
     {
         if (int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture,
             out int value))
@@ -1950,7 +2428,11 @@ public partial class MainWindow : Window
         FillKeyCombo(PhotoModeScreenshotKeyCombo, _advanced.PhotoModeScreenshotKey);
         if (PhotoModeGamepadCombo.Items.Count == 0)
             foreach (string combo in Fable2ConfigFile.PhotoModeGamepadToggles) PhotoModeGamepadCombo.Items.Add(combo);
-        PhotoModeGamepadCombo.Text = _advanced.PhotoModeGamepadToggle;
+        PhotoModeGamepadText.Text = _advanced.PhotoModeGamepadToggle;
+        // A hand-edited value that is not one of the known shortcuts still
+        // shows up in the picker, like the WPF editable combo kept it.
+        if (PhotoModeGamepadCombo.Items.Contains(_advanced.PhotoModeGamepadToggle))
+            PhotoModeGamepadCombo.SelectedItem = _advanced.PhotoModeGamepadToggle;
         PhotoModeMoveSpeedBox.Text = Fable2ConfigFile.FormatDouble(_advanced.PhotoModeMoveSpeed);
         PhotoModeMouseSensitivityBox.Text = Fable2ConfigFile.FormatDouble(_advanced.PhotoModeMouseSensitivity);
         PhotoModeMaxDistanceBox.Text = Fable2ConfigFile.FormatDouble(_advanced.PhotoModeMaxDistance);
@@ -1970,7 +2452,7 @@ public partial class MainWindow : Window
         _advanced.PhotoModeEnabled = PhotoModeEnabledCheck.IsChecked == true;
         if (PhotoModeToggleKeyCombo.SelectedItem is string toggleKey) _advanced.PhotoModeToggleKey = toggleKey;
         if (PhotoModeScreenshotKeyCombo.SelectedItem is string shotKey) _advanced.PhotoModeScreenshotKey = shotKey;
-        string pad = PhotoModeGamepadCombo.Text.Trim();
+        string pad = PhotoModeGamepadText.Text.Trim();
         _advanced.PhotoModeGamepadToggle = pad.Length == 0 ? "Off" : pad;
         _advanced.PhotoModeMoveSpeed = ReadDoubleBox(PhotoModeMoveSpeedBox, _advanced.PhotoModeMoveSpeed, 0.1, 1000.0);
         _advanced.PhotoModeMouseSensitivity =
@@ -1981,12 +2463,11 @@ public partial class MainWindow : Window
         _advanced.PhotoModeScreenshotFolder = folder.Length == 0 ? "screenshots" : folder;
     }
 
-    private void SaveAdvancedClicked(object sender, RoutedEventArgs e)
+    private void SaveAdvancedClicked(object? sender, RoutedEventArgs e)
     {
         if (_executableDirectory is null)
         {
-            MessageBox.Show(this, "Choose the game folder first.", "Game not found",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            MsgBox.Show(this, "Choose the game folder first.", "Game not found");
             return;
         }
 
@@ -2003,10 +2484,14 @@ public partial class MainWindow : Window
         // file can never be replaced by an empty string from a list that was never built.
         if (_binds1 != null) _advanced.KeyboardGamepadMap = CollectKeybinds(_binds1);
         if (_binds2 != null) _advanced.KeyboardGamepadMap2 = CollectKeybinds(_binds2);
+        if (_pubgameKeys != null) _advanced.PubgameKeyMap = CollectKeybinds(_pubgameKeys);
+        _advanced.PubgameMouseCursor = PubgameMouseCursorCheck.IsChecked == true;
         _advanced.EnableCoop = EnableCoopCheck.IsChecked == true;
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
+        _advanced.PreferPerformanceCores = PerformanceCoresCheck.IsChecked == true;
+        _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();
         CollectPhotoMode();
 
@@ -2019,11 +2504,11 @@ public partial class MainWindow : Window
             LauncherConfigFile.RemoveKeys(Path.Combine(_executableDirectory ?? AppContext.BaseDirectory,
                 "fable_2.toml"), Fable2ConfigFile.SeededCvarKeys);
             AdvancedStatusText.Text = $"Saved {Path.GetFileName(path)}.";
+            RenderPresets(); // Disable MSAA and the [perf] options decide whether a preset still matches.
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Could not save advanced settings",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MsgBox.Show(this, exception.Message, "Could not save advanced settings");
         }
     }
 }

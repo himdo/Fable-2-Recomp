@@ -9,7 +9,14 @@ using System.Text.Json;
 // failed upgrade must leave the folder exactly as it was.
 static class ReleaseUpgradeTests
 {
-    private const string DownloadUrl = "https://github.com/himdo/Fable-2-Recomp/releases/download/1.8.0/Fable_2_recomp_v1.8.0_windows.zip";
+    // The release zip and the executables, named per platform (UpdateChecker
+    // picks the zip for the running OS; UpgradePaths names the executables).
+    private static readonly string OsSuffix = OperatingSystem.IsWindows() ? "windows" : "linux";
+    private static readonly string ZipName = $"Fable_2_recomp_v1.8.0_{OsSuffix}.zip";
+    private static readonly string DownloadUrl =
+        $"https://github.com/himdo/Fable-2-Recomp/releases/download/1.8.0/{ZipName}";
+    private static readonly string GameExe = UpgradePaths.Game;
+    private static readonly string LauncherExe = UpgradePaths.Launcher;
 
     public static async Task RunAsync(string testDirectory)
     {
@@ -43,7 +50,7 @@ static class ReleaseUpgradeTests
         {
             tag_name = "1.8.0", html_url = "https://github.com/himdo/Fable-2-Recomp/releases/tag/1.8.0", assets,
         });
-        const string zip = "Fable_2_recomp_v1.8.0_windows.zip";
+        string zip = ZipName;
 
         ReleasePackage? package = UpdateChecker.FindUpdate("1.7.0", Json(Asset(zip)))?.Package;
         Require(package is not null && package.Size == 1000 && package.Sha256 == sha &&
@@ -57,7 +64,7 @@ static class ReleaseUpgradeTests
         (string Why, AvailableUpdate? Update)[] manual =
         [
             ("no assets", UpdateChecker.FindUpdate("1.7.0", Json())),
-            ("two release zips", UpdateChecker.FindUpdate("1.7.0", Json(Asset(zip), Asset("Fable_2_recomp_v1.8.0b_windows.zip")))),
+            ("two release zips", UpdateChecker.FindUpdate("1.7.0", Json(Asset(zip), Asset($"Fable_2_recomp_v1.8.0b_{OsSuffix}.zip")))),
             ("download outside the repo", UpdateChecker.FindUpdate("1.7.0", Json(Asset(zip, url: "https://example.com/" + zip)))),
             ("plain http download", UpdateChecker.FindUpdate("1.7.0", Json(Asset(zip, url: "http://github.com/himdo/Fable-2-Recomp/releases/download/1.8.0/" + zip)))),
             ("no checksum", UpdateChecker.FindUpdate("1.7.0", Json(new { name = zip, browser_download_url = DownloadUrl, size = 1000 }))),
@@ -97,20 +104,20 @@ static class ReleaseUpgradeTests
             Require(UpgradePaths.IsUserOwned(users), "player's file not protected: " + users);
         foreach (string release in new[]
                  {
-                     "fable_2.exe", "Fable2Launcher.exe", "rexruntime.dll", "fable2_build.json", "README.md",
+                     GameExe, LauncherExe, "rexruntime.dll", "fable2_build.json", "README.md",
                      "licenses/XenosTiling-LICENSE.txt", "data/scripts/recomp/F5.lua", "assets/fonts/Google Sans/OFL.txt",
                  })
             Require(!UpgradePaths.IsUserOwned(release), "release file treated as the player's: " + release);
-        foreach (string reserved in new[] { "launcher-update/backup/fable_2.exe", "launcher-update-backup/1.7.0/a", "launcher-update.lock" })
+        foreach (string reserved in new[] { $"launcher-update/backup/{GameExe}", "launcher-update-backup/1.7.0/a", "launcher-update.lock" })
             Require(UpgradePaths.IsReserved(reserved), "upgrade working file not reserved: " + reserved);
         Console.WriteLine("Upgrade path safety and player-owned paths passed.");
     }
 
     private static void ReadsTheFileList()
     {
-        var release = new Release("1.8.0") { Files = { ["fable_2.exe"] = "game" } };
+        var release = new Release("1.8.0") { Files = { [GameExe] = "game" } };
         ReleaseManifest manifest = ReleaseManifest.Parse(release.BuildInfo())!;
-        Require(manifest.Version == "1.8.0" && manifest.Files["FABLE_2.EXE"] == Sha("game") &&
+        Require(manifest.Version == "1.8.0" && manifest.Files[GameExe.ToUpperInvariant()] == Sha("game") &&
                 manifest.UserFiles.Contains("fable2_config.toml"), "file list was misread");
         Require(ReleaseManifest.Parse("{\"version\":\"1.6.1\",\"profiles\":[]}") is null, "a release without a list gave one");
         RequireFails(() => ReleaseManifest.Parse(new Release("1.8.0") { Format = 2 }.BuildInfo()),
@@ -129,10 +136,10 @@ static class ReleaseUpgradeTests
     {
         Files =
         {
-            ["fable_2.exe"] = "game 1.7.0",
+            [GameExe] = "game 1.7.0",
             ["rexruntime.dll"] = "runtime (same in both)",
             ["rexgpu-xenos.dll"] = "plugin 1.7.0",
-            ["Fable2Launcher.exe"] = "launcher 1.7.0",
+            [LauncherExe] = "launcher 1.7.0",
             ["README.md"] = "readme 1.7.0",
             ["fable2_config.toml"] = "default settings 1.7.0",
             ["licenses/XenosTiling-LICENSE.txt"] = "licence",
@@ -148,10 +155,10 @@ static class ReleaseUpgradeTests
     {
         Files =
         {
-            ["fable_2.exe"] = "game 1.8.0",
+            [GameExe] = "game 1.8.0",
             ["rexruntime.dll"] = "runtime (same in both)",
             ["rexgpu-xenos.dll"] = "plugin 1.8.0",
-            ["Fable2Launcher.exe"] = "launcher 1.8.0",
+            [LauncherExe] = "launcher 1.8.0",
             ["README.md"] = "readme 1.8.0",
             ["fable2_config.toml"] = "default settings 1.8.0",
             ["licenses/XenosTiling-LICENSE.txt"] = "licence",
@@ -229,7 +236,7 @@ static class ReleaseUpgradeTests
         Require(Read(kept, "data/scripts/recomp/retired_but_edited.lua") == "my edit of a script 1.8.0 drops", "edited dropped script was not kept");
         Require(Directory.GetFiles(kept, "*", SearchOption.AllDirectories).Length == 2, "untouched release files were kept as edits");
 
-        Require(Action(result, "fable_2.exe") == UpgradeAction.Replace, "game was not replaced");
+        Require(Action(result, GameExe) == UpgradeAction.Replace, "game was not replaced");
         Require(Action(result, "rexruntime.dll") == UpgradeAction.Unchanged, "identical file was rewritten");
         Require(Action(result, "data/scripts/recomp/console_step.lua") == UpgradeAction.Add, "new script was not added");
         Require(Action(result, "saves/readme.txt") == UpgradeAction.Add, "missing file in a player's folder was not added");
@@ -248,10 +255,10 @@ static class ReleaseUpgradeTests
         RequireSame(before, folder, "refused repeat upgrade");
 
         // The next upgrade works from the list the first one installed.
-        var next = new Release("1.9.0") { Files = new(Newer().Files) { ["fable_2.exe"] = "game 1.9.0" } };
+        var next = new Release("1.9.0") { Files = new(Newer().Files) { [GameExe] = "game 1.9.0" } };
         next.Files.Remove("data/scripts/recomp/console_step.lua");
         UpgradeResult second = await next.UpgradeAsync(folder, tag: "v1.9.0");
-        Require(Read(folder, "fable_2.exe") == "game 1.9.0" && second.KeptFolder is null, "second upgrade failed");
+        Require(Read(folder, GameExe) == "game 1.9.0" && second.KeptFolder is null, "second upgrade failed");
         Require(!File.Exists(Path.Combine(folder, "data/scripts/recomp/console_step.lua")), "second upgrade left a dropped script");
         Require(Read(folder, "saves/profile/slot1.sav") == "40 hours" && Read(folder, "fable2_config.toml") == "my keybinds",
             "second upgrade touched the player's files");
@@ -265,7 +272,7 @@ static class ReleaseUpgradeTests
         var old = new Release("1.6.1") { Manifest = false, Files = new(Installed().Files) };
         string folder = NewInstall(root, "no-list", old);
         UpgradeResult result = await Newer().UpgradeAsync(folder);
-        Require(Read(folder, "fable_2.exe") == "game 1.8.0", "upgrade without an installed list failed");
+        Require(Read(folder, GameExe) == "game 1.8.0", "upgrade without an installed list failed");
         Require(File.Exists(Path.Combine(folder, "data/scripts/recomp/toggleFreecam.lua")), "file removed without a list to say it was the release's");
         Require(result.KeptFolder is null && !Directory.Exists(Path.Combine(folder, "launcher-update-backup")), "edits reported without a list");
         Require(Read(folder, "fable2_config.toml") == "my keybinds", "settings were overwritten");
@@ -273,7 +280,7 @@ static class ReleaseUpgradeTests
         // Zips made by other tools: no top folder, or with entries for the folders (as 1.5.0 had).
         string flat = NewInstall(root, "flat-zip");
         await new Release("1.8.0") { Files = new(Newer().Files), TopFolder = "" }.UpgradeAsync(flat);
-        Require(Read(flat, "fable_2.exe") == "game 1.8.0", "zip without a top folder was not installed");
+        Require(Read(flat, GameExe) == "game 1.8.0", "zip without a top folder was not installed");
         string folders = NewInstall(root, "folder-entries");
         await new Release("1.8.0") { Files = new(Newer().Files), FolderEntries = true }.UpgradeAsync(folders);
         Require(Read(folders, "data/scripts/recomp/console_step.lua") == "new in 1.8.0", "zip with folder entries was not installed");
@@ -312,7 +319,7 @@ static class ReleaseUpgradeTests
         await Refused("installed by hand", "release without a file list was installed", new Release("1.8.0") { Manifest = false, Files = new(Newer().Files) });
         await Refused("cannot install by itself", "unknown package layout was installed", new Release("1.8.0") { Format = 2, Files = new(Newer().Files) });
         var swapped = new Release("1.8.0") { Files = new(Newer().Files) };
-        swapped.Listed = new(swapped.Files) { ["fable_2.exe"] = "what the list expects" };
+        swapped.Listed = new(swapped.Files) { [GameExe] = "what the list expects" };
         await Refused("does not match the release's file list", "file that differs from the list was installed", swapped);
         var extra = new Release("1.8.0") { Files = new(Newer().Files) { ["dropper.exe"] = "not in the list" } };
         extra.Listed = new(Newer().Files);
@@ -321,8 +328,8 @@ static class ReleaseUpgradeTests
         incomplete.Listed = new(Newer().Files) { ["rexaudio.dll"] = "listed but not in the zip" };
         await Refused("does not match its contents", "release with a missing file was installed", incomplete);
         var noGame = new Release("1.8.0") { Files = new(Newer().Files) };
-        noGame.Files.Remove("fable_2.exe");
-        await Refused("missing fable_2.exe", "release without the game was installed", noGame);
+        noGame.Files.Remove(GameExe);
+        await Refused($"missing {GameExe}", "release without the game was installed", noGame);
         await Refused("not a Fable 2 Recompiled release", "unrelated zip was installed", new Release("1.8.0") { Manifest = false, BuildInfoName = "other.json" });
 
         // Versions.
@@ -330,13 +337,13 @@ static class ReleaseUpgradeTests
         await Refused("not newer", "older release was installed", new Release("1.6.0") { Files = new(Newer().Files) });
 
         // Paths that leave the folder, or that the upgrade uses itself.
-        foreach (string unsafePath in new[] { "../evil.exe", "data/../../evil.exe", "C:/evil.exe", "fable_2.exe:hidden" })
+        foreach (string unsafePath in new[] { "../evil.exe", "data/../../evil.exe", "C:/evil.exe", $"{GameExe}:hidden" })
             await Refused("not safe", "unsafe path was installed: " + unsafePath, new Release("1.8.0") { Files = new(Newer().Files) { [unsafePath] = "evil" } });
         Require(!File.Exists(outside), "a file was written outside the launcher's folder");
         await Refused("can't be installed", "release that overwrites the upgrade's own files was installed",
-            new Release("1.8.0") { Files = new(Newer().Files) { ["launcher-update/backup/fable_2.exe"] = "evil" } });
+            new Release("1.8.0") { Files = new(Newer().Files) { [$"launcher-update/backup/{GameExe}"] = "evil" } });
         await Refused("can't be installed", "two files with the same name were installed",
-            new Release("1.8.0") { Files = new(Newer().Files) { ["FABLE_2.exe"] = "second game" } });
+            new Release("1.8.0") { Files = new(Newer().Files) { [GameExe.ToUpperInvariant()] = "second game" } });
         Console.WriteLine("In-place upgrade refuses damaged, mismatched and unsafe downloads without changing the folder passed.");
     }
 
@@ -349,8 +356,8 @@ static class ReleaseUpgradeTests
         RequireSame(before, folder, "upgrade without disk space");
 
         // A running game keeps its exe open.
-        using (new FileStream(Path.Combine(folder, "fable_2.exe"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            await RequireRefused(() => Newer().UpgradeAsync(folder), "fable_2.exe is in use", "upgrade ran under a running game");
+        using (new FileStream(Path.Combine(folder, GameExe), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            await RequireRefused(() => Newer().UpgradeAsync(folder), $"{GameExe} is in use", "upgrade ran under a running game");
         RequireSame(before, folder, "upgrade under a running game");
         RequireNoWorkingFiles(folder);
 
@@ -415,7 +422,7 @@ static class ReleaseUpgradeTests
         // The very last file (the launcher) fails: everything before it goes back too.
         await RequireRefused(() => Newer().UpgradeAsync(folder, installing: file =>
         {
-            if (file.Path == "Fable2Launcher.exe") throw new UnauthorizedAccessException("Access to the path is denied.");
+            if (file.Path == LauncherExe) throw new UnauthorizedAccessException("Access to the path is denied.");
         }), "previous version was put back", "failed launcher switch was not reported");
         RequireSame(before, folder, "failed launcher switch");
 
@@ -443,7 +450,7 @@ static class ReleaseUpgradeTests
         try { await Newer().UpgradeAsync(folder, installing: file => { if (file.Path == "README.md") throw new PowerCut(); }); }
         catch (PowerCut) { }
         await Newer().UpgradeAsync(folder);
-        Require(Read(folder, "fable_2.exe") == "game 1.8.0" && Read(folder, "saves/profile/slot1.sav") == "40 hours",
+        Require(Read(folder, GameExe) == "game 1.8.0" && Read(folder, "saves/profile/slot1.sav") == "40 hours",
             "upgrade after an interrupted one failed");
         Require(Read(folder, "launcher-update-backup/1.7.0/data/scripts/recomp/F5.lua") == "f5 with my own changes",
             "edit was lost across an interrupted upgrade");
@@ -459,21 +466,21 @@ static class ReleaseUpgradeTests
 
         // A download that never finished.
         Write(folder, "launcher-update/download.zip", "half a zip");
-        Write(folder, "launcher-update/staged/fable_2.exe", "unpacked but never installed");
+        Write(folder, $"launcher-update/staged/{GameExe}", "unpacked but never installed");
         Require(ReleaseUpgrader.Recover(folder) == UpgradeRecovery.CleanedUp, "unfinished download was not removed");
         RequireSame(before, folder, "clean-up of an unfinished download");
 
         // A finished upgrade leaves the old launcher behind: it could not delete itself.
         Write(folder, "launcher-update/journal.json", "{\"format\":1,\"state\":\"committed\",\"added\":[]}");
-        Write(folder, "launcher-update/backup/Fable2Launcher.exe", "the previous launcher");
+        Write(folder, $"launcher-update/backup/{LauncherExe}", "the previous launcher");
         Require(ReleaseUpgrader.Recover(folder) == UpgradeRecovery.CleanedUp, "finished upgrade's leftovers were not removed");
         RequireSame(before, folder, "clean-up after a finished upgrade");
 
         // A record this launcher can't read: leave everything for a person to look at.
         Write(folder, "launcher-update/journal.json", "{\"format\":99}");
-        Write(folder, "launcher-update/backup/fable_2.exe", "a previous game");
+        Write(folder, $"launcher-update/backup/{GameExe}", "a previous game");
         Require(ReleaseUpgrader.Recover(folder) == UpgradeRecovery.Failed, "unreadable record was acted on");
-        Require(Read(folder, "launcher-update/backup/fable_2.exe") == "a previous game" && Read(folder, "fable_2.exe") == "game 1.7.0",
+        Require(Read(folder, $"launcher-update/backup/{GameExe}") == "a previous game" && Read(folder, GameExe) == "game 1.7.0",
             "files were moved on an unreadable record");
         Console.WriteLine("Upgrade leftovers are cleaned up on start passed.");
     }

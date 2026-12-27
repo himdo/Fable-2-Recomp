@@ -1,0 +1,36 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Fable II",
+  "wikidata": "Q984024",
+  "system": "Xbox 360",
+  "type": "recomp",
+  "original": [
+    {
+      "region": "USA/Europe",
+      "revision": "GOTY",
+      "serial": "4D5307F1",
+      "sha1": "eab36e9fa052477d36d15e72ad8b4b7ed9a5d26d"
+    },
+    { "region": "Germany", "revision": "GOTY" },
+    { "region": "France", "revision": "GOTY" },
+    { "region": "Italy", "revision": "GOTY" },
+    { "region": "Russia", "revision": "GOTY" },
+    { "region": "Spain", "revision": "GOTY" }
+  ],
+  "project": "Fable 2 Recompiled",
+  "status": "released",
+  "targets": ["Windows", "Linux"],
+  "toolchain": "ReXGlue",
+  "approach": "Static recompilation: rexglue codegen turns the guest PowerPC code in default.xex into C++ at build time, driven by fable_2_manifest.toml.",
+  "maintainers": [{ "name": "himdo", "link": "https://github.com/himdo" }],
+  "links": [{ "label": "Discord", "url": "https://discord.gg/8TQUZpPNeR" }],
+  "launchers": [{ "path": "fable2_build.json", "in": "release" }],
+  "help": [
+    "Naming the recompiled guest functions (5,226 of about 60,000 named)",
+    "Higher resolution support",
+    "Vulkan renderer parity with the D3D12 renderer",
+    "A Linux release package",
+    "Translations for locales.txt"
+  ],
+  "notes": "Playable from a new game to the end credits with a keyboard, a mouse or a controller; the launcher extracts the player's own GOTY disc image and updates itself from the release. Six GOTY revisions are accepted (see Works from); other XEX revisions are rejected. The Windows build ships as a release package; on Linux the game builds and plays from source with the Vulkan renderer, with no package yet. Next: higher resolution, Vulkan parity, and a Linux release package."
+}

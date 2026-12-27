@@ -61,16 +61,25 @@ None of the game-only types is tracked on master. Checked against every file on 
 
 ### What a release contains
 
-`tools/package_release.py` (run by `build.cmd package`) builds the player zip from an **allowlist**, not by copying the build folder:
+`tools/package_release.py` (run by `build.cmd package`, or by `./build.sh package`
+for Linux) builds the player archive from an **allowlist**, not by copying the
+build folder. Which files make up the build is the one thing the two systems
+differ on (`Platform` in the tool: `fable_2.exe`, `rexruntime.dll`,
+`rexgpu-xenos.dll` on Windows; `fable_2`, `librexruntime.so`, `librexgpu-xenos.so`
+on Linux); everything below is the same list on both:
 
-- the build's `fable_2.exe`, `rexruntime.dll`, `rexgpu-xenos.dll` and `fable2_build.json` (with the version stamped in);
-- `Fable2Launcher.exe`;
+- the build's programs and libraries, and `fable2_build.json` (with the version stamped in);
+- `Fable2Launcher.exe`, or `Fable2Launcher` on Linux;
 - the repo's `README.md`, `config/fable2_config.toml` and `locales.txt` (the repo copies, not the build folder's, which may hold a developer's own settings);
 - the third-party licences in `licenses/`: `XenosTiling-LICENSE.txt`, `rexglue-sdk-LICENSE.txt` (from the SDK submodule) and `tomlplusplus-LICENSE.txt`, listed in `LICENSES` in the tool (the last two added in #252);
 - the recomp's own Lua scripts from `data/scripts/recomp/*.lua` (written in `src/lua/`), but not `dir.manifest`, which comes from the disc;
 - the bundled keycap font under `assets/fonts/`, with its OFL licence next to it.
 
-Symbols (`*.pdb`) go into a separate zip, and `SHA256SUMS` covers both. Anything not on the list stays out.
+Symbols (`*.pdb`) go into a separate Windows archive and `SHA256SUMS` covers
+everything written; Linux has no symbols archive, because its Release build
+compiles without `-g`. Linux also writes an AppImage of the same folder
+(`appimagetool`, or the step skips it with a note) — see `docs/feature/recomplauncher_support/`.
+Anything not on the list stays out.
 
 `tests/tools/test_package_release.py` guards this. Its fake build folder holds `default.xex`, a save, a log, `data/dir.manifest`, a game data pack and a game script next to the real outputs. The test asserts that the zip holds **exactly** the listed files, so a change that let game files in would fail CI.
 

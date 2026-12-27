@@ -11,6 +11,10 @@ try
 {
     PortuguesePackTests.Run(Path.Combine(testDirectory, "pack"));
     LocalizationTests.Run(Path.Combine(testDirectory, "localization"));
+    PrepareStepTests.Run(Path.Combine(testDirectory, "prepare"));
+    PerfTests.Run(Path.Combine(testDirectory, "perf"));
+    HardwareProbeTests.Run();
+    RecommendedSettingsTests.Run(Path.Combine(testDirectory, "presets"));
     string configPath = Path.Combine(testDirectory, "fable_2.toml");
     const string original = "# existing config\nresolution = \"720p\" # keep this note\ncustom_mod = true\n";
     File.WriteAllText(configPath, original);
@@ -83,6 +87,28 @@ try
         RequireThrows(() => GraphicsSettings.Create("1080p", "2", "4", "none", "windowed", true, "0", invalid), "unsupported host FPS preset accepted");
     Console.WriteLine("Host FPS limit mapping, validation and persistence passed.");
 
+    // The footer's Renderer picker: the gpu_plugin cvar is a managed key, the
+    // per-OS option lists are right, and the value roundtrips through the
+    // managed write path the launcher saves with.
+    Require(GraphicsSettings.ManagedKeys.Contains("gpu_plugin"), "gpu_plugin is not a managed key");
+    Require(GraphicsOptions.Renderers.Any(option => option.Value == GraphicsOptions.DefaultRenderer),
+            "the default renderer is not offered");
+    if (OperatingSystem.IsWindows())
+        Require(GraphicsOptions.Renderers.Length == 2 &&
+                    GraphicsOptions.Renderers.Any(option => option.Value == "xenos-vulkan"),
+                "Windows must offer D3D12 and Vulkan");
+    else
+        Require(GraphicsOptions.Renderers.Length == 1 && GraphicsOptions.Renderers[0].Value == "xenos",
+                "Linux must offer Vulkan only");
+    var rendererChoice = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["gpu_plugin"] = "xenos-vulkan"
+    };
+    LauncherConfigFile.WriteValues(configPath, rendererChoice, GraphicsSettings.ManagedKeys);
+    Require(LauncherConfigFile.ReadValues(configPath)["gpu_plugin"] == "xenos-vulkan",
+            "gpu_plugin roundtrip failed");
+    Console.WriteLine("Renderer selection persistence passed.");
+
     var preferred = GraphicsSettings.Create("4k", "3", "4", "fxaa", "windowed", false, "60");
     string preferencesPath = Path.Combine(testDirectory, "launcher-settings.toml");
     LauncherConfigFile.WriteValues(preferencesPath, preferred, GraphicsSettings.ManagedKeys);
@@ -108,17 +134,20 @@ try
     Require(LauncherConfigFile.ReadValues(tablePath)["vsync"] == "false", "root value not loaded");
     Console.WriteLine("Graphics options, anti-aliasing and table preservation passed.");
 
-    string appXaml = Path.Combine(AppContext.BaseDirectory, "TestData", "App.xaml");
-    XNamespace xamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-    var styles = XDocument.Load(appXaml).Descendants(xamlNamespace + "Style").ToList();
-    var textStyle = styles.Single(style => (string?)style.Attribute("TargetType") == "TextBlock");
-    Require(!textStyle.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground"),
-        "global TextBlock foreground overrides dropdown text inheritance");
-    foreach (string control in new[] { "ComboBox", "ComboBoxItem" })
+    // The launcher's theme (App.axaml): the dropdown contrast styles must
+    // stay, and no global TextBlock style may force a foreground (that would
+    // override the dropdowns' own colours, the regression the WPF test caught).
+    string appXaml = Path.Combine(AppContext.BaseDirectory, "TestData", "App.axaml");
+    XNamespace axaml = "https://github.com/avaloniaui";
+    var styles = XDocument.Load(appXaml).Descendants(axaml + "Style").ToList();
+    Require(!styles.Any(style => ((string?)style.Attribute("Selector"))?.Contains("TextBlock") == true &&
+                                 style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground")),
+        "a global TextBlock style would override the dropdown text colours");
+    foreach (string selector in new[] { "ComboBox", "ComboBoxItem" })
     {
-        var style = styles.Single(style => (string?)style.Attribute("TargetType") == control);
-        Require(style.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == "#FF172020"), "dropdown foreground regression");
-        Require(style.Elements(xamlNamespace + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Background" && (string?)setter.Attribute("Value") == "#FFF3EEE4"), "dropdown background regression");
+        var style = styles.Single(style => (string?)style.Attribute("Selector") == selector);
+        Require(style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == "#FF172020"), "dropdown foreground regression");
+        Require(style.Elements(axaml + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Background" && (string?)setter.Attribute("Value") == "#FFF3EEE4"), "dropdown background regression");
     }
     Console.WriteLine("Dropdown text inheritance and contrast styles passed.");
 
@@ -287,7 +316,7 @@ try
     Require(!GameCompatibilityInspector.Classify(extra.Hash, _ => true, _ => false,
         [extra with { CodeGroup = "unverified" }]).Supported, "unvalidated guest-code group accepted");
 
-    File.WriteAllText(Path.Combine(testDirectory, "fable_2.exe"), "synthetic fixture, not an executable");
+    File.WriteAllText(Path.Combine(testDirectory, UpgradePaths.Game), "synthetic fixture, not an executable");
     string descriptorPath = Path.Combine(testDirectory, "fable2_build.json");
     // Marker predicates: every required file present, but never the version's
     // own reject markers, so classification cannot fall into "mixed content".
@@ -333,11 +362,11 @@ try
     Directory.CreateDirectory(buildFolder);
     Directory.CreateDirectory(gameFolder);
     Directory.CreateDirectory(emptyBuildFolder);
-    File.WriteAllText(Path.Combine(buildFolder, "fable_2.exe"), "synthetic fixture, not an executable");
+    File.WriteAllText(Path.Combine(buildFolder, UpgradePaths.Game), "synthetic fixture, not an executable");
     var defaultEdition = new GameCompatibility("Default edition detected", "Supported.", true, GameVersions.DefaultProfile);
 
     GameLaunchPlan launchPlan = GameLaunchPlanner.Create(buildFolder, gameFolder, defaultEdition);
-    Require(launchPlan.Executable == Path.Combine(Path.GetFullPath(buildFolder), "fable_2.exe"), "launch plan does not run the build folder's fable_2.exe");
+    Require(launchPlan.Executable == Path.Combine(Path.GetFullPath(buildFolder), UpgradePaths.Game), "launch plan does not run the build folder's game executable");
     Require(launchPlan.WorkingDirectory == Path.GetFullPath(buildFolder), "launch plan does not start in the build folder");
     Require(launchPlan.GameRoot == Path.GetFullPath(gameFolder), "launch plan does not point at the game folder");
     Require(launchPlan.Arguments.SequenceEqual(new[] { "--game_data_root=" + Path.GetFullPath(gameFolder) }),
@@ -355,7 +384,7 @@ try
     RequireThrowsMessage(() => GameLaunchPlanner.Create(buildFolder, gameFolder, supportedWithoutProfile),
         "No profile for this build.", "game without a profile was launched, or its reason was not shown");
     RequireThrowsMessage(() => GameLaunchPlanner.Create(emptyBuildFolder, gameFolder, defaultEdition),
-        "fable_2.exe was not found", "missing fable_2.exe was not reported");
+        "was not found", "missing game executable was not reported");
 
     // Inspect: the check the launcher runs on the selected game folder.
     GameCompatibility emptyFolder = GameCompatibilityInspector.Inspect(gameFolder);
@@ -399,6 +428,8 @@ try
     {
         KeyboardGamepadMap = "LMB:X,RMB:Y,Shift:A,E:A",
         MouseLook = true,
+        PubgameMouseCursor = false,
+        PubgameKeyMap = "Space:A,Backspace:B,XMB1:Y",
         MouseLookScale = 512,
         MouseLookMode = "stick",
         MouseAimMode = "detect",
@@ -417,6 +448,9 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        SessionLog = false,
+        SessionKeep = 12,
+        OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
         PhotoModeScreenshotKey = "P",
@@ -450,7 +484,16 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(!readBack.SessionLog, "session_log roundtrip failed");
+    Require(readBack.SessionKeep == 12, "session_keep roundtrip failed");
+    Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
+    Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
+    Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
+        "pubgame_key_map default is not DefaultPubgameKeyMap");
     Require(writtenAdv.Contains("[perf]"), "[perf] section was not written");
+    Require(readBack.OutputChannels == "stereo", "audio.output_channels roundtrip failed");
+    Require(writtenAdv.Contains("[audio]") && writtenAdv.Contains("output_channels = \"stereo\""),
+        "[audio] output_channels was not written as a TOML string");
     Require(writtenAdv.Contains("[photo_mode]"), "[photo_mode] section was not written");
     Require(!readBack.PhotoModeEnabled, "photo_mode.enabled roundtrip failed");
     Require(readBack.PhotoModeToggleKey == "F7", "photo_mode.toggle_key roundtrip failed");
@@ -509,6 +552,15 @@ try
     Require(aimContent.Contains("mouse_aim_invert_y = true"), "the unmanaged mouse_aim_invert_y line was changed");
     File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"always\"\n");
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
+    // [audio] output_channels: read in any case, like the game; unknown values
+    // and a missing key fall back to "auto".
+    string audioPath = Path.Combine(testDirectory, "fable2_config_audio.toml");
+    File.WriteAllText(audioPath, "config_version = 1\n[audio]\noutput_channels = \"Stereo\"\n");
+    Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "stereo", "output_channels was not read in any case");
+    File.WriteAllText(audioPath, "config_version = 1\n[audio]\noutput_channels = \"quad\"\n");
+    Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "unknown output_channels did not fall back to auto");
+    File.WriteAllText(audioPath, "config_version = 1\n");
+    Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "a missing output_channels did not default to auto");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
     // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,
@@ -541,6 +593,24 @@ try
         "device_assignment did not round-trip");
     Require(coopReread.KeyboardGamepadMap2 == "Numpad0:A,Numpad8:RStickUp",
         "keyboard_gamepad_map_p2 did not round-trip");
+
+    // The file carries each player's device twice -- once inside device_assignment and
+    // once as its own line, which the game lets win -- so a save here writes both from
+    // the same pick. RecompLauncher's settings page shows one row per player and writes
+    // those two lines, and a launcher save must not leave them saying something else.
+    Require(Fable2ConfigFile.DeviceOf("P1:gamepad2,P2:keyboard", 1) == "gamepad2"
+            && Fable2ConfigFile.DeviceOf("P2:keyboard", 2) == "keyboard",
+        "DeviceOf did not read one player's device out of an assignment");
+    Require(Fable2ConfigFile.DeviceOf("P1:keyboard", 2) == "gamepad1"
+            && Fable2ConfigFile.DeviceOf(null, 1) == "keyboard"
+            && Fable2ConfigFile.DeviceOf("  p1 : GAMEPAD3 ", 1) == "GAMEPAD3",
+        "DeviceOf did not fall back to the game's own defaults");
+    coopDefaults.DeviceAssignment = "P1:gamepad2,P2:keyboard";
+    Fable2ConfigFile.Write(coopPath, coopDefaults);
+    string coopText = File.ReadAllText(coopPath);
+    Require(coopText.Contains("player1_device = \"gamepad2\"")
+            && coopText.Contains("player2_device = \"keyboard\""),
+        "a save did not write each player's device line: " + coopText);
 
     // An empty player 2 map is meaningful (it turns the keyboard off for player 2), so it
     // must survive as an empty string rather than being refilled with the default.
