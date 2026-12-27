@@ -228,6 +228,9 @@
   en = Recomp-level (mid-asm hook) patches. They take effect the next time the game is launched.
   pt-br = Patches no nível do recomp (hooks mid-asm). Valem na próxima vez que o jogo for iniciado. (credit: Matheus Lima)
 
+[Launcher_DescriptionPerformanceCores]
+  en = On a processor with performance and efficiency cores (Intel 12th gen and later), run the game only on the performance cores. Helps on Windows 10, which can put the game's busiest threads on an efficiency core. Does nothing on other processors or on Linux.
+
 [Launcher_DescriptionPlayer1BindingsUnused]
   en = Player 1 is on {0}, so these bindings are not in use. The mouse and the F4/F5 and photo-mode keys keep working.
   pt-br = O jogador 1 está usando {0}, então estas teclas não estão em uso. O mouse e as teclas F4/F5 e do modo foto continuam funcionando. (credit: Matheus Lima)
@@ -412,6 +415,99 @@
   en = Both players share the keyboard, so their maps must not use the same key.
   pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla. (credit: Matheus Lima)
 
+[Launcher_HwChecking]
+  en = Checking your PC…
+
+[Launcher_HwCopied]
+  en = Copied
+
+[Launcher_HwCopyDetails]
+  en = Copy details
+
+[Launcher_HwCores]
+  en = {0} cores, {1} threads
+
+[Launcher_HwCoresHybrid]
+  en = {0} performance + {1} efficiency cores, {2} threads
+
+[Launcher_HwCpu]
+  en = Processor
+
+[Launcher_HwDevice]
+  en = Device
+
+[Launcher_HwDiscrete]
+  en = dedicated
+
+[Launcher_HwDisplay]
+  en = Display
+
+[Launcher_HwDisplayValue]
+  en = {0} × {1} at {2} Hz
+
+[Launcher_HwDriveHdd]
+  en = Hard disk (HDD)
+
+[Launcher_HwDriveSsd]
+  en = SSD
+
+[Launcher_HwDriver]
+  en = driver {0}
+
+[Launcher_HwGameDrive]
+  en = Game drive
+
+[Launcher_HwGpu]
+  en = Graphics card
+
+[Launcher_HwIntegrated]
+  en = integrated
+
+[Launcher_HwMemory]
+  en = Memory
+
+[Launcher_HwOs]
+  en = Operating system
+
+[Launcher_HwOtherGpu]
+  en = Other graphics card
+
+[Launcher_HwProbeFailed]
+  en = The launcher could not read this PC's hardware.
+
+[Launcher_HwThreads]
+  en = {0} threads
+
+[Launcher_HwVram]
+  en = {0} video memory
+
+[Launcher_HwWarnHybridLinux]
+  en = This PC has two graphics cards, and the game may start on the integrated one. If it runs slowly, start the launcher with prime-run (NVIDIA) or DRI_PRIME=1 (AMD): the game inherits it.
+
+[Launcher_HwWarnIntegratedOnly]
+  en = This PC has only built-in graphics. Most built-in graphics chips run the game very slowly, and many crash after the opening cutscene.
+
+[Launcher_HwWarnPowerSaving]
+  en = Windows is set to run fable_2.exe on the power-saving graphics card. For the best speed, choose High performance for it in Settings > System > Display > Graphics.
+
+[Launcher_HwYourPc]
+  en = Your PC
+
+[Launcher_ImpactCpu]
+  en = processor
+
+[Launcher_ImpactGpu]
+  en = large effect on the graphics card
+
+[Launcher_ImpactGpuSmall]
+  en = small effect on the graphics card
+
+[Launcher_ImpactLoading]
+  en = loading
+
+[Launcher_ImpactPacing]
+  en = smoothness
+
 [Launcher_KeybindsKeyboardMouse]
   en = Keyboard & Mouse Controls
   pt-br = Controles de Teclado e Mouse (credit: Matheus Lima)
@@ -437,6 +533,9 @@
 [Launcher_LabelMouseLook]
   en = Mouse look (camera)
   pt-br = Câmera no mouse (credit: Matheus Lima)
+
+[Launcher_LabelPerformanceCores]
+  en = Prefer performance cores
 
 [Launcher_LabelPreloadGameData]
   en = Preload game data
@@ -527,6 +626,231 @@
 [Launcher_Performance]
   en = Performance
   pt-br = Desempenho (credit: Matheus Lima)
+# The performance history (PerfWindow, docs/feature/perf_session_log/).
+[Launcher_PerfWindowTitle]
+  en = Performance history
+[Launcher_PerfSessions]
+  en = Sessions
+[Launcher_PerfNoSessionsShort]
+  en = No sessions yet.
+[Launcher_PerfNoSessions]
+  en = No sessions recorded yet. The game records one every time you play ([perf] session_log in fable2_config.toml), so come back here after playing.
+[Launcher_PerfPin]
+  en = Pin
+[Launcher_PerfUnpin]
+  en = Unpin
+[Launcher_PerfPinned]
+  en = pinned
+[Launcher_PerfPinDescription]
+  en = The game keeps your most recent sessions (50 unless [perf] session_keep says otherwise) and deletes older ones. A pinned session is always kept.
+[Launcher_PerfDelete]
+  en = Delete
+[Launcher_PerfDeleteConfirm]
+  en = Delete the session from {0}? Its files are removed for good.
+[Launcher_PerfOpenFolder]
+  en = Open folder
+[Launcher_PerfCopySummary]
+  en = Copy summary
+[Launcher_PerfCopied]
+  en = Summary copied. Paste it into a message or a bug report.
+[Launcher_PerfExport]
+  en = Export for a bug report
+[Launcher_PerfExportTip]
+  en = Saves a zip with this session's files and the game's log from that run. Your user name and PC name are taken out of them.
+[Launcher_PerfExported]
+  en = Saved {0}: the session and the game's log from that run, with your user and PC names taken out.
+[Launcher_PerfExportedNoLog]
+  en = Saved {0}: the session's files, with your user and PC names taken out. The game's log from that run was not found.
+[Launcher_PerfZipFiles]
+  en = Zip files
+[Launcher_PerfRowNumbers]
+  en = {0} FPS · 1% low {1} · {2}
+[Launcher_PerfUnfinishedShort]
+  en = Didn't finish
+[Launcher_PerfUnreadableShort]
+  en = Can't be read
+[Launcher_PerfUnreadable]
+  en = This session's session.json can't be read ({0}).
+[Launcher_PerfNoData]
+  en = The game didn't close normally and saved no frames for this session, so there is nothing to show.
+[Launcher_PerfUnfinished]
+  en = The game didn't close normally (a crash, or it was ended from outside), so these numbers were worked out from the frames it saved.
+[Launcher_PerfFramesDropped]
+  en = {0} frames were not recorded (the recorder fell behind) and are left out.
+[Launcher_PerfSessionLength]
+  en = Played for {0}, {1} of it in the game world.
+[Launcher_PerfAverageFps]
+  en = Average FPS
+[Launcher_PerfAverageFpsTip]
+  en = Frames per second over the whole time: the frames shown divided by the seconds played.
+[Launcher_PerfLow1]
+  en = 1% low
+[Launcher_PerfLow1Tip]
+  en = The frame rate of the slowest 1% of the frames. Much lower than the average means the game hitches now and then, even when the average looks fine.
+[Launcher_PerfLow01]
+  en = 0.1% low
+[Launcher_PerfLow01Tip]
+  en = The frame rate of the slowest 0.1% of the frames: the worst hitches. Needs at least 3000 frames.
+[Launcher_PerfStuttersPerMin]
+  en = Stutters / min
+[Launcher_PerfStuttersTip]
+  en = A stutter is a frame that takes more than twice as long as the frames just before it, and at least 50 ms: a hitch you can see.
+[Launcher_PerfPacing]
+  en = On pace
+[Launcher_PerfPacingTip]
+  en = The share of the frames that arrived on the game's rhythm (within 2 ms). Higher feels smoother. Only measured with an FPS limit.
+[Launcher_PerfAllFramesValue]
+  en = all frames: {0}
+[Launcher_PerfStatsNote]
+  en = Big numbers: the game world only (loading screens, menus and the first 10 seconds after a load are left out). Small numbers: every frame.
+[Launcher_PerfStatsNoGameplay]
+  en = No time in the game world was recorded in this session, so the numbers are for every frame, menus and loading screens included.
+[Launcher_PerfLimitedByLine]
+  en = Held back by: {0}
+[Launcher_PerfLimitedByCap]
+  en = the FPS limit
+[Launcher_PerfLimitedByGpu]
+  en = the graphics card
+[Launcher_PerfLimitedByGame]
+  en = the game's own work on the CPU
+[Launcher_PerfLimitedByShaders]
+  en = shaders being prepared
+[Launcher_PerfLimitedByMixed]
+  en = nothing in particular
+[Launcher_PerfAdviceCap]
+  en = The game spends its time waiting for the FPS limit or vsync, so your PC has room to spare. You could raise the internal render scale.
+[Launcher_PerfAdviceGpu]
+  en = The graphics card is the bottleneck. A lower internal render scale helps most; the Disable MSAA patch in Advanced Options helps too.
+[Launcher_PerfAdviceGame]
+  en = The game's own code on the CPU is the bottleneck, so graphics settings won't help much. Closing other programs may.
+[Launcher_PerfAdviceShaders]
+  en = Frames waited for new shaders to be prepared. This usually settles after the first minutes in a new area.
+[Launcher_PerfAdviceMixed]
+  en = No single part stands out: the time is spread between the CPU, the graphics card and the frame limit.
+[Launcher_PerfFrameTimes]
+  en = Frame times
+[Launcher_PerfFrameTimesDescription]
+  en = Every frame of the session, from start to end: higher is slower, and a spike is a hitch. Grey: loading screens and the main menu. Blue: menus, cutscenes and photo mode.
+[Launcher_PerfNoFrames]
+  en = This session has no frame data (frames.csv is missing).
+[Launcher_PerfChartFps]
+  en = {0} FPS · {1} ms
+[Launcher_PerfSlowestFrames]
+  en = Slowest frames
+[Launcher_PerfSlowestFramesDescription]
+  en = How long the slowest frames took. At 1%, for example: the slowest 1% of the frames took this long or longer. Lower is better; a line that shoots up on the right means hitches.
+[Launcher_PerfThisSession]
+  en = This session ({0})
+[Launcher_PerfOtherSession]
+  en = {0}
+[Launcher_PerfCompare]
+  en = Compare
+[Launcher_PerfCompareDescription]
+  en = Pick another session to compare with this one, for example from before you changed a setting. For a fair comparison, play a few minutes in the same place in both.
+[Launcher_PerfCompareNone]
+  en = Don't compare
+[Launcher_PerfCompareChoice]
+  en = {0} · {1} FPS
+[Launcher_PerfVerdictFaster]
+  en = This session ran {0}% faster than the one from {1}.
+[Launcher_PerfVerdictSlower]
+  en = This session ran {0}% slower than the one from {1}.
+[Launcher_PerfVerdictSmoother]
+  en = About the same average, but the slowest frames were {0}% faster than in the one from {1}: smoother.
+[Launcher_PerfVerdictRougher]
+  en = About the same average, but the slowest frames were {0}% slower than in the one from {1}: rougher.
+[Launcher_PerfVerdictSame]
+  en = No real difference: within {0}%, the usual spread between two runs of the same thing.
+[Launcher_PerfVerdictUnknown]
+  en = Not enough data to compare these sessions.
+[Launcher_PerfWarnSameSettings]
+  en = Both used the same settings, so any difference comes from where you played, the time of day, or chance.
+[Launcher_PerfWarnDifferentPc]
+  en = They were recorded on different PCs, or the PC changed in between.
+[Launcher_PerfWarnDifferentVersion]
+  en = They were recorded with different versions of the game ({0} and {1}).
+[Launcher_PerfWarnAllFrames]
+  en = One of them has little time in the game world, so every frame is compared, menus and loading screens included.
+[Launcher_PerfWarnShort]
+  en = One of them has under a minute in the game world, so the numbers say little. A few minutes in the same place works best.
+[Launcher_PerfThisSessionShort]
+  en = This session
+[Launcher_PerfChange]
+  en = Change
+[Launcher_PerfChangeSame]
+  en = same
+[Launcher_PerfNoSettingsDiffer]
+  en = No settings differ.
+[Launcher_PerfSettingsDiffer]
+  en = Settings that differ ({0}): the other session → this one
+[Launcher_PerfSettingChange]
+  en = {0}: {1} → {2}
+[Launcher_PerfMoreSettings]
+  en = …and {0} more.
+[Launcher_PerfNotSet]
+  en = (not set)
+[Launcher_PerfPcAndSettings]
+  en = PC and settings
+[Launcher_PerfPcDetails]
+  en = {0} · {1} threads ({2} performance cores, {3} efficiency cores) · {4} GB RAM · {5}
+[Launcher_PerfLastSession]
+  en = Last session
+[Launcher_PerfLastSessionNumbers]
+  en = {0} FPS · 1% low {1} · {2} stutters/min
+[Launcher_PerfLastSessionUnfinished]
+  en = The game didn't close normally last time. Open the history to see what was recorded.
+[Launcher_PerfOpenHistory]
+  en = Open performance history
+[Launcher_PerfGameplay]
+  en = Game world
+[Launcher_PerfAllFrames]
+  en = All frames
+[Launcher_PerfTime]
+  en = Time
+[Launcher_PerfMarkdownTitle]
+  en = Fable II performance: {0} ({1})
+[Launcher_PerfPcLine]
+  en = PC: {0}, {1} threads, {2} GB RAM, {3}
+[Launcher_PerfSettingsLine]
+  en = Settings: {0}
+[Launcher_PerfOverview]
+  en = Overview
+[Launcher_PerfOverviewShort]
+  en = Every session side by side
+[Launcher_PerfOverviewDescription]
+  en = Every session the game kept, newest first: the game world only, like the big numbers of one session. Version is the release the session was played on, so two versions can be compared row by row. Click a row to open that session.
+[Launcher_PerfOverviewLoading]
+  en = Working out the numbers…
+[Launcher_PerfOverviewFromFrames]
+  en = Marked with *: the game didn't close normally, so the numbers were worked out from the frames it saved.
+[Launcher_PerfOverviewOpen]
+  en = Open this session
+[Launcher_PerfOverviewCopy]
+  en = Copy table
+[Launcher_PerfOverviewCopyTip]
+  en = Copies the table as Markdown, ready to paste into Discord or a GitHub issue.
+[Launcher_PerfOverviewCopied]
+  en = Table copied.
+[Launcher_PerfOverviewMarkdownTitle]
+  en = Fable II recomp: performance by session
+[Launcher_PerfOverviewNote]
+  en = Numbers are for the game world only (no loading screens or menus).
+[Launcher_PerfColumnSession]
+  en = Session
+[Launcher_PerfColumnVersion]
+  en = Version
+[Launcher_PerfColumnGameWorld]
+  en = Game world
+[Launcher_PerfColumnLimitedBy]
+  en = Held back by
+[Launcher_PerfColumnSettings]
+  en = Scale · output · limit
+[Launcher_PerfLocalBuild]
+  en = local build
+[Launcher_PerfNoLimit]
+  en = none
+[Launcher_PerfOverviewSettings]
+  en = {0}× · {1}×{2} · {3}
 [Launcher_PhotoMode]
   en = Photo Mode
   pt-br = Modo foto (credit: Matheus Lima)
@@ -555,38 +879,115 @@
   en = That is not a Fable II disc image, and it has no default.xex in it. Pick the disc image, or the folder it was extracted to.
 [Launcher_PreparingGame]
   en = Preparing game
-[Launcher_PresetBalanced]
-  en = Balanced
-  pt-br = Equilibrado (credit: Matheus Lima)
-[Launcher_PresetDescriptionBalanced]
-  en = 1440p internal rendering with 8× anisotropic filtering, presented at 1080p.
-  pt-br = Renderização interna em 1440p com filtragem anisotrópica 8×, exibida em 1080p. (credit: Matheus Lima)
-[Launcher_PresetDescriptionDefault]
-  en = Choose a preset or tune every option above.
-  pt-br = Escolha uma predefinição ou ajuste cada opção acima. (credit: Matheus Lima)
-[Launcher_PresetDescriptionEnhanced]
-  en = True 4K internal rendering with 16× anisotropic filtering. Recommended for modern GPUs.
-  pt-br = Renderização interna em 4K real com filtragem anisotrópica 16×. Recomendado para GPUs modernas. (credit: Matheus Lima)
-[Launcher_PresetDescriptionOriginal]
-  en = Original Xbox 360 rendering: 720p internal and game-controlled texture filtering.
-  pt-br = Renderização original do Xbox 360: 720p internos e filtragem de texturas controlada pelo jogo. (credit: Matheus Lima)
-[Launcher_PresetDescriptionUltra]
-  en = 5K internal supersampling down to 4K. Experimental and very GPU-memory intensive.
-  pt-br = Supersampling interno em 5K reduzido para 4K. Experimental e muito pesado para a memória da GPU. (credit: Matheus Lima)
-[Launcher_PresetEnhanced]
-  en = Enhanced
-  pt-br = Aprimorado (credit: Matheus Lima)
-[Launcher_PresetOriginal]
-  en = Original
-  pt-br = Original (credit: Matheus Lima)
-[Launcher_PresetUltra]
-  en = Ultra
-  pt-br = Ultra (credit: Matheus Lima)
+
+[Launcher_PresetAlreadyUsed]
+  en = Your settings already match {0}.
+
+[Launcher_PresetApplied]
+  en = {0} applied and saved.
+
+[Launcher_PresetApply]
+  en = Apply
+
+[Launcher_PresetChangeLine]
+  en = {0}: {1} → {2} ({3})
+
+[Launcher_PresetConfirmIntro]
+  en = {0} changes:
+
+[Launcher_PresetConfirmRevert]
+  en = Your current settings are kept: "Revert to my previous settings" puts them back. You can still change any setting afterwards.
+
+[Launcher_PresetCurrent]
+  en = Your settings: {0}
+
+[Launcher_PresetCurrentCustom]
+  en = Your settings: Custom
+
+[Launcher_PresetFirstLaunchIntro]
+  en = For your PC we recommend {0}:
+
+[Launcher_PresetKeepMine]
+  en = Keep my settings
+
+[Launcher_PresetReverted]
+  en = Your previous settings are back.
+
+[Launcher_PresetUseRecommended]
+  en = Use recommended
+
+[Launcher_PresetsFileProblem]
+  en = presets.json next to the launcher was not used: {0}
+
+[Launcher_PresetsUnavailable]
+  en = Recommended settings are not available.
+
 [Launcher_PubGames]
   en = Pub games
-[Launcher_QuickPresets]
-  en = Quick presets
-  pt-br = Predefinições rápidas (credit: Matheus Lima)
+
+[Launcher_ReasonFrameLimit]
+  en = {0} FPS cap for your {1} Hz display (Unlimited is experimental).
+
+[Launcher_ReasonGpuMemory]
+  en = Picked from your graphics card's video memory ({0}, {1}).
+
+[Launcher_ReasonGpuTier]
+  en = Picked for your graphics card, {0}.
+
+[Launcher_ReasonGpuUnknown]
+  en = Your graphics card could not be identified, so this is a middle choice.
+
+[Launcher_ReasonIntegratedGpu]
+  en = Built-in graphics: capped at Low.
+
+[Launcher_ReasonOutputResolution]
+  en = Output {0} to fit your {1} × {2} display.
+
+[Launcher_ReasonPerformanceCores]
+  en = Your processor has performance and efficiency cores, and Windows 10 can put the game on the slow ones: prefer performance cores.
+
+[Launcher_ReasonPreload]
+  en = The game is on a hard disk and you have enough memory: preload the game data.
+
+[Launcher_ReasonSteamDeck]
+  en = This is a Steam Deck.
+
+[Launcher_RecPresetHigh]
+  en = High
+
+[Launcher_RecPresetHighDescription]
+  en = 2× render scale with the game's MSAA.
+
+[Launcher_RecPresetLow]
+  en = Low
+
+[Launcher_RecPresetLowDescription]
+  en = Native 720p rendering without MSAA: for built-in graphics and older cards.
+
+[Launcher_RecPresetMedium]
+  en = Medium
+
+[Launcher_RecPresetMediumDescription]
+  en = 2× render scale without MSAA: sharp, at a modest cost.
+
+[Launcher_RecPresetSteamDeck]
+  en = Steam Deck
+
+[Launcher_RecPresetSteamDeckDescription]
+  en = 720p output, native rendering, no MSAA and a 30 FPS cap, for smooth play and battery life.
+
+[Launcher_RecPresetUltra]
+  en = Ultra
+
+[Launcher_RecPresetUltraDescription]
+  en = 3× render scale (native 4K) with the game's MSAA: for fast graphics cards.
+
+[Launcher_RecommendedFor]
+  en = Recommended for your PC: {0}
+
+[Launcher_RecommendedSettings]
+  en = Recommended settings
+
 [Launcher_Renderer]
   en = Renderer
 [Launcher_ReleaseNotes]
@@ -595,6 +996,16 @@
 [Launcher_RemovePortuguesePack]
   en = Remove Brazilian Portuguese
   pt-br = Remover português do Brasil (credit: Matheus Lima)
+
+[Launcher_RevertPreset]
+  en = Revert to my previous settings
+
+[Launcher_RevertPresetConfirm]
+  en = Put back the settings you had before the last preset was applied?
+
+[Launcher_RevertPresetYes]
+  en = Revert
+
 [Launcher_SaveAdvancedSettings]
   en = Save advanced settings
   pt-br = Salvar opções avançadas (credit: Matheus Lima)
@@ -604,6 +1015,37 @@
 [Launcher_Saved]
   en = Saved {0}.
   pt-br = {0} salvo. (credit: Matheus Lima)
+
+[Launcher_SettingAntiAliasing]
+  en = Anti-aliasing (post-process)
+
+[Launcher_SettingDisableMsaa]
+  en = Disable MSAA
+
+[Launcher_SettingFrameLimit]
+  en = Guest FPS limit
+
+[Launcher_SettingOff]
+  en = Off
+
+[Launcher_SettingOn]
+  en = On
+
+[Launcher_SettingOutputResolution]
+  en = Output resolution
+
+[Launcher_SettingPerformanceCores]
+  en = Prefer performance cores
+
+[Launcher_SettingPreloadGameData]
+  en = Preload game data
+
+[Launcher_SettingRenderScale]
+  en = Internal render scale
+
+[Launcher_SettingTextureFiltering]
+  en = Texture filtering
+
 [Launcher_SettingsLoaded]
   en = Settings loaded
   pt-br = Configurações carregadas (credit: Matheus Lima)
