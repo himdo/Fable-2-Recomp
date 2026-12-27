@@ -14,6 +14,8 @@
 #   ./build.sh launcher        build the launcher (self-contained by default;
 #                              needs only the .NET SDK, like build.cmd launcher)
 #   ./build.sh launcher-dev    build the small framework-dependent launcher
+#   ./build.sh package         Release + the launcher + the release archives in
+#                              out/dist (mirrors build.cmd package)
 #   ./build.sh <target>        build any other CMake target
 #
 # Needs default.xex in the project root (see README "How to extract").
@@ -28,6 +30,7 @@ TARGET=fable_2
 CLEAN=0
 LAUNCHER_MODE=
 PROFILER=0
+PACKAGE=0
 for arg in "$@"; do
     case "$arg" in
         -debug|-d) CONFIG=Debug ;;
@@ -36,6 +39,7 @@ for arg in "$@"; do
         launcher) LAUNCHER_MODE=self-contained ;;
         launcher-dev) LAUNCHER_MODE=framework-dependent ;;
         fable_2_profiler) PROFILER=1; TARGET=fable_2 ;;
+        package) PACKAGE=1 ;;
         *) TARGET="$arg" ;;
     esac
 done
@@ -143,3 +147,12 @@ if [ ! -f "$ROOT/generated/default/sources.cmake" ]; then
     configure
 fi
 cmake --build "$BUILD" --target "$TARGET"
+
+# The player release (mirrors build.cmd package): the game above, the launcher
+# next to it, then the archives. Linux ships the folder twice, as a .tar.gz and
+# as an AppImage, which is what RecompLauncher asks for; the AppImage needs
+# appimagetool and is skipped with a note when the machine has no copy of it.
+if [ "$PACKAGE" = 1 ]; then
+    "$ROOT/launcher/build-launcher.sh" self-contained
+    python3 "$ROOT/tools/package_release.py" --platform linux
+fi

@@ -24,6 +24,15 @@
       <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
       <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
+    <!-- Recommended settings buttons: the recommended preset has an accent
+         border, the one the current settings equal is filled. -->
+    <Style Selector="Button.preset.recommended">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.preset.current">
+      <Setter Property="Background" Value="#665E4A22" />
+    </Style>
     <Style Selector="Border.panel">
       <Setter Property="Background" Value="{StaticResource PanelBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
@@ -58,10 +67,13 @@
         <Menu x:Name="MenuBar" Background="Transparent" Grid.Column="0" Padding="26,2">
           <MenuItem x:Name="MergeLocalesMenuItem" Header="Merge Locales" SubmenuOpened="MergeLocalesOpened"
                     Foreground="{StaticResource TextBrush}" Padding="8,4">
+            <!-- The submenu lives in the light-themed popup, so its items get
+                 the combos' dark text colour, not the cream used on the dark
+                 top bar (cream on white was unreadable). -->
             <MenuItem x:Name="MergePortugueseItem" Header="Merge Brazilian Portuguese"
-                      Foreground="{StaticResource TextBrush}" Click="PortuguesePackClicked" />
+                      Foreground="#FF172020" Click="PortuguesePackClicked" />
             <MenuItem x:Name="RemovePortugueseItem" Header="Remove Brazilian Portuguese" IsVisible="False"
-                      Foreground="{StaticResource TextBrush}" Click="PortuguesePackClicked" />
+                      Foreground="#FF172020" Click="PortuguesePackClicked" />
           </MenuItem>
         </Menu>
         <ComboBox x:Name="LocaleSelector" Grid.Column="1" HorizontalAlignment="Right"
@@ -91,6 +103,10 @@
         <Button x:Name="UpdateButton" Click="UpdateClicked" IsVisible="False"
                 Classes="secondary" Margin="14,0,0,0"
                 Foreground="{StaticResource AccentHoverBrush}" BorderBrush="{StaticResource AccentBrush}" />
+        <!-- The performance history the game records (perf/sessions): PerfWindow. -->
+        <Button x:Name="PerformanceButton" Content="Performance"
+                Click="PerformanceClicked" Classes="secondary"
+                Margin="14,0,0,0" />
         <Button x:Name="AdvancedOptionsButton" Content="Advanced Options"
                 Click="AdvancedOptionsClicked" Classes="secondary"
                 Margin="14,0,0,0" />
@@ -212,16 +228,19 @@
 
             <Border Classes="panel" Margin="0,18,0,0">
               <StackPanel>
-                <TextBlock x:Name="QuickPresetsTitle" Text="Quick presets" Classes="section-title" />
-                <WrapPanel>
-                  <Button x:Name="OriginalPresetButton" Content="Original" Tag="original" Click="PresetClicked" Classes="preset" />
-                  <Button x:Name="BalancedPresetButton" Content="Balanced" Tag="balanced" Click="PresetClicked" Classes="preset" />
-                  <Button x:Name="EnhancedPresetButton" Content="Enhanced" Tag="enhanced" Click="PresetClicked" Classes="preset" />
-                  <Button x:Name="UltraPresetButton" Content="Ultra" Tag="ultra" Click="PresetClicked" Classes="preset" />
-                </WrapPanel>
-                <TextBlock x:Name="PresetDescription" Text="Choose a preset or tune every option above."
-                           FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,14,0,0"
-                           TextWrapping="Wrap" />
+                <!-- Recommended settings (RecommendedSettings.cs, presets.json): one
+                     button per preset, built in code; the recommended one is marked. -->
+                <TextBlock x:Name="RecommendedTitle" Text="Recommended settings" Classes="section-title" />
+                <WrapPanel x:Name="PresetButtons" />
+                <TextBlock x:Name="RecommendedText" FontSize="13" FontWeight="SemiBold" Margin="0,14,0,0"
+                           Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" IsVisible="False" />
+                <StackPanel x:Name="RecommendedReasons" Spacing="3" Margin="0,6,0,0" />
+                <TextBlock x:Name="PresetCurrentText" FontSize="12" Foreground="{StaticResource MutedTextBrush}"
+                           Margin="0,12,0,0" TextWrapping="Wrap" />
+                <TextBlock x:Name="PresetProblemText" FontSize="12" Foreground="{StaticResource AccentBrush}"
+                           Margin="0,8,0,0" TextWrapping="Wrap" IsVisible="False" />
+                <Button x:Name="RevertPresetButton" Content="Revert to my previous settings" Click="RevertPresetClicked"
+                        Classes="secondary" Margin="0,12,0,0" IsVisible="False" />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -260,6 +279,33 @@
                 <Separator Margin="0,14" Background="#445E706A" />
                 <TextBlock x:Name="InternalScaleDescription" Text="Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory."
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <!-- The newest performance session the game recorded; hidden until there is one. -->
+            <Border x:Name="LastSessionPanel" Classes="panel" Margin="0,18,0,0" IsVisible="False">
+              <StackPanel>
+                <TextBlock x:Name="LastSessionTitle" Text="Last session" Classes="section-title" />
+                <TextBlock x:Name="LastSessionWhen" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                <TextBlock x:Name="LastSessionNumbers" FontSize="16" FontWeight="SemiBold" Margin="0,5,0,0"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="LastSessionLimit" FontSize="12" Foreground="{StaticResource MutedTextBrush}"
+                           Margin="0,5,0,0" TextWrapping="Wrap" />
+                <Button x:Name="LastSessionButton" Content="Open performance history" Click="PerformanceClicked"
+                        Classes="secondary" Margin="0,12,0,0" />
+              </StackPanel>
+            </Border>
+
+            <!-- What HardwareProbe found out about this PC; filled in after the window opens. -->
+            <Border Classes="panel" Margin="0,18,0,0">
+              <StackPanel>
+                <TextBlock x:Name="YourPcTitle" Text="Your PC" Classes="section-title" />
+                <TextBlock x:Name="YourPcStatus" Text="Checking your PC…" FontSize="12"
+                           Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                <StackPanel x:Name="YourPcRows" Spacing="8" />
+                <StackPanel x:Name="YourPcWarnings" Spacing="6" Margin="0,10,0,0" IsVisible="False" />
+                <Button x:Name="YourPcCopyButton" Content="Copy details" Click="YourPcCopyClicked"
+                        Classes="secondary" Margin="0,12,0,0" IsVisible="False" />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -506,6 +552,22 @@
                             VerticalAlignment="Top" Margin="10,0,0,0"
                             Foreground="{StaticResource TextBrush}" />
                 </Grid>
+                <!-- [perf] prefer_performance_cores (src/core/fable2_cpu_affinity.h). -->
+                <Grid Margin="0,14,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="PerformanceCoresLabel" Text="Prefer performance cores" FontWeight="SemiBold" />
+                    <TextBlock x:Name="PerformanceCoresDescription" Text="On a CPU with performance and efficiency cores, run the game only on the performance cores."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="PerformanceCoresCheck" Grid.Column="1" IsChecked="False"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
               </StackPanel>
             </Border>
 
@@ -621,12 +683,23 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="12" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="StatusText" Text="Select the original game folder containing default.xex and data."
                      Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <Button Grid.Column="1" x:Name="SaveButton" Content="Save settings" Click="SaveClicked"
+          <!-- Renderer picker: saved into the game's gpu_plugin cvar
+               (fable_2.toml), so the game picks its backend from config and
+               remembers the choice. Items are built per OS in SetDefaults(). -->
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <TextBlock x:Name="RendererLabel" Text="RENDERER" Classes="field-label" Margin="0"
+                       VerticalAlignment="Center" />
+            <ComboBox x:Name="RendererCombo" SelectionChanged="SettingChanged" MinWidth="130"
+                      VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Grid.Column="3" x:Name="SaveButton" Content="Save settings" Click="SaveClicked"
                   Classes="secondary" MinWidth="125" />
-          <Button Grid.Column="3" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
+          <Button Grid.Column="5" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
                   Classes="primary" MinWidth="175" />
         </Grid>
         <Grid x:Name="AdvancedFooter" IsVisible="False">

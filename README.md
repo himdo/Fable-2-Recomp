@@ -1,4 +1,5 @@
 # Fable 2 — ReXGlue Recompiled Project
+
 First and for most this project was made to test the capabilities of local and open source AI. This project was made using Qwen3.8 27b. After about an hour it got the game running. Then after a large amount of human trial and error I was able to get enough of the functions mapped to be able to complete the game. I currently do not consider this to be fully complete as I have yet to 100% the game. The sha256 of the iso that started this project is: "685a0d3bea9718812f17bcd155907a5359a548b6d3d8342dd2a6c944f45e35ff" and its the Fable 2 GOTY for USA and Europe.
 
 Recompilation of Fable 2 (Xbox 360, title ID 4D5307F1) using the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.10.0, with the SDK built from [the project's fork](https://github.com/himdo/rexglue-sdk). Guest PPC code is statically recompiled to C++ at build time by `rexglue codegen`, driven by `fable_2_manifest.toml`.
@@ -14,6 +15,8 @@ You need your own Fable 2 GOTY disc image (`.iso`) and about 7 GB of free space.
 2. Open `Fable2Launcher.exe`.
 3. Click **Extract from ISO** and pick your `.iso`. The game files go into the launcher's folder.
 4. Click **Play Fable II**.
+
+**Or let RecompLauncher do it.** [RecompLauncher](https://recomplauncher.com/game/fable-2-recomp) installs, updates and backs up the release itself. Drop your disc image on its setup screen: it copies the game files out of it once (about 6.3 GB, the same extraction the button above runs), shows this game's settings on the game's page, and starts `fable_2.exe` with your saves and settings kept in its own folder. The steps above are the same ones it does for you; both work side by side.
 
 **Updating:** when the launcher shows **Update to x.y.z**, click it. It downloads the release, checks it and replaces the program files in place; your saves, settings and extracted game files stay as they are. To update by hand instead, unzip the new release into its own folder, copy your `saves` folder across and extract your `.iso` again.
 
@@ -99,6 +102,12 @@ https://discord.gg/8TQUZpPNeR
 - **How to extract (external GUI tool):** alternatively, rip the disc to an ISO and open it with **[XboxImageExtractor](https://github.com/dromex1/XboxImageExtractor)** — a GUI tool for Xbox 360 game images. It lists the image's filesystem; select `default.xex` and `data` and extract them into the project root (`data` extract as folders).
 - **You must supply the game content yourself** (it is not in the repo): rip the Fable 2 GOTY (USA/EU) disc (see the hashes in [German GOTY support](docs/feature/german_goty_support/technical.md)) and put `default.xex` and `data/` in the project root. The build does not copy this into the build directories   
 - **Saves live in `<build dir>\saves\`** — back that folder up to keep your progress, and copy it between build trees (Debug/Release) or machines to carry a save over.
+- **Started by RecompLauncher**, saves, caches, the logs and both config files
+  (`fable2_config.toml`, `fable_2.toml`) go into its own data folder next to the
+  program instead (`recompdata\saves`, `recompdata\cache`, …), so its backups and
+  updates carry exactly the files you made. That is one environment variable
+  (`RECOMPLAUNCHER_DATA`, see `src/core/fable2_data_root.h`); run the game by hand
+  and everything is where it was.
 - The `--game_data_root <path>` override still points the content root at a different tree (e.g. to run from a shared content copy without staging); saves/cache still land next to the exe. The recomp Lua scripts (`data/scripts/recomp`) are copied from next to the exe into that tree at each start, and the exe's copies win.
 - Although this was made for the US / Europe GOTY version I have been able to run the following regions: Germany, France, Italy, Russia, and Spain. Your milage may very if you use those regions.
 
@@ -582,6 +591,12 @@ already installed upgrade themselves from it: they need exactly one
 checksums that packaging writes into the zip's `fable2_build.json`. A zip that
 was repacked by hand, or a release with a second `windows` zip, still works
 for a manual download, but the launcher then only links to the release page.
+
+On Linux, `./build.sh package` writes the same list of files twice: a
+`Fable_2_recomp_v<version>_linux.tar.gz` and an
+`Fable_2_recomp_v<version>_linux.AppImage` of that same folder (the AppImage
+needs `appimagetool`, and is skipped with a note without it). That pair is what
+RecompLauncher installs from; see `Linux.md`, "Package a release".
 
 ## Vulkan renderer
 

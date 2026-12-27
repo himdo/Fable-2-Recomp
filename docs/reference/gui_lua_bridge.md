@@ -32,7 +32,7 @@ Found in the decrypted image (`tools/xex_image.py default.xex image.bin`, then
 | `0x82BB2528` | GameFace registers its globals; `lua_State* = *(r3 + 4)` | references the strings `getElement`, `setAttribute`, ... at `0x820FD3E4..`; each entry is `pushcclosure` + `setfield(L, -10002, name)` |
 | `0x8227B7E0` | `lua_pushcclosure(L, fn, 0)` | registration pattern |
 | `0x82BC5EB0` | `lua_setfield(L, LUA_GLOBALSINDEX, name)` | `li r4, -0x2712` |
-| `0x82BB68D8` / `0x82BB6CA0` / `0x82BB7100` | natives `getElement` / `getAttribute` / `setAttribute` | registration pattern |
+| `0x82BB68D8` / `0x82BB6CA0` / `0x82BB7100` | natives `getElement` / `getAttribute` / `setAttribute` (`GameFace_LuaGetElement_82BB68D8`, `GameFace_LuaGetAttribute_82BB6CA0`, `GameFace_LuaSetAttribute_82BB7100`) | registration pattern |
 | `0x82BD62F8` / `0x82BD6AE0` / `0x82BD6698` | GameFace `luaB_loadstring` / `luaB_pcall` / `luaB_dofile` | base library `luaL_Reg` table at `0x820903B8` (`{name ptr, fn ptr}`) |
 | `0x82BC6130` | `lua_load(L, reader, data, chunkname)` | called by `luaB_loadstring`; defaults chunkname to `"?"` |
 | `0x82A1FF68` | `getS` reader, `data = {const char* s; size_t size}` | passed by `luaB_loadstring`; body matches lauxlib `getS` |
