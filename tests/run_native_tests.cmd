@@ -55,6 +55,9 @@ rem loaded at run time, so it needs no library here.
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
 "%OUT%\meter.exe" %RUN% || exit /b 1
+rem Lua string lookup (synthetic word loads with the real PPC context).
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
+"%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
@@ -87,6 +90,9 @@ rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's folder).
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_data_root.cpp" %CATCH_MAIN% -o "%OUT%\data-root.exe" || exit /b 1
 "%OUT%\data-root.exe" %RUN% || exit /b 1
+rem The performance session log's maths: lows, stutters, pacing, retention.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_perf_metrics.cpp" %CATCH_MAIN% -o "%OUT%\perf-metrics.exe" || exit /b 1
+"%OUT%\perf-metrics.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1

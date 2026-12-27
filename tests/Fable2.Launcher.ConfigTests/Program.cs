@@ -12,6 +12,9 @@ try
     PortuguesePackTests.Run(Path.Combine(testDirectory, "pack"));
     LocalizationTests.Run(Path.Combine(testDirectory, "localization"));
     PrepareStepTests.Run(Path.Combine(testDirectory, "prepare"));
+    PerfTests.Run(Path.Combine(testDirectory, "perf"));
+    HardwareProbeTests.Run();
+    RecommendedSettingsTests.Run(Path.Combine(testDirectory, "presets"));
     string configPath = Path.Combine(testDirectory, "fable_2.toml");
     const string original = "# existing config\nresolution = \"720p\" # keep this note\ncustom_mod = true\n";
     File.WriteAllText(configPath, original);
@@ -446,6 +449,8 @@ try
         FixAutumnCemetery = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        SessionLog = false,
+        SessionKeep = 12,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -482,6 +487,8 @@ try
     Require(new Fable2ConfigValues().FixAutumnCemetery, "fix_autumn_cemetery should default to true");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(!readBack.SessionLog, "session_log roundtrip failed");
+    Require(readBack.SessionKeep == 12, "session_keep roundtrip failed");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,

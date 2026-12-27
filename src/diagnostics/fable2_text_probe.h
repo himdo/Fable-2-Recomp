@@ -41,15 +41,20 @@ void sample_text_item(const uint8_t* base, PPCContext& ctx);
 
 namespace fable2::textprobe {
 
+// Read once: the variable is set before the process starts, and this runs for
+// every UI text item, where getenv_s would take the CRT environment lock each time.
 inline bool enabled() {
+  static const bool on = [] {
 #ifdef _WIN32
-  char v[8] = {};
-  size_t n = 0;
-  return ::getenv_s(&n, v, sizeof(v), "FABLE2_TEXT_PROBE") == 0 && v[0] == '1';
+    char v[8] = {};
+    size_t n = 0;
+    return ::getenv_s(&n, v, sizeof(v), "FABLE2_TEXT_PROBE") == 0 && v[0] == '1';
 #else
-  const char* v = std::getenv("FABLE2_TEXT_PROBE");
-  return v != nullptr && v[0] == '1';
+    const char* v = std::getenv("FABLE2_TEXT_PROBE");
+    return v != nullptr && v[0] == '1';
 #endif
+  }();
+  return on;
 }
 
 inline double delay_seconds() {
@@ -256,11 +261,13 @@ inline void run(const uint8_t* base, PPCContext& ctx, int64_t now_us) {
 }  // namespace fable2::textprobe
 
 extern "C" void UITextContainer_ProcessChildren(PPCContext& ctx, uint8_t* base) {
-  const int64_t now_us =
-      std::chrono::duration_cast<std::chrono::microseconds>(
-          std::chrono::steady_clock::now().time_since_epoch())
-          .count();
-  fable2::textprobe::run(base, ctx, now_us);
+  if (fable2::textprobe::enabled()) {  // no clock read when the probe is off
+    const int64_t now_us =
+        std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    fable2::textprobe::run(base, ctx, now_us);
+  }
   if (fable2::uir::hook("UITextContainer_ProcessChildren", ctx, base)) return;
   __imp__UITextContainer_ProcessChildren(ctx, base);
 }

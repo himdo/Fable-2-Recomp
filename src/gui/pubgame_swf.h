@@ -48,6 +48,9 @@
 //        the pointer grows;
 //      - wraps BankingSubMenu: a press that began on the slider bar drags the
 //        amount; each wheel notch (right stick) steps it.
+//    In Fortune's Tower it also wraps Fade.Init and Fade's IncrementTime so the
+//    newest fade on a clip wins: an older one still running on that clip ends
+//    when the new one starts (it left "Adjust Bet" over "Take Offer").
 
 #pragma once
 
@@ -2102,6 +2105,149 @@ inline void BuildBankingSubMenu(As2Writer& f) {
   f.Op(swf::kActReturn);
 }
 
+// Fortune's Tower: the newest fade on a clip wins. The movie's Fade actions
+// (_global.Fade, a pool in Fade.Preallocated) each blend a clip's _alpha from what
+// it is when they start to their own target, until their own time is up, and the
+// game's CallbackManager runs every unfinished one each tick. Nothing stops an
+// older fade on the same clip, so a long fade-in still running when a short
+// fade-out starts puts the clip back once the fade-out is done. That is what
+// leaves the left stick's "Adjust Bet" (LSButtonText) over B's "Take Offer" in the
+// same place: the table's 1 s fade-in (PostGameViewInit) is frozen while the first
+// menu is open (GameLoop doesn't tick the actions under a dialog), and the deal's
+// 0.5 s fade-out ends before it.
+//
+// Fade.Init(thingToFade, finalAlpha, duration, group) -- r1 = this, r2 = _global,
+// r3..r6 = the parameters, r7 = _global.Fade. Numbers each fade in the order it is
+// made (Fade.recompSeq), and clears recompRetired (the pool reuses objects).
+inline void BuildFadeInit(As2Writer& f) {
+  // this.recompInit(thingToFade, finalAlpha, duration, group);
+  f.Push({Value::Reg(6), Value::Reg(5), Value::Reg(4), Value::Reg(3), Value::Int(4), Value::Reg(1),
+          Value::Str("recompInit")});
+  f.Op(swf::kActCallMethod);
+  f.Op(swf::kActPop);
+  f.Push({Value::Reg(2), Value::Str("Fade")});
+  f.Op(swf::kActGetMember);
+  f.StoreRegister(7);
+  f.Op(swf::kActPop);
+  // Fade.recompSeq = Fade.recompSeq + 1; this.recompSeq = Fade.recompSeq;
+  f.Push({Value::Reg(7), Value::Str("recompSeq"), Value::Reg(7), Value::Str("recompSeq")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActIncrement);
+  f.Op(swf::kActSetMember);
+  f.Push({Value::Reg(1), Value::Str("recompSeq"), Value::Reg(7), Value::Str("recompSeq")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActSetMember);
+  f.Push({Value::Reg(1), Value::Str("recompRetired"), Value::Bool(false)});
+  f.Op(swf::kActSetMember);
+}
+
+// Fade's IncrementTime(ticks) (Action's, which Fade.Run calls first each tick and
+// which says whether the fade runs this tick) -- r1 = this, r2 = _global,
+// r3 = ticks, r4 = the pool, r5 = index, r6 = a fade, r7 = the clip.
+//   - a retired fade ends now and leaves the clip as it is: Run then sets _alpha
+//     to StartAlpha + PercentDone * (FinalAlpha - StartAlpha), both the clip's own
+//     _alpha, and drops it, which also ends any wait on it (BlockOn);
+//   - when a fade starts (the original says it runs, and StartAlpha, which Run
+//     sets on the first run, is still null), every older fade on the same clip
+//     still in use is retired. Fades queued behind one another on a clip (Out
+//     then In in SetButtonText's group) start one after the other, so they are
+//     never cut short.
+inline void BuildFadeIncrementTime(As2Writer& f) {
+  auto live = f.NewLabel();
+  auto started = f.NewLabel();
+  auto loop = f.NewLabel();
+  auto next = f.NewLabel();
+  auto done = f.NewLabel();
+  // if (this.recompRetired) { ... return true; }
+  f.Push({Value::Reg(1), Value::Str("recompRetired")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActNot);
+  f.If(live);
+  f.Push({Value::Reg(1), Value::Str("callbackData")});
+  f.Op(swf::kActGetMember);
+  f.StoreRegister(7);
+  f.Op(swf::kActPop);
+  for (const char* field : {"StartAlpha", "FinalAlpha"}) {
+    f.Push({Value::Reg(1), Value::Str(field), Value::Reg(7), Value::Str("_alpha")});
+    f.Op(swf::kActGetMember);
+    f.Op(swf::kActSetMember);
+  }
+  f.Push({Value::Reg(1), Value::Str("PercentDone"), Value::Int(1)});
+  f.Op(swf::kActSetMember);
+  f.Push({Value::Bool(true)});
+  f.Op(swf::kActReturn);
+  // if (!this.recompIncrementTime(ticks)) return false;
+  f.Bind(live);
+  f.Push({Value::Reg(3), Value::Int(1), Value::Reg(1), Value::Str("recompIncrementTime")});
+  f.Op(swf::kActCallMethod);
+  f.If(started);
+  f.Push({Value::Bool(false)});
+  f.Op(swf::kActReturn);
+  // if (this.StartAlpha != null) return true;   (it started on an earlier tick)
+  f.Bind(started);
+  f.Push({Value::Reg(1), Value::Str("StartAlpha")});
+  f.Op(swf::kActGetMember);
+  f.Push({Value::Null()});
+  f.Op(swf::kActEquals2);
+  f.Op(swf::kActNot);
+  f.If(done);
+  // pool = _global.Fade.Preallocated; for (i = 0; i < pool.length; i++)
+  f.Push({Value::Reg(2), Value::Str("Fade")});
+  f.Op(swf::kActGetMember);
+  f.Push({Value::Str("Preallocated")});
+  f.Op(swf::kActGetMember);
+  f.StoreRegister(4);
+  f.Op(swf::kActPop);
+  f.Push({Value::Int(0)});
+  f.StoreRegister(5);
+  f.Op(swf::kActPop);
+  f.Bind(loop);
+  f.Push({Value::Reg(5), Value::Reg(4), Value::Str("length")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActLess2);
+  f.Op(swf::kActNot);
+  f.If(done);
+  f.Push({Value::Reg(4), Value::Reg(5)});
+  f.Op(swf::kActGetMember);
+  f.StoreRegister(6);
+  f.Op(swf::kActPop);
+  //   if (fade == this || !fade.InUse || fade.callbackData != this.callbackData
+  //       || !(fade.recompSeq < this.recompSeq)) continue;
+  f.Push({Value::Reg(6), Value::Reg(1)});
+  f.Op(swf::kActEquals2);
+  f.If(next);
+  f.Push({Value::Reg(6), Value::Str("InUse")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActNot);
+  f.If(next);
+  f.Push({Value::Reg(6), Value::Str("callbackData")});
+  f.Op(swf::kActGetMember);
+  f.Push({Value::Reg(1), Value::Str("callbackData")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActEquals2);
+  f.Op(swf::kActNot);
+  f.If(next);
+  f.Push({Value::Reg(6), Value::Str("recompSeq")});
+  f.Op(swf::kActGetMember);
+  f.Push({Value::Reg(1), Value::Str("recompSeq")});
+  f.Op(swf::kActGetMember);
+  f.Op(swf::kActLess2);
+  f.Op(swf::kActNot);
+  f.If(next);
+  //   fade.recompRetired = true;
+  f.Push({Value::Reg(6), Value::Str("recompRetired"), Value::Bool(true)});
+  f.Op(swf::kActSetMember);
+  f.Bind(next);
+  f.Push({Value::Reg(5)});
+  f.Op(swf::kActIncrement);
+  f.StoreRegister(5);
+  f.Op(swf::kActPop);
+  f.Jump(loop);
+  f.Bind(done);
+  f.Push({Value::Bool(true)});
+  f.Op(swf::kActReturn);
+}
+
 }  // namespace detail
 
 // The frame-1 script (see the top of this file), as bytecode without ActionEnd.
@@ -2276,6 +2422,32 @@ inline std::vector<uint8_t> BuildCursorScript(const std::map<std::string, int>& 
                      {{3, "index"}, {4, "leftTrigger"}, {5, "rightTrigger"}, {6, "thumbLX"},
                       {7, "thumbLY"}, {8, "thumbRX"}, {9, "thumbRY"}, {10, "buttons"}},
                      detail::BuildSetPadValue);
+  // Fortune's Tower only (Spinnerbox's Fade is other code, Keystone has none): the
+  // newest fade on a clip wins (BuildFadeIncrementTime).
+  {
+    auto not_tower = w.NewLabel();
+    w.Push({Value::Str("_global")});
+    w.Op(kActGetVariable);
+    w.Push({Value::Str("WizardsTower")});
+    w.Op(kActGetMember);
+    w.Push({Value::Undefined()});
+    w.Op(kActEquals2);
+    w.If(not_tower);
+    // _global.Fade.recompSeq = 0;
+    w.Push({Value::Str("_global")});
+    w.Op(kActGetVariable);
+    w.Push({Value::Str("Fade")});
+    w.Op(kActGetMember);
+    w.Push({Value::Str("recompSeq"), Value::Int(0)});
+    w.Op(kActSetMember);
+    constexpr uint16_t kFadeFlags = kPreloadThis | kPreloadGlobal | kSuppressArguments | kSuppressSuper;
+    detail::WrapMethod(w, "Fade", "Init", 8, kFadeFlags,
+                       {{3, "thingToFade"}, {4, "finalAlpha"}, {5, "duration"}, {6, "group"}},
+                       detail::BuildFadeInit);
+    detail::WrapMethod(w, "Fade", "IncrementTime", 8, kFadeFlags, {{3, "ticks"}},
+                       detail::BuildFadeIncrementTime);
+    w.Bind(not_tower);
+  }
   return w.Finish();
 }
 
