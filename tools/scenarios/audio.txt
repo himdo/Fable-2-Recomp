@@ -1,0 +1,17 @@
+# Audio: does this build's SDK have the audio_output_channels cvar that
+# [audio] output_channels hands to it at start-up?
+#
+# src/core/fable_2_app.h sets it with SetFlagByName (it's an SDK cvar, so it
+# isn't in settings.txt). `cvar <name>` prints the value and its default; a
+# build whose SDK lacks it replies "[cvar] ERR unknown cvar ...", which fails
+# the run. The value should match [audio] output_channels in
+# fable2_config.toml, and the log's "audio endpoint" line shows what it did
+# (docs/fix/prologue_dialogue_silent/). Whether the voices are heard can only
+# be checked by ear.
+#
+# Works at any point once the game runs, no save needed:
+#   python tools/run_scenario.py --root <game root> tools/scenarios/audio.txt
+#
+# Only reads. About a second.
+
+cvar audio_output_channels

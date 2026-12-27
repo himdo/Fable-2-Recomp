@@ -94,17 +94,21 @@ def describe_config_template():
         for section in sections.values():
             staged.update(section)
 
-        # C# bools, ints, doubles and plain string literals are valid JSON as written. The keybind
-        # map is a joined string constant. Only Fable2ConfigValues holds settings.
+        # C# bools, ints, doubles and plain string literals are valid JSON as written. A key map
+        # default is a string constant (DefaultKeyboardGamepadMap, DefaultKeyboardGamepadMap2,
+        # DefaultPubgameKeyMap), maybe joined from several literals. Only Fable2ConfigValues
+        # holds settings.
         values_body = re.search(r"class Fable2ConfigValues\b(.*?)\n(?:public )?(?:static )?class ",
                                 launcher, re.S).group(1)
         literals = re.findall(r'public (?:bool|int|double|string) (\w+) \{ get; set; \} = '
                               r'(true|false|-?\d+(?:\.\d+)?|"[^"\\]*");', values_body)
         defaults = {name: json.loads(value) for name, value in literals}
-        keybinds = re.search(r"DefaultKeyboardGamepadMap =(.*?);", launcher, re.S).group(1)
-        defaults["KeyboardGamepadMap"] = "".join(re.findall(r'"([^"]*)"', keybinds))
-        keybinds2 = re.search(r"DefaultKeyboardGamepadMap2 =(.*?);", launcher, re.S).group(1)
-        defaults["KeyboardGamepadMap2"] = "".join(re.findall(r'"([^"]*)"', keybinds2))
+        constants = {name: "".join(re.findall(r'"([^"]*)"', value))
+                     for name, value in re.findall(r"public const string (Default\w+) =(.*?);",
+                                                   values_body, re.S)}
+        for name, constant in re.findall(r"public string (\w+) \{ get; set; \} = (Default\w+);",
+                                         values_body):
+            defaults[name] = constants[constant]
 
         # Fable2ConfigFile.Read() pairs each TOML key with the property it fills.
         settings = dict(re.findall(r'key == "(\w+)"\) values\.(\w+) =', launcher))

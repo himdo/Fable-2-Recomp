@@ -62,6 +62,7 @@ inline void CloseSock(sock_t s) {
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>  // TCP_NODELAY
 #include <sys/socket.h>
 #include <unistd.h>
 using sock_t = int;
@@ -84,6 +85,7 @@ inline void CloseSock(sock_t s) {
 #include <cstdio>
 #include <format>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -123,7 +125,11 @@ struct Value {
   double number = 0.0;
   std::string str;
   std::vector<Value> arr;
-  std::vector<std::pair<std::string, Value>> obj;
+  // A map, not a vector<pair<string, Value>>: libstdc++ instantiates
+  // std::pair's default-ctor traits as soon as the member is declared,
+  // which needs Value to be complete - and it is not yet here. MSVC
+  // tolerates the pair form; clang + libstdc++ does not.
+  std::map<std::string, Value> obj;
 
   const Value* Find(std::string_view key) const {
     for (const auto& kv : obj)
@@ -325,9 +331,9 @@ class Parser {
       if (!ParseString(key)) return false;
       SkipWs();
       if (Get() != ':') return Fail("expected ':'");
-      v.obj.emplace_back(std::move(key), Value{});
+      auto inserted = v.obj.emplace(std::move(key), Value{});
       SkipWs();
-      if (!ParseValue(v.obj.back().second)) return false;
+      if (!ParseValue(inserted.first->second)) return false;
       SkipWs();
       if (AtEnd()) return Fail("unterminated object");
       const char c = Get();

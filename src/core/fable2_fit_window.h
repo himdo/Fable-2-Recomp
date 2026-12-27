@@ -45,7 +45,7 @@
 #include <cstring>
 #include <string_view>
 
-#include "fable2_fit_window_ui.h"
+#include "fable2_fit_window_ui.h"  // also brings pubgame_cursor.h (NoteStartupAspect)
 
 REXCVAR_DEFINE_BOOL(fit_game_to_window, true, "Display",
                     "Render the game at the window's aspect ratio (a wide window "
@@ -150,6 +150,9 @@ inline void ApplySize(uint32_t width, uint32_t height) {
     aspect = kOriginalAspect;
     reference = kOriginalReference;
   }
+  // The pub games letterbox once the aspect moves away from this first one
+  // (pubgame::NeedsBars, src/input/pubgame_cursor.h).
+  pubgame::NoteStartupAspect(aspect);
   if (detail::g_last_aspect.exchange(aspect) == aspect) return;
 
   detail::Store(aspect_ptr, aspect);

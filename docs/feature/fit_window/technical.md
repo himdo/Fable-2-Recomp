@@ -70,6 +70,12 @@ What was tried (fit window builds 21-28, console tests):
 Open: find the title timeline's keyframe data for `White.scale.x`, or where
 GameFace sizes that layer.
 
+### Pub game tables after a resize
+
+Something a pub game table draws behind its board keeps the aspect the game started with, so
+after a resize away from it `TickVideo` letterboxes the table like a Bink video (see "Letterbox
+after a resize" in `docs/fix/gamble_minigames/technical.md`). Not traced, like the snapshots below.
+
 ### Frozen-scene snapshots are 16:9 ("Scene paused", opening the pause menu)
 
 Pausing an in-engine cutscene shows the frozen scene at 16:9 in the middle

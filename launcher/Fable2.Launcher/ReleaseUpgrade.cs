@@ -42,8 +42,13 @@ public enum UpgradeRecovery { None, CleanedUp, RolledBack, Busy, Failed }
 public static class UpgradePaths
 {
     public const string BuildInfo = "fable2_build.json";
-    public const string Launcher = "Fable2Launcher.exe";
-    public const string Game = "fable_2.exe";
+    // The launcher and the game executable, named per platform: the Windows
+    // build names them .exe, the Linux build does not. Static properties (not
+    // const) so every caller -- both UIs and the upgrader -- gets the running
+    // platform's name. Release manifests list the files by these names, so an
+    // upgrade only ever swaps files of its own platform.
+    public static string Launcher => OperatingSystem.IsWindows() ? "Fable2Launcher.exe" : "Fable2Launcher";
+    public static string Game => OperatingSystem.IsWindows() ? "fable_2.exe" : "fable_2";
     public const string WorkFolder = "launcher-update";
     public const string KeptFolder = "launcher-update-backup";
     public const string LockFile = "launcher-update.lock";

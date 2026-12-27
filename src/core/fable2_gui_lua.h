@@ -9,7 +9,8 @@
 //
 // Addresses (read from the decrypted default.xex; see docs/reference/gui_lua_bridge.md):
 //   0x82BB2528  GameFace registers its globals; r3 = context, lua_State* at ctx+4
-//   0x82BB68D8  native getElement      0x82BB7100  native setAttribute (r3 = L)
+//   0x82BB68D8  native getElement (GameFace_LuaGetElement_82BB68D8), 0x82BB6CA0 getAttribute
+//   (GameFace_LuaGetAttribute_82BB6CA0), 0x82BB7100 setAttribute (GameFace_LuaSetAttribute_82BB7100); r3 = L
 //   0x82BC6130  lua_load(L, reader, data, chunkname)
 //   0x82A1FF68  getS reader for lua_load (data = {const char* s; size_t size})
 //   0x822C05F8  luaD_pcall(L, func, ud, oldtop, ef)
@@ -78,6 +79,10 @@ struct State {
   bool gui_tid_known = false;
   std::thread::id main_tid{};
   std::deque<Pending> pending;
+  // Whether `pending` has anything, for the GUI hooks' fast check. They run on
+  // the GUI thread while the console thread pushes, so they must not look at
+  // the deque itself without `mu`. Written only while holding `mu`.
+  std::atomic<bool> has_work{false};
   std::deque<std::string> results;
   std::vector<uint32_t> probed;
   uint32_t buf = 0, buf_size = 0;
@@ -286,6 +291,7 @@ inline void drain(PPCContext& ctx, uint8_t* base) {
     }
     p = s.pending.front();
     s.pending.pop_front();
+    s.has_work.store(!s.pending.empty(), std::memory_order_release);
   }
   bool ok = false;
   std::string r;
@@ -302,7 +308,10 @@ inline void drain(PPCContext& ctx, uint8_t* base) {
     }
     {
       std::lock_guard<std::mutex> lock(s.mu);
-      if (s.frame < p.expires && p.tried.size() < s.states.size()) s.pending.push_back(p);
+      if (s.frame < p.expires && p.tried.size() < s.states.size()) {
+        s.pending.push_back(p);
+        s.has_work.store(true, std::memory_order_release);
+      }
     }
     s.busy = false;
     return;
@@ -326,11 +335,17 @@ inline void drain(PPCContext& ctx, uint8_t* base) {
   // state that calls in once before giving up.
   const bool missing = r.rfind("error no element '", 0) == 0;
   if (missing && std::find(p.tried.begin(), p.tried.end(), L) == p.tried.end()) p.tried.push_back(L);
-  const bool retry = r == "ok __f2_wrong_state" || (missing && p.tried.size() < s.states.size());
+  bool retry = r == "ok __f2_wrong_state";
+  if (missing) {
+    std::lock_guard<std::mutex> lock(s.mu);  // note_state grows `states` on another thread
+    retry = p.tried.size() < s.states.size();
+  }
   if (retry) {
     std::lock_guard<std::mutex> lock(s.mu);
-    if (s.frame < p.expires) s.pending.push_front(p);
-    else s.results.push_back(missing ? r + " (in " + std::to_string(p.tried.size()) + " GUI states)"
+    if (s.frame < p.expires) {
+      s.pending.push_front(p);
+      s.has_work.store(true, std::memory_order_release);
+    } else s.results.push_back(missing ? r + " (in " + std::to_string(p.tried.size()) + " GUI states)"
                                      : "error no GUI Lua state met 'gui where " + s.where + "' (is that screen up?)");
   } else {
     if (r.rfind("ok", 0) == 0) s.hud = L;  // the state that last answered
@@ -406,6 +421,7 @@ inline void enqueue(const std::string& code, uint32_t L = 0, bool probe = false)
     p.probe = probe;
     p.expires = s.frame + 300;
     s.pending.push_back(p);
+    s.has_work.store(true, std::memory_order_release);
   }
 }
 
@@ -422,6 +438,7 @@ inline void enqueue_all(const std::string& tag, const std::string& code) {
   p.tag = tag;
   p.expires = s.frame + 300;
   s.pending.push_back(p);
+  s.has_work.store(true, std::memory_order_release);
 }
 
 inline std::vector<std::string> take_results() {
@@ -449,6 +466,7 @@ inline void note_state(const uint8_t* base, uint32_t L, bool active) {
 
 inline std::string status_line(const uint8_t* base) {
   State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);  // reads `states` and `pending`
   char b[320];
   std::snprintf(b, sizeof b,
                 "states %zu, target 0x%08X (hud 0x%08X, chosen 0x%08X, last active 0x%08X), gui thread %s, "
@@ -474,35 +492,35 @@ extern "C" void ProcessAndProcessAndProcess53_82BB2528(PPCContext& ctx, uint8_t*
 // Native getElement / setAttribute: r3 is the calling lua_State. Recording it
 // tells us which state is live and which thread runs GUI Lua; queued chunks run
 // here when that thread is not the console's.
-extern "C" void ProcessAndHandleType3_82BB68D8(PPCContext& ctx, uint8_t* base) {
+extern "C" void GameFace_LuaGetElement_82BB68D8(PPCContext& ctx, uint8_t* base) {
   auto& s = fable2::guilua::S();
   fable2::guilua::run_auto(ctx, base);  // a feature's chunk (gui_auto_chunk.h)
   if (s.armed.load(std::memory_order_relaxed) && !s.busy) {
     fable2::guilua::note_state(base, ctx.r3.u32, true);
-    if (!s.pending.empty()) fable2::guilua::drain(ctx, base);
+    if (s.has_work.load(std::memory_order_acquire)) fable2::guilua::drain(ctx, base);
   }
-  __imp__ProcessAndHandleType3_82BB68D8(ctx, base);
+  __imp__GameFace_LuaGetElement_82BB68D8(ctx, base);
 }
 
 // Native getAttribute: called constantly by the HUD scripts (~2,700/s in
 // gameplay, where getElement/setAttribute are rare), so it is the drain point
 // that keeps queued GUI commands moving.
-extern "C" void ProcessAndHandleType_82BB6CA0(PPCContext& ctx, uint8_t* base) {
+extern "C" void GameFace_LuaGetAttribute_82BB6CA0(PPCContext& ctx, uint8_t* base) {
   auto& s = fable2::guilua::S();
   fable2::guilua::run_auto(ctx, base);  // a feature's chunk (gui_auto_chunk.h)
   if (s.armed.load(std::memory_order_relaxed) && !s.busy) {
     fable2::guilua::note_state(base, ctx.r3.u32, true);
-    if (!s.pending.empty()) fable2::guilua::drain(ctx, base);
+    if (s.has_work.load(std::memory_order_acquire)) fable2::guilua::drain(ctx, base);
   }
-  __imp__ProcessAndHandleType_82BB6CA0(ctx, base);
+  __imp__GameFace_LuaGetAttribute_82BB6CA0(ctx, base);
 }
 
-extern "C" void ProcessAndReadAndProcess_82BB7100(PPCContext& ctx, uint8_t* base) {
+extern "C" void GameFace_LuaSetAttribute_82BB7100(PPCContext& ctx, uint8_t* base) {
   auto& s = fable2::guilua::S();
   fable2::guilua::run_auto(ctx, base);  // a feature's chunk (gui_auto_chunk.h)
   if (s.armed.load(std::memory_order_relaxed) && !s.busy) {
     fable2::guilua::note_state(base, ctx.r3.u32, true);
-    if (!s.pending.empty()) fable2::guilua::drain(ctx, base);
+    if (s.has_work.load(std::memory_order_acquire)) fable2::guilua::drain(ctx, base);
   }
-  __imp__ProcessAndReadAndProcess_82BB7100(ctx, base);
+  __imp__GameFace_LuaSetAttribute_82BB7100(ctx, base);
 }

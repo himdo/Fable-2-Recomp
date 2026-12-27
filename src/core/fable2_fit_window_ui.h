@@ -33,6 +33,7 @@
 #pragma once
 
 #include "fable2_ui_events.h"
+#include "pubgame_cursor.h"  // the pub game tables' letterbox (TickVideo; src/input/)
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/ppc/context.h>
@@ -993,22 +994,38 @@ inline void NoteBink(int entry) {
 
 namespace fable2::fitwindow::ui {
 // Call once a frame (the console poll does). Switches letterboxing on while a
-// video plays and back off after, if the fit is on.
+// video plays, or while a pub game table needs it (pubgame::NeedsBars: the
+// window's shape moved away from the startup one), and back off after, if the
+// fit is on.
 inline void TickVideo() {
   static bool playing = false;
+  static bool pub_bars = false;
   const int64_t last = detail::g_bink_last_ms.load(std::memory_order_relaxed);
   // A menu's own preview video (Abilities) is not a full-screen video.
   const bool menu_up = detail::NowMs() - g_menu_ms.load(std::memory_order_relaxed) < 600;
   const bool now_playing = last != 0 && detail::NowMs() - last < 300 && !menu_up;
-  if (now_playing == playing) return;
+  const bool now_pub_bars = pubgame::Active(pubgame::NowUs()) &&
+                            pubgame::State().bars.load(std::memory_order_relaxed);
+  if (now_playing == playing && now_pub_bars == pub_bars) return;
+  const bool was_letterboxed = playing || pub_bars;
+  const bool video_changed = now_playing != playing;
   playing = now_playing;
+  pub_bars = now_pub_bars;
   if (rex::cvar::GetFlagByName("fit_game_to_window") != "true") return;
-  rex::cvar::SetFlagByName("present_letterbox", playing ? "true" : "false");
-  std::string counts;
-  for (int i = 0; i < detail::kBinkEntries; ++i)
-    counts += " " + std::to_string(detail::g_bink_calls[i].load(std::memory_order_relaxed));
-  REXSYS_INFO("[fit-window] video {}: letterbox {} (Bink entry calls:{})",
-              playing ? "started" : "ended", playing ? "on" : "off", counts);
+  const bool letterbox = playing || pub_bars;
+  if (letterbox != was_letterboxed)
+    rex::cvar::SetFlagByName("present_letterbox", letterbox ? "true" : "false");
+  if (video_changed) {
+    std::string counts;
+    for (int i = 0; i < detail::kBinkEntries; ++i)
+      counts += " " + std::to_string(detail::g_bink_calls[i].load(std::memory_order_relaxed));
+    REXSYS_INFO("[fit-window] video {}: letterbox {} (Bink entry calls:{})",
+                playing ? "started" : "ended", letterbox ? "on" : "off", counts);
+  } else {
+    REXSYS_INFO("[fit-window] pub game table {}: letterbox {}",
+                pub_bars ? "resized from the startup shape" : "closed or back to it",
+                letterbox ? "on" : "off");
+  }
 }
 }  // namespace fable2::fitwindow::ui
 

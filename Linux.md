@@ -2,8 +2,8 @@
 
 The game builds as a native x86-64 Linux executable and renders with Vulkan.
 It is not Proton or Wine. Linux support is new: there is no launcher yet, so
-setup is done from a terminal, and you need a controller (see
-[Known limitations](#known-limitations)).
+setup is done from a terminal. Keyboard and mouse work; a controller is
+optional (see [Known limitations](#known-limitations)).
 
 Tested on Nobara 44 (KDE Plasma, Wayland) with a Ryzen 5 7600 and an RTX 3060
 Ti on the NVIDIA proprietary driver: intro, new game, the opening chapters,
@@ -32,6 +32,7 @@ sudo dnf install clang20 lld20 cmake ninja-build python3 git pkgconf-pkg-config 
 Debian / Ubuntu (24.04 or newer):
 
 ```bash
+sudo add-apt-repository ppa:dotnet/backports
 sudo apt install clang-20 lld-20 ninja-build cmake python3 git pkg-config \
     dotnet-sdk-8.0 libvulkan-dev \
     libx11-dev libx11-xcb-dev libxcb1-dev libxext-dev libxrandr-dev \
@@ -91,8 +92,9 @@ number of parallel jobs, for example `CMAKE_BUILD_PARALLEL_LEVEL=8 ./build.sh`.
 | Command | Effect |
 |---|---|
 | `./build.sh` | Release build |
-| `./build.sh -debug` | Debug build (not yet tested on Linux) |
+| `./build.sh -debug` | Debug build in `out/build/linux-amd64-debug` (remote-control server on port 8791) |
 | `./build.sh -clean` | Delete the build directory for the selected configuration |
+| `./build.sh fable_2_profiler` | Profiler build: Release (-O3) + symbols, in `out/build/linux-amd64-release-profiling` (mirrors `build.cmd -release fable_2_profiler`; do not combine with `-debug` — that keeps the build type Debug) |
 | `./build.sh <target>` | Build a different CMake target |
 
 The result is `out/build/linux-amd64-release/fable_2`, with
@@ -109,7 +111,8 @@ From the repository root:
 `run.sh` starts the game with `--game_data_root` set to the repository root,
 which is where step 3 put the game files. Any extra arguments are passed on
 to the game. If the game exits with an error, `run.sh` shows the path of the
-newest log.
+newest log. Startup errors the game shows as a dialog on Windows (missing
+content, a broken settings file) now appear as a native dialog on Linux too.
 
 To get a double-clickable launcher, run `./run.sh --make-shortcut` once. It
 writes `Fable II.desktop` in the repository root; copy it to your desktop or
@@ -127,15 +130,41 @@ Everything the game writes goes next to the executable, in
 | `fable2_config.toml` | Recomp settings (see the README). |
 | `fable_2.toml` | Optional ReXGlue settings file (see below). |
 
+## 6. Package a release
+
+```bash
+./build.sh package
+```
+
+This builds the Release game and the launcher, then writes the release
+archives and `SHA256SUMS` to `out/dist`, exactly as `build.cmd package` does on
+Windows. The version comes from `git describe --tags`, so package from a release
+tag, and only the files listed in `tools/package_release.py` are packaged.
+
+Linux writes the same folder twice, which is what RecompLauncher asks for on
+that system:
+
+| File | Contents |
+|---|---|
+| `Fable_2_recomp_v<version>_linux.tar.gz` | The game, the runtime, the GPU plugin, the launcher, `recomplauncher.json`, the README, the licences, `fable2_config.toml`, `locales.txt`, the recomp Lua scripts and the keycap fonts. |
+| `Fable_2_recomp_v<version>_linux.AppImage` | That same folder plus an `AppRun` that runs `fable_2` beside itself. Needs `appimagetool`; without it the step prints that it skipped the image and the tarball is still the whole release. |
+
+There is no symbols archive: CMake adds `-g` for Windows Release only, so a
+Linux Release build carries no separate debug info.
+
+RecompLauncher unpacks the AppImage and runs `AppRun` from a plain folder, so
+the game finds its files beside the script and writes to `RECOMPLAUNCHER_DATA`
+(see `src/core/fable2_data_root.h`) rather than next to itself.
+
 ## Settings
 
-There is no launcher on Linux yet, so settings are set by hand. Each setting
+Settings are set by hand or with the launcher below. Each setting
 can be given on the command line (`./run.sh --name=value`) or written as
 `name = value` in `out/build/linux-amd64-release/fable_2.toml` (create the
 file if it does not exist). The command line takes priority.
 
 **60 fps.** The game locks itself to 30 fps by default. These are the same
-values the Windows launcher writes for a 60 fps limit:
+values the launcher writes for a 60 fps limit:
 
 ```toml
 frame_limit = 60
@@ -156,11 +185,20 @@ on Linux: start-up can then stall on a white window.
 
 ## Known limitations
 
-- **You need a controller.** Keyboard and mouse controls, and the keyboard
-  shortcuts (photo mode keys, the F5 Lua runner, the F9 console), are
-  Windows-only for now.
-- **No launcher.** Extraction and settings are done by hand (steps 3 and
-  "Settings" above).
+- **Keyboard and mouse work** (the `keyboard_gamepad_map`, mouse look and
+  the host shortcuts: photo mode keys, the F5 Lua runner, the F9 console),
+  but a controller is still the comfortable way to play: the "controller
+  priority" option that ignores the mouse while a controller is used has no
+  effect on Linux, because the direct controller read behind it (XInput) is
+  Windows-only.
+- **The launcher is new and has no update path yet.** `./build.sh launcher`
+  builds it (needs the .NET 8 SDK); move `out/tests/launcher-build/Fable2Launcher`
+  next to the game build and run it, or use `./build.sh package`, which builds
+  both and writes the release archives. Its in-place update looks for a
+  `Fable_2_recomp_v<version>_linux.zip` on the release and opens the release
+  page instead when there is none, because Linux ships a `.tar.gz` (see
+  "Packaging a release" below); extraction is still also possible by hand
+  (step 3).
 - **Some D3D12 renderer fixes are not on Vulkan yet:** skipping depth
   transfers (`skip_depth_clear_transfers`), the frame-start GPU sync
   (`gpu_sync_at_frame_start`) and the dog-fur depth bias. The log reports

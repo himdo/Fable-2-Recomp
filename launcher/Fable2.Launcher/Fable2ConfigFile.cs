@@ -20,6 +20,10 @@ public class Fable2ConfigValues
         "Escape:Pause,M:Select," +
         "Up:Up,Down:Down,Left:Left,Right:Right";
 
+    /// <summary>Built-in default pub game table keys, laid over the map above
+    /// (pubgame_key_map; see src/input/pubgame_cursor.h).</summary>
+    public const string DefaultPubgameKeyMap = "LMB:A,RMB:B,E:X,Q:Y,F:LT";
+
     /// <summary>
     /// Built-in default keyboard -> guest gamepad map for Player 2 (empty = disabled).
     /// Numpad-only on purpose: player 2 may be sharing one keyboard with player 1, whose
@@ -48,6 +52,10 @@ public class Fable2ConfigValues
     // on the co-op join screen waiting for an Xbox sign-in overlay that is not there.
     public bool CoopPlayer2Profile { get; set; } = true;
     public bool MouseLook { get; set; } = true;
+    // Pub games: the mouse is a cursor while a table is open (src/input/pubgame_cursor.h).
+    public bool PubgameMouseCursor { get; set; } = true;
+    // The keys at a pub game table, laid over KeyboardGamepadMap (same format).
+    public string PubgameKeyMap { get; set; } = DefaultPubgameKeyMap;
     public int MouseLookScale { get; set; } = 256;  // range 1..4096 (cvar constraint)
     // How the mouse turns the camera: "direct" (a fixed angle per count, no top
     // speed) or "stick" (the mouse drives the right stick, like a controller).
@@ -77,6 +85,14 @@ public class Fable2ConfigValues
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
+    public bool SessionLog { get; set; } = true;  // the performance session log
+    public int SessionKeep { get; set; } = 50;
+    public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
+
+    // [audio]
+    // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
+    // "surround" (always 5.1). See docs/fix/prologue_dialogue_silent/.
+    public string OutputChannels { get; set; } = "auto";
 
     // [photo_mode]
     public bool PhotoModeEnabled { get; set; } = true;
@@ -98,7 +114,7 @@ public class KeybindEntry
 
 /// <summary>
 /// Reads and writes fable2_config.toml non-destructively: it only updates the
-/// managed keys (the [input], [patches], [perf] and [photo_mode] values the launcher exposes),
+/// managed keys (the [input], [patches], [perf], [audio] and [photo_mode] values the launcher exposes),
 /// preserving every comment, unknown key and unknown section in the file.
 /// </summary>
 public static class Fable2ConfigFile
@@ -121,6 +137,26 @@ public static class Fable2ConfigFile
         "mouse_aim_mode", "mouse_aim_sens",
     };
 
+    /// <summary>
+    /// One player's device out of a "P1:keyboard,P2:gamepad1" assignment, and the
+    /// game's own default for that player when the assignment does not name them.
+    /// The file carries both spellings (device_assignment and these two lines), and
+    /// the game lets the per-player lines win, so a save here writes both from the
+    /// same pick: whoever saved the file last, the file says one thing.
+    /// </summary>
+    public static string DeviceOf(string? assignment, int player)
+    {
+        foreach (string entry in (assignment ?? string.Empty)
+                                     .Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int colon = entry.IndexOf(':');
+            if (colon < 0) continue;
+            if (entry[..colon].Trim().Equals($"p{player}", StringComparison.OrdinalIgnoreCase))
+                return entry[(colon + 1)..].Trim();
+        }
+        return player == 1 ? "keyboard" : "gamepad1";
+    }
+
     /// <summary>mouse_look_mode is "direct" or "stick"; anything else is "direct".</summary>
     public static string NormalizeMouseLookMode(string? mode) =>
         mode == "stick" ? "stick" : "direct";
@@ -134,6 +170,17 @@ public static class Fable2ConfigFile
     {
         string lower = (mode ?? "").Trim().ToLowerInvariant();
         return MouseAimModes.Contains(lower) ? lower : "both";
+    }
+
+    /// <summary>The [audio] output_channels values, in the order the launcher lists them.</summary>
+    public static readonly string[] OutputChannelModes = { "auto", "stereo", "surround" };
+
+    /// <summary>output_channels is one of OutputChannelModes, in any case, like the game reads it;
+    /// anything else is "auto".</summary>
+    public static string NormalizeOutputChannels(string? mode)
+    {
+        string lower = (mode ?? "").Trim().ToLowerInvariant();
+        return OutputChannelModes.Contains(lower) ? lower : "auto";
     }
 
     /// <summary>The range the game's mouse_aim_sens cvar accepts.</summary>
@@ -212,6 +259,8 @@ public static class Fable2ConfigFile
                     else if (key == "coop_join_in_game_only") values.CoopJoinInGameOnly = ParseBool(rawValue, values.CoopJoinInGameOnly);
                     else if (key == "coop_player2_profile") values.CoopPlayer2Profile = ParseBool(rawValue, values.CoopPlayer2Profile);
                     else if (key == "mouse_look") values.MouseLook = ParseBool(rawValue, values.MouseLook);
+                    else if (key == "pubgame_mouse_cursor") values.PubgameMouseCursor = ParseBool(rawValue, values.PubgameMouseCursor);
+                    else if (key == "pubgame_key_map") values.PubgameKeyMap = Unquote(rawValue);
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
                     else if (key == "mouse_aim_mode") values.MouseAimMode = NormalizeMouseAimMode(Unquote(rawValue));
@@ -234,6 +283,12 @@ public static class Fable2ConfigFile
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
+                    else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
+                    else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
+                    break;
+                case "audio":
+                    if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
                     break;
                 case "photo_mode":
                     if (key == "enabled") values.PhotoModeEnabled = ParseBool(rawValue, values.PhotoModeEnabled);
@@ -277,10 +332,14 @@ public static class Fable2ConfigFile
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
             ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
             ("input", "device_assignment", Quote(values.DeviceAssignment)),
+            ("input", "player1_device", Quote(DeviceOf(values.DeviceAssignment, 1))),
+            ("input", "player2_device", Quote(DeviceOf(values.DeviceAssignment, 2))),
             ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
             ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
             ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),
             ("input", "mouse_look", values.MouseLook ? "true" : "false"),
+            ("input", "pubgame_mouse_cursor", values.PubgameMouseCursor ? "true" : "false"),
+            ("input", "pubgame_key_map", Quote(values.PubgameKeyMap)),
             ("input", "mouse_look_scale", values.MouseLookScale.ToString(CultureInfo.InvariantCulture)),
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
             ("input", "mouse_aim_mode", Quote(NormalizeMouseAimMode(values.MouseAimMode))),
@@ -299,6 +358,10 @@ public static class Fable2ConfigFile
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("perf", "session_log", values.SessionLog ? "true" : "false"),
+            ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
+            ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
+            ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
             ("photo_mode", "screenshot_key", Quote(values.PhotoModeScreenshotKey)),

@@ -37,6 +37,40 @@ includes = ["fable2_switch_tables.toml"]
 longjmp_address = 0x82CA9260
 setjmp_address = 0x83000200
 
+# Register optimisations for the recompiled code. Each one makes codegen keep
+# a guest register in a C++ local instead of the context structure, or drop
+# bookkeeping the game does not need.
+#
+# KEEP THESE ABOVE THE FIRST [[entrypoint.midasm_hook]]. In TOML a key written
+# after an array-of-tables header belongs to that table. Further down the file
+# these lines become keys of a hook, codegen does not see them, and it falls
+# back to false without a warning. That is where they were from the first hook
+# (2026-09-15) on: under the last hook, set to true from 2026-10-06, while
+# every build ran with all eight off. tests/config/test_manifest_codegen_flags.py
+# checks the position. A build logs the values it was generated with at
+# start-up, at debug level: "Codegen config: skip_lr=... skip_msr=...".
+#
+# All false: that is how every release so far was built. Each flag was built
+# and tried on its own on Windows on 2026-11-19 (Release, on master 8661824):
+#   - non_argument_as_local hangs before the main menu, with nothing logged.
+#   - non_volatile_as_local crashes in CRT start-up with a guest access
+#     violation.
+#   - The other six pass a short play test, alone and together. Together they
+#     make fable_2.exe about 21 % smaller. No FPS change was measured.
+# A short play test does not reach rare paths. skip_msr removes the global lock
+# the hand-written function overrides still take, and skip_lr changes what
+# setjmp/longjmp and unwinding see, so give either one a long play test before
+# a release. Changing a flag rewrites fable_2_pch.h; if the build then stops on
+# a precompiled header that is out of date, run it again.
+skip_lr = false
+skip_msr = false
+ctr_as_local = false
+xer_as_local = false
+reserved_as_local = false
+cr_as_local = false
+non_argument_as_local = false
+non_volatile_as_local = false
+
 # --- Recomp-level patches via mid-asm hooks (see docs/feature/guest_patches/technical.md) ---------
 # Code-region Xenia patches are inert at runtime in this recomp (guest .text
 # is never executed), so they are applied to the RECOMPILED code instead: a
@@ -84,6 +118,15 @@ after_instruction = true
 address = 0x8256E3AC
 name = "fable2_hook_website_g1b"
 registers = ["r8"]
+after_instruction = true
+
+# Pub games: right after PubGameHost_LoadMovie_82EE6530 formats "<folder>\game.swf" into
+# r1+176 (the StringPrintf_82EE4808 call), switch it to the recomp's keys.swf or
+# pads.swf (src/gui/pubgame_movies.h).
+[[entrypoint.midasm_hook]]
+address = 0x82EE65BC
+name = "fable2_hook_pubgame_movie_path"
+registers = ["r1"]
 after_instruction = true
 
 # Unlock Collectors Edition Content (Xenia "Unlock Collectors Edition Content"
@@ -282,16 +325,6 @@ address = 0x82A7607C
 name = "fable2_hook_realtime_texture_morphing"
 registers = ["r9"]
 after_instruction = true
-
-# Conservative settings: no register optimizations
-skip_lr = true
-skip_msr = true
-ctr_as_local = true
-xer_as_local = true
-reserved_as_local = true
-cr_as_local = true
-non_argument_as_local = true
-non_volatile_as_local = true
 
 # Invalid instruction skips: 32-bit values (big-endian) the recompiler skips
 # over during its linear .text walk instead of analyzing them as functions.
@@ -27625,11 +27658,11 @@ name = "Copy28ByteStruct_82A141A0"
 
 # Dispatches on a value's type tag and processes the payload accordingly. It reads the tag at obj->4 and
 # branches: a few inline cases (obj->4 == 3 converts the float at obj->0 to an integer and stores it; the
-# default and other cases just pass through), and the remaining kinds are routed to sub_82228570 /
+# default and other cases just pass through), and the remaining kinds are routed to LuaTable_FindString_82228570 /
 # SwitchDispatch_82A2F3E8 / SwitchDispatch_82BC8260 / sub_82229260 for their type-specific handling. This is
 # the "interpret / coerce this typed value" switch in the 0x82228 value-dispatch cluster, used by 9 callers
 # across the 0x821C/0x8222/0x822D/0x82A2 range. Part of the 0x82228 typed-value cluster.
-# 141 lines, 4 callees (SwitchDispatch_82A2F3E8, SwitchDispatch_82BC8260, sub_82228570, sub_82229260). 9
+# 141 lines, 4 callees (SwitchDispatch_82A2F3E8, SwitchDispatch_82BC8260, LuaTable_FindString_82228570, sub_82229260). 9
 # callers (the 0x821C/0x8222/0x82A2 cluster).
 [entrypoint.functions."0x822285D8"]
 name = "DispatchValueType_822285D8"
@@ -27646,16 +27679,13 @@ name = "DispatchValueType_822285D8"
 [entrypoint.functions."0x82BCA340"]
 name = "ProcessAdjustPosition_82BCA340"
 
-# Looks up a key in a hash table by walking the matching bucket's chain. It derives the bucket index from
-# the key (a->8) and the table mask (b->8): ((a->8 - 1) & b->8), then indexes the bucket array (a->20) to
-# the chain head. It then walks the linked list of nodes (each node's ->16 points at the next) with a
-# dcbt prefetch, testing each node's type tag (->12) and key (->8); it returns the node when ->8 matches the
-# target key, or falls off to a constant "not found" pointer (a .data address) at the end of the chain.
-# This is the linear-probing / chained hash-table search in the 0x82228 value cluster, called by 9 sites
-# (including DispatchValueType_822285D8). Part of the 0x82228 hash-lookup cluster.
-# 56 lines, 0 direct callees (pure linked-list walk). 9 callers (the 0x821C/0x8222/0x82A2/0x82A3 cluster).
+# World Lua table lookup by interned string. DispatchValueType_822285D8 sends string keys here.
+# A table holds the bucket count at +8 and the array at +20. The string hash at +8 selects a
+# 20-byte node via hash & (count - 1). After a prefetch walk, the search checks tag 4 at +12
+# and compares the key pointer at +8. It follows +16 on a collision and returns the fixed nil
+# object on a miss. This is a separate chain, not open addressing.
 [entrypoint.functions."0x82228570"]
-name = "HashLookupByKey_82228570"
+name = "LuaTable_FindString_82228570"
 
 # Appends a 16-byte element to the end of a bounded element buffer, growing the buffer if there is no room.
 # It reads the buffer geometry (obj->4 = base, obj->8 = end, obj->12 = capacity) and computes the used and
@@ -29608,11 +29638,11 @@ name = "DestructObjectFields_82B48FE0"
 # .data descriptors (r22, r23) as working references. It inspects the type tag (b->4): when it is the matching
 # marker (5) it drives the per-value dispatch (ProcessDispatchValue_82228D98(a, b->0, c)) and continues with the
 # result; otherwise it takes the other type branches. It resolves the value against the hash table
-# (HashLookupByKey_82228570) and runs the supporting operations (sub_82228518 / sub_82228C70 / sub_82A2C300 /
+# (LuaTable_FindString_82228570) and runs the supporting operations (sub_82228518 / sub_82228C70 / sub_82A2C300 /
 # sub_82A2C520 / sub_82A2E140). This is the "inspect this value's type and dispatch it through the matching
 # handler" routine for the 0x82228 dispatch cluster, used by 10 callers (the 0x821FC/0x8246B/0x82570/0x8261C/0x827A5
 # /0x82844/0x82852/0x8290B/0x82953 range). Part of the 0x82228 dispatch cluster (sibling of
-# ProcessDispatchValue_82228D98 / HashLookupByKey_82228570). 312 lines, 7 callees. 10 callers.
+# ProcessDispatchValue_82228D98 / LuaTable_FindString_82228570). 312 lines, 7 callees. 10 callers.
 [entrypoint.functions."0x82228E28"]
 name = "ProcessDispatchByType_82228E28"
 
@@ -30924,11 +30954,11 @@ name = "ProcessAndReadConvertedValue_82BC59D0"
 # It takes a value (a), a structure (b: a pointer at b->0, a type at b->4, with the result at b->0->0, a flag at b->0->4,
 # and a value at b->0->12), a value (c), and a value (d). When the type (b->4) is 5, it dispatches the value type
 # (DispatchValueType_822285D8), checking the result (the flag at b->0->4). When the flag is zero, it reads the value
-# (b->0->12) and processes it (the per-value handling, and the hash lookup HashLookupByKey_82228570, and the element
+# (b->0->12) and processes it (the per-value handling, and the hash lookup LuaTable_FindString_82228570, and the element
 # access sub_82A2C300 / sub_82A2C520 / sub_82A2FF50). This is the "when this type is 5, dispatch the value type, perform
 # the hash lookup, and process the result" routine for the 0x82228 typed-value cluster, used by 10 callers (the
 # 0x824EF/0x825A7/0x825AE/0x827F9/0x82A18/0x82A1E/0x82A26/0x82A28 range and GuildChest_ProcessItems_822DE008). Part of
-# the 0x82228 typed-value cluster (sibling of DispatchValueType_822285D8 / HashLookupByKey_82228570). 202 lines, 6
+# the 0x82228 typed-value cluster (sibling of DispatchValueType_822285D8 / LuaTable_FindString_82228570). 202 lines, 6
 # callees. 10 callers.
 [entrypoint.functions."0x822286D0"]
 name = "ProcessAndDispatchTypedValue_822286D0"
@@ -33068,15 +33098,13 @@ name = "ReturnDataPointer2_Thunk_82C32770"
 [entrypoint.functions."0x82188508"]
 name = "ProcessAndSearchAndAdjustCounter_82188508"
 
-# A processor that handles a value type. It takes a structure (a: fields at a->8 and a->12). It reads a->8 (a base) and a->12 (an index); when the
-# index is out of range (at least a->8) or equals a .data sentinel it takes one path. Otherwise it reads the element's type field (at +4) and when
-# it equals 2 it takes another path. It then performs substantial processing including storing elements (ProcessAndStoreElement_82BB1E58), hashing
-# strings (HashCstring_82188CF0 and InsertHashEntry_8219CDA8), reading typed fields (GetTypedField_822AF338), and looping and dispatching
-# (ProcessLoopDispatch_8227B8B8). This is the "handle this value type" routine, called only via the vtable (0 direct callers), part of the 0x82BB6
-# type-handling cluster. 632 lines. 8 callees (sub_82BC68F0, sub_82BC6A18, sub_82BCBDC8, ProcessAndStoreElement, HashCstring, InsertHashEntry,
-# GetTypedField, ProcessLoopDispatch). 0 direct callers (vtable dispatch).
+# GameFace's Lua global getAttribute(element, name), e.g. "opacity" or "position.x".
+# r3 = the calling lua_State. The HUD scripts call it about 2,700 times a second in gameplay,
+# which makes it the hook that keeps queued console chunks moving (src/core/fable2_gui_lua.h).
+# The address comes from GameFace's global registration in ProcessAndProcessAndProcess53_82BB2528
+# (docs/reference/gui_lua_bridge.md), and the console's gui commands run from this hook at runtime.
 [entrypoint.functions."0x82BB6CA0"]
-name = "ProcessAndHandleType_82BB6CA0"
+name = "GameFace_LuaGetAttribute_82BB6CA0"
 
 # A processor that handles a value type. It takes a structure (a: fields at a->8 and a->12). It reads a->8 (a base) and a->12 (an index); when the
 # index is out of range (at least a->8) or equals a .data sentinel it calls sub_82BC68F0 (a processing step) with a .data value. Otherwise it reads
@@ -33103,15 +33131,13 @@ name = "ValidateAndStorePointer_8236F008"
 [entrypoint.functions."0x82BA8798"]
 name = "ProcessAndInitializeString_82BA8798"
 
-# A processor that handles a value type. It takes a structure (a: fields at a->8 and a->12). It reads a->8 (a base) and a->12 (an index); when the
-# index is out of range (at least a->8) it uses a .data sentinel element. It reads the element's type field (at +4); when the type equals 4 it takes
-# one path. Otherwise it processes the element (sub_82BCBDC8) and, when that succeeds, performs substantial processing including storing elements
-# (ProcessAndStoreElement_82BB1E58), hashing strings (HashCstring_82188CF0), reading typed fields (GetTypedField_822AF338), processing indexed
-# regions (ProcessIndexedRegion_82BA9068 and ProcessIndexedRegion2_82BA8F18), copying strings (StringCopyN_822CD828 and FindChar_82CA3980), and
-# looping and dispatching (ProcessLoopDispatch_8227B8B8). This is the "handle this value type" routine (third form), called only via the vtable (0
-# direct callers), part of the 0x82BB6 type-handling cluster. 419 lines. 11 callees. 0 direct callers (vtable dispatch).
+# GameFace's Lua global getElement(path[, parent]): returns the element at a dotted path such as
+# "Scene.Layer", searched below parent when one is given. r3 = the calling lua_State.
+# The address comes from GameFace's global registration in ProcessAndProcessAndProcess53_82BB2528
+# (docs/reference/gui_lua_bridge.md), and the console's gui commands run from this hook at runtime.
+# The host hooks it in src/core/fable2_gui_lua.h to run queued console chunks on the GUI thread.
 [entrypoint.functions."0x82BB68D8"]
-name = "ProcessAndHandleType3_82BB68D8"
+name = "GameFace_LuaGetElement_82BB68D8"
 
 # A processor that iterates a linked list. It takes a structure (a: fields at a->16 and a->84) and a value. It reads a->84 (a head pointer) and
 # a->16 (a state structure). When the head is zero it takes a default path. Otherwise it walks the list (following the next pointer at +0), and
@@ -34799,12 +34825,13 @@ name = "SetField8_82BACA60"
 [entrypoint.functions."0x82BB1420"]
 name = "ProcessAndStoreAndInitialize_82BB1420"
 
-# A processor that reads and processes the data. It takes a structure (a: fields at a->8 and a->12). It reads a->8 (a value) and a->12 (a pointer). When a->12 is less than a->8 and not a specific
-# .data constant, it reads a->12's +4 field (a type). When the type is 2 it skips further processing. Otherwise it processes (sub_82BC68F0, with a, 1, and a .data pointer's +8 field). This is the
-# "read and process this data" routine, part of the 0x82BB7 process cluster. 667 lines. 13 callees (including ProcessAndStoreElement, ProcessAndReadOrResolveValue, and ProcessLoopDispatch). 0 callers
-# (unresolved — body is recovered but no callers found; likely a vtable method or indirect entry).
+# GameFace's Lua global setAttribute(element, name, value). r3 = the calling lua_State.
+# The HUD's Enable/Disable are setAttribute(getElement("Scene.Layer"), "opacity", 100/0).
+# The address comes from GameFace's global registration in ProcessAndProcessAndProcess53_82BB2528
+# (docs/reference/gui_lua_bridge.md), and the console's gui commands run from this hook at runtime.
+# The host hooks it in src/core/fable2_gui_lua.h like getElement.
 [entrypoint.functions."0x82BB7100"]
-name = "ProcessAndReadAndProcess_82BB7100"
+name = "GameFace_LuaSetAttribute_82BB7100"
 
 # A processor that inserts and processes the data (second form). It takes a structure (a: fields at a->8 and a->12). It reads a->12 (a pointer) and a->8 (a value). When a->12 is less than a->8 and
 # not a specific .data constant, it reads a->12's +4 field (a type). When the type is not -1 it performs processing (sub_82BC67F0, with a, 1, and a .data pointer). It then looks up an indexed
@@ -35608,7 +35635,7 @@ name = "GetField200_82B56838"
 # A processor that compares and processes the data. It takes a value (a) and a value (b). It compares the strings (CompareStringsAndReturnValue_82BA8B40, with a and b). When the comparison
 # returns zero it reads b's +0 field (a pointer) and the +4 field (a length, a halfword); when the pointer is zero it uses a .data pointer (3224). This is the "compare and process this data"
 # routine, part of the 0x82BA8 process cluster. 69 lines. 2 callees (CompareStringsAndReturnValue and StringInsert). 9 callers (sub_82BBCD00, sub_82BBD7B8, sub_82BAA048, sub_82BC0D30,
-# sub_82BB0D78, sub_82BAA238, ProcessAndReadAndProcess_82BB7100, sub_82BB1398, and sub_82BAA310).
+# sub_82BB0D78, sub_82BAA238, GameFace_LuaSetAttribute_82BB7100, sub_82BB1398, and sub_82BAA310).
 [entrypoint.functions."0x82BA8AC8"]
 name = "ProcessAndCompareAndProcess_82BA8AC8"
 
@@ -40963,9 +40990,15 @@ name = "ProcessAndProcessAndProcess907_8226B038"
 [entrypoint.functions."0x82CDAAE0"]
 name = "ProcessAndProcessAndProcess908_82CDAAE0"
 
-# Process a structure by driving sub-operations (seven hundred and one hundred and ninety-ninth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess580, ProcessAndProcessAndProcess581, ProcessAndProcessAndProcess813) based on the result. Part of the 0x82CDA DPC atomic cluster. 183 lines. 3 callees. 3 callers (including sub_82CDB3C0).
+# One pass of the audio render client (r3 = the client). When r4's low byte is set it
+# reads XAudioGetVoiceCategoryVolumeChangeMask into +140 and, for categories 0 and 1
+# whose bit is set, XAudioGetVoiceCategoryVolume into +132 / +136. It then releases the
+# semaphore at 0x833370D0 and runs the client's sub-mix passes (sub_82CDA840 /
+# sub_82CDA0F8 over the +128 count, 44-byte stride). The SDK always reports mask 0, so
+# the category volumes are never read. Verified in the generated code; the purpose of
+# the sub-mix passes is Inference (docs/fix/prologue_dialogue_silent/).
 [entrypoint.functions."0x82CDABC8"]
-name = "ProcessAndProcessAndProcess909_82CDABC8"
+name = "AudioRender_UpdateAndRun_82CDABC8"
 
 # Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundredth form). It takes a structure and drives a sub-operation (sub_82CDB3C0). Part of the 0x82CE4 process cluster. 11 lines. 1 callee. 0 callers.
 [entrypoint.functions."0x82CE4540"]
@@ -40979,9 +41012,14 @@ name = "ProcessAndProcessAndProcess911_82CFFB48"
 [entrypoint.functions."0x82CD8168"]
 name = "ProcessAndProcessAndProcess912_82CD8168"
 
-# Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundred and third form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess741). Part of the 0x82CD8 process cluster. 59 lines. 1 callee. 0 callers.
+# Fills and submits one audio frame (r3 = the render client). Calls the client's
+# vtable +32 to mix into a frame, then XAudioSubmitRenderDriverFrame with the client
+# handle at +24 (from AudioRender_RegisterClient_82CD8100). The frame is the game's
+# finished 5.1 mix (256 samples x 6 channels); the host never sees single voices.
+# Reached only through vtables. Verified in the generated code
+# (docs/fix/prologue_dialogue_silent/).
 [entrypoint.functions."0x82CD82E8"]
-name = "ProcessAndProcessAndProcess913_82CD82E8"
+name = "AudioRender_SubmitFrame_82CD82E8"
 
 # Process a DPC atomic structure (seven hundred and one hundred and one hundred and fourth form). It takes a structure, adjusts an atomic counter (AddAtomic), clears memory (MemSet), returns a stub (Stub_ReturnZero), and drives sub-operations (ProcessAndProcessAndProcess908, ProcessAndProcessAndProcess909, ProcessAndProcessAndProcess915) based on the result. Part of the 0x82CDB DPC atomic cluster. 163 lines. 6 callees. 1 caller (ProcessAndProcessAndProcess910).
 [entrypoint.functions."0x82CDB3C0"]
@@ -44325,7 +44363,7 @@ name = "ProcessAndProcessAndProcess1721_82C559B8"
 [entrypoint.functions."0x82A83338"]
 name = "ProcessAndProcessAndProcess1722_82A83338"
 
-# Process a very large data structure by allocating fresh memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and twenty-third form). It takes a structure, allocates fresh memory (Allocate_OrDbgBreak), frees size-bucketed memory (Free_SizeBucketed), dispatches and processes (ProcessAndDispatchAndProcess25), processes a hash lookup (ProcessHashLookup), and drives sub-operations (ProcessAndProcessAndProcess1100, ProcessAndProcessAndProcess1623, ProcessAndProcessAndProcess1635, sub_822F9408, sub_82368C30, sub_8236CBB8, sub_8236CD68, sub_82379A68, sub_82379B28, sub_82379F28, sub_82379FE0, sub_824E6A88, sub_824E6C78, sub_824E6D28, sub_82583608, sub_826C67F8, sub_829F88B0, sub_829F8948, sub_829F8AC0, sub_829F8B58, sub_82A3B848, sub_82B68F60, sub_82CBD008) based on the result. This is a dispatcher in the 0x826C6 process cluster. 610 lines. 27 callees. 0 callers.
+# Process a very large data structure by allocating fresh memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and two hundred and twenty-third form). It takes a structure, allocates fresh memory (Allocate_OrDbgBreak), frees size-bucketed memory (Free_SizeBucketed), dispatches and processes (ProcessAndDispatchAndProcess25), processes a hash lookup (ProcessHashLookup), and drives sub-operations (ProcessAndProcessAndProcess1100, ProcessAndProcessAndProcess1623, ProcessAndProcessAndProcess1635, sub_822F9408, sub_82368C30, sub_8236CBB8, sub_8236CD68, sub_82379A68, sub_82379B28, sub_82379F28, sub_82379FE0, sub_824E6A88, sub_824E6C78, sub_824E6D28, sub_82583608, sub_826C67F8, sub_829F88B0, sub_829F8948, sub_829F8AC0, SoundManager_SetSpeakerMode_829F8B58, sub_82A3B848, sub_82B68F60, sub_82CBD008) based on the result. This is a dispatcher in the 0x826C6 process cluster. 610 lines. 27 callees. 0 callers.
 [entrypoint.functions."0x826C63D8"]
 name = "ProcessAndProcessAndProcess1723_826C63D8"
 
@@ -50384,6 +50422,65 @@ name = "PubPlayer_GetGold_82EE1DF0"
 [entrypoint.functions."0x82EE1E00"]
 name = "PubPlayer_SetGold_82EE1E00"
 
+# Pub games: once per frame while a table is open. Reads the pad with
+# PubGame_ReadPad_830EB810 into the pad struct at game+1176 (unless the pad index at
+# game+1172 is 254), hands it to the movie with PubGame_SendPadToMovie_82EEAF60, then
+# advances the movie. Verified in the generated code (fable_2_recomp.274.cpp).
+[entrypoint.functions."0x82EEC088"]
+name = "PubGame_Update_82EEC088"
+
+# Pub games: r3 = the pad struct (game+1176), r4 = the pad index. Calls
+# InputGetPadState_822B2D60 and fills +0 buttons, +2/+3 triggers, +12/+16 left stick
+# and +20/+24 right stick (floats, after a dead zone), +36 newly pressed buttons.
+# Verified in the generated code (fable_2_recomp.291.cpp).
+[entrypoint.functions."0x830EB810"]
+name = "PubGame_ReadPad_830EB810"
+
+# Pub games: r3 = the game, r4 = the pad struct. Builds eight GFx values (a constant,
+# LT, RT, LX, LY, RX, RY, buttons) and calls PubGameMovie_Invoke_82EEEFE0 with
+# "pubGame.SetPadValue"; on a new START press it invokes pubGame.ActivateShimPause
+# first. Overridden in src/core/hotfunc/pubgame/ to also pass the mouse cursor to the
+# recomp script in the movie (src/gui/pubgame_swf.h). Verified in the generated code.
+[entrypoint.functions."0x82EEAF60"]
+name = "PubGame_SendPadToMovie_82EEAF60"
+
+# Pub games: r3 = the game; returns the Scaleform movie view (the smart pointer at
+# game+44). Verified in the generated code.
+[entrypoint.functions."0x82EEF0E0"]
+name = "PubGame_GetMovieView_82EEF0E0"
+
+# Pub games: r3 = the movie view, r4 = the method path ("pubGame.SetPadValue"),
+# r5 = an array of 16-byte GFx values, r6 = their count. Calls the view's Invoke
+# (vtable +72) with a result value on its stack and returns the result. Verified in
+# the generated code.
+[entrypoint.functions."0x82EEEFE0"]
+name = "PubGameMovie_Invoke_82EEEFE0"
+
+# Scaleform GFx value: r3 = the value; sets its type word to 0 (undefined). Used as the
+# element constructor of ProcessLoopVcall_8221FC28 when the pub games build their
+# argument arrays. Verified in the generated code.
+[entrypoint.functions."0x82EED730"]
+name = "GFxValue_Init_82EED730"
+
+# Scaleform GFx value: r3 = the value, f1 = the number; type word 3 (number), the
+# double at +8. Verified in the generated code.
+[entrypoint.functions."0x82EEEF90"]
+name = "GFxValue_SetNumber_82EEEF90"
+
+# Pub games: loads a table's movie. r3 = the host, r4 = the game folder
+# ("GAME:\data\PubGames\<game>"). Formats "%s\game.swf" with StringPrintf_82EE4808 into
+# a 260-byte buffer at r1+176 (the call at 0x82EE65BC, hooked by
+# fable2_hook_pubgame_movie_path to load the recomp's patched movie), then opens it.
+# Verified in the generated code (fable_2_recomp.239.cpp).
+[entrypoint.functions."0x82EE6530"]
+name = "PubGameHost_LoadMovie_82EE6530"
+
+# snprintf: r3 = the buffer, r4 = its size, r5 = the format, r6.. = the arguments
+# (asserts on a null buffer or format). Read in the generated code at the
+# PubGameHost_LoadMovie_82EE6530 call site.
+[entrypoint.functions."0x82EE4808"]
+name = "StringPrintf_82EE4808"
+
 # Marriage: reads "RenownBoostForMarrying" and "DowryForMarrying" from the spouse's
 # data and pays the dowry with r6 = 1. Its caller sub_82824C38 holds the marriage
 # strings (Verified in the generated code).
@@ -50741,6 +50838,45 @@ name = "LuaExperience_Modify_8251C8E0"
 # the exact meaning of r8 is Inference.
 [entrypoint.functions."0x8251C0A8"]
 name = "Experience_Add_8251C0A8"
+
+# ---------------------------------------------------------------------------
+# Audio output (#263, docs/fix/prologue_dialogue_silent/)
+# ---------------------------------------------------------------------------
+
+# Registers the game's audio render client with the kernel. r3 = the client, r4 = the
+# render callback. Unregisters any old handle at +24 first
+# (XAudioUnregisterRenderDriverClient), then calls XAudioRegisterRenderDriverClient
+# with {callback = r4, context = the word at +12}, storing the new handle at +24.
+# Frames go out through AudioRender_SubmitFrame_82CD82E8. Verified in the generated code.
+[entrypoint.functions."0x82CD8100"]
+name = "AudioRender_RegisterClient_82CD8100"
+
+# Sets the speaker mode from the audio options. r3 = the sound manager (the callers
+# load it from 0x83496BCC), r4 = 0 TV, 1 HiFi, 2 Surround, 3 or more ignored. Under a
+# lock it builds the hashed profile name (SPEAKERMODE_TV / _HIFI / _SURROUND, strings at
+# 0x820F13D4 / 0x820F13E4 / 0x820F13F8) and calls NoOp_Stub_829CE870, so in this build
+# it has no lasting effect; data/audio/profiles.amp only gives each mode a limiter
+# threshold. It never changes the channel layout: the game always mixes 5.1. Verified
+# in the generated code; the profile contents were read from the game data.
+[entrypoint.functions."0x829F8B58"]
+name = "SoundManager_SetSpeakerMode_829F8B58"
+
+# Builds the speaker-mode picker on the audio options screen: three items from the text
+# ids at 0x820E46E0 / 0x820E46FC / 0x820E471C (GUI_SCREEN_OPTIONS_AUDIO_TV / HIFI /
+# SURROUND). Verified that it loads those three ids and builds three items; the id names
+# come from the strings in the image (Inference here, not re-read).
+[entrypoint.functions."0x828DA800"]
+name = "OptionsAudio_BuildSpeakerModePicker_828DA800"
+
+# Native body of the debug Lua function SetSubtitleCutoffDistance: stores f1 to the
+# float at 0x83319314 (default 25.0, in metres). Its only reader, sub_82449448 at
+# 0x8244A198, compares a squared distance with its square to gate part of the
+# speech-line handling. Store Verified in the generated code; the Lua name comes from
+# the registration in sub_823ADF80 (string at 0x820AA2C0, read from the image by the
+# #263 research, not re-checked).
+[entrypoint.functions."0x823A6DE0"]
+name = "LuaDebug_SetSubtitleCutoffDistance_823A6DE0"
+
 # --- Co-op: the second player's profile and the sign-in overlay -----------------
 # Worked out while fixing the co-op join screen (docs/feature/enable-coop/): the
 # screen the game shows when a second controller presses Start could not be

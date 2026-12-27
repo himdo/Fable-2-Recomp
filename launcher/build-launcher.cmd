@@ -4,7 +4,7 @@ set "ROOT=%~dp0.."
 set "PROJECT=%~dp0Fable2.Launcher\Fable2.Launcher.csproj"
 set "OUTPUT=%ROOT%\out\tests\launcher-build"
 
-rem Default is self-contained: the exe bundles the .NET 8 Desktop Runtime, so
+rem Default is self-contained: the exe bundles the .NET 8 runtime, so
 rem users need no .NET install. Pass dev or framework-dependent for a small,
 rem fast build that requires the .NET 8 Desktop Runtime on the target machine.
 set "SELF_CONTAINED=true"
