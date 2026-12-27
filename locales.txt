@@ -1102,11 +1102,47 @@
 [Game_PhotoMode_Toast_ShortcutUnchanged]
   en = Shortcut unchanged
 
+[Game_BenchmarkMenuItem]
+  en = Benchmark
+
+[Game_Benchmark_Title]
+  en = Benchmark: {0}
+
 [Game_Benchmark_Scene_Market]
-  en = Benchmark: Bowerstone Market
+  en = Bowerstone Market
+
+[Game_Benchmark_Scene_Market_About]
+  en = A flight through the empty town. About 2 minutes.
 
 [Game_Benchmark_Scene_Crowd]
-  en = Benchmark: a crowd in Memory Lane
+  en = A crowd in Memory Lane
+
+[Game_Benchmark_Scene_Crowd_About]
+  en = What do up to 20 guards cost? About 6 minutes.
+
+[Game_Benchmark_Menu_Title]
+  en = Which benchmark?
+
+[Game_Benchmark_Menu_Note]
+  en = Load a save after this, and it plays by itself. It ends at the title screen and saves nothing.
+
+[Game_Benchmark_Prompt_Choose]
+  en = Choose
+
+[Game_Benchmark_Prompt_Back]
+  en = Back
+
+[Game_Benchmark_Prompt_Close]
+  en = Close
+
+[Game_Benchmark_Waiting]
+  en = Load a save, and it starts by itself
+
+[Game_Benchmark_Waiting_Hint]
+  en = To cancel, choose Benchmark again and go back.
+
+[Game_Benchmark_Step_Settling]
+  en = The save is loaded: it starts in a moment
 
 [Game_Benchmark_Step_Loading]
   en = Loading the area
@@ -1138,11 +1174,98 @@
 [Game_Benchmark_StopHint]
   en = Escape or Start stops the benchmark. The other controls are off.
 
-[Game_Benchmark_Finished]
-  en = Finished: {0} FPS on average, 1% low {1} FPS
+[Game_Benchmark_Column_Current]
+  en = Current
 
-[Game_Benchmark_Finished_Crowd]
-  en = Finished: {0} FPS with nobody there, {1} FPS with {2} guards
+[Game_Benchmark_Column_Previous]
+  en = Previous
+
+[Game_Benchmark_Column_Difference]
+  en = Difference
+
+[Game_Benchmark_Page_Frozen]
+  en = The world stands still
+
+[Game_Benchmark_Page_Living]
+  en = The world moves
+
+[Game_Benchmark_Row_Average]
+  en = Average FPS
+
+[Game_Benchmark_Row_Low1]
+  en = 1% low FPS
+
+[Game_Benchmark_Row_Slowest]
+  en = Slowest frame
+
+[Game_Benchmark_Row_Stutters]
+  en = Stutters
+
+[Game_Benchmark_Row_Limit]
+  en = Held back by
+
+[Game_Benchmark_Row_Cost]
+  en = What the guards cost per frame
+
+[Game_Benchmark_Row_Guards]
+  en = {0} guards
+
+[Game_Benchmark_Milliseconds]
+  en = {0} ms
+
+[Game_Benchmark_Limit_cap]
+  en = Frame limit
+
+[Game_Benchmark_Limit_gpu]
+  en = Graphics card
+
+[Game_Benchmark_Limit_game]
+  en = Processor
+
+[Game_Benchmark_Limit_shaders]
+  en = Loading shaders
+
+[Game_Benchmark_Limit_mixed]
+  en = Nothing in particular
+
+[Game_Benchmark_Verdict_Noise]
+  en = about the same
+
+[Game_Benchmark_Verdict_Again]
+  en = run again
+
+[Game_Benchmark_Verdict_Better]
+  en = better
+
+[Game_Benchmark_Verdict_Worse]
+  en = worse
+
+[Game_Benchmark_Change]
+  en = {0}: {1}, now {2}
+
+[Game_Benchmark_Change_Build]
+  en = build
+
+[Game_Benchmark_Change_Renderer]
+  en = renderer
+
+[Game_Benchmark_Note_First]
+  en = This is the first run of this benchmark. Change a setting and run it again to compare.
+
+[Game_Benchmark_Note_Same]
+  en = The same build and settings as the previous run.
+
+[Game_Benchmark_Note_Changed]
+  en = Changed since the previous run: {0}
+
+[Game_Benchmark_Note_More]
+  en = and {0} more
+
+[Game_Benchmark_Note_Again]
+  en = "Run again" can be chance. Restart the game and run it once more to be sure.
+
+[Game_Benchmark_Note_Frozen]
+  en = For small differences, trust the page where the world stands still.
 
 [Game_Benchmark_Stopped]
   en = Stopped

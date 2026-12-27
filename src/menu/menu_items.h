@@ -5,6 +5,8 @@
 #include <functional>
 #include <string_view>
 
+#include "../core/fable2_bench_menu.h"
+
 namespace fable2::menu {
 
 struct MenuItem {
@@ -21,6 +23,7 @@ void SetQuitHandler(std::function<void()> handler);
 void QuitGame();
 
 inline constexpr MenuItem kMainMenuItems[] = {
+    {"RecompBenchmark", "Game_BenchmarkMenuItem", fable2::bench::OpenMenu},
     {"RecompQuit", "Game_QuitMenuItem", QuitGame},
 };
 

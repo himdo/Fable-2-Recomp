@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research, the results code, the code that plays a run, marking a route, and two scenes (Bowerstone Market and the test with people, from the console) are written; the menu and the results screen aren't (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** adca002
+**Status:** in progress: written up to the menu and the results screen, which haven't been tried in the game yet (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** f0de943
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -13,7 +13,7 @@ There are two kinds of test:
 - **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market is written. Westcliff comes next, then maybe Wraithmarsh.
 - **[The test with people](#the-test-with-people), in Memory Lane:** 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
 
-This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. There is no menu item or results screen yet: a run starts with `f2 bench run market` or `f2 bench run crowd` and prints its result in the console.
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. A run starts from [the main menu](#the-menu-and-the-results), or with `f2 bench run market` or `f2 bench run crowd` in the console.
 
 ## Result
 
@@ -172,6 +172,26 @@ A route is a list of points, each a place and a look direction. The first point 
 - **The area counts as deserted** (`deserted` in `bench_stage.lua`), so the switches that empty a town aren't used. Whoever is there is still removed, and the run starts only at zero.
 - **The result has ten parts,** `frozen-0`, `living-0`, `frozen-5` and so on, each compared with the same part of the previous run. `CostOfCrowd` gives the difference with nobody there, in FPS and in milliseconds per frame. Milliseconds are the fairer measure per guard: the same extra work costs more FPS in a faster scene.
 - An interrupted step is measured again with the same guards.
+
+### The menu and the results
+
+1. **Benchmark** in the main menu, above Quit, opens a screen that asks which test to play.
+2. After the choice, a text at the top asks the player to load a save. The game has the buttons again, so the player loads it as usual. Choosing Benchmark again is the way back, and starting a new game cancels it.
+3. Once the save is there, the run starts by itself. It first waits until the game has been going for 20 s without a break, with the controls off. A script right after a load crashed the game for some saves, and photo mode waits as long for the same reason.
+4. After the run, at the title screen, the results open by themselves, also for a run from the console.
+
+| File | What it does |
+| --- | --- |
+| `src/core/fable2_bench_menu.h` | Which screen is open, and its buttons. While one is open the game sees no buttons, and the press that closes it doesn't reach the game |
+| `src/core/fable2_bench_view.h` | The table as text: Current, Previous, Difference |
+| `src/core/bench_dialog.h` | Draws them, in the style of the difficulty cards |
+| `src/menu/menu_items.h` | The main menu's item |
+
+**The results** are one page for a tour: average FPS, 1% low, slowest frame, stutters and what held the frame rate back. The test with people has a page for the world standing still and one for the world moving, each with the average FPS, what the guards cost in milliseconds, and the 1% low per step.
+
+- Only the average FPS and the 1% low get a verdict. The slowest frame and the stutters vary by chance, and the guards' cost isn't a score.
+- Below the table: which settings, build or renderer changed since the previous run, and when to run again.
+- The lines get closer together when there are many, so a page fits on any window.
 
 ### Commit stamp
 
@@ -355,8 +375,14 @@ One run per start of the game, `20261227-001709` to `20261227-004231`, same PC a
 - **A real interruption:** in launch 5 the player switched to another window for a moment during `frozen-20`. The step was measured again, and its result fits the other launches.
 - No stutters, all counts right, and the saves matched the backup before and after every launch.
 
+### The menu and the results screen
+
+- **Native tests:** `bench-menu.exe` passes. It covers the buttons (one press at a time, and none that reaches the game by accident), the table for both kinds of test, a first run without a previous one, and the notes. `bench-run.exe` also covers the wait after a load.
+- **`python -m pytest`:** 814 passed, 1 skipped, 15 xfailed. The build succeeds.
+
 ## Not tested
 
+- **The menu and the results screen in the game.** Nobody has seen them yet.
 - **Stopping the test with people** in the game, only in the native test.
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
@@ -371,7 +397,7 @@ Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
 2. Written: the runner, camera path and staging, the Bowerstone Market tour, and the test with people in Memory Lane.
-3. The results screen, menu item and `locales.txt` keys.
+3. Written: the menu item, the results screen and the `locales.txt` keys. Next: try them in the game.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
 5. Find out why some launches are about 6% faster.
 6. A hero that is the same for everyone. Until then, don't compare results from different saves.

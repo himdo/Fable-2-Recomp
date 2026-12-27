@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress, only from the developer console so far (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** adca002
+**Status:** in progress; the menu hasn't been tried in the game yet (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** adca002
 
 ## What it will do
 
@@ -13,7 +13,9 @@ There will be two kinds of test:
 
 During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run.
 
-**There is no menu for it yet.** Developers can start both from the console, with a save loaded: `f2 bench run market` and `f2 bench run crowd`. The console also prints the result.
+**Benchmark** is in the main menu. Choose a test, load a save, and the test starts by itself. It ends at the title screen, where the results open: your result, the previous one and the difference. Nothing is saved.
+
+Developers can also start both from the console, with a save loaded: `f2 bench run market` and `f2 bench run crowd`.
 
 ## What we found
 
@@ -27,8 +29,8 @@ During a run, text at the top of the screen says what is happening. Your control
 
 ## What's different now
 
-- **For players:** nothing in the game yet.
-- **For contributors:** `f2 bench run market` plays the tour and prints the result. A small script sets up the scene and checks that it still works. A build you make yourself now remembers which commit it came from, and so does its performance log.
+- **For players:** the main menu has a new item, Benchmark.
+- **For contributors:** `f2 bench run market` and `f2 bench run crowd` play a test and also print the result. A small script sets up the scene and checks that it still works. A build you make yourself now remembers which commit it came from, and so does its performance log.
 
 ## What players need to do
 
