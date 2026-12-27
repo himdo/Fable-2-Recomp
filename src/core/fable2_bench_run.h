@@ -63,11 +63,14 @@ class Host {
   virtual void Fly(const CameraPath& path, double start) = 0;
   // Something other than the benchmark is on screen, or the window isn't.
   virtual bool Disturbed() = 0;
+  // The window's real size, such as "2560x1440", or nothing when it isn't
+  // known. It decides how much of the scene the camera sees.
+  virtual std::string WindowSize() = 0;
   virtual std::vector<Frame> Frames(double from, double to) = 0;
   virtual void Show(Banner banner, int lap, int laps) = 0;
 };
 
-enum class End { kFinished, kStopped, kFailed };
+enum class End { kFinished, kStopped, kFailed, kResized };
 
 struct Outcome {
   End end = End::kFailed;
@@ -112,8 +115,13 @@ class SceneRun {
 
   [[noreturn]] static void Fail(std::string error) { throw Ended{End::kFailed, std::move(error)}; }
 
+  // Every wait comes past here.
   void CheckStop() {
     if (host_.StopRequested()) throw Ended{End::kStopped, {}};
+    if (window_.empty()) return;  // not measuring yet
+    const std::string size = host_.WindowSize();
+    if (!size.empty() && size != window_)
+      throw Ended{End::kResized, "the window went from " + window_ + " to " + size};
   }
   void Wait(double seconds) {
     const double until = host_.Now() + seconds;
@@ -171,6 +179,10 @@ class SceneRun {
   }
 
   void Measure(RunResult& result) {
+    // From here on the window has to keep its size. The result has the real
+    // one: the settings only say how large the window was at the start.
+    window_ = host_.WindowSize();
+    if (!window_.empty()) result.settings.push_back({"window", window_});
     host_.Show(Banner::kWarmUp, 0, scene_.laps);
     host_.LiftLimits();
     TakeCamera();
@@ -211,6 +223,7 @@ class SceneRun {
 
   // However the run ended.
   void PutBack() {
+    window_.clear();
     if (quit_) host_.Show(Banner::kLeaving, 0, 0);
     host_.RestoreLimits();
     host_.HoldCamera(false);
@@ -230,6 +243,7 @@ class SceneRun {
   const Scene& scene_;
   bool quit_ = false;
   bool loading_ = false;
+  std::string window_;  // its size, while measuring
 };
 
 }  // namespace detail
