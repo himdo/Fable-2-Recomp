@@ -1102,6 +1102,9 @@
 [Game_PhotoMode_Toast_ShortcutUnchanged]
   en = Shortcut unchanged
 
+[Game_OptionsMenuItem]
+  en = Options
+
 [Game_BenchmarkMenuItem]
   en = Benchmark
 

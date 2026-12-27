@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: written up to the menu and the results screen, which haven't been tried in the game yet (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** f0de943
+**Status:** in progress: works in the game, from the menu to the results screen (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits), 4d62c11 (window size), c6d44b2 (menu) · **Last checked against:** f0de943
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -176,7 +176,7 @@ A route is a list of points, each a place and a look direction. The first point 
 
 ### The menu and the results
 
-1. **Benchmark** in the main menu, above Quit, opens a screen that asks which test to play.
+1. **Benchmark** opens a screen that asks which test to play. It is in the main menu, in a submenu of ours called **Options**, above Quit. The game's main menu has no Options of its own. An item is in a submenu when its parent is another item instead of `Root`, as the game's own On and Off are under Subtitles. (Verified in `FrontMenu_Populate`)
 2. After the choice, a text at the top asks the player to load a save. The game has the buttons again, so the player loads it as usual. Choosing Benchmark again is the way back, and starting a new game cancels it.
 3. Once the save is there, the run starts by itself. It first waits until the game has been going for 20 s without a break, with the controls off. A script right after a load crashed the game for some saves, and photo mode waits as long for the same reason.
 4. After the run, at the title screen, the results open by themselves, also for a run from the console.
@@ -186,7 +186,7 @@ A route is a list of points, each a place and a look direction. The first point 
 | `src/core/fable2_bench_menu.h` | Which screen is open, and its buttons. While one is open the game sees no buttons, and the press that closes it doesn't reach the game |
 | `src/core/fable2_bench_view.h` | The table as text: Current, Previous, Difference |
 | `src/core/bench_dialog.h` | Draws them, in the style of the difficulty cards |
-| `src/menu/menu_items.h` | The main menu's item |
+| `src/menu/menu_items.h`, `main_menu.cpp` | The main menu's items and their submenu |
 
 **The results** are one page for a tour: average FPS, 1% low, slowest frame, stutters and what held the frame rate back. The test with people has a page for the world standing still and one for the world moving, each with the average FPS, what the guards cost in milliseconds, and the 1% low per step.
 
@@ -380,10 +380,12 @@ One run per start of the game, `20261227-001709` to `20261227-004231`, same PC a
 
 - **Native tests:** `bench-menu.exe` passes. It covers the buttons (one press at a time, and none that reaches the game by accident), the table for both kinds of test, a first run without a previous one, and the notes. `bench-run.exe` also covers the wait after a load.
 - **`python -m pytest`:** 814 passed, 1 skipped, 15 xfailed. The build succeeds.
+- **In the game:** the user played both tests from the menu in one start (`20261227-143359` and `20261227-143709`) and found the menu fine. Both runs finished, the settings file still had the player's limits and the saves were unchanged. Afterwards Benchmark moved into its Options submenu; the user looked at that too, without starting a run.
+- **Another save gives other numbers.** Those two runs used another hero than the runs before them. The camera's route and the settings were the same, but each frame had 30 to 50 fewer draws. In the test with people the average FPS was 3% to 4% higher frozen and 3% to 8% living, and the 1% low 3% to 5% and 11% to 16%. (Verified, one run per hero) The hero and the dog are out of view, so why isn't known. The result doesn't say which save was used, so the table can call this "better".
 
 ## Not tested
 
-- **The menu and the results screen in the game.** Nobody has seen them yet.
+- **A window that changes size** during a run in the game, only in the native test. The run that led to the check was real.
 - **Stopping the test with people** in the game, only in the native test.
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
@@ -398,7 +400,7 @@ Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
 2. Written: the runner, camera path and staging, the Bowerstone Market tour, and the test with people in Memory Lane.
-3. Written: the menu item, the results screen and the `locales.txt` keys. Next: try them in the game.
+3. Written: the menu item, the results screen and the `locales.txt` keys. Tried in the game.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
 5. Find out why some launches are about 6% faster.
 6. A hero that is the same for everyone. Until then, don't compare results from different saves.

@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress; the menu hasn't been tried in the game yet (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** adca002
+**Status:** in progress; works in the game (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits), 4d62c11 (window size), c6d44b2 (menu) · **Last checked against:** adca002
 
 ## What it will do
 
@@ -13,7 +13,7 @@ There will be two kinds of test:
 
 During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run. Leave the window alone too: when it changes size, the run doesn't count.
 
-**Benchmark** is in the main menu. Choose a test, load a save, and the test starts by itself. It ends at the title screen, where the results open: your result, the previous one and the difference. Nothing is saved.
+**Benchmark** is in the main menu, under **Options**. Choose a test, load a save, and the test starts by itself. It ends at the title screen, where the results open: your result, the previous one and the difference. Nothing is saved.
 
 Developers can also start both from the console, with a save loaded: `f2 bench run market` and `f2 bench run crowd`.
 
@@ -29,7 +29,7 @@ Developers can also start both from the console, with a save loaded: `f2 bench r
 
 ## What's different now
 
-- **For players:** the main menu has a new item, Benchmark.
+- **For players:** the main menu has a new item, Options, with Benchmark in it.
 - **For contributors:** `f2 bench run market` and `f2 bench run crowd` play a test and also print the result. A small script sets up the scene and checks that it still works. A build you make yourself now remembers which commit it came from, and so does its performance log.
 
 ## What players need to do
@@ -40,4 +40,4 @@ Nothing.
 
 - It has only been tried on one PC.
 - The benchmark will end at the title screen without saving, so save your game before you start it.
-- Results from different saves shouldn't be compared: your hero, your dog and how far you are in the story can change the numbers.
+- Always use the same save. With another hero, the average FPS changed by 3% to 8%, and the benchmark doesn't notice that it was a different one.
