@@ -41,8 +41,18 @@
       <Setter Property="FontSize" Value="16" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="Button.primary:pointerover">
+    <!-- Like the secondary/preset hover styles below, this has to target the
+         template's PART_ContentPresenter: the theme's :pointerover style sets
+         the hover fill on that part, so a Background setter on the Button
+         itself never shows (it used to fade to the theme's black hover).
+         The brighter accent keeps the gold-on-dark look on hover. -->
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+      <Setter Property="Foreground" Value="#FF17130B" />
     </Style>
     <Style Selector="Button.secondary">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -51,6 +61,34 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Padding" Value="14,9" />
       <Setter Property="FontSize" Value="13" />
+    </Style>
+    <!-- The theme's :pointerover/:pressed styles repaint secondary and preset
+         buttons with its translucent-black hover brush, which reads as black
+         on black over the dark panels. Give them the same light highlight the
+         combo boxes use on hover, with dark text for contrast. The paint goes
+         on the template's PART_ContentPresenter, not on the Button's own
+         Background: the theme sets the hover fill on that part, so a
+         Background setter on the control never shows. Pseudo-class selectors
+         tie with the theme's and win by scope order. -->
+    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.preset:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="Button.preset:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE4C982" />
+      <Setter Property="BorderBrush" Value="#FFE4C982" />
+      <Setter Property="Foreground" Value="#FF17130B" />
     </Style>
     <Style Selector="Button.preset">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -108,6 +146,18 @@
     <Style Selector="ComboBox:pressed /template/ Border#HighlightBackground">
       <Setter Property="Background" Value="#FFE4C982" />
     </Style>
+    <!-- In 11.3 the theme also repaints the selector box itself
+         (Border#Background) on hover and press with its translucent-black
+         brushes, which reads as black on black over the dark panels (the
+         HighlightBackground styles above only cover the focus ring). Hold
+         the same gold the dropdown items use on hover/selection instead; the
+         selected text and glyph are already dark, so they stay readable. -->
+    <Style Selector="ComboBox:pointerover /template/ Border#Background">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
+    <Style Selector="ComboBox:pressed /template/ Border#Background">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
     <!-- The free-text half of the controller-shortcut field: the same cream
          palette as the combos, so it never shows the theme's translucent
          default on the dark panels. -->
@@ -120,10 +170,58 @@
       <Setter Property="BorderBrush" Value="#557C6A48" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- The menu bar's items (Merge Locales and its submenu) highlight through
+         the template's PART_LayoutRoot with the light palette's brushes, which
+         read as black on the dark top bar. Give selected/pressed items the
+         same gold the combo items use, with dark text — readable both on the
+         dark top bar and in the (light) submenu popup. -->
+    <Style Selector="MenuItem:selected /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
+    <Style Selector="MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+    <Style Selector="MenuItem:pressed /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="#FFE4C982" />
+    </Style>
+    <Style Selector="MenuItem:pressed /template/ ContentPresenter#PART_HeaderPresenter">
+      <Setter Property="Foreground" Value="#FF17130B" />
+    </Style>
+
     <Style Selector="CheckBox">
       <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
       <Setter Property="FontSize" Value="14" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- The check box itself (the template's NormalRectangle part) is dark on
+         the dark panels, so an unchecked box is hard to see. A white border
+         makes it read in both states; the disabled override below still wins
+         when the control is disabled.
+         Each state needs its own pseudo-class style: the FluentControlTheme
+         re-sets the part's BorderBrush for every state at StyleTrigger
+         priority, which beats a plain type selector and the template's own
+         DynamicResource values. Pseudo-class styles here tie with the
+         theme's and win by scope order (the application is evaluated last),
+         which is how the :disabled overrides further down work too. -->
+    <Style Selector="CheckBox:unchecked /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="CheckBox:indeterminate /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+    </Style>
+    <!-- The label keeps its cream colour on hover and press. The theme
+         repaints PART_ContentPresenter with the palette's BaseHigh brush on
+         those states, which is near-black in the light palette the launcher
+         runs with — black on black over the dark panels. Declared before the
+         :disabled overrides below so disabled checkboxes stay muted. -->
+    <Style Selector="CheckBox:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="CheckBox:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     </Style>
 
     <!-- Disabled elements (buttons, combos, text boxes) get a flat dark gray

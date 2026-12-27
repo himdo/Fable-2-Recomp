@@ -2,10 +2,11 @@
 # fable2_config.toml - Fable 2 recomp user configuration
 # =============================================================================
 #
-# Loaded by fable_2.exe on every launch, from the directory the exe lives in.
-# If the file is missing, the game recreates it at startup with these
-# defaults (the embedded template in src/core/fable2_config.cpp must stay in sync
-# with this file).
+# Loaded by fable_2.exe on every launch: from the directory the exe lives in,
+# or from the folder RecompLauncher passes as RECOMPLAUNCHER_DATA when it
+# started the game (src/core/fable2_data_root.h). If the file is missing, the
+# game recreates it at startup with these defaults (the embedded template in
+# src/core/fable2_config.cpp must stay in sync with this file).
 #
 # - Human-readable TOML: # starts a comment, sections are [bracketed].
 # - Missing keys are fine: the game falls back to its built-in defaults.
@@ -59,6 +60,16 @@ keyboard_gamepad_map_p2 = "Numpad8:StickUp,Numpad5:StickDown,Numpad4:StickLeft,N
 # Only read when enable_coop is true.
 # Default: "P1:keyboard,P2:gamepad1" (player 1 keyboard/mouse, player 2 first gamepad)
 device_assignment = "P1:keyboard,P2:gamepad1"
+
+# Each player's device on its own line: "keyboard" or "gamepad1"-"gamepad4".
+# Whichever line this file has wins over that player's half of
+# device_assignment above; a file without the line keeps device_assignment
+# as it wrote it. This is how RecompLauncher sets one player without
+# touching the other, since its settings rows write whole values and cannot
+# build the "P1:x,P2:y" string.
+# Default: "keyboard" and "gamepad1", which is what device_assignment says
+player1_device = "keyboard"
+player2_device = "gamepad1"
 
 # Map mouse movement to the guest right stick (camera look): sweep to look,
 # stop to stop. false disables mouse look entirely.
@@ -540,6 +551,20 @@ prefer_performance_cores = false
 # false = read files only when the game asks for them (original behaviour).
 # Default: false
 preload_game_data = false
+
+# Session Log (docs/feature/performance_settings/): while you play, write how
+# the game ran to perf/sessions/<date-time>/ in the data folder: every frame's
+# time, what it waited for, and the settings used, so the launcher can show
+# your sessions and compare them. Turns on the SDK's frame recorder (cvar
+# frame_recorder, level 1) while the game runs, which costs little (measured
+# at about 1 to 2 percent while moving). false = no log, recorder left off.
+# Default: true
+session_log = true
+
+# Sessions to keep: the oldest are deleted when a new one starts (and when the
+# log folder passes 500 MB). A session the launcher pinned is always kept.
+# Default: 50
+session_keep = 50
 
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1

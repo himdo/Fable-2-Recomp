@@ -87,6 +87,9 @@ public class Fable2ConfigValues
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
+    public bool SessionLog { get; set; } = true;  // the performance session log
+    public int SessionKeep { get; set; } = 50;
+    public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
 
     // [audio]
     // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
@@ -135,6 +138,26 @@ public static class Fable2ConfigFile
         "mouse_look", "mouse_look_scale", "mouse_look_mode",
         "mouse_aim_mode", "mouse_aim_sens",
     };
+
+    /// <summary>
+    /// One player's device out of a "P1:keyboard,P2:gamepad1" assignment, and the
+    /// game's own default for that player when the assignment does not name them.
+    /// The file carries both spellings (device_assignment and these two lines), and
+    /// the game lets the per-player lines win, so a save here writes both from the
+    /// same pick: whoever saved the file last, the file says one thing.
+    /// </summary>
+    public static string DeviceOf(string? assignment, int player)
+    {
+        foreach (string entry in (assignment ?? string.Empty)
+                                     .Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int colon = entry.IndexOf(':');
+            if (colon < 0) continue;
+            if (entry[..colon].Trim().Equals($"p{player}", StringComparison.OrdinalIgnoreCase))
+                return entry[(colon + 1)..].Trim();
+        }
+        return player == 1 ? "keyboard" : "gamepad1";
+    }
 
     /// <summary>mouse_look_mode is "direct" or "stick"; anything else is "direct".</summary>
     public static string NormalizeMouseLookMode(string? mode) =>
@@ -264,6 +287,9 @@ public static class Fable2ConfigFile
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
+                    else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
+                    else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
                     break;
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
@@ -310,6 +336,8 @@ public static class Fable2ConfigFile
             ("input", "keyboard_gamepad_map", Quote(values.KeyboardGamepadMap)),
             ("input", "keyboard_gamepad_map_p2", Quote(values.KeyboardGamepadMap2)),
             ("input", "device_assignment", Quote(values.DeviceAssignment)),
+            ("input", "player1_device", Quote(DeviceOf(values.DeviceAssignment, 1))),
+            ("input", "player2_device", Quote(DeviceOf(values.DeviceAssignment, 2))),
             ("input", "enable_coop", values.EnableCoop ? "true" : "false"),
             ("input", "coop_join_in_game_only", values.CoopJoinInGameOnly ? "true" : "false"),
             ("input", "coop_player2_profile", values.CoopPlayer2Profile ? "true" : "false"),
@@ -336,6 +364,9 @@ public static class Fable2ConfigFile
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("perf", "session_log", values.SessionLog ? "true" : "false"),
+            ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
+            ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),

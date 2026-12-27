@@ -152,6 +152,9 @@ the same folder:
   alone is moved to the middle of the pair (word centres from the left-aligned `label`:
   `_x + label._x + label.textWidth / 2`; the original `_x` is kept in `recompX`). A first version gave a click on anything but a prompt or a bank line no meaning, which
   broke clicking the first menu's items (round 4); round 5 added the other list menus.
+- **Fades (Fortune's Tower).** The script also wraps `Fade.Init` and Fade's `IncrementTime` so
+  the newest fade on a clip wins; it kept "Adjust Bet" under "Take Offer". See
+  `docs/fix/fortunes_tower_hint_overlap/technical.md`.
 - **List menus.** Four `OverlayManager` menus share the bank's shape (**Verified**): lines
   `line0..N` in their overlay, an option index between first and last, an input flag, redraw
   through `SelectBankingOption`, the `G_moveSelector` sound:
@@ -302,7 +305,7 @@ While the stamp is fresh (250 ms) and `[input] pubgame_mouse_cursor` is on:
 - **Broken letters: not this fix.** **Reported:** with `cvar pubgame_movie game` (the original
   movie, no recomp changes) the letters break as well, worse in places; it comes and goes between
   sessions, and redrawing the text (hover) can clear it. So the cause is outside the patched
-  movies (renderer side), to be fixed separately. Earlier notes: Only text drawn at a size not drawn before breaks (the selected bank
+  movies (renderer side); see `docs/fix/pub_game_text_glitch/technical.md`. Earlier notes: Only text drawn at a size not drawn before breaks (the selected bank
   line grows; the confirmation text is large), and the broken letters show pieces of other
   pictures. The patched movies don't touch fonts or text (new ids are above the movie's highest;
   only the icon sprite's glyph shapes change). **Inference:** the Flash player draws each letter

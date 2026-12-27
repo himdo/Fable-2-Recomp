@@ -40,7 +40,7 @@ def repackage(source, output, version, replace=None, drop=()):
         files[packager.BUILD_INFO] = packager.stamped_build_info(files[packager.BUILD_INFO], version, files)
         output.mkdir(parents=True, exist_ok=True)
         target = output / f"Fable_2_recomp_v{version}_windows.zip"
-        packager.write_zip(target, f"Fable 2 {version}", files)
+        packager.write_archive(target, f"Fable 2 {version}", files)
     return target
 
 
