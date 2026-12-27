@@ -11,6 +11,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "fable2_bench_run.h"
+#include "fable2_bench_scenes.h"
 
 using namespace fable2::bench;
 using Catch::Approx;
@@ -300,5 +301,27 @@ TEST_CASE("A lap that is interrupted", "[bench-run]") {
     const Outcome out = Run(game);
     CHECK(out.end == End::kFailed);
     CHECK(out.error == "interrupted too often");
+  }
+}
+
+TEST_CASE("The benchmark's scenes", "[bench-run]") {
+  for (const Scene& scene : Scenes()) {
+    INFO(scene.id);
+    // A tour flies. A crowd is watched from one spot, and grows from nobody.
+    CHECK(scene.route.size() >= (scene.crowd.empty() ? 2u : 1u));
+    CHECK((scene.crowd.empty() || scene.crowd.front() == 0));
+    CHECK(std::is_sorted(scene.crowd.begin(), scene.crowd.end()));
+    CHECK(scene.laps >= 1);
+    // An even pace: a jump in the route would show as a jump on screen.
+    const CameraPath path(scene.route, scene.lap_seconds);
+    CameraPoint last = path.At(0.0);
+    double fastest = 0.0;
+    for (double t = 0.1; t <= scene.lap_seconds; t += 0.1) {
+      const CameraPoint p = path.At(t);
+      const double dx = p.x - last.x, dy = p.y - last.y, dz = p.z - last.z;
+      fastest = std::max(fastest, std::sqrt(dx * dx + dy * dy + dz * dz) / 0.1);
+      last = p;
+    }
+    CHECK(fastest < 10.0);  // metres per second
   }
 }

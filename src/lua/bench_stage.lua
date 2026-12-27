@@ -12,6 +12,19 @@
 -- dog_looks, where the two wait out of the camera's view; exits to remove and
 -- doors to open; deserted, when nobody lives there; crowd, who joins and where.
 local SCENES = {
+  market = {
+    region = "BWSMarket",
+    start = "BMktStartFromBL",
+    -- Behind the start of the route, where the camera never looks. Not indoors:
+    -- then the game drops the sky and the daylight from the whole town.
+    hero = { 115.7, 105, 38.6 },
+    dog = { 114.6, 104.5, 38.6 },
+    dog_looks = { 0, 1, 0 },
+    -- 9 m from the hero. It would show the journey to Bower Lake on screen.
+    exits = { "BMktExitToBL" },
+    -- The tavern's, at the end of the route.
+    doors = { { 117.3, 285.0 } },
+  },
   -- Memory Lane, the area behind a demon door.
   crowd = {
     region = "DemonDoors\\DunecrestDD",

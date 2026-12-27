@@ -50,6 +50,7 @@
 #include <vector>
 
 #include "fable2_bench.h"  // `bench run`: the in-game benchmark
+#include "fable2_bench_route.h"  // `bench`: marking a benchmark route
 #include "fable2_console_replies.h"
 #include "fable2_f5_lua.h"
 #include "host_keys.h"  // host key reads (Win32 / SDL3); also pulled in by fable2_f5_lua.h
@@ -900,8 +901,12 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     return true;
   }
   // bench run <scene> | cancel: the in-game benchmark (fable2_bench.h).
+  // bench route <name> | mark | unmark | points | preview [seconds] | stop:
+  // mark a benchmark route by flying it in photo mode (fable2_bench_route.h).
   if (name == "bench") {
+    auto& route = fable2::bench::route_tool();
     const std::string m = W.size() > 1 ? W[1] : "";
+    const bool step = m == "mark" || m == "unmark" || m == "preview" || m == "stop";
     if (m == "run" && W.size() > 2) {
       const std::string wrong = fable2::bench::Start(
           W[2], s.root, [](const std::string& line, bool error) { out("bench", line, error); });
@@ -910,8 +915,34 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       const bool running = fable2::bench::Running();
       if (running) fable2::bench::run_state().stop = true;
       out("bench", running ? "stopping" : "no benchmark is running", !running);
+    } else if (m == "route" && W.size() > 2) {
+      const std::string wrong = route.Open(s.root / "console", W[2]);
+      out("bench", !wrong.empty() ? wrong
+                                  : "route " + W[2] + ", " + std::to_string(route.points().size()) +
+                                        " point(s). In photo mode: M marks, Backspace takes the last mark back, "
+                                        "P starts or stops a preview",
+          !wrong.empty());
+    } else if ((step || m == "points") && !route.is_open()) {
+      out("bench", "open a route first: bench route <name>", true);
+    } else if (m == "points") {
+      out("bench", std::to_string(route.points().size()) + " point(s)\n" + fable2::bench::RouteText(route.points()));
+    } else if (step && !fable2::photomode::active()) {
+      out("bench", "only in photo mode (photo on)", true);
+    } else if (m == "preview") {
+      double seconds = fable2::bench::kLapSeconds;
+      if (W.size() > 2 && (!parse_f(W[2], seconds) || !(seconds >= 1.0 && seconds <= 600.0))) {
+        out("bench", "usage: bench preview [seconds]  (1 to 600)", true);
+        return true;
+      }
+      route.RequestPreview(seconds);
+      out("bench", "preview requested");
+    } else if (step) {
+      if (m == "mark") route.RequestMark();
+      else if (m == "unmark") route.RequestUnmark();
+      else route.RequestStop();
+      out("bench", m + " requested");
     } else {
-      out("bench", "usage: bench run <scene> | cancel", true);
+      out("bench", "usage: bench run <scene> | cancel | route <name> | mark | unmark | points | preview [seconds] | stop", true);
     }
     return true;
   }
