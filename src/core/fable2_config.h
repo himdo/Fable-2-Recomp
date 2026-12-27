@@ -353,6 +353,11 @@ struct Values {
   // of searching the element tree on every update, and stops after the first
   // update at 16:9. Also lets fit_window_ui_log alone decide the layout log.
   bool menu_layout_cache = false;
+  // [perf] session_log: write the performance session log
+  // (src/core/fable2_perf_session.h) and turn on the frame recorder for it.
+  bool session_log = true;
+  // [perf] session_keep: sessions kept in perf/sessions, the newest first.
+  int32_t session_keep = 50;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".
