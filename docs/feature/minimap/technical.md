@@ -1,6 +1,6 @@
 # Minimap: technical notes
 
-**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 36dc2bc
+**Status:** in progress (branch `feature/minimap`, not merged) · **Commits:** none on master yet · **Last checked against:** 9072191
 
 Claims are labelled **Verified** (read in this repo's code, docs or logs), **Tested** (seen working in the game, with where) or **Inference** (reasoned, not tested).
 
@@ -53,7 +53,7 @@ Found on Windows in the decrypted image (`tools/xex_image.py`, `tools/image_refs
 - **Verified:** `OnDraw` runs on the UI thread, inside the platform paint event (`thirdparty/rexglue-sdk/include/rex/ui/presenter.h`). It must read guest data from atomics or a snapshot that guest-side code writes, as photo mode does.
 - **Images:**
   - **Verified:** static images go into ImGui's font atlas in `OnConfigureFonts` (`src/core/photo_mode_icons.h`).
-  - **Verified:** an image that changes at runtime, such as a per-region map, would need `immediate_drawer()->CreateTexture`. The SDK has it, but the app doesn't use it yet.
+  - **Verified:** an image that changes at runtime, such as a per-region map, would need `immediate_drawer()->CreateTexture`. The minimap is the first thing in the app to use it (section E).
   - **Verified:** some ImGui functions aren't exported from the runtime DLL (for example `ImDrawList::AddImageRounded`), so each call has to be checked.
 - **Config and keys:**
   - **Verified:** a `[minimap]` section can follow `[photo_mode]` (`config/fable2_config.toml`).
@@ -70,9 +70,7 @@ Found on Windows in the decrypted image (`tools/xex_image.py`, `tools/image_refs
   - The `fable2_hook_direct_mouse_look` hook already reads the camera every frame, inside `CECCameraUpdateFrame_822A47C0` (`src/core/fable2_hooks.cpp`, `r31` = the camera).
 - **Hero entity (Verified, matched in game):**
   - `Player1Entity()` in `src/core/hotfunc/difficulty/Difficulty.cpp` follows the chain from the player list, via `Player_GetEntity_8222C210`.
-  - No offset for the entity's world position is known.
-  - **Inference:** `AimTargetGetWorldPos_827BB550` returns any game object's world position and might work on the hero; untested.
-  - The camera eye plus 3.1 m forward (the camera distance) gives an approximation.
+  - **Tested:** its position comes from its transform (`+124`), virtual function `+64` (`r3` = where to write it, `r4` = the transform). Its direction comes from `Entity_GetForward_821E70C8` (`r3` = where to write it, `r4` = the entity).
 - **Lua (Tested, console scenarios):**
   - `hero:GetPosition()`, used by `pos` and `info`.
   - `Player.GetPositionOfCameraAssociatedWithPlayer` and `Player.GetForwardOfCameraAssociatedWithPlayer`, used by `campos`.
@@ -97,10 +95,42 @@ Found on Windows in the decrypted image (`tools/xex_image.py`, `tools/image_refs
   - The minimap images are 512×512 (format `0xB0`), painted top-down and already cut to a circle.
   - `bws_market` is in an older style, with shop and exit markers baked in.
   - The cave ones are a picture of a cave, not a map. **Inference:** that is what `HasProperMinimap` = false means.
-- **Verified:** the pause-menu book has a minimap page too. The image has the paths `Foreground.Pages.Contents.MiniMap.Player`, `.Dog`, `.Bowerstone`, `.Legend.CurrentObjective` and `.Legend.Fixed.KeyImage`, and the legend icons above. Its code (the functions around `0x82410740` and `0x828FE480`, which read `MinimapInfo`, `MinimapBackgroundImage`, `MinimapDegreesRotationToNorth` and `HasProperMinimap`) isn't named yet. **Inference:** it places the player and dog on the same images with the same per-level settings, so the world-to-image transform can be read from it rather than measured by hand.
+- **Verified:** the pause-menu book has a minimap page too. The image has the paths `Foreground.Pages.Contents.MiniMap.Player`, `.Dog`, `.Bowerstone`, `.Legend.CurrentObjective` and `.Legend.Fixed.KeyImage`, and the legend icons above. Its code is named `MapPage_...` in the manifest: `MapPage_SetUp_8240DD98`, `MapPage_GetLevelSettings_82410740`, `MapPage_PlacePlayerAndDog_8240F350`, `MapPage_PlaceMarker_824102E8` and `MapPage_WorldToPage_8240FFB8`. It places the player and dog on the same images with per-level settings, and our minimap uses the same formula (section E).
 - **Verified:** region map textures are under `Art\GUI\WorldMap\<Region>\` (`docs/reference/lua_call_shapes.md`). The exporter decodes those too (format `0x10`).
 - **Verified:** the map screen's own code isn't mapped. The known entry points still have generic names: the callers of `WorldMap_QuestCardRewards_828D69A8` and `WorldMap_QuestPageRewards_82901E30`. The id of the map screen in `PauseMenu_HandleEvent_82412378` is unknown.
-- There is no mapping from world coordinates to map-image pixels in this repo yet. The game has one (the level bounds, the size at `+0x2C` and the rotation at `+0x14` above), but its formula isn't read yet. The next place to look is the code that positions `MiniMap.Player` on the pause-menu page.
+- The mapping from world coordinates to the map image is in section E.
+
+### E. Our own minimap (first version)
+
+Switched with `minimap overlay on|off`; off by default. It only reads from the game.
+
+**Parts**
+
+| File | Thread | What it does |
+| --- | --- | --- |
+| `src/core/minimap_math.h` | any | The arithmetic below. No game or SDK headers, so the native tests build it on its own |
+| `src/core/minimap_state.h` | shared | The on/off switch and the snapshot (behind a mutex) |
+| `src/core/fable2_minimap.h` | world | Once per world update: the level's settings, the hero's position and direction, into the snapshot. Does nothing while the minimap is off |
+| `src/core/minimap_dialog.h` | UI | Draws the picture and the arrow; decodes a new picture on a separate thread |
+
+**From world to picture** (**Verified** in `MapPage_WorldToPage_8240FFB8`, **Tested** with `minimap check`). `M` is the larger side of the level's integer bounds (`+152` to `+164` of the level). For a position `(x, y)`:
+
+1. `u = (x / M - 0.5) * IconTransformScale` and `v = (y / M - 0.5) * IconTransformScale`.
+2. Turn `(u, v)` counter-clockwise by `MinimapDegreesRotationToNorth + IconTransformRotation`.
+3. Add `(IconTransformX, IconTransformZ) / 240`.
+
+The result is in picture widths from the centre, right and up. The picture itself is turned by `MinimapDegreesRotationToNorth` alone. A world direction `(fx, fy)` points `atan2(fx, fy)` minus both rotations, clockwise from up. **Inference:** the page's picture is 240 units wide; the arrow's place on the map agrees with that.
+
+**Settings.** `MapPage_GetLevelSettings_82410740` returns them for the current level and story chapter. The host calls it on a new level and every 2 seconds, on a scratch frame below the game's stack pointer.
+
+**Picture.** The settings hold the picture as an id: the 32-bit FNV-1 hash of its lower-case path, for example `0xADF7DF7B` for `art\gui\minimaps\bws_market.tex`. `LoadPicture` looks for the entry of `gui_textures.bnk` with that hash.
+
+**Drawing**
+
+- Bottom-right, 26% of the window's height, 3% from the edges.
+- `ImDrawList::AddImageQuad` isn't exported by the runtime DLL, so the picture is added upright and its corners are turned.
+- When `HasProperMinimap` is false the picture shows without an arrow, because it isn't a map.
+- It hides in photo mode, and when the snapshot is older than 300 ms (a menu, a loading screen or the title). It doesn't hide in cutscenes yet.
 
 ## Round 2: checks on Windows
 
@@ -172,11 +202,14 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | `GetBreadcrumbEntity()` position | The hero's own position | the entity is named "Crummi"; no crash |
 | `Faction.IsMyEnemy(e, hero)` works | Not tested | `Debug.GetAllEntitiesAroundHero(nil, 30)` returned nil, so there was nothing to ask about |
 | Landmarks: `pos` at 3+ points | | |
+| Our minimap: position | Matches the game | `minimap check`, twice: the largest difference from `MapPage_WorldToPage_8240FFB8` was 0.0000 of 240 units, for the hero, the level's corners and its middle |
+| Our minimap: picture | Right one, right way up | `ADF7DF7B`, size 384, rotation 0 + 90, scale 1.6, offset 36, 68 |
+| Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene |
 | Minimap and WorldMap textures readable | Yes | 70 `Art\GUI\Minimaps\` images and 24 legend icons decoded (section D) |
 
 ## Plan after round 2
 
-**Outcome (2026-12-27):** the second branch below. The native minimap can't draw, so the next step is a host-drawn overlay with the game's own map images.
+**Outcome (2026-12-27):** the second branch below. The native minimap can't draw, so we draw our own with the game's map images. Its first version is in section E; markers and a `[minimap]` setting are still to do.
 
 - **If the hidden minimap works when cycled on:**
   - Add a `[patches]` key that calls `Debug.SetMinimapEnabled(true)` on world load, and maybe a host key that calls `Minimap_CycleSize_823FF4C0` directly, so players don't need to find a hold gesture.
@@ -195,6 +228,10 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - `src/core/fable2_console.h`: the console command `minimap` (state) and `minimap cycle` (the game's own size step, run from `service_world_thread`, refused when the element is missing). Documented in `docs/feature/console_commands/technical.md`.
 - `fable_2_manifest.toml`: `InputEvents_Dispatch_823B41B0`, `InputEvents_DispatchSecond_82845ED0`, `InputEvents_OfferToHandlers_823B4590`, `InputEvents_OnReleased_823B5010` and `Minimap_SetShown_82401C88` (2026-12-27).
 - `fable_2_manifest.toml`: six new names under "Minimap research": `LuaDebug_SetMinimapEnabled_823AC5F8`, `Minimap_UpdateHoldToCycle_823B4FA0`, `Minimap_CycleSize_823FF4C0`, `Minimap_LoadLevelInfo_823FF658`, `Hud_GetElementByIndex_827CE1E0` and `Hud_BindMinimapElements_827CEAA8`. `minimap cycle` calls `Minimap_CycleSize_823FF4C0`.
+- `src/core/minimap_math.h`, `minimap_state.h`, `fable2_minimap.h` and `minimap_dialog.h`: our own minimap (section E), connected in `src/core/fable_2_app.h`.
+- `src/core/fable2_console.h`: `minimap overlay [on|off]` and `minimap check`.
+- `tests/native/test_minimap_math.cpp`, run by `tests/run_native_tests.cmd`.
+- `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
 - This folder and its row in `docs/README.md`.
 
 ## Verification
@@ -221,7 +258,24 @@ On Windows (round 2, offline part):
 
 Every `lua` line in both scenarios compiles (Lua 5.5 through `lupa`, `return <code>` first, then `<code>`).
 
+On Windows (the console command and our own minimap, 2026-12-27):
+
+| Suite | Before | After |
+| --- | --- | --- |
+| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 17 new |
+| `python tools/check_manifest_collisions.py` (against `rexruntime.dll`) | — | OK, no collisions |
+| `python -m pytest -q` | 810 passed, 1 skipped, 15 xfailed | 810 passed, 1 skipped, 15 xfailed |
+| `tests\run_native_tests.cmd` | 23 programs, all passed | 24 programs, all passed (the new one is `minimap-math.exe`) |
+| Release build | — | builds |
+
+In the game: one session on save slot 1 with saving off. The saves were identical afterwards, and the game closed normally.
+
 ## Not tested
+
+- Our minimap outside Bowerstone Market: other levels, going from one level to another, caves, and levels whose picture is turned.
+- Whether it hides in menus, loading screens and photo mode. It isn't meant to hide in cutscenes yet.
+- What it costs in frame time: no comparison with it off was made.
+- The Linux build.
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.
 - A successful `minimap cycle` step: only the refusal has been seen.

@@ -49984,6 +49984,50 @@ name = "InputEvents_OnReleased_823B5010"
 [entrypoint.functions."0x82401C88"]
 name = "Minimap_SetShown_82401C88"
 
+# Reads the current level's map settings from its MinimapInfo definition node ("regionmap_"
+# + the level's name, for the current scenario). Writes through its arguments and leaves
+# them alone when there is no such node: r4 = the picture's id (MinimapBackgroundImage, an
+# FNV-1 hash of its lower-case name), r5 = MinimapDegreesRotationToNorth, r6 =
+# IconTransformRotation, r7 = a vector with IconTransformX/Y/Z, r8 = IconTransformScale,
+# r9 = HasProperMinimap (a byte). r3 isn't used. Called by the pause-menu map page's set-up
+# MapPage_SetUp_8240DD98 and by sub_8240F0F8. Read in the generated code; the picture's
+# hash also checked against the value in memory in Bowerstone Market.
+[entrypoint.functions."0x82410740"]
+name = "MapPage_GetLevelSettings_82410740"
+
+# Converts a world position to a place on the pause-menu map page. r3 = the result (a
+# vector), r4 = the page, r5 = the position (a vector), f1 = the picture's width in page
+# units (240). With M = the level's size (page +52): (x / M - 0.5, y / M - 0.5) times the
+# icon scale (+240) times f1, turned by the picture's rotation (+84) plus the icons' (+216),
+# plus the icon offset (+224) and the picture's place (+64). The result's x is right, z is
+# up and y is always -4. Read in the generated code.
+[entrypoint.functions."0x8240FFB8"]
+name = "MapPage_WorldToPage_8240FFB8"
+
+# Puts a marker on the pause-menu map page. r3 = the page, r4 = the marker element's name,
+# r5 = a world position, f1 = the marker's depth. Converts the position with
+# MapPage_WorldToPage_8240FFB8 at 240 units. Read in the generated code.
+[entrypoint.functions."0x824102E8"]
+name = "MapPage_PlaceMarker_824102E8"
+
+# Places the player and dog markers on the pause-menu map page (r3 = the page, r4 = the
+# scene, r5 = whether to show them) and turns the player's to the way the hero faces. Read
+# in the generated code; which marker is which is inference from the element names.
+[entrypoint.functions."0x8240F350"]
+name = "MapPage_PlacePlayerAndDog_8240F350"
+
+# Sets up the pause-menu map page: the level's picture, its rotation and size, and the
+# markers. r3 = the page. Read in the generated code.
+[entrypoint.functions."0x8240DD98"]
+name = "MapPage_SetUp_8240DD98"
+
+# Returns the direction a game object faces, as a vector. r3 = the result, r4 = the object.
+# Asks the object's transform (+124) for its rotation (vtable +68). The map page uses it to
+# turn the player's marker. Read in the generated code; that it is "forward" is inference
+# from that use.
+[entrypoint.functions."0x821E70C8"]
+name = "Entity_GetForward_821E70C8"
+
 # Loads the minimap settings for the current level. r3 = the minimap object. Stores
 # max(width, height) of the level's integer bounds (four words at +0x98..+0xA4 of the
 # level reached from 0x83496920) as a float at +0x2C, rotation 0 at +0x14 and the

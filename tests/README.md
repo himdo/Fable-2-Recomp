@@ -192,7 +192,9 @@ and the one-axis area-average shrink to it; see
 parses to, and how one player's own line — `player1_device` or
 `player2_device`, which is how RecompLauncher shows it — replaces that player's
 half of the string while a file without the line keeps it; see
-`src/input/device_routing.h`), and the version catalogue in each build profile.
+`src/input/device_routing.h`), the minimap's arithmetic (where a world position
+and direction land on a level's map picture, and the picture's id; see
+`src/core/minimap_math.h`), and the version catalogue in each build profile.
 Test executables go under `out/tests`.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a

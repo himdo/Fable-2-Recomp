@@ -58,6 +58,8 @@
 #include "fable2_crash_log.h"  // host crash report (fable2_crash.log)
 #include "photo_mode_dialog.h"  // photo mode settings panel (ImGui)
 #include "difficulty_dialog.h"  // the difficulty cards (New Game, F8)
+#include "fable2_minimap.h"  // our own minimap: reads the game (world thread)
+#include "minimap_dialog.h"  // ... and draws it (UI thread)
 #ifdef FABLE2_REMOTE_CONTROL
 #include "remote_control_server.h"
 // 1-second game-state classifier (src/diagnostics/fable2_state_probe.h, single-TU inline).
@@ -155,6 +157,8 @@ class Fable2App : public rex::ReXApp {
   std::unique_ptr<fable2::photomode::PhotoModeDialog> photo_dialog_;
   // The difficulty cards (src/core/difficulty_dialog.h), same lifetime.
   std::unique_ptr<fable2::difficulty::DifficultyDialog> difficulty_dialog_;
+  // Our own minimap (src/core/minimap_dialog.h), same lifetime.
+  std::unique_ptr<fable2::minimap::MinimapDialog> minimap_dialog_;
 
   // Emulate the Xbox 360 Xenos GPU. Both plugin files staged next to the exe
   // are the same dual-backend build (tools/build_runtime_sdk.cmd):
@@ -756,6 +760,7 @@ class Fable2App : public rex::ReXApp {
     // destroys right after this hook.
     photo_dialog_.reset();
     difficulty_dialog_.reset();
+    minimap_dialog_.reset();
 #ifdef FABLE2_REMOTE_CONTROL
     // Stop the state classifier thread, then the remote control server
     // threads, before anything else tears down.
@@ -830,6 +835,7 @@ class Fable2App : public rex::ReXApp {
       fable2::console::service_world_thread(c, b);
       // The difficulty chosen on the New Game cards or with F8 (no RunScript).
       fable2::difficulty::OnWorldUpdate(c, b);
+      fable2::minimap::OnWorldUpdate(c, b);
     };
     fable2::photomode::game_command_busy() = [] {
       auto& c = fable2::console::S();
@@ -1071,6 +1077,8 @@ class Fable2App : public rex::ReXApp {
     // fable2::deadbeef_overlay::register_overlay(drawer);
     photo_dialog_ = std::make_unique<fable2::photomode::PhotoModeDialog>(drawer);
     difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
+    minimap_dialog_ = std::make_unique<fable2::minimap::MinimapDialog>(
+        drawer, [this] { return immediate_drawer(); }, game_data_root());
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif

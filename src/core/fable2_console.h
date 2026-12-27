@@ -56,6 +56,7 @@
 #include "fable2_fit_window.h"
 #include "fable2_gui_lua.h"
 #include "fable2_config.h"  // high_tick_rate (aim timeout in `mouse` status)
+#include "minimap_state.h"  // `minimap overlay` and `minimap check`
 #include "mouse_aim.h"
 #include "mouse_diag.h"
 #include "mouse_direct.h"
@@ -957,6 +958,8 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   }
   // minimap: the state of the game's unused HUD minimap.
   // minimap cycle: step it off -> small -> large -> off, on the next world update.
+  // minimap overlay on|off: our own minimap (minimap_dialog.h). minimap check: compare its
+  // arithmetic with the game's.
   if (name == "minimap") {
     if (W.size() == 1 || W[1] == "status") {
       const std::string state = minimap_state(base);
@@ -964,8 +967,15 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     } else if (W[1] == "cycle") {
       s.minimap_cycle_wanted.store(true);
       out("minimap", "size step requested (runs on the next world update)");
+    } else if (W[1] == "overlay" && (W.size() == 2 || W[2] == "on" || W[2] == "off")) {
+      auto& on = fable2::minimap::State().overlay_on;
+      if (W.size() > 2) on.store(W[2] == "on");
+      out("minimap", std::string("overlay ") + (on.load() ? "on" : "off"));
+    } else if (W[1] == "check") {
+      fable2::minimap::State().check_wanted.store(true);
+      out("minimap", "check requested (runs on the next world update)");
     } else {
-      out("minimap", "usage: minimap [status|cycle]", true);
+      out("minimap", "usage: minimap [status|cycle|check] | minimap overlay [on|off]", true);
     }
     return true;
   }

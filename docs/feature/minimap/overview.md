@@ -1,10 +1,17 @@
 # Minimap: overview
 
-**Status:** no commit yet (research only) · **Commits:** none · **Last checked against:** 36dc2bc
+**Status:** in progress (branch `feature/minimap`, not merged) · **Commits:** none on master yet · **Last checked against:** 9072191
 
 ## What this is
 
-Research towards a minimap in the corner of the screen. Fable II never had one: it shows the way with the glowing trail, and the full map is in the pause-menu book. The goal is a small map showing where you are and which way you face, where your current quest leads, the people and enemies around you, and in the end the map of the region itself. Nothing has been added to the game yet. The details are in [technical.md](technical.md).
+A minimap in the corner of the screen. Fable II never had one: it shows the way with the glowing trail, and the full map is in the pause-menu book. The goal is a small map showing where you are and which way you face, where your current quest leads, the people and enemies around you, and in the end the map of the region itself. A first version works, but it's off by default and can only be switched on with a console command. The details are in [technical.md](technical.md).
+
+## What works now
+
+- The round, hand-painted map of the area you're in shows in the bottom-right corner, with a gold arrow for where you are and which way you face.
+- We tried it in Bowerstone Market. The arrow was in the right place, and after walking to the bridge it had moved there and pointed along it. Its position matches the game's own map page exactly.
+- It only reads from the game. The saves were unchanged after the test.
+- Other areas, caves, menus and cutscenes haven't been tried yet.
 
 ## What we found
 
@@ -16,8 +23,8 @@ Research towards a minimap in the corner of the screen. Fable II never had one: 
 
 ## What's next
 
-Draw our own minimap on top of the game, using the game's hand-painted maps. The first version would show the round map of the area you're in, with an arrow for where you are and which way you face. The quest trail, villagers and enemies come after that.
+Try it in other areas and in caves, hide it during cutscenes, and add a setting so players can turn it on. The quest trail, villagers and enemies come after that.
 
 ## What players need to do
 
-Nothing yet.
+Nothing: it's off by default. To try it, load a save and send the console command `minimap overlay on` (`minimap overlay off` hides it again).
