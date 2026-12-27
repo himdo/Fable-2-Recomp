@@ -15,6 +15,7 @@
 
 #include "../input/device_routing.h"  // ApplyDeviceOverrides (player1/2_device)
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <format>
@@ -573,6 +574,20 @@ prefer_performance_cores = false
 # Default: false
 preload_game_data = false
 
+# Session Log (docs/feature/performance_settings/): while you play, write how
+# the game ran to perf/sessions/<date-time>/ in the data folder: every frame's
+# time, what it waited for, and the settings used, so the launcher can show
+# your sessions and compare them. Turns on the SDK's frame recorder (cvar
+# frame_recorder, level 1) while the game runs, which costs little (measured
+# at about 1 to 2 percent while moving). false = no log, recorder left off.
+# Default: true
+session_log = true
+
+# Sessions to keep: the oldest are deleted when a new one starts (and when the
+# log folder passes 500 MB). A session the launcher pinned is always kept.
+# Default: 50
+session_keep = 50
+
 # Native Matrix (experimental): Matrix_Multiply4x4_8221ACC0, a 4x4 matrix
 # product with 84 callers (effects and other drawing code), runs as a handful
 # of host SSE instructions instead of the recompiled dot-product sequence. The
@@ -964,6 +979,12 @@ bool Load(const std::filesystem::path& path) {
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
+    values.session_log = Read<bool>(
+        perf_table, "perf", "session_log", "boolean",
+        values.session_log);
+    values.session_keep = static_cast<int32_t>(std::clamp<int64_t>(Read<int64_t>(
+        perf_table, "perf", "session_keep", "integer",
+        values.session_keep), 1, 1000));
     values.native_matrix = Read<bool>(
         perf_table, "perf", "native_matrix", "boolean",
         values.native_matrix);

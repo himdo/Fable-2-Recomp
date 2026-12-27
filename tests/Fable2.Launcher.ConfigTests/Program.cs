@@ -12,6 +12,9 @@ try
     PortuguesePackTests.Run(Path.Combine(testDirectory, "pack"));
     LocalizationTests.Run(Path.Combine(testDirectory, "localization"));
     PrepareStepTests.Run(Path.Combine(testDirectory, "prepare"));
+    PerfTests.Run(Path.Combine(testDirectory, "perf"));
+    HardwareProbeTests.Run();
+    RecommendedSettingsTests.Run(Path.Combine(testDirectory, "presets"));
     string configPath = Path.Combine(testDirectory, "fable_2.toml");
     const string original = "# existing config\nresolution = \"720p\" # keep this note\ncustom_mod = true\n";
     File.WriteAllText(configPath, original);
@@ -445,6 +448,8 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        SessionLog = false,
+        SessionKeep = 12,
         NativeMatrix = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
@@ -480,6 +485,8 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(!readBack.SessionLog, "session_log roundtrip failed");
+    Require(readBack.SessionKeep == 12, "session_keep roundtrip failed");
     Require(readBack.NativeMatrix, "native_matrix roundtrip failed");
     Require(!new Fable2ConfigValues().NativeMatrix, "the experimental [perf] native_matrix setting must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");

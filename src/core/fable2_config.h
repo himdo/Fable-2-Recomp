@@ -348,6 +348,11 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] session_log: write the performance session log
+  // (src/core/fable2_perf_session.h) and turn on the frame recorder for it.
+  bool session_log = true;
+  // [perf] session_keep: sessions kept in perf/sessions, the newest first.
+  int32_t session_keep = 50;
   // [perf] native_matrix: Matrix_Multiply4x4_8221ACC0 runs as host SSE
   // (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp). Experimental.
   bool native_matrix = false;
