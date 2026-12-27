@@ -49929,15 +49929,17 @@ name = "LuaDebug_SetMinimapEnabled_823AC5F8"
 # the switch byte is set and the event's byte +8 is 7. Then marks the event handled
 # (byte +56 = 1), adds the frame time (the float at +128 of the object at 0x834968A4)
 # to the timer, and once it passes 0.75 s calls Minimap_CycleSize_823FF4C0 on
-# ((0x834968A4)->+32)->+24. Called by the event dispatchers sub_823B41B0 and
-# sub_82845ED0 for event kind 6. Read in the generated code; that this means "a button
-# held for 0.75 s" is inference, and which button id 7 is hasn't been worked out.
+# ((0x834968A4)->+32)->+24. Called by InputEvents_Dispatch_823B41B0 and
+# InputEvents_DispatchSecond_82845ED0 for event type 14 while the world state (id 6) is on
+# top of the game-state stack. Read in the generated code; that this means "held for
+# 0.75 s" is inference. What sends id 7 isn't known: in the game, none of the 16
+# controller buttons did.
 [entrypoint.functions."0x823B4FA0"]
 name = "Minimap_UpdateHoldToCycle_823B4FA0"
 
 # Steps the HUD minimap to its next size. r3 = the minimap object. Does nothing unless
 # byte +1 is set and the transition timer (float +0x38) is 0. The state at +0x3C goes
-# 0 -> 1 (calls sub_82401C88(r3, 1), slide 2), 1 -> 2 (slide 3) or, when byte +2 or
+# 0 -> 1 (calls Minimap_SetShown_82401C88(r3, 1), slide 2), 1 -> 2 (slide 3) or, when byte +2 or
 # +3 is set, 1 -> 0 (slide 4), and 2 -> 0 (slide 1). Each step plays that slide on HUD
 # element 13 (the "Minimap" element, Hud_BindMinimapElements_827CEAA8) with
 # Gui_GoToSlide_823F9140, sets the timer to 2.25 s and plays the sound keyed at
@@ -49945,6 +49947,42 @@ name = "Minimap_UpdateHoldToCycle_823B4FA0"
 # as off/small/large, and the sound as SE_GUI_MINIMAP_SIZE, is inference.
 [entrypoint.functions."0x823FF4C0"]
 name = "Minimap_CycleSize_823FF4C0"
+
+# Handles one input event during play: a listener vtable slot (0x820023C8). r3 = the listener,
+# r4 = the event (id byte +8, handled byte +56, player +40, type +44). Asks the state on
+# top of the game-state stack for its id, offers the event to InputEvents_OfferToHandlers_823B4590
+# and, if that didn't use it, routes it by type: 13 to sub_823B4B60, 14 to
+# Minimap_UpdateHoldToCycle_823B4FA0 (only when the state id is 6, the world state),
+# 15 to InputEvents_OnReleased_823B5010. Read in the generated code; that 13, 14 and 15
+# are pressed, held and released is inference.
+[entrypoint.functions."0x823B41B0"]
+name = "InputEvents_Dispatch_823B41B0"
+
+# A second input-event listener (vtable slot at 0x820DD254) with the same routing by event
+# type as InputEvents_Dispatch_823B41B0, for types 11 to 15 only. r3 = the listener,
+# r4 = the event. Read in the generated code; when the game uses it isn't known.
+[entrypoint.functions."0x82845ED0"]
+name = "InputEvents_DispatchSecond_82845ED0"
+
+# Offers an input event to earlier handlers. r3 = the listener, r4 = the event. Returns
+# non-zero when one of them used it, and the two dispatchers above then stop. Read in the
+# generated code (its calls and how the callers test the result); which handlers these
+# are isn't known.
+[entrypoint.functions."0x823B4590"]
+name = "InputEvents_OfferToHandlers_823B4590"
+
+# Handles event type 15 for the two dispatchers above. r3 = the listener, r4 = the event.
+# Id 7 sets the minimap hold timer (float r3+8, see Minimap_UpdateHoldToCycle_823B4FA0)
+# back to 0; id 11 may call sub_827D0C28. Read in the generated code; "released" is inference.
+[entrypoint.functions."0x823B5010"]
+name = "InputEvents_OnReleased_823B5010"
+
+# Stores r4 in byte +0 of the minimap object (r3) and passes it on to HUD element 13
+# ("Minimap") through sub_823F86F8, if the element exists. Called by
+# Minimap_CycleSize_823FF4C0 with 1 when the minimap goes from off to small. Read in the
+# generated code; that the byte means "shown" is inference.
+[entrypoint.functions."0x82401C88"]
+name = "Minimap_SetShown_82401C88"
 
 # Loads the minimap settings for the current level. r3 = the minimap object. Stores
 # max(width, height) of the level's integer bounds (four words at +0x98..+0xA4 of the

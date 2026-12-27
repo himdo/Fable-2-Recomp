@@ -12,19 +12,26 @@ This first round is research done on a Mac (no game files, no `generated/`). It 
 
 ## Findings
 
-### A. The game contains a complete, unused HUD minimap
+### A. The game contains an unused HUD minimap, without its screen elements
 
 Found on Windows in the decrypted image (`tools/xex_image.py`, `tools/image_refs.py`, `tools/image_dis.py`) and the generated code. All **Verified** there unless marked; names are in `fable_2_manifest.toml` under "Minimap research".
 
 - **The switch.** `LuaDebug_SetMinimapEnabled_823AC5F8` is registered in the same block as `LuaDebug_SetDrawGUI_823AC520`, so the Lua name is `Debug.SetMinimapEnabled(bool)`. It only writes the byte at `0x83496970`. No shipped script calls it.
-- **The switch only arms a gesture.** The one reader of that byte is `Minimap_UpdateHoldToCycle_823B4FA0`. Two input-event dispatchers (`sub_823B41B0`, `sub_82845ED0`) call it for event kind 6. When the event's id byte (`+8`) is 7, it marks the event handled and adds the frame time to a timer. After 0.75 s it calls `Minimap_CycleSize_823FF4C0`. So turning the switch on shows nothing by itself. **Inference:** event kind 6 / id 7 is "a button held". Which button is unknown: try them in the game (round 2 below).
+- **The switch only arms a gesture.** The one reader of that byte is `Minimap_UpdateHoldToCycle_823B4FA0`. Two input-event dispatchers (`InputEvents_Dispatch_823B41B0`, `InputEvents_DispatchSecond_82845ED0`) call it when all of these hold:
+  - the event's type (`+44`) is 14;
+  - the game state on top of the state stack has id 6. That is the world state (vtable `0x8200249C`), so normal play. **Tested:** the stack read `[6, 0]` while walking around. (Round 1 took this 6 for the event kind.)
+  - an earlier handler, `InputEvents_OfferToHandlers_823B4590`, hasn't already used the event.
+
+  When the event's id byte (`+8`) is then 7, it marks the event handled and adds the frame time to a timer. After 0.75 s it calls `Minimap_CycleSize_823FF4C0`. Event type 15 with id 7 resets the timer (`InputEvents_OnReleased_823B5010`). So turning the switch on shows nothing by itself. **Inference:** types 13, 14 and 15 are pressed, held and released. What sends id 7 is unknown: **Tested**, none of the 16 controller buttons does it in normal play (Results below).
+- **Where to read it live** (**Tested**): `G` = the word at `0x834968A4`; the minimap object is `*(*(G+32)+24)`; the frame time is the float at `G+128`. `Minimap_CycleSize_823FF4C0` does nothing unless byte `+1` of the object is set and the cooldown (float at `+0x38`) is 0. In Bowerstone Market, `+1` was 1, `+2` and `+3` were 0, the cooldown and the size were 0, and the map size was 384.
 - **Sizes.** `Minimap_CycleSize_823FF4C0` steps a state at `+0x3C`: 0 → 1 → 2 → 0. When flag `+2` or `+3` is set it skips 2 and goes 1 → 0. Each step:
   - plays a slide on HUD element 13 (2, 3, 1, or 4 for the short cycle) with `Gui_GoToSlide_823F9140`;
   - plays a sound;
   - blocks the next step for 2.25 s.
 
   **Inference:** the states are off, small and large. The sound is `SE_GUI_MINIMAP_SIZE`, and the skip flags come from the level fields `LargeMinimapAllowedInNewLevel` and `HasProperMinimap` (all three strings are in the image).
-- **The HUD elements.** `Hud_BindMinimapElements_827CEAA8` looks up, by name, `Minimap` (HUD slot 13) > `Icons` (14) > `RingAndPlayer` (15) > `Map` (16) and `Player` (17), and `Icons` > `MasterMapTokens` (18). That is a radar layout: a ring, a player arrow, a map image and marker tokens. Whether `hud.bgf` really has those children isn't checked: the `.bgf` files weren't found in the banks searched (`guiscripts.bnk`, `gui_models.bnk`, `gui_streaming.bnk`). `ui tree Minimap` in the game would show it.
+- **The screen elements are missing** (**Tested**, 2026-12-27, Bowerstone Market): all six slots below hold 0 in the running game, while other HUD slots (0, 2, 7 to 10, 12) are filled. So the lookups found nothing, and the native minimap has nothing to draw with. `Minimap_CycleSize_823FF4C0` doesn't check for this: calling it crashed the game with a read of guest `0x40`. **Inference:** that read is in `Gui_GoToSlide_823F9140`, which passes the empty element on to a virtual call (the crash's call chain wasn't symbolized).
+- **The HUD elements.** `Hud_BindMinimapElements_827CEAA8` looks up, by name, `Minimap` (HUD slot 13) > `Icons` (14) > `RingAndPlayer` (15) > `Map` (16) and `Player` (17), and `Icons` > `MasterMapTokens` (18). That is a radar layout: a ring, a player arrow, a map image and marker tokens. The list is at `*(*(*(object+8)+32)+32)+8`, 8 bytes a slot. The `.bgf` files weren't found in the banks searched (`guiscripts.bnk`, `gui_models.bnk`, `gui_streaming.bnk`). **Open:** the Lua lookup `ui get Minimap` replied `ok`, but with no position or scale, and a check with a made-up name got no reply, so it doesn't show that an element exists.
 - **The GameFace script is a stub.** `scripts\gameface\hud\minimap.lua` in `guiscripts.bnk` (loaded as `g_Minimap` by `guisetup.lua`) defines only an empty `onInitialize`. All the logic is native.
 - **Per-level settings.** `Minimap_LoadLevelInfo_823FF658`:
   - stores max(width, height) of the level's integer bounds as the map's size (`+0x2C`);
@@ -144,27 +151,32 @@ By hand, in the same session, right after `minimap_probe.txt`:
 2. **If it appears:** walk and turn for a minute. Does the arrow turn? Does the map rotate or scroll? Are there markers? Then load a cave and see what it shows there. Run `ui tree Minimap 4` to see whether its children exist.
 3. **Map calibration:** in Bowerstone Market, stand at three or more landmarks far apart, and note `pos` and `level` at each. Then open the pause-menu map's region page and take a picture of its minimap.
 
-### Results (fill in)
+### Results
+
+First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release build of 2026-12-23. Saving was off (`SetSavingAsAllowed(false)`), and the saves were identical afterwards. Empty rows are still open.
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Table that holds `SetMinimapEnabled` | `Debug` (from the image; confirm in step 1) | registered next to `Debug.SetDrawGUI` |
-| `ui show Minimap` alone | | picture 1 |
-| Switch on, no button | | picture 2 |
-| Button that cycles it | | |
-| Sizes seen | | |
-| Walking with it on | | |
-| `ui tree Minimap 4` | | |
-| `GetLevelLoaded()` format | | |
-| `GetPosition():GetX()` works | | |
-| `GetFacingDirection()` shape, and does it match the camera? | | |
-| `Breadcrumber.GetTargetPosition(bc, false)` value | | |
-| `GetBreadcrumbEntity()` position | | |
-| `Faction.IsMyEnemy(e, hero)` works | | |
+| Table that holds `SetMinimapEnabled` | `Debug` | registered next to `Debug.SetDrawGUI`; the call sets the byte at `0x83496970` to 1 |
+| `ui show Minimap` alone | Replies ok | picture 1 taken, not compared with picture 0 |
+| Switch on, no button | No minimap | picture 2; the size in memory stayed 0 |
+| Button that cycles it | None of the 16 | each held for 90 frames with `pad`, once, with the switch on: d-pad, LB, RB, L3, R3, LT, RT, B, A, Y, X, Back, Start. The size and cooldown stayed 0. The CPU was busy, and stick directions and button combinations weren't tried |
+| `Minimap_CycleSize_823FF4C0` called from the host | Crash on the first step | read of guest `0x40`; the saves were unaffected. `minimap cycle` now refuses when the element is missing (seen working) |
+| Sizes seen | None: there is no element to show | |
+| Walking with it on | Not possible | |
+| `ui tree Minimap 4` | `ok Minimap`, no children listed | see "Open" in section A |
+| `GetLevelLoaded()` format | Two strings: `"albion", "bwsmarket"` | |
+| `GetPosition():GetX()` works | Yes, `GetY()` too | matches `pos` |
+| `GetFacingDirection()` shape, and does it match the camera? | A flat unit `CVector3`; no | hero (-0.66, -0.75, 0), camera (-0.12, -0.96, -0.24): the hero turns apart from the camera |
+| `Breadcrumber.GetTargetPosition(bc, false)` value | (0, 0, 0) | `IsActive` was false, so there was no trail to follow; repeat with one |
+| `GetBreadcrumbEntity()` position | The hero's own position | the entity is named "Crummi"; no crash |
+| `Faction.IsMyEnemy(e, hero)` works | Not tested | `Debug.GetAllEntitiesAroundHero(nil, 30)` returned nil, so there was nothing to ask about |
 | Landmarks: `pos` at 3+ points | | |
 | Minimap and WorldMap textures readable | Yes | 70 `Art\GUI\Minimaps\` images and 24 legend icons decoded (section D) |
 
 ## Plan after round 2
+
+**Outcome (2026-12-27):** the second branch below. The native minimap can't draw, so the next step is a host-drawn overlay with the game's own map images.
 
 - **If the hidden minimap works when cycled on:**
   - Add a `[patches]` key that calls `Debug.SetMinimapEnabled(true)` on world load, and maybe a host key that calls `Minimap_CycleSize_823FF4C0` directly, so players don't need to find a hold gesture.
@@ -180,7 +192,9 @@ By hand, in the same session, right after `minimap_probe.txt`:
 
 - `tools/scenarios/minimap_probe.txt` and `tools/scenarios/minimap_data_probe.txt`: the round-2 research scenarios. On Windows: the minimap probe leaves the switch on for the button search, and the data probe uses the shipped scripts' call shapes.
 - `tests/tools/test_run_scenario.py`: the two files added to the list of shipped scenarios. `tests/README.md` and `docs/feature/scenario_runner/technical.md` describe them.
-- `fable_2_manifest.toml`: six new names under "Minimap research": `LuaDebug_SetMinimapEnabled_823AC5F8`, `Minimap_UpdateHoldToCycle_823B4FA0`, `Minimap_CycleSize_823FF4C0`, `Minimap_LoadLevelInfo_823FF658`, `Hud_GetElementByIndex_827CE1E0` and `Hud_BindMinimapElements_827CEAA8`. No code calls them yet.
+- `src/core/fable2_console.h`: the console command `minimap` (state) and `minimap cycle` (the game's own size step, run from `service_world_thread`, refused when the element is missing). Documented in `docs/feature/console_commands/technical.md`.
+- `fable_2_manifest.toml`: `InputEvents_Dispatch_823B41B0`, `InputEvents_DispatchSecond_82845ED0`, `InputEvents_OfferToHandlers_823B4590`, `InputEvents_OnReleased_823B5010` and `Minimap_SetShown_82401C88` (2026-12-27).
+- `fable_2_manifest.toml`: six new names under "Minimap research": `LuaDebug_SetMinimapEnabled_823AC5F8`, `Minimap_UpdateHoldToCycle_823B4FA0`, `Minimap_CycleSize_823FF4C0`, `Minimap_LoadLevelInfo_823FF658`, `Hud_GetElementByIndex_827CE1E0` and `Hud_BindMinimapElements_827CEAA8`. `minimap cycle` calls `Minimap_CycleSize_823FF4C0`.
 - This folder and its row in `docs/README.md`.
 
 ## Verification
@@ -209,5 +223,7 @@ Every `lua` line in both scenarios compiles (Lua 5.5 through `lupa`, `return <co
 
 ## Not tested
 
-- Neither scenario has run in the game yet: that is the in-game half of round 2.
-- The native tests and the launcher tests: nothing they cover changed.
+- Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.
+- A successful `minimap cycle` step: only the refusal has been seen.
+- The breadcrumb target with an active trail, and `Faction.IsMyEnemy`.
+- The launcher tests: nothing they cover changed.

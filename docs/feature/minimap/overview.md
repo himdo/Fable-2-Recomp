@@ -8,15 +8,15 @@ Research towards a minimap in the corner of the screen. Fable II never had one: 
 
 ## What we found
 
-- **The game has a finished-looking minimap that was switched off.** There's a hidden switch, and behind it real code: a small round map in the corner with a ring, an arrow for you and markers, which steps between off, small and large with a sound. No part of the finished game turns the switch on.
-- **Turning the switch on doesn't show it by itself.** It lets you bring the minimap up by holding one button for under a second. We don't know which button yet.
+- **The game has the logic for a minimap, but not the picture.** There's a hidden switch, and behind it real code for a small round map in the corner with a ring, an arrow for you and markers. In the running game, the pieces it would draw on the screen aren't there, so it can't show anything. Telling the game directly to show it made the game crash.
+- **Turning the switch on doesn't show it by itself.** It lets you bring the minimap up by holding something for under a second. We tried all 16 controller buttons in the game, one at a time, and none of them did it.
 - **Each area has its own map picture.** The game files hold 70 round, hand-painted maps, one per town, region, cave and dungeon, plus 24 small marker icons. Caves get a picture instead of a map. The game also stores, per area, which way north is and how big the area is, which is what's needed to put you in the right spot on the picture.
-- **If the hidden minimap turns out broken, the recomp can draw its own** on top of the game, as it already does for photo mode, and use those same pictures.
+- **The recomp can draw its own minimap** on top of the game, as it already does for photo mode, and use those same pictures.
 - **Most of what a minimap needs can already be read:** which way the camera faces, where you stand, which area you're in and who is nearby. Where the quest trail leads and which people are enemies still need a test in the game.
 
 ## What's next
 
-One short session in the game: turn the switch on, hold each button in turn to find the one that brings up the minimap, and take pictures of what it looks like. That decides whether the feature switches on the game's own minimap or draws a new one with the game's pictures.
+Draw our own minimap on top of the game, using the game's hand-painted maps. The first version would show the round map of the area you're in, with an arrow for where you are and which way you face. The quest trail, villagers and enemies come after that.
 
 ## What players need to do
 
