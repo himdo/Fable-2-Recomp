@@ -140,7 +140,8 @@ The green exit crosses painted on the Bowerstone Market picture aren't exact. Lo
 - When `HasProperMinimap` is false the picture shows without an arrow, because it isn't a map.
 - It hides in photo mode, and when the snapshot is older than 300 ms (a menu, a loading screen or the title).
 - It hides while the game says a foreground cutscene is playing (below).
-- After any of these except photo mode it stays hidden for one more second. The world runs again before the pause menu is off the screen: without the wait the map was drawn over the menu page for about 0.2 s and over the black screen after it for about 0.35 s. **Inference:** a hitch of more than 300 ms during play also hides it for that second.
+- After any of these except photo mode and the expression wheel it stays hidden for one more second. The world runs again before the pause menu is off the screen: without the wait the map was drawn over the menu page for about 0.2 s and over the black screen after it for about 0.35 s. **Inference:** a hitch of more than 300 ms during play also hides it for that second.
+- It hides while the expression wheel is open (`LuaGUI_IsQuickMenuOpen_82907BD8`), because the game draws the wheel's button hints in the same corner. There is no wait afterwards: the game never stopped.
 - It fades in over 0.4 s whenever it wasn't on the screen just before, and goes away at once, so it doesn't linger over a menu.
 
 **Cutscenes**
@@ -235,6 +236,10 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | Our minimap: pause menu | Hidden, back about 0.8 s after the game | pictures about every 0.1 s, opened and closed twice with the one-second wait: gone with the first picture of the change, and not seen over the closing menu or the black screen |
 | Our minimap: against the game's own map page | Same place | the hero's arrow in the pause menu's map is at the same spot as ours, at the west end of the drawn market in Bowerstone Market |
 | Our minimap: photo mode | Hidden, back right after | same pictures; `photo on` and `photo off` in the tavern |
+| Our minimap: shop | Hidden, fades back in | the barman's shop in the tavern of Bowerstone Market, opened with `GUI.DisplayShopScreen(<barman>)`, the way the barman's script does |
+| Our minimap: message box | Hidden, fades back in | `ui msg`; the box covers the whole screen |
+| Our minimap: Quests/Maps page of the pause menu | Hidden, fades back in | closed with Start from that page |
+| Our minimap: expression wheel | Hidden, fades back in at once | opened and closed three times with RB. Before this was added, the map covered the game's Close and Select hints. `GUI.IsQuickMenuOpen()` was true with the wheel open and false before and after; `GUI.IsUIActive()` stayed false |
 | Our minimap: fade-in | Smooth, about 0.4 s | same pictures, after the pause menu and after photo mode; after the menu it starts about 0.8 s after the game is back on the screen |
 | Our minimap: cost | About 1 ms a frame | 180 frames each with it on and off, taken in turns, in Bowerstone Market: median 16.4 against 15.4 ms. Frames of about 50 ms came with it off too (36 against 45 of 180) |
 | Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene (near the centre, where the wrong width hardly showed) |
@@ -265,6 +270,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - `src/core/fable2_console.h`: `minimap overlay [on|off]` and `minimap check`.
 - `[minimap] show_minimap`: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h` (applied after `Load`), the launcher (`Fable2ConfigFile.cs`, `MainWindow.axaml`, a Minimap panel under Advanced options, texts in `locales.txt`) and `recomplauncher.json`. It isn't an SDK cvar, so `src/main.cpp` has nothing to change.
 - Hiding in cutscenes: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, and the names `LuaPlayer_IsCutsceneInEffect_821A0310` and `LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8` in `fable_2_manifest.toml`. `minimap check` also prints whether a cutscene is playing.
+- Hiding with the expression wheel: the same three files, and the name `LuaGUI_IsQuickMenuOpen_82907BD8`.
 - `tests/native/test_minimap_math.cpp`, run by `tests/run_native_tests.cmd`.
 - `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
 - This folder and its row in `docs/README.md`.
@@ -297,20 +303,20 @@ On Windows (the console command and our own minimap, 2026-12-27):
 
 | Suite | Before | After |
 | --- | --- | --- |
-| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 19 new |
+| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 20 new |
 | `python tools/check_manifest_collisions.py` (against `rexruntime.dll`) | — | OK, no collisions |
 | `python -m pytest -q` | 810 passed, 1 skipped, 15 xfailed | 810 passed, 1 skipped, 15 xfailed |
 | `tests\run_native_tests.cmd` | 23 programs, all passed | 24 programs, all passed (the new one is `minimap-math.exe`) |
 | Launcher tests | all passed | all passed (`show_minimap` round trip, and added to a file from before it) |
 | Release build | — | builds |
 
-In the game: nine sessions on save slot 1 with saving off and one new game without saving, all but the first on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
+In the game: eleven sessions on save slot 1 with saving off and one new game without saving, all but the first on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
 
 ## Not tested
 
 - Levels whose picture is turned (`MinimapDegreesRotationToNorth` other than 0): it was 0 in every level visited.
 - Cutscenes later in the game, and the opening again with the one-second wait.
-- Shops, dialogs and the other menus: only the pause menu's first page was opened.
+- Shop pages behind the first one, questions with a choice (`GUI.AskYesNoQuestion`, `GUI.ShowMenuBox`), and other things the game may draw in the bottom-right corner during play, such as hints while aiming or in pub games.
 - The Linux build.
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.

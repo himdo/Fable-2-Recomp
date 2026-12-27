@@ -16,6 +16,7 @@ struct Snapshot {
   float x = 0, y = 0;                // the hero's position
   float facing_x = 0, facing_y = 1;  // and direction, in the world
   bool cutscene = false;             // a foreground cutscene is playing: don't draw
+  bool quick_menu = false;           // the expression wheel is open: don't draw either
   std::chrono::steady_clock::time_point when{};
 };
 

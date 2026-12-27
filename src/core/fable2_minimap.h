@@ -19,6 +19,7 @@ extern "C" void MapPage_GetLevelSettings_82410740(PPCContext& ctx, uint8_t* base
 extern "C" void MapPage_WorldToPage_8240FFB8(PPCContext& ctx, uint8_t* base);
 extern "C" void Entity_GetForward_821E70C8(PPCContext& ctx, uint8_t* base);
 extern "C" void LuaPlayer_IsCutsceneInEffect_821A0310(PPCContext& ctx, uint8_t* base);
+extern "C" void LuaGUI_IsQuickMenuOpen_82907BD8(PPCContext& ctx, uint8_t* base);
 
 namespace fable2::minimap {
 
@@ -175,6 +176,10 @@ inline void OnWorldUpdate(PPCContext& ctx, uint8_t* base) {
       ctx.r3.u64 = player;
       LuaPlayer_IsCutsceneInEffect_821A0310(ctx, base);
       s.cutscene = ctx.r3.u32 != 0;
+    }
+    if (Follow(base, 0x834968A4u, 0, 28)) {  // the interface object that function reads
+      LuaGUI_IsQuickMenuOpen_82907BD8(ctx, base);
+      s.quick_menu = ctx.r3.u32 != 0;
     }
     if (shared.check_wanted.exchange(false)) Check(ctx, base, sp, s);
     const std::lock_guard<std::mutex> lock(shared.mu);

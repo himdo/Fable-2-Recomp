@@ -75,6 +75,9 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     // two scenes.
     if (stale || s.cutscene) hidden_at_ = now;
     if (stale || !UsePicture(s.level.picture) || now - hidden_at_ < std::chrono::seconds(1)) return;
+    // The expression wheel has its button hints in this corner. The game goes on meanwhile, so
+    // there is nothing to wait for afterwards.
+    if (s.quick_menu) return;
 
     // Fade in whenever it wasn't on the screen just before. It goes away at once, so that it
     // doesn't linger over a menu.

@@ -50066,6 +50066,12 @@ name = "LuaPlayer_IsCutsceneInEffect_821A0310"
 [entrypoint.functions."0x823C5CE8"]
 name = "LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8"
 
+# The native body of the Lua function GUI.IsQuickMenuOpen. No arguments. Returns byte +34 of
+# the object at ((0x834968A4)->+28); changes nothing. Our minimap calls it. Read in the
+# generated code; in game it is 1 while the expression wheel is open and 0 before and after.
+[entrypoint.functions."0x82907BD8"]
+name = "LuaGUI_IsQuickMenuOpen_82907BD8"
+
 # The native body of the Lua function Timing.SetTimeOfDayAbsolute. r3 = the
 # timing object, f1 = the time of day, 0..1. Photo mode calls it, then
 # rebuilds the theme with Theme_UpdateLighting_822BD510 and Theme_Update_8218EB30.
