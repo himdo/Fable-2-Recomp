@@ -138,7 +138,16 @@ The green exit crosses painted on the Bowerstone Market picture aren't exact. Lo
 - `ImDrawList::AddImageQuad` isn't exported by the runtime DLL, so the picture is added upright and its corners are turned.
 - The arrow is about 9% of the picture's width from tip to tail.
 - When `HasProperMinimap` is false the picture shows without an arrow, because it isn't a map.
-- It hides in photo mode, and when the snapshot is older than 300 ms (a menu, a loading screen or the title). It doesn't hide in cutscenes yet.
+- It hides in photo mode, and when the snapshot is older than 300 ms (a menu, a loading screen or the title).
+- It hides while the game says a foreground cutscene is playing (below).
+
+**Cutscenes**
+
+- **Verified:** the game keeps the state in the hero's player component (type 33). Byte `+59` is on during a cutscene; `+64` is the frame it last went off.
+- **Verified:** the game's cutscene script sets it through `Player.SetForegroundCutsceneInEffect` (`LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8`) at the start and end of a cutscene, but not for scenes it marks as background ones. The minimap stays up during those.
+- The world thread asks `LuaPlayer_IsCutsceneInEffect_821A0310` on every update and puts the answer in the snapshot. That function also says yes for 10 frames after the end, so the minimap doesn't flash between two scenes that follow each other closely.
+- **Tested:** with the flag switched on from the console, the game also hides its own quest text and quest-giver icon.
+- **Inference:** full-screen videos hide it too, because the world doesn't update during one and the snapshot gets old.
 
 ## Round 2: checks on Windows
 
@@ -217,6 +226,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | Our minimap: other levels | The right picture each time | Bower Lake (`43A6CD12`), Westcliff (`A69CD7EF`), Old Town (`D341B789`, size 288, rotation 0 - 90), and back to Bowerstone Market. The arrow pointed the way the hero walked in each |
 | Our minimap: cave | Its picture, no arrow | Thag's cave (`9D805AD4`, `HasProperMinimap` false) |
 | Our minimap: loading screens | Hidden | seen on the way to Bower Lake |
+| Our minimap: cutscene flag | Hidden while it's on | switched with `Player.SetForegroundCutsceneInEffect(GetPlayerHero(), true)` and `false` in the tavern of Bowerstone Market; a picture before, during and after. No real cutscene was played |
 | Our minimap: cost | About 1 ms a frame | 180 frames each with it on and off, taken in turns, in Bowerstone Market: median 16.4 against 15.4 ms. Frames of about 50 ms came with it off too (36 against 45 of 180) |
 | Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene (near the centre, where the wrong width hardly showed) |
 | Minimap and WorldMap textures readable | Yes | 70 `Art\GUI\Minimaps\` images and 24 legend icons decoded (section D) |
@@ -245,6 +255,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - `src/core/minimap_math.h`, `minimap_state.h`, `fable2_minimap.h` and `minimap_dialog.h`: our own minimap (section E), connected in `src/core/fable_2_app.h`.
 - `src/core/fable2_console.h`: `minimap overlay [on|off]` and `minimap check`.
 - `[minimap] show_minimap`: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h` (applied after `Load`), the launcher (`Fable2ConfigFile.cs`, `MainWindow.axaml`, a Minimap panel under Advanced options, texts in `locales.txt`) and `recomplauncher.json`. It isn't an SDK cvar, so `src/main.cpp` has nothing to change.
+- Hiding in cutscenes: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, and the names `LuaPlayer_IsCutsceneInEffect_821A0310` and `LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8` in `fable_2_manifest.toml`. `minimap check` also prints whether a cutscene is playing.
 - `tests/native/test_minimap_math.cpp`, run by `tests/run_native_tests.cmd`.
 - `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
 - This folder and its row in `docs/README.md`.
@@ -277,19 +288,20 @@ On Windows (the console command and our own minimap, 2026-12-27):
 
 | Suite | Before | After |
 | --- | --- | --- |
-| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 17 new |
+| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 19 new |
 | `python tools/check_manifest_collisions.py` (against `rexruntime.dll`) | — | OK, no collisions |
 | `python -m pytest -q` | 810 passed, 1 skipped, 15 xfailed | 810 passed, 1 skipped, 15 xfailed |
 | `tests\run_native_tests.cmd` | 23 programs, all passed | 24 programs, all passed (the new one is `minimap-math.exe`) |
 | Launcher tests | all passed | all passed (`show_minimap` round trip, and added to a file from before it) |
 | Release build | — | builds |
 
-In the game: four sessions on save slot 1 with saving off, the last three on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
+In the game: five sessions on save slot 1 with saving off, the last four on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
 
 ## Not tested
 
 - Levels whose picture is turned (`MinimapDegreesRotationToNorth` other than 0): it was 0 in every level visited.
-- Whether it hides in menus and photo mode. It isn't meant to hide in cutscenes yet.
+- A real cutscene or a video: only the game's cutscene flag was switched by hand.
+- Whether it hides in menus and photo mode.
 - The Linux build.
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.

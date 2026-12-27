@@ -18,6 +18,7 @@
 extern "C" void MapPage_GetLevelSettings_82410740(PPCContext& ctx, uint8_t* base);
 extern "C" void MapPage_WorldToPage_8240FFB8(PPCContext& ctx, uint8_t* base);
 extern "C" void Entity_GetForward_821E70C8(PPCContext& ctx, uint8_t* base);
+extern "C" void LuaPlayer_IsCutsceneInEffect_821A0310(PPCContext& ctx, uint8_t* base);
 
 namespace fable2::minimap {
 
@@ -41,6 +42,17 @@ inline uint32_t Follow(uint8_t* base, uint32_t a, Offsets... offsets) {
 inline uint32_t Hero(uint8_t* base) {
   const uint32_t e = Follow(base, pm::world_ptr(base) ? pm::ld32(base, pm::game_ptr(base) + 88) : 0, 4, 0, 108, 0);
   return e && (pm::ld8(base, e + 144) & 0x40) ? e : 0;
+}
+
+// The entity's player component (type 33), or 0. An entity has a word of presence bits per
+// 32 types at +36 and {type, component} pairs, sorted by type, from *(+72) to *(+76).
+inline uint32_t PlayerComponent(uint8_t* base, uint32_t entity) {
+  constexpr uint32_t kType = 33;
+  if (!((pm::ld32(base, entity + 36 + 4 * (kType >> 5)) >> (kType & 31)) & 1)) return 0;
+  const uint32_t end = pm::ld32(base, entity + 76);
+  for (uint32_t pair = Follow(base, entity, 72); pair && pair < end; pair += 8)
+    if (pm::ld32(base, pair) == kType) return Follow(base, pair, 4);
+  return 0;
 }
 
 // Offsets in the scratch frame below the game's stack pointer.
@@ -104,10 +116,10 @@ inline void Check(PPCContext& ctx, uint8_t* base, uint32_t sp, const Snapshot& s
   char line[400];
   std::snprintf(line, sizeof(line),
                 "picture %08X, map %s, size %.0f, rotation %.1f + %.1f, scale %.3f, offset %.2f %.2f; hero (%.1f, %.1f) "
-                "at right %.3f up %.3f, facing %.0f deg",
+                "at right %.3f up %.3f, facing %.0f deg; cutscene %s",
                 m.picture, m.has_map ? "yes" : "no", m.world_size, m.picture_deg, m.icon_deg, m.icon_scale,
                 m.offset_right, m.offset_up, s.x, s.y, hero.right, hero.up,
-                HeadingOnMap(m, s.facing_x, s.facing_y) / kRadians);
+                HeadingOnMap(m, s.facing_x, s.facing_y) / kRadians, s.cutscene ? "yes" : "no");
   console::out("minimap", line);
   std::snprintf(line, sizeof(line), "largest difference from the game's own conversion: %.4f of %.0f units", worst,
                 kPictureUnits);
@@ -159,6 +171,11 @@ inline void OnWorldUpdate(PPCContext& ctx, uint8_t* base) {
     Entity_GetForward_821E70C8(ctx, base);
     s.facing_x = pm::ldf(base, sp + kForward);
     s.facing_y = pm::ldf(base, sp + kForward + 4);
+    if (const uint32_t player = PlayerComponent(base, hero)) {
+      ctx.r3.u64 = player;
+      LuaPlayer_IsCutsceneInEffect_821A0310(ctx, base);
+      s.cutscene = ctx.r3.u32 != 0;
+    }
     if (shared.check_wanted.exchange(false)) Check(ctx, base, sp, s);
     const std::lock_guard<std::mutex> lock(shared.mu);
     shared.snapshot = s;

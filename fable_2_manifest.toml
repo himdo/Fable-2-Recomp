@@ -50051,6 +50051,21 @@ name = "Hud_GetElementByIndex_827CE1E0"
 [entrypoint.functions."0x827CEAA8"]
 name = "Hud_BindMinimapElements_827CEAA8"
 
+# The native body of the Lua function Player.IsCutsceneInEffect. r3 = the player component
+# (type 33). Returns 1 while byte +59 is set, and for 10 more frames after it was cleared
+# (word +64 = the frame that happened, 0x8331950C = the frame counter); else 0. Changes
+# nothing. Our minimap calls it. Read in the generated code.
+[entrypoint.functions."0x821A0310"]
+name = "LuaPlayer_IsCutsceneInEffect_821A0310"
+
+# The native body of the Lua function Player.SetForegroundCutsceneInEffect. r3 = the player
+# component (type 33), r4 = on or off. Stores r4 in byte +59; when that turns it off, it first
+# stores the frame counter (0x8331950C) in +64. The game's cutscene script calls it at the start
+# and end of every cutscene that isn't a background one. Read in the generated code and
+# in the script.
+[entrypoint.functions."0x823C5CE8"]
+name = "LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8"
+
 # The native body of the Lua function Timing.SetTimeOfDayAbsolute. r3 = the
 # timing object, f1 = the time of day, 0..1. Photo mode calls it, then
 # rebuilds the theme with Theme_UpdateLighting_822BD510 and Theme_Update_8218EB30.

@@ -68,7 +68,7 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     }
     // No fresh snapshot: a menu, a loading screen or the title.
     if (std::chrono::steady_clock::now() - s.when > std::chrono::milliseconds(300)) return;
-    if (!UsePicture(s.level.picture)) return;
+    if (!UsePicture(s.level.picture) || s.cutscene) return;
 
     const float size = io.DisplaySize.y * 0.26f, margin = io.DisplaySize.y * 0.03f;
     const ImVec2 mid(io.DisplaySize.x - margin - size * 0.5f, io.DisplaySize.y - margin - size * 0.5f);
