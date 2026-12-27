@@ -23,7 +23,7 @@ This document covers the research (is there a scene that repeats well enough, an
 | Is there a scene without a random crowd? | Yes: Memory Lane, with our own cast |
 | Is the frozen part repeatable across restarts? | Yes: average FPS within 1.6%, draw calls identical |
 | Is the living part repeatable across restarts? | Yes: average FPS within 2.8% |
-| Can one run be trusted? | Mostly. One launch in 13 was about 6% faster for a reason we don't know |
+| Can one run be trusted? | Mostly. Two launches in about 25 were about 6% faster for a reason we don't know |
 
 ## Design
 
@@ -79,14 +79,15 @@ This only suits a run with saving blocked that ends at the title. The runner als
 
 ### What the table should call noise
 
-| Measure | Largest difference seen | Suggested "within noise" |
-| --- | --- | --- |
-| Average FPS | 2.8% (living, 8 launches) | below 3% |
-| 1% low | 6.4% (empty scene, 8 launches) | below 7% |
+| Measure | Most launches agree within | Largest difference between two launches | Noise | Run again to confirm |
+| --- | --- | --- | --- | --- |
+| Average FPS | 2.8% (living, 8 launches) | 7.8% | below 3% | 3% to 8% |
+| 1% low | 6.4% (empty scene, 8 launches) | 12.6% | below 9% | 9% to 13% |
 
-- The plan's 5% for the 1% low is too tight.
-- **One launch in 13 was about 6% faster** (see below). A difference under 6% between two launches should be confirmed with a second run before anyone relies on it.
-- These limits come from one PC and a camera that doesn't move. The camera path will need its own measurement.
+- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches so far. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
+- The limits were first 6% (average FPS) and 7% (1% low). Seven runs of the finished test with people, one of them in such a fast launch, showed that this is too tight: of the 420 comparisons between two of those runs, 21 reached 6% although nothing had changed. None reached 8%. Those runs are written up with that test, on its own branch.
+- **To confirm a difference, restart the game** and run again. A second run in the same launch would be just as fast.
+- These limits come from one PC.
 
 ### Results and comparison
 
@@ -100,9 +101,10 @@ This only suits a run with saving blocked that ends at the title. The runner als
 | Difference | Average FPS | 1% low |
 | --- | --- | --- |
 | Below 3% | Noise | Noise |
-| 3% to 6% | Small: run again to confirm | Noise |
-| 6% to 7% | Better or worse | Noise |
-| 7% and up | Better or worse | Better or worse |
+| 3% to 8% | Small: run again to confirm | Noise |
+| 8% to 9% | Better or worse | Noise |
+| 9% to 13% | Better or worse | Small: run again to confirm |
+| 13% and up | Better or worse | Better or worse |
 
 ### The camera's route
 

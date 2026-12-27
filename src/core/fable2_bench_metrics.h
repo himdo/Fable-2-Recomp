@@ -40,13 +40,14 @@ inline constexpr const char* kResultFile = "result.json";
 
 // How large a difference between two runs has to be before it means something,
 // as a share of the previous value. Measured over restarts of the same scene
-// (technical.md, "What the table should call noise"): the average FPS stayed
-// within 2.8%, but one launch in 13 ran about 6% faster by itself, so a
-// difference between the two limits needs a second run. The 1% low moved up to
-// 6.4%.
+// (technical.md, "What the table should call noise"). Most launches agree within
+// the first limit. Now and then one is faster from start to end by itself, by up
+// to 7.8% (1% low: 12.6%), so a difference between the two limits needs a second
+// run.
 inline constexpr double kAvgNoise = 0.03;
-inline constexpr double kAvgSmall = 0.06;
-inline constexpr double kLow1Noise = 0.07;
+inline constexpr double kAvgSmall = 0.08;
+inline constexpr double kLow1Noise = 0.09;
+inline constexpr double kLow1Small = 0.13;
 
 // --- Results ------------------------------------------------------------------
 
@@ -210,7 +211,7 @@ inline Comparison CompareRuns(const RunResult& current, const std::optional<RunR
         if (old.id != part.id) continue;
         c.previous = old;
         c.avg = CompareFps(part.stats.avg_fps, old.stats.avg_fps, kAvgNoise, kAvgSmall);
-        c.low1 = CompareFps(part.stats.low1_fps, old.stats.low1_fps, kLow1Noise, kLow1Noise);
+        c.low1 = CompareFps(part.stats.low1_fps, old.stats.low1_fps, kLow1Noise, kLow1Small);
         break;
       }
     }
