@@ -4,6 +4,7 @@
 // show_minimap and `minimap overlay on|off`.
 #pragma once
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -66,12 +67,21 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
       const std::lock_guard<std::mutex> lock(shared.mu);
       s = shared.snapshot;
     }
-    // No fresh snapshot: a menu, a loading screen or the title.
-    if (std::chrono::steady_clock::now() - s.when > std::chrono::milliseconds(300)) return;
-    // The game's cutscene flag can go off for a moment between two scenes: stay hidden for a
-    // second after it was last on, so the map doesn't flash there.
-    if (s.cutscene) cutscene_at_ = s.when;
-    if (!UsePicture(s.level.picture) || s.when - cutscene_at_ < std::chrono::seconds(1)) return;
+    // No fresh snapshot: a menu, a loading screen, a video or the title.
+    const auto now = std::chrono::steady_clock::now();
+    const bool stale = now - s.when > std::chrono::milliseconds(300);
+    // Stay hidden for a second after that and after a cutscene: the world runs again before
+    // the pause menu is off the screen, and the cutscene flag can go off for a moment between
+    // two scenes.
+    if (stale || s.cutscene) hidden_at_ = now;
+    if (stale || !UsePicture(s.level.picture) || now - hidden_at_ < std::chrono::seconds(1)) return;
+
+    // Fade in whenever it wasn't on the screen just before. It goes away at once, so that it
+    // doesn't linger over a menu.
+    if (now - drawn_at_ > std::chrono::milliseconds(200)) fade_from_ = now;
+    drawn_at_ = now;
+    const float fade = std::min(1.0f, std::chrono::duration<float>(now - fade_from_).count() / 0.4f);
+    const auto faded = [fade](int r, int g, int b, int a) { return IM_COL32(r, g, b, int(float(a) * fade)); };
 
     const float size = io.DisplaySize.y * 0.26f, margin = io.DisplaySize.y * 0.03f;
     const ImVec2 mid(io.DisplaySize.x - margin - size * 0.5f, io.DisplaySize.y - margin - size * 0.5f);
@@ -81,7 +91,7 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     const int first = dl->VtxBuffer.Size;
     dl->AddImage(reinterpret_cast<ImTextureID>(texture_.get()), ImVec2(mid.x - size * 0.5f, mid.y - size * 0.5f),
                  ImVec2(mid.x + size * 0.5f, mid.y + size * 0.5f), ImVec2(0, 0), ImVec2(1, 1),
-                 IM_COL32(255, 255, 255, 235));
+                 faded(255, 255, 255, 235));
     const float a = s.level.picture_deg * kRadians, c = std::cos(a), sn = std::sin(a);
     for (int i = first; i < dl->VtxBuffer.Size; ++i) {
       ImVec2& p = dl->VtxBuffer[i].pos;
@@ -95,8 +105,8 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     if (r > 0.47f) spot = {spot.right * 0.47f / r, spot.up * 0.47f / r};  // stay on the rim
     const ImVec2 at(mid.x + spot.right * size, mid.y - spot.up * size);
     const float h = HeadingOnMap(s.level, s.facing_x, s.facing_y);
-    Arrow(dl, at, h, size * 0.043f, IM_COL32(24, 16, 8, 255));
-    Arrow(dl, at, h, size * 0.030f, IM_COL32(255, 214, 92, 255));
+    Arrow(dl, at, h, size * 0.043f, faded(24, 16, 8, 255));
+    Arrow(dl, at, h, size * 0.030f, faded(255, 214, 92, 255));
   }
 
  private:
@@ -135,7 +145,8 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
   std::unique_ptr<rex::ui::ImmediateTexture> texture_;
   std::future<gameicons::Image> pending_;
   uint32_t have_ = 0, pending_id_ = 0;
-  std::chrono::steady_clock::time_point cutscene_at_{};  // the last snapshot with a cutscene on
+  std::chrono::steady_clock::time_point hidden_at_{};  // when a menu or a cutscene last hid it
+  std::chrono::steady_clock::time_point drawn_at_{}, fade_from_{};  // last drawn, came on
 };
 
 }  // namespace fable2::minimap
