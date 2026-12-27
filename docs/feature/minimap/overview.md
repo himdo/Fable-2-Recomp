@@ -11,6 +11,7 @@ A minimap in the corner of the screen. Fable II never had one: it shows the way 
 - The round, hand-painted map of the area you're in shows in the bottom-right corner, with a gold arrow for where you are and which way you face.
 - We tried it in Bowerstone Market, Old Town, Bower Lake and Westcliff. The arrow points the way you walk. Standing in Bowerstone's city gate, it's exactly in the gap in the wall on the map.
 - The green crosses painted on Bowerstone's map for the exits aren't exact: the loading screen comes a bit before you reach them.
+- When the glowing trail is on, its route shows on the map as a thin gold line, with a dot where it ends. We tested that with two trails we asked the game for, not with a real quest yet.
 - Caves show their own picture, without an arrow, because that picture isn't a map.
 - It hides on loading screens, in the pause menu, in shops, behind message boxes, with the expression wheel open, in photo mode, in videos and in cutscenes. We tried the cutscenes with the opening of a new game: it was gone during the video and the scenes with Rose, and there while walking in between. After a menu or a cutscene it waits about a second and then fades in, so it doesn't show over a closing menu or flash between two scenes that follow each other closely.
 - It costs about 1 millisecond a frame.
@@ -23,11 +24,11 @@ A minimap in the corner of the screen. Fable II never had one: it shows the way 
 - **Turning the switch on doesn't show it by itself.** It lets you bring the minimap up by holding something for under a second. We tried all 16 controller buttons in the game, one at a time, and none of them did it.
 - **Each area has its own map picture.** The game files hold 70 round, hand-painted maps, one per town, region, cave and dungeon, plus 24 small marker icons. Caves get a picture instead of a map. The game also stores, per area, which way north is and how big the area is, which is what's needed to put you in the right spot on the picture.
 - **The recomp can draw its own minimap** on top of the game, as it already does for photo mode, and use those same pictures.
-- **Most of what a minimap needs can already be read:** which way the camera faces, where you stand, which area you're in and who is nearby. Where the quest trail leads and which people are enemies still need a test in the game.
+- **Most of what a minimap needs can already be read:** which way the camera faces, where you stand, which area you're in and who is nearby. Which people are enemies still needs a test in the game.
 
 ## What's next
 
-The quest trail, villagers and enemies.
+Check the trail with a real quest. Villagers and enemies come after that.
 
 ## What players need to do
 

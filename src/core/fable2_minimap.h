@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "fable2_console.h"
 #include "fable2_photo_mode.h"
@@ -20,6 +22,7 @@ extern "C" void MapPage_WorldToPage_8240FFB8(PPCContext& ctx, uint8_t* base);
 extern "C" void Entity_GetForward_821E70C8(PPCContext& ctx, uint8_t* base);
 extern "C" void LuaPlayer_IsCutsceneInEffect_821A0310(PPCContext& ctx, uint8_t* base);
 extern "C" void LuaGUI_IsQuickMenuOpen_82907BD8(PPCContext& ctx, uint8_t* base);
+extern "C" void LuaBreadcrumber_IsActive_822D3508(PPCContext& ctx, uint8_t* base);
 
 namespace fable2::minimap {
 
@@ -45,15 +48,36 @@ inline uint32_t Hero(uint8_t* base) {
   return e && (pm::ld8(base, e + 144) & 0x40) ? e : 0;
 }
 
-// The entity's player component (type 33), or 0. An entity has a word of presence bits per
-// 32 types at +36 and {type, component} pairs, sorted by type, from *(+72) to *(+76).
-inline uint32_t PlayerComponent(uint8_t* base, uint32_t entity) {
-  constexpr uint32_t kType = 33;
-  if (!((pm::ld32(base, entity + 36 + 4 * (kType >> 5)) >> (kType & 31)) & 1)) return 0;
+// The entity's component of a type, or 0. An entity has a word of presence bits per 32
+// types at +36 and {type, component} pairs, sorted by type, from *(+72) to *(+76).
+constexpr uint32_t kPlayerType = 33, kTrailType = 162;
+inline uint32_t Component(uint8_t* base, uint32_t entity, uint32_t type) {
+  if (!((pm::ld32(base, entity + 36 + 4 * (type >> 5)) >> (type & 31)) & 1)) return 0;
   const uint32_t end = pm::ld32(base, entity + 76);
   for (uint32_t pair = Follow(base, entity, 72); pair && pair < end; pair += 8)
-    if (pm::ld32(base, pair) == kType) return Follow(base, pair, 4);
+    if (pm::ld32(base, pair) == type) return Follow(base, pair, 4);
   return 0;
+}
+
+// The glowing trail's route, empty when there is none. The player component has a handle to
+// a helper entity at +316, and that entity has the trail component. Its +320 points
+// to the route, a linked list with its end marker at +4 and its length at +8. A node is {next,
+// previous, position}; the end marker's next is the first one, and the last leads back to it.
+inline std::vector<Place> ReadTrail(PPCContext& ctx, uint8_t* base, uint32_t player) {
+  std::vector<Place> route;
+  const uint32_t helper = Follow(base, player, 320, 0);
+  const uint32_t trail = helper ? Component(base, helper, kTrailType) : 0;
+  if (!trail) return route;
+  ctx.r3.u64 = trail;
+  LuaBreadcrumber_IsActive_822D3508(ctx, base);
+  const uint32_t list = ctx.r3.u32 & 0xFF ? Follow(base, trail, 320) : 0;
+  const uint32_t end = list ? Follow(base, list, 4) : 0;
+  if (!end) return route;
+  const uint32_t count = std::min(pm::ld32(base, list + 8), 2000u);
+  route.reserve(count);
+  for (uint32_t node = Follow(base, end, 0); node && node != end && route.size() < count; node = Follow(base, node, 0))
+    route.push_back({pm::ldf(base, node + 8), pm::ldf(base, node + 12)});
+  return route;
 }
 
 // Offsets in the scratch frame below the game's stack pointer.
@@ -117,10 +141,10 @@ inline void Check(PPCContext& ctx, uint8_t* base, uint32_t sp, const Snapshot& s
   char line[400];
   std::snprintf(line, sizeof(line),
                 "picture %08X, map %s, size %.0f, rotation %.1f + %.1f, scale %.3f, offset %.2f %.2f; hero (%.1f, %.1f) "
-                "at right %.3f up %.3f, facing %.0f deg; cutscene %s",
+                "at right %.3f up %.3f, facing %.0f deg; cutscene %s, trail %zu points",
                 m.picture, m.has_map ? "yes" : "no", m.world_size, m.picture_deg, m.icon_deg, m.icon_scale,
                 m.offset_right, m.offset_up, s.x, s.y, hero.right, hero.up,
-                HeadingOnMap(m, s.facing_x, s.facing_y) / kRadians, s.cutscene ? "yes" : "no");
+                HeadingOnMap(m, s.facing_x, s.facing_y) / kRadians, s.cutscene ? "yes" : "no", s.trail.size());
   console::out("minimap", line);
   std::snprintf(line, sizeof(line), "largest difference from the game's own conversion: %.4f of %.0f units", worst,
                 kPictureUnits);
@@ -172,10 +196,11 @@ inline void OnWorldUpdate(PPCContext& ctx, uint8_t* base) {
     Entity_GetForward_821E70C8(ctx, base);
     s.facing_x = pm::ldf(base, sp + kForward);
     s.facing_y = pm::ldf(base, sp + kForward + 4);
-    if (const uint32_t player = PlayerComponent(base, hero)) {
+    if (const uint32_t player = Component(base, hero, kPlayerType)) {
       ctx.r3.u64 = player;
       LuaPlayer_IsCutsceneInEffect_821A0310(ctx, base);
       s.cutscene = ctx.r3.u32 != 0;
+      if (map.has_map) s.trail = ReadTrail(ctx, base, player);
     }
     if (Follow(base, 0x834968A4u, 0, 28)) {  // the interface object that function reads
       LuaGUI_IsQuickMenuOpen_82907BD8(ctx, base);
@@ -183,7 +208,7 @@ inline void OnWorldUpdate(PPCContext& ctx, uint8_t* base) {
     }
     if (shared.check_wanted.exchange(false)) Check(ctx, base, sp, s);
     const std::lock_guard<std::mutex> lock(shared.mu);
-    shared.snapshot = s;
+    shared.snapshot = std::move(s);
   }
   ctx = saved;
 }

@@ -6,10 +6,15 @@
 #include <chrono>
 #include <cstdint>
 #include <mutex>
+#include <vector>
 
 #include "minimap_math.h"
 
 namespace fable2::minimap {
+
+struct Place {
+  float x = 0, y = 0;  // in the world
+};
 
 struct Snapshot {
   LevelMap level;
@@ -17,6 +22,7 @@ struct Snapshot {
   float facing_x = 0, facing_y = 1;  // and direction, in the world
   bool cutscene = false;             // a foreground cutscene is playing: don't draw
   bool quick_menu = false;           // the expression wheel is open: don't draw either
+  std::vector<Place> trail;          // the glowing trail's route, from the hero to its target
   std::chrono::steady_clock::time_point when{};
 };
 

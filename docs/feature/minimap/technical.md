@@ -144,6 +144,21 @@ The green exit crosses painted on the Bowerstone Market picture aren't exact. Lo
 - It hides while the expression wheel is open (`LuaGUI_IsQuickMenuOpen_82907BD8`), because the game draws the wheel's button hints in the same corner. There is no wait afterwards: the game never stopped.
 - It fades in over 0.4 s whenever it wasn't on the screen just before, and goes away at once, so it doesn't linger over a menu.
 
+**The quest trail**
+
+- **Verified** and **Tested:** the game keeps the whole route of the glowing trail, from the hero to its target, with a point about every 3 units. The minimap draws it as a thin gold line with a dot at the target.
+- Where it is: the hero's player component (type 33) has a weak handle at `+316` to a helper entity, "Crummi" (`Player_GetBreadcrumbEntity_82788558`). That entity has the trail component, `CECBreadcrumber` (type 162):
+
+  | Offset | What |
+  | --- | --- |
+  | `+32` | the target, a vector |
+  | `+144` | the target set with `Breadcrumber.OverrideTargetPosition` |
+  | `+320` | points to the route: a linked list with its end marker at `+4` and its length at `+8`. A node is next, previous, position (`+8`) |
+  | `+330` | a byte that has to be on for `LuaBreadcrumber_IsActive_822D3508` to say yes (it also wants a target other than zero) |
+
+- The world thread reads the route on every update, at most 2,000 points. The line stops where the route leaves the round picture; the dot is only drawn when the whole route fits.
+- A test trail from the console: `lua Breadcrumber.OverrideTargetPosition(GetBreadcrumbEntity(), CVector3(x, y, z))`, and `lua Breadcrumber.ClearOverriddenTargetPosition(GetBreadcrumbEntity())` to remove it. A second target is only taken after the first is cleared.
+
 **Cutscenes**
 
 - **Verified:** the game keeps the state in the hero's player component (type 33). Byte `+59` is on during a cutscene; `+64` is the frame it last went off.
@@ -240,6 +255,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | Our minimap: message box | Hidden, fades back in | `ui msg`; the box covers the whole screen |
 | Our minimap: Quests/Maps page of the pause menu | Hidden, fades back in | closed with Start from that page |
 | Our minimap: expression wheel | Hidden, fades back in at once | opened and closed three times with RB. Before this was added, the map covered the game's Close and Select hints. `GUI.IsQuickMenuOpen()` was true with the wheel open and false before and after; `GUI.IsUIActive()` stayed false |
+| Our minimap: quest trail | Follows the drawn road | two test trails from the tavern in Bowerstone Market: 19 points to the bridge, 66 to the south gate, over the bridge and through the gap in the wall. Gone once cleared |
 | Our minimap: fade-in | Smooth, about 0.4 s | same pictures, after the pause menu and after photo mode; after the menu it starts about 0.8 s after the game is back on the screen |
 | Our minimap: cost | About 1 ms a frame | 180 frames each with it on and off, taken in turns, in Bowerstone Market: median 16.4 against 15.4 ms. Frames of about 50 ms came with it off too (36 against 45 of 180) |
 | Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene (near the centre, where the wrong width hardly showed) |
@@ -270,6 +286,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - `src/core/fable2_console.h`: `minimap overlay [on|off]` and `minimap check`.
 - `[minimap] show_minimap`: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h` (applied after `Load`), the launcher (`Fable2ConfigFile.cs`, `MainWindow.axaml`, a Minimap panel under Advanced options, texts in `locales.txt`) and `recomplauncher.json`. It isn't an SDK cvar, so `src/main.cpp` has nothing to change.
 - Hiding in cutscenes: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, and the names `LuaPlayer_IsCutsceneInEffect_821A0310` and `LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8` in `fable_2_manifest.toml`. `minimap check` also prints whether a cutscene is playing.
+- The quest trail: the same three files, and the names `LuaBreadcrumber_IsActive_822D3508`, `LuaBreadcrumber_GetTargetPosition_82794ED8`, `LuaBreadcrumber_GetTargetLockingPosition_824DC6B0`, `LuaBreadcrumber_OverrideTargetPosition_824DA608` and `Player_GetBreadcrumbEntity_82788558`. `minimap check` also prints the number of points.
 - Hiding with the expression wheel: the same three files, and the name `LuaGUI_IsQuickMenuOpen_82907BD8`.
 - `tests/native/test_minimap_math.cpp`, run by `tests/run_native_tests.cmd`.
 - `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
@@ -303,14 +320,14 @@ On Windows (the console command and our own minimap, 2026-12-27):
 
 | Suite | Before | After |
 | --- | --- | --- |
-| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 20 new |
+| `python tools/check_manifest_names.py --base origin/master` | OK | OK, 25 new |
 | `python tools/check_manifest_collisions.py` (against `rexruntime.dll`) | — | OK, no collisions |
 | `python -m pytest -q` | 810 passed, 1 skipped, 15 xfailed | 810 passed, 1 skipped, 15 xfailed |
 | `tests\run_native_tests.cmd` | 23 programs, all passed | 24 programs, all passed (the new one is `minimap-math.exe`) |
 | Launcher tests | all passed | all passed (`show_minimap` round trip, and added to a file from before it) |
 | Release build | — | builds |
 
-In the game: eleven sessions on save slot 1 with saving off and one new game without saving, all but the first on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
+In the game: thirteen sessions on save slot 1 with saving off and one new game without saving, all but the first on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
 
 ## Not tested
 
@@ -321,5 +338,6 @@ In the game: eleven sessions on save slot 1 with saving off and one new game wit
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.
 - A successful `minimap cycle` step: only the refusal has been seen.
-- The breadcrumb target with an active trail, and `Faction.IsMyEnemy`.
+- The trail of a real quest, above all one whose target is in another area, and the trail while the hero walks. Only test trails were drawn.
+- `Faction.IsMyEnemy`.
 - The launcher's Minimap panel on screen: only the reading and writing of the setting is tested.

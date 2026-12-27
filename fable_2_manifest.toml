@@ -50072,6 +50072,37 @@ name = "LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8"
 [entrypoint.functions."0x82907BD8"]
 name = "LuaGUI_IsQuickMenuOpen_82907BD8"
 
+# The native body of the Lua function Breadcrumber.IsActive. r3 = the trail component (type
+# 162, CECBreadcrumber) of the helper entity GetBreadcrumbEntity returns. Returns 1 when byte
+# +330 is set and the target (+32, a vector) isn't zero; changes nothing. Our minimap calls it.
+# Read in the generated code and seen in game.
+[entrypoint.functions."0x822D3508"]
+name = "LuaBreadcrumber_IsActive_822D3508"
+
+# The native body of the Lua function Breadcrumber.GetTargetPosition. r3 = where to write it,
+# r4 = the trail component: copies the target from +32. Read in the generated code.
+[entrypoint.functions."0x82794ED8"]
+name = "LuaBreadcrumber_GetTargetPosition_82794ED8"
+
+# The native body of the Lua function Breadcrumber.GetTargetLockingPosition. r3 = where to
+# write it, r4 = the trail component. Walks the route (+320 points to a list: end marker at +4,
+# length at +8; node = next, previous, position at +8) to the first point more than 10 units
+# from its start; without a route it returns the target. Read in the generated code.
+[entrypoint.functions."0x824DC6B0"]
+name = "LuaBreadcrumber_GetTargetLockingPosition_824DC6B0"
+
+# The native body of the Lua function Breadcrumber.OverrideTargetPosition. r3 = the trail
+# component, v1 = the place: stores it at +144 and has the trail set up for it.
+# Read in the generated code and used in game.
+[entrypoint.functions."0x824DA608"]
+name = "LuaBreadcrumber_OverrideTargetPosition_824DA608"
+
+# r3 = the player component (type 33). Returns the entity that carries the glowing trail, from
+# the weak handle at +316, or 0. The Lua function GetBreadcrumbEntity calls it for player 1.
+# Read in the generated code.
+[entrypoint.functions."0x82788558"]
+name = "Player_GetBreadcrumbEntity_82788558"
+
 # The native body of the Lua function Timing.SetTimeOfDayAbsolute. r3 = the
 # timing object, f1 = the time of day, 0..1. Photo mode calls it, then
 # rebuilds the theme with Theme_UpdateLighting_822BD510 and Theme_Update_8218EB30.

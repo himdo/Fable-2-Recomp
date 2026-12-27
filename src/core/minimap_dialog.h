@@ -103,6 +103,7 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     }
     if (!s.level.has_map) return;  // a cave's picture: there is no place on it to mark
 
+    Trail(dl, s, mid, size, faded(24, 16, 8, 200), faded(255, 214, 92, 255));
     Spot spot = WorldToMap(s.level, s.x, s.y);
     const float r = std::hypot(spot.right, spot.up);
     if (r > 0.47f) spot = {spot.right * 0.47f / r, spot.up * 0.47f / r};  // stay on the rim
@@ -113,6 +114,22 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
   }
 
  private:
+  // The glowing trail's route as a thin line, with a dot at its target.
+  static void Trail(ImDrawList* dl, const Snapshot& s, ImVec2 mid, float size, ImU32 edge, ImU32 colour) {
+    std::vector<ImVec2> line;
+    for (const Place& p : s.trail) {
+      const Spot spot = WorldToMap(s.level, p.x, p.y);
+      if (std::hypot(spot.right, spot.up) > 0.48f) break;  // it leaves the picture
+      line.emplace_back(mid.x + spot.right * size, mid.y - spot.up * size);
+    }
+    if (line.size() < 2) return;
+    const bool whole = line.size() == s.trail.size();
+    if (whole) dl->AddCircleFilled(line.back(), size * 0.018f, edge);
+    for (size_t i = 1; i < line.size(); ++i) dl->AddLine(line[i - 1], line[i], edge, size * 0.014f);
+    for (size_t i = 1; i < line.size(); ++i) dl->AddLine(line[i - 1], line[i], colour, size * 0.007f);
+    if (whole) dl->AddCircleFilled(line.back(), size * 0.012f, colour);
+  }
+
   static void Arrow(ImDrawList* dl, ImVec2 at, float heading, float r, ImU32 colour) {
     const float s = std::sin(heading), c = std::cos(heading);
     const auto point = [&](float right, float ahead) {
