@@ -28,6 +28,8 @@ struct FakeGame : Host {
   std::vector<std::pair<double, double>> away;  // when something is in the way
   std::vector<std::pair<double, double>> busy;  // when the player isn't in the game
   bool stop_in_lap = false;                     // the player stops during lap 1
+  std::string window = "2560x1440";
+  std::vector<std::pair<double, std::string>> resized;  // from when, to what
   int strangers = 0;                            // who join the crowd
 
   // What was asked of it.
@@ -83,6 +85,12 @@ struct FakeGame : Host {
     for (const auto& [from, to] : away)
       if (now >= from && now < to) return true;
     return false;
+  }
+  std::string WindowSize() override {
+    std::string size = window;
+    for (const auto& [from, to] : resized)
+      if (now >= from) size = to;
+    return size;
   }
   std::vector<Frame> Frames(double from, double to) override {
     windows.push_back({from, to});
@@ -301,6 +309,68 @@ TEST_CASE("Stopping a benchmark run", "[bench-run]") {
     game.stop_at = 0.0;
     CHECK(Run(game).end == End::kStopped);
     CHECK(game.steps.empty());
+  }
+}
+
+TEST_CASE("The window's size", "[bench-run]") {
+  using Settings = std::vector<std::pair<std::string, std::string>>;
+  FakeGame game;
+  const std::vector<double> laps = [] {
+    FakeGame undisturbed;
+    Run(undisturbed);
+    return undisturbed.flights;
+  }();
+
+  SECTION("goes into the result") {
+    CHECK(Run(game).result.settings == Settings{{"window", "2560x1440"}});
+  }
+
+  SECTION("is the one it was measured at, when it changed before that") {
+    game.resized = {{105.0, "1718x1360"}};
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kFinished);
+    CHECK(out.result.settings == Settings{{"window", "1718x1360"}});
+  }
+
+  SECTION("may not change while measuring") {
+    const size_t lap = GENERATE(0, 1, 2);  // 0 is the warm-up
+    game.resized = {{laps[lap] + 10.0, "1718x1360"}};
+    const Outcome out = Run(game);
+    CHECK(out.end == End::kResized);
+    CHECK(out.error == "the window went from 2560x1440 to 1718x1360");
+    CHECK_FALSE(out.result.complete);
+    CHECK(game.now < laps[lap] + 30.0);  // it stops at once
+    CHECK(game.steps.back() == "quit");
+    CheckPutBack(game);
+  }
+
+  SECTION("may not change in a lap's last moment either") {
+    game.resized = {{laps[2] + 29.99, "1718x1360"}};
+    CHECK(Run(game).end == End::kResized);
+  }
+
+  SECTION("may not change while the player is away") {
+    game.away = {{laps[1] + 10.0, laps[1] + 50.0}};
+    game.resized = {{laps[1] + 20.0, "1280x720"}};
+    CHECK(Run(game).end == End::kResized);
+  }
+
+  SECTION("doesn't matter once the laps are over") {
+    game.resized = {{laps[2] + 31.0, "1718x1360"}};
+    CHECK(Run(game).end == End::kFinished);
+  }
+
+  SECTION("stops nothing when it isn't known") {
+    SECTION("at all") {
+      game.window.clear();
+      const Outcome out = Run(game);
+      CHECK(out.end == End::kFinished);
+      CHECK(out.result.settings.empty());
+    }
+    SECTION("for a moment") {
+      game.resized = {{laps[1] + 10.0, ""}, {laps[1] + 11.0, "2560x1440"}};
+      CHECK(Run(game).end == End::kFinished);
+    }
   }
 }
 

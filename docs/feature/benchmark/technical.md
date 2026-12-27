@@ -94,7 +94,7 @@ This only suits a run with saving blocked that ends at the title. The runner als
 `src/core/fable2_bench_metrics.h` (standard library only) holds everything about a run's numbers. The frame maths comes from `fable2_perf_metrics.h`, so a benchmark and the session log agree on the same frames.
 
 - **`PartRecorder`** collects one part's frames, a lap at a time. A lap's frames count only once it has ended undisturbed. The stutter detector starts afresh for each lap, because the camera jumps back to the start.
-- **`SaveRun`** writes `<data>/perf/benchmarks/<yyyyMMdd-HHmmss>/result.json` through a temp file. It holds the scene and its version, the build (version, commit, renderer), the settings and the stats per part. No user names or paths.
+- **`SaveRun`** writes `<data>/perf/benchmarks/<yyyyMMdd-HHmmss>/result.json` through a temp file. It holds the scene and its version, the build (version, commit, renderer), the settings, the window's real size and the stats per part. No user names or paths.
 - **`LoadPrevious`** returns the newest earlier run that finished, with the same scene and scene version. Raise the scene version whenever its route, cast or location changes. It passes over damaged files: the reader accepts complete JSON only, so a file cut off by a crash never reads as zeros.
 - **`CompareRuns`** matches the parts by name, gives a verdict per number and lists the settings, build and renderer that differ. A setting the older run didn't record isn't listed.
 
@@ -149,6 +149,7 @@ A route is a list of points, each a place and a look direction. The first point 
 - **Photo mode's camera flies the route,** also when photo mode is switched off in the settings. The run uses its own photo mode settings, so a player's filter or field of view doesn't count.
 - **All controls are off,** the app's and SDK's shortcuts too. Escape or Start stops the run. A stopped run still gives everything back, ends at the title and has no result.
 - **An interrupted lap doesn't count.** When the window loses focus or something covers the world, the runner waits up to two minutes for the player and flies that lap again. After five interruptions it gives up.
+- **The window has to keep its size** from the warm-up lap to the last one. If it changes, the run ends at the title and doesn't count. The window's shape decides how much of the scene the camera sees: a run at 1718x1360 instead of 2560x1440 drew 2896 objects a frame instead of about 3210, and was 5% faster. (Verified) The result has the size the run was measured at (`window`), not `window_width` and `window_height`, which only say how large the window was at the start. Results made before this don't have it.
 - **Which frames count:** only those that began and ended within the lap. The recorder counts from its own first frame, so the runner works out the difference between the two clocks from the frame it read soonest after that frame ended.
 - **The text doesn't change during a lap,** so it costs the same in every run.
 - **Raise the scene's version** when its route or staging changes. Older results then no longer count as "previous".
@@ -295,7 +296,7 @@ Before clearing there were 53 villagers and 3 crows. Afterwards only the hero an
 
 ### The run's code
 
-- **Native tests:** `bench-run.exe` passes. It covers a whole run, a step that fails, an area that won't empty, somebody turning up during the laps, a load that never ends, stopping at three moments, and interrupted laps.
+- **Native tests:** `bench-run.exe` passes. It covers a whole run, a step that fails, an area that won't empty, somebody turning up during the laps, a load that never ends, stopping at three moments, interrupted laps, and a window that changes size before, during and after the laps.
 - **In the game** (26 December, one start of the game, a copy of the save, same PC as above, resolution scale 2, 2560x1440):
 
 | Run | Average FPS | 1% low | Slowest frame | Draws per frame |

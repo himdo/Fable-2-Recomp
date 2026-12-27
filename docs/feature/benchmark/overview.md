@@ -11,7 +11,7 @@ There will be two kinds of test:
 - **Flying tours** show only the scenery. The camera flies through a town at noon, with everybody gone and the world standing still. **Bowerstone Market** is the first: from the city gate, past the clock tower and into the tavern.
 - **A test with people** starts in an empty lane and brings in five guards at a time, up to twenty, to show what a crowd costs. Each step is measured twice: with the world standing still, and with the world moving. It takes a little over five minutes.
 
-During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run.
+During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run. Leave the window alone too: when it changes size, the run doesn't count.
 
 **Benchmark** is in the main menu. Choose a test, load a save, and the test starts by itself. It ends at the title screen, where the results open: your result, the previous one and the difference. Nothing is saved.
 

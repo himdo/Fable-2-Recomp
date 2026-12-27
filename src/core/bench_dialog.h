@@ -27,6 +27,7 @@
 #include "fable2_bench_scenes.h"
 #include "fable2_bench_state.h"
 #include "fable2_config.h"
+#include "fable2_fit_window.h"
 #include "fable2_perf_state.h"
 #include "hotfunc/difficulty/difficulty.h"  // New Game's cards
 #include "photo_mode_font.h"
@@ -42,6 +43,8 @@ class BenchDialog final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
+    uint32_t width = 0, height = 0;
+    if (fable2::fitwindow::WindowSize(width, height)) run_state().NoteWindow(width, height);
     dl_ = ImGui::GetForegroundDrawList();
     width_ = io.DisplaySize.x;
     height_ = io.DisplaySize.y;
