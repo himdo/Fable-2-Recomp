@@ -1,6 +1,7 @@
 // fable_2 - The minimap (docs/feature/minimap/), drawn on the UI thread over the game: the
 // level's round map picture from the player's own game data (art\gui\minimaps\*.tex) in the
-// bottom-right corner, with an arrow for the hero. Switched with `minimap overlay on|off`.
+// bottom-right corner, with an arrow for the hero. Switched with [minimap]
+// show_minimap and `minimap overlay on|off`.
 #pragma once
 
 #include <chrono>

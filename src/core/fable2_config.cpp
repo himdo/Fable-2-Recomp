@@ -601,6 +601,14 @@ session_keep = 50
 # Default: "auto"
 output_channels = "auto"
 
+[minimap]
+# Minimap: the game's own map picture of the area you're in, in the bottom-right
+# corner, with an arrow for your hero. A cave shows its picture without the
+# arrow. Read at start-up; the console command `minimap overlay on|off` changes
+# it while you play (docs/feature/minimap/).
+# Default: false
+show_minimap = false
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour
@@ -703,8 +711,8 @@ bool Load(const std::filesystem::path& path) {
 
   // Warn about unknown top-level sections (usually a typo or a file written
   // for a newer build).
-  static constexpr std::array<std::string_view, 6> kKnownSections = {
-      "general", "input", "patches", "perf", "audio", "photo_mode"};
+  static constexpr std::array<std::string_view, 7> kKnownSections = {
+      "general", "input", "patches", "perf", "audio", "minimap", "photo_mode"};
   for (const auto& [key, value] : root) {
     const bool known =
         std::ranges::find(kKnownSections, key.str()) != kKnownSections.end();
@@ -989,6 +997,12 @@ bool Load(const std::filesystem::path& path) {
                   "surround; using auto",
                   mode);
     }
+  }
+  const toml::path minimap_path{"minimap"};
+  const auto minimap = root[minimap_path];
+  if (minimap.is_table()) {
+    values.show_minimap = Read<bool>(*minimap.as_table(), "minimap", "show_minimap", "boolean",
+                                     values.show_minimap);
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];

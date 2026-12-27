@@ -4,7 +4,7 @@
 
 ## What this is
 
-A minimap in the corner of the screen. Fable II never had one: it shows the way with the glowing trail, and the full map is in the pause-menu book. The goal is a small map showing where you are and which way you face, where your current quest leads, the people and enemies around you, and in the end the map of the region itself. A first version works, but it's off by default and can only be switched on with a console command. The details are in [technical.md](technical.md).
+A minimap in the corner of the screen. Fable II never had one: it shows the way with the glowing trail, and the full map is in the pause-menu book. The goal is a small map showing where you are and which way you face, where your current quest leads, the people and enemies around you, and in the end the map of the region itself. A first version works. It's off by default; a setting turns it on. The details are in [technical.md](technical.md).
 
 ## What works now
 
@@ -27,8 +27,8 @@ A minimap in the corner of the screen. Fable II never had one: it shows the way 
 
 ## What's next
 
-Hide it during cutscenes, and add a setting so players can turn it on. The quest trail, villagers and enemies come after that.
+Hide it during cutscenes. The quest trail, villagers and enemies come after that.
 
 ## What players need to do
 
-Nothing: it's off by default. To try it, load a save and send the console command `minimap overlay on` (`minimap overlay off` hides it again).
+Nothing: it's off by default. To turn it on, choose **Advanced options → Minimap → Show a minimap** in the launcher and save, or set `show_minimap = true` under `[minimap]` in `fable2_config.toml`. It takes effect the next time the game starts. While playing, the console commands `minimap overlay on` and `minimap overlay off` change it until you quit.

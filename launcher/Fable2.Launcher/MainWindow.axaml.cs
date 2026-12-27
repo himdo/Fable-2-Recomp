@@ -207,6 +207,7 @@ public partial class MainWindow : Window
         MouseTitle.Text = Localization.GetText("Launcher_Mouse");
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
+        MinimapTitle.Text = Localization.GetText("Launcher_Minimap");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
 
         // Static text panels: field labels, bold labels and descriptions.
@@ -274,6 +275,8 @@ public partial class MainWindow : Window
         AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
         AudioOutputLabel.Text = Localization.GetText("Launcher_FieldAudioOutput");
         AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
+        ShowMinimapLabel.Text = Localization.GetText("Launcher_LabelShowMinimap");
+        ShowMinimapDescription.Text = Localization.GetText("Launcher_DescriptionShowMinimap");
         EnablePhotoModeLabel.Text = Localization.GetText("Launcher_LabelEnablePhotoMode");
         EnablePhotoModeDescription.Text = Localization.GetText("Launcher_DescriptionEnablePhotoMode");
         ToggleKeyLabel.Text = Localization.GetText("Launcher_FieldToggleKey");
@@ -1616,6 +1619,7 @@ public partial class MainWindow : Window
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
             PerformanceCoresCheck.IsChecked = _advanced.PreferPerformanceCores;
             SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
+            ShowMinimapCheck.IsChecked = _advanced.ShowMinimap;
             LoadPhotoMode();
             LoadDeviceAssignment();
             _binds1 ??= new KeybindEditor(KeybindList);
@@ -2493,6 +2497,7 @@ public partial class MainWindow : Window
         _advanced.PreferPerformanceCores = PerformanceCoresCheck.IsChecked == true;
         _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();
+        _advanced.ShowMinimap = ShowMinimapCheck.IsChecked == true;
         CollectPhotoMode();
 
         string path = AdvancedConfigPath();

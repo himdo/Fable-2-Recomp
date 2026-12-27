@@ -588,6 +588,7 @@ class Fable2App : public rex::ReXApp {
     const std::filesystem::path data_dir =
         fable2::dataroot::Resolve(rex::filesystem::GetExecutableFolder());
     fable2::config::Load(data_dir / "fable2_config.toml");
+    fable2::minimap::State().overlay_on.store(fable2::config::Get().show_minimap);
     REXSYS_INFO("[photo-mode] {} (enabled={}, toggle key {})", fable2::photomode::kBuildTag,
                 fable2::config::Get().photo_mode_enabled,
                 fable2::config::Get().photo_mode_toggle_key);

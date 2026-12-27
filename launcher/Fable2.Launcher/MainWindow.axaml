@@ -588,6 +588,27 @@
 
             <Border Classes="panel" Margin="0,18,0,0">
               <StackPanel>
+                <TextBlock x:Name="MinimapTitle" Text="Minimap" Classes="section-title" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="ShowMinimapLabel" Text="Show a minimap" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ShowMinimapDescription" Text="The game's own map of the area you're in, in the bottom-right corner, with an arrow for your hero. Takes effect the next time the game is launched."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="ShowMinimapCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="panel" Margin="0,18,0,0">
+              <StackPanel>
                 <TextBlock x:Name="PhotoModeTitle" Text="Photo Mode" Classes="section-title" />
                 <Grid>
                   <Grid.ColumnDefinitions>

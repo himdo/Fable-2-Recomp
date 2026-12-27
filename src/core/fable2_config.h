@@ -323,6 +323,8 @@ struct Values {
   // [perf] refresh_gpu_memory_each_frame: false seeds the SDK cvar
   // clear_memory_page_state off (see the config file).
   bool refresh_gpu_memory_each_frame = false;
+  // [minimap] show_minimap: our own minimap (src/core/minimap_dialog.h) from the start.
+  bool show_minimap = false;
   // [photo_mode] (src/core/fable2_photo_mode.h): free camera + settings panel.
   bool photo_mode_enabled = true;
   std::string photo_mode_toggle_key = "F6";

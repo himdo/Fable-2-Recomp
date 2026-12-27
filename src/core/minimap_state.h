@@ -19,7 +19,7 @@ struct Snapshot {
 };
 
 struct Shared {
-  std::atomic<bool> overlay_on{false};    // `minimap overlay on|off`
+  std::atomic<bool> overlay_on{false};    // [minimap] show_minimap, `minimap overlay on|off`
   std::atomic<bool> check_wanted{false};  // `minimap check`
   std::mutex mu;
   Snapshot snapshot;  // under mu

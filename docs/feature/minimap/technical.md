@@ -102,7 +102,9 @@ Found on Windows in the decrypted image (`tools/xex_image.py`, `tools/image_refs
 
 ### E. Our own minimap (first version)
 
-Switched with `minimap overlay on|off`; off by default. It only reads from the game.
+Off by default. `[minimap] show_minimap` in `fable2_config.toml` turns it on; it's read once at start-up, into the same switch that `minimap overlay on|off` changes during play (the command doesn't write the file). It only reads from the game.
+
+The key isn't called `enabled`, because `Fable2ConfigFile.Write` and `tests/config/test_config_template.py` tell keys apart by name, without their section, and `[photo_mode]` already has an `enabled`: the launcher would never have added it to an existing file.
 
 **Parts**
 
@@ -211,6 +213,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | Our minimap: arithmetic | Same as the game's | `minimap check` in five levels: the largest difference from `MapPage_WorldToPage_8240FFB8` was 0.0000 units, for the hero, the level's corners and its middle |
 | Our minimap: place on the picture | Right with the width at 350 | seen in the game at the three arrival points and in the gate of Bowerstone Market. For Old Town and Westcliff worked out from their pictures: 0.4 and 1.2 pixels from a road, on a map 374 pixels wide. Bower Lake's start point is 13 pixels from the nearest road at any likely width, so it says nothing |
 | Our minimap: picture | Right one, right way up | `ADF7DF7B`, size 384, rotation 0 + 90, scale 1.6, offset 36, 68 |
+| Our minimap: the setting | On from the start | with `show_minimap = true` and no console command, in the tavern of Bowerstone Market; the arrow stood by the drawn tavern marker |
 | Our minimap: other levels | The right picture each time | Bower Lake (`43A6CD12`), Westcliff (`A69CD7EF`), Old Town (`D341B789`, size 288, rotation 0 - 90), and back to Bowerstone Market. The arrow pointed the way the hero walked in each |
 | Our minimap: cave | Its picture, no arrow | Thag's cave (`9D805AD4`, `HasProperMinimap` false) |
 | Our minimap: loading screens | Hidden | seen on the way to Bower Lake |
@@ -220,7 +223,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 
 ## Plan after round 2
 
-**Outcome (2026-12-27):** the second branch below. The native minimap can't draw, so we draw our own with the game's map images. Its first version is in section E; markers and a `[minimap]` setting are still to do.
+**Outcome (2026-12-27):** the second branch below. The native minimap can't draw, so we draw our own with the game's map images. Its first version is in section E; markers are still to do.
 
 - **If the hidden minimap works when cycled on:**
   - Add a `[patches]` key that calls `Debug.SetMinimapEnabled(true)` on world load, and maybe a host key that calls `Minimap_CycleSize_823FF4C0` directly, so players don't need to find a hold gesture.
@@ -241,6 +244,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - `fable_2_manifest.toml`: six new names under "Minimap research": `LuaDebug_SetMinimapEnabled_823AC5F8`, `Minimap_UpdateHoldToCycle_823B4FA0`, `Minimap_CycleSize_823FF4C0`, `Minimap_LoadLevelInfo_823FF658`, `Hud_GetElementByIndex_827CE1E0` and `Hud_BindMinimapElements_827CEAA8`. `minimap cycle` calls `Minimap_CycleSize_823FF4C0`.
 - `src/core/minimap_math.h`, `minimap_state.h`, `fable2_minimap.h` and `minimap_dialog.h`: our own minimap (section E), connected in `src/core/fable_2_app.h`.
 - `src/core/fable2_console.h`: `minimap overlay [on|off]` and `minimap check`.
+- `[minimap] show_minimap`: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h` (applied after `Load`), the launcher (`Fable2ConfigFile.cs`, `MainWindow.axaml`, a Minimap panel under Advanced options, texts in `locales.txt`) and `recomplauncher.json`. It isn't an SDK cvar, so `src/main.cpp` has nothing to change.
 - `tests/native/test_minimap_math.cpp`, run by `tests/run_native_tests.cmd`.
 - `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
 - This folder and its row in `docs/README.md`.
@@ -277,9 +281,10 @@ On Windows (the console command and our own minimap, 2026-12-27):
 | `python tools/check_manifest_collisions.py` (against `rexruntime.dll`) | — | OK, no collisions |
 | `python -m pytest -q` | 810 passed, 1 skipped, 15 xfailed | 810 passed, 1 skipped, 15 xfailed |
 | `tests\run_native_tests.cmd` | 23 programs, all passed | 24 programs, all passed (the new one is `minimap-math.exe`) |
+| Launcher tests | all passed | all passed (`show_minimap` round trip, and added to a file from before it) |
 | Release build | — | builds |
 
-In the game: three sessions on save slot 1 with saving off, the last two on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
+In the game: four sessions on save slot 1 with saving off, the last three on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
 
 ## Not tested
 
@@ -290,4 +295,4 @@ In the game: three sessions on save slot 1 with saving off, the last two on a co
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.
 - A successful `minimap cycle` step: only the refusal has been seen.
 - The breadcrumb target with an active trail, and `Faction.IsMyEnemy`.
-- The launcher tests: nothing they cover changed.
+- The launcher's Minimap panel on screen: only the reading and writing of the setting is tested.

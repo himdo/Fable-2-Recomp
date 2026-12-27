@@ -205,6 +205,16 @@
       "defaults": { "audio/output_channels": "\"auto\"" }
     },
     {
+      "id": "minimap",
+      "label": "Minimap",
+      "help": "Shows the game's own map of the area you're in, in the bottom-right corner, with an arrow for your hero.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/show_minimap": "false" } },
+        { "label": "On", "set": { "minimap/show_minimap": "true" } }
+      ],
+      "defaults": { "minimap/show_minimap": "false" }
+    },
+    {
       "id": "intro_videos",
       "label": "Intro videos",
       "help": "Skip the Microsoft and Lionhead logos at boot.",

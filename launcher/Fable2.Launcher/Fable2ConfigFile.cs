@@ -94,6 +94,9 @@ public class Fable2ConfigValues
     // "surround" (always 5.1). See docs/fix/prologue_dialogue_silent/.
     public string OutputChannels { get; set; } = "auto";
 
+    // [minimap]
+    public bool ShowMinimap { get; set; } = false;
+
     // [photo_mode]
     public bool PhotoModeEnabled { get; set; } = true;
     public string PhotoModeToggleKey { get; set; } = "F6";
@@ -114,7 +117,7 @@ public class KeybindEntry
 
 /// <summary>
 /// Reads and writes fable2_config.toml non-destructively: it only updates the
-/// managed keys (the [input], [patches], [perf], [audio] and [photo_mode] values the launcher exposes),
+/// managed keys (the [input], [patches], [perf], [audio], [minimap] and [photo_mode] values the launcher exposes),
 /// preserving every comment, unknown key and unknown section in the file.
 /// </summary>
 public static class Fable2ConfigFile
@@ -290,6 +293,9 @@ public static class Fable2ConfigFile
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
                     break;
+                case "minimap":
+                    if (key == "show_minimap") values.ShowMinimap = ParseBool(rawValue, values.ShowMinimap);
+                    break;
                 case "photo_mode":
                     if (key == "enabled") values.PhotoModeEnabled = ParseBool(rawValue, values.PhotoModeEnabled);
                     else if (key == "toggle_key") values.PhotoModeToggleKey = Unquote(rawValue);
@@ -362,6 +368,7 @@ public static class Fable2ConfigFile
             ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
             ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
+            ("minimap", "show_minimap", values.ShowMinimap ? "true" : "false"),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
             ("photo_mode", "screenshot_key", Quote(values.PhotoModeScreenshotKey)),

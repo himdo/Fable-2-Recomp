@@ -256,6 +256,9 @@
   en = Relative to fable_2.exe, or a full path.
   pt-br = Relativa ao fable_2.exe, ou um caminho completo. (credit: Matheus Lima)
 
+[Launcher_DescriptionShowMinimap]
+  en = The game's own map of the area you're in, in the bottom-right corner, with an arrow for your hero. Takes effect the next time the game is launched.
+
 [Launcher_DescriptionVerticalSync]
   en = Synchronizes display pacing; may limit FPS below the selected cap.
   pt-br = Sincroniza o ritmo de exibição; pode limitar o FPS abaixo do teto escolhido. (credit: Matheus Lima)
@@ -543,6 +546,9 @@
 [Launcher_LabelPubgameMouseCursor]
   en = Mouse cursor at pub game tables
 
+[Launcher_LabelShowMinimap]
+  en = Show a minimap
+
 [Launcher_LabelVerticalSync]
   en = Vertical synchronization
   pt-br = Sincronização vertical (credit: Matheus Lima)
@@ -553,6 +559,8 @@
 [Launcher_MergePortuguesePack]
   en = Merge Brazilian Portuguese
   pt-br = Mesclar português do Brasil (credit: Matheus Lima)
+[Launcher_Minimap]
+  en = Minimap
 [Launcher_Mouse]
   en = Mouse
   pt-br = Mouse (credit: Matheus Lima)
