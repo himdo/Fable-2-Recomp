@@ -134,6 +134,8 @@ class GameHost final : public Host {
     return !CameraHeld() || !fable2::photomode::window_focused().load();
   }
 
+  std::string WindowSize() override { return run_state().Window(); }
+
   std::vector<Frame> Frames(double from, double to) override {
     ReadFrames();
     std::vector<Frame> out;
@@ -229,7 +231,9 @@ inline RunResult NewResult(const std::filesystem::path& exe_dir) {
   result.commit = perfsession::detail::BuildInfo(exe_dir, "commit");
   result.renderer = branding::RendererName();
   for (const char* name : perfsession::detail::kSettings) {
-    if (std::string_view(name) == "frame_recorder") continue;  // the run's own
+    const std::string_view skip = name;
+    if (skip == "frame_recorder") continue;  // the run's own
+    if (skip == "window_width" || skip == "window_height") continue;  // the run adds the real size
     result.settings.push_back({name, rex::cvar::GetFlagByName(name)});
   }
   return result;
@@ -266,6 +270,11 @@ inline std::string Start(const std::string& id, std::filesystem::path game_root,
     if (out.end == End::kStopped) {
       run_state().SetText({title, detail::Tr("Game_Benchmark_Stopped"), {}}, 10.0);
       report("stopped", false);
+      return;
+    }
+    if (out.end == End::kResized) {
+      run_state().SetText({title, detail::Tr("Game_Benchmark_Resized"), {}}, 15.0);
+      report("doesn't count: " + out.error, true);
       return;
     }
     if (out.end == End::kFailed) {

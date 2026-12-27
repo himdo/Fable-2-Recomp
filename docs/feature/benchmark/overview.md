@@ -11,7 +11,7 @@ There will be two kinds of test:
 - **Flying tours** show only the scenery. The camera flies through a town at noon, with everybody gone and the world standing still. **Bowerstone Market** is the first: from the city gate, past the clock tower and into the tavern.
 - **A test with people** will add 5, 10, 15 and 20 guards to an empty lane, to show what a crowd costs.
 
-During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run.
+During a run, text at the top of the screen says what is happening. Your controls are off, and Escape or Start stops the run. Leave the window alone too: when it changes size, the run doesn't count.
 
 **There is no menu for it yet.** Developers can start the Bowerstone Market tour from the console, which also prints the result.
 

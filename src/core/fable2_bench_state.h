@@ -7,7 +7,7 @@
 //   - photo mode (fable2_photo_mode.h) freezes the world and puts its camera
 //     where Camera() says;
 //   - console::service_world_thread runs bench_stage.lua when asked;
-//   - the UI thread draws the text (bench_dialog.h).
+//   - the UI thread draws the text and notes the window's size (bench_dialog.h).
 //
 // Standard library only.
 #pragma once
@@ -61,6 +61,14 @@ class RunState {
   }
   bool CameraHeld() const { return held_ && NowSeconds() - held_at_ < 1.0; }
 
+  // --- The window, in pixels, as the UI thread last drew it ---
+  void NoteWindow(uint32_t width, uint32_t height) { window_ = uint64_t(width) << 32 | height; }
+  std::string Window() const {  // "2560x1440", or nothing when it isn't known
+    const uint64_t size = window_;
+    if (!size) return {};
+    return std::to_string(size >> 32) + "x" + std::to_string(uint32_t(size));
+  }
+
   // --- bench_stage.lua's answers: "<number> ok <text>" or "<number> error <text>" ---
   void OnAnswer(std::string_view answer) {
     const size_t space = answer.find(' ');
@@ -93,6 +101,7 @@ class RunState {
   double start_ = 0.0;
   std::atomic<bool> held_{false};
   std::atomic<double> held_at_{0.0};
+  std::atomic<uint64_t> window_{0};  // both sides in one, so they always belong together
   int answer_number_ = 0;
   std::string answer_;
   Text text_;

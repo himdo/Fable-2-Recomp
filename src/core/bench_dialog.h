@@ -12,6 +12,7 @@
 #include <rex/ui/imgui_drawer.h>
 
 #include "fable2_bench_state.h"
+#include "fable2_fit_window.h"
 #include "photo_mode_font.h"
 
 namespace fable2::bench {
@@ -22,6 +23,8 @@ class BenchDialog final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
+    uint32_t width = 0, height = 0;
+    if (fable2::fitwindow::WindowSize(width, height)) run_state().NoteWindow(width, height);
     const fable2::bench::Text text = run_state().text();
     if (text.line.empty()) return;
     dl_ = ImGui::GetForegroundDrawList();
