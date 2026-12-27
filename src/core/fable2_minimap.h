@@ -94,11 +94,11 @@ inline void Check(PPCContext& ctx, uint8_t* base, uint32_t sp, const Snapshot& s
     ctx.r3.u64 = sp + kResult;
     ctx.r4.u64 = page;
     ctx.r5.u64 = sp + kPosition;
-    ctx.f1.f64 = kPageUnits;
+    ctx.f1.f64 = kLevelUnits;
     MapPage_WorldToPage_8240FFB8(ctx, base);
     const Spot ours = WorldToMap(m, p[0], p[1]);
-    worst = std::max({worst, std::fabs(ours.right * kPageUnits - pm::ldf(base, sp + kResult)),
-                      std::fabs(ours.up * kPageUnits - pm::ldf(base, sp + kResult + 8))});
+    worst = std::max({worst, std::fabs(ours.right * kPictureUnits - pm::ldf(base, sp + kResult)),
+                      std::fabs(ours.up * kPictureUnits - pm::ldf(base, sp + kResult + 8))});
   }
   const Spot hero = WorldToMap(m, s.x, s.y);
   char line[400];
@@ -110,7 +110,7 @@ inline void Check(PPCContext& ctx, uint8_t* base, uint32_t sp, const Snapshot& s
                 HeadingOnMap(m, s.facing_x, s.facing_y) / kRadians);
   console::out("minimap", line);
   std::snprintf(line, sizeof(line), "largest difference from the game's own conversion: %.4f of %.0f units", worst,
-                kPageUnits);
+                kPictureUnits);
   console::out("minimap", line, !(worst < 0.05f));
 }
 

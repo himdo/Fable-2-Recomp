@@ -91,8 +91,8 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     if (r > 0.47f) spot = {spot.right * 0.47f / r, spot.up * 0.47f / r};  // stay on the rim
     const ImVec2 at(mid.x + spot.right * size, mid.y - spot.up * size);
     const float h = HeadingOnMap(s.level, s.facing_x, s.facing_y);
-    Arrow(dl, at, h, size * 0.062f, IM_COL32(24, 16, 8, 255));
-    Arrow(dl, at, h, size * 0.043f, IM_COL32(255, 214, 92, 255));
+    Arrow(dl, at, h, size * 0.043f, IM_COL32(24, 16, 8, 255));
+    Arrow(dl, at, h, size * 0.030f, IM_COL32(255, 214, 92, 255));
   }
 
  private:

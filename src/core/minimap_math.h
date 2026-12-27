@@ -2,8 +2,9 @@
 // picture. Kept free of game and SDK headers so tests/native/test_minimap_math.cpp can
 // build it on its own.
 //
-// Same formula as the game's pause-menu map page (MapPage_WorldToPage_8240FFB8), whose
-// picture is 240 page units wide. `minimap check` compares the two in the running game.
+// Same formula as the game's pause-menu map page: MapPage_WorldToPage_8240FFB8 places a
+// marker with the level spread over 240 page units, on a picture that is 350 wide.
+// `minimap check` compares the first part with the game's own function.
 #pragma once
 
 #include <cmath>
@@ -12,7 +13,8 @@
 
 namespace fable2::minimap {
 
-inline constexpr float kPageUnits = 240.0f;  // the page picture's width
+inline constexpr float kLevelUnits = 240.0f;    // the level's size on the page, before the icon scale
+inline constexpr float kPictureUnits = 350.0f;  // the picture's: scale 3.5 in pausemainmenu.bgf
 inline constexpr float kRadians = 0.0174532925f;
 
 // A level's map settings: its MinimapInfo definition, read by
@@ -39,7 +41,8 @@ inline Spot WorldToMap(const LevelMap& m, float x, float y) {
   const float v = (y / m.world_size - 0.5f) * m.icon_scale;
   const float a = (m.picture_deg + m.icon_deg) * kRadians;
   const float c = std::cos(a), s = std::sin(a);
-  return {u * c - v * s + m.offset_right / kPageUnits, u * s + v * c + m.offset_up / kPageUnits};
+  return {((u * c - v * s) * kLevelUnits + m.offset_right) / kPictureUnits,
+          ((u * s + v * c) * kLevelUnits + m.offset_up) / kPictureUnits};
 }
 
 // Which way a world direction points on the picture: radians clockwise from up.

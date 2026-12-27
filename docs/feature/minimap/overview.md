@@ -9,9 +9,13 @@ A minimap in the corner of the screen. Fable II never had one: it shows the way 
 ## What works now
 
 - The round, hand-painted map of the area you're in shows in the bottom-right corner, with a gold arrow for where you are and which way you face.
-- We tried it in Bowerstone Market. The arrow was in the right place, and after walking to the bridge it had moved there and pointed along it. Its position matches the game's own map page exactly.
-- It only reads from the game. The saves were unchanged after the test.
-- Other areas, caves, menus and cutscenes haven't been tried yet.
+- We tried it in Bowerstone Market, Old Town, Bower Lake and Westcliff. The arrow points the way you walk. Standing in Bowerstone's city gate, it's exactly in the gap in the wall on the map.
+- The green crosses painted on Bowerstone's map for the exits aren't exact: the loading screen comes a bit before you reach them.
+- Caves show their own picture, without an arrow, because that picture isn't a map.
+- It hides on loading screens.
+- It costs about 1 millisecond a frame.
+- It only reads from the game. The saves were unchanged after the tests.
+- Menus and photo mode haven't been tried yet, and it doesn't hide during cutscenes.
 
 ## What we found
 
@@ -23,7 +27,7 @@ A minimap in the corner of the screen. Fable II never had one: it shows the way 
 
 ## What's next
 
-Try it in other areas and in caves, hide it during cutscenes, and add a setting so players can turn it on. The quest trail, villagers and enemies come after that.
+Hide it during cutscenes, and add a setting so players can turn it on. The quest trail, villagers and enemies come after that.
 
 ## What players need to do
 

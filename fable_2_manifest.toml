@@ -49996,8 +49996,8 @@ name = "Minimap_SetShown_82401C88"
 name = "MapPage_GetLevelSettings_82410740"
 
 # Converts a world position to a place on the pause-menu map page. r3 = the result (a
-# vector), r4 = the page, r5 = the position (a vector), f1 = the picture's width in page
-# units (240). With M = the level's size (page +52): (x / M - 0.5, y / M - 0.5) times the
+# vector), r4 = the page, r5 = the position (a vector), f1 = the level's size in page units
+# (240; the picture itself is 350 wide, its scale in pausemainmenu.bgf). With M = the level's size (page +52): (x / M - 0.5, y / M - 0.5) times the
 # icon scale (+240) times f1, turned by the picture's rotation (+84) plus the icons' (+216),
 # plus the icon offset (+224) and the picture's place (+64). The result's x is right, z is
 # up and y is always -4. Read in the generated code.

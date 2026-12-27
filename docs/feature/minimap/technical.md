@@ -117,9 +117,14 @@ Switched with `minimap overlay on|off`; off by default. It only reads from the g
 
 1. `u = (x / M - 0.5) * IconTransformScale` and `v = (y / M - 0.5) * IconTransformScale`.
 2. Turn `(u, v)` counter-clockwise by `MinimapDegreesRotationToNorth + IconTransformRotation`.
-3. Add `(IconTransformX, IconTransformZ) / 240`.
+3. Multiply by 240 and add `(IconTransformX, IconTransformZ)`: the place in page units, from the picture's centre.
+4. Divide by 350, the picture's width in page units.
 
-The result is in picture widths from the centre, right and up. The picture itself is turned by `MinimapDegreesRotationToNorth` alone. A world direction `(fx, fy)` points `atan2(fx, fy)` minus both rotations, clockwise from up. **Inference:** the page's picture is 240 units wide; the arrow's place on the map agrees with that.
+The result is in picture widths, right and up. The picture itself is turned by `MinimapDegreesRotationToNorth` alone. A world direction `(fx, fy)` points `atan2(fx, fy)` minus both rotations, clockwise from up.
+
+**The picture's width** isn't in the code but in the page's layout, `pausemainmenu.bgf` (in `guiscripts.bnk`). The picture is the element `MiniMap.Bowerstone`, with scale 3.5; **inference:** the base rectangle is 100 units, so 350. Checked against the game (**Tested**): the places below are on drawn roads at 350, and the hero in the city gate is in the gap in the drawn wall. The first version used 240, which put the arrow 46% too far from the centre. `minimap check` can't notice such a mistake: it only compares steps 1 to 3 with the game's function.
+
+The green exit crosses painted on the Bowerstone Market picture aren't exact. Loading starts nearer the town than each cross, and no single width fits all three (they would need about 280, 215 and 295).
 
 **Settings.** `MapPage_GetLevelSettings_82410740` returns them for the current level and story chapter. The host calls it on a new level and every 2 seconds, on a scratch frame below the game's stack pointer.
 
@@ -129,6 +134,7 @@ The result is in picture widths from the centre, right and up. The picture itsel
 
 - Bottom-right, 26% of the window's height, 3% from the edges.
 - `ImDrawList::AddImageQuad` isn't exported by the runtime DLL, so the picture is added upright and its corners are turned.
+- The arrow is about 9% of the picture's width from tip to tail.
 - When `HasProperMinimap` is false the picture shows without an arrow, because it isn't a map.
 - It hides in photo mode, and when the snapshot is older than 300 ms (a menu, a loading screen or the title). It doesn't hide in cutscenes yet.
 
@@ -201,10 +207,15 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | `Breadcrumber.GetTargetPosition(bc, false)` value | (0, 0, 0) | `IsActive` was false, so there was no trail to follow; repeat with one |
 | `GetBreadcrumbEntity()` position | The hero's own position | the entity is named "Crummi"; no crash |
 | `Faction.IsMyEnemy(e, hero)` works | Not tested | `Debug.GetAllEntitiesAroundHero(nil, 30)` returned nil, so there was nothing to ask about |
-| Landmarks: `pos` at 3+ points | | |
-| Our minimap: position | Matches the game | `minimap check`, twice: the largest difference from `MapPage_WorldToPage_8240FFB8` was 0.0000 of 240 units, for the hero, the level's corners and its middle |
+| Landmarks: `pos` at 3+ points | Done, in Bowerstone Market | loading starts at (115.1, 104.8) towards Bower Lake, (189.7, 265.4) towards Old Town and (113.9, 347.3) towards the castle, each to within a few steps; the middle of the Bower Lake gate is near (116, 135) |
+| Our minimap: arithmetic | Same as the game's | `minimap check` in five levels: the largest difference from `MapPage_WorldToPage_8240FFB8` was 0.0000 units, for the hero, the level's corners and its middle |
+| Our minimap: place on the picture | Right with the width at 350 | seen in the game at the three arrival points and in the gate of Bowerstone Market. For Old Town and Westcliff worked out from their pictures: 0.4 and 1.2 pixels from a road, on a map 374 pixels wide. Bower Lake's start point is 13 pixels from the nearest road at any likely width, so it says nothing |
 | Our minimap: picture | Right one, right way up | `ADF7DF7B`, size 384, rotation 0 + 90, scale 1.6, offset 36, 68 |
-| Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene |
+| Our minimap: other levels | The right picture each time | Bower Lake (`43A6CD12`), Westcliff (`A69CD7EF`), Old Town (`D341B789`, size 288, rotation 0 - 90), and back to Bowerstone Market. The arrow pointed the way the hero walked in each |
+| Our minimap: cave | Its picture, no arrow | Thag's cave (`9D805AD4`, `HasProperMinimap` false) |
+| Our minimap: loading screens | Hidden | seen on the way to Bower Lake |
+| Our minimap: cost | About 1 ms a frame | 180 frames each with it on and off, taken in turns, in Bowerstone Market: median 16.4 against 15.4 ms. Frames of about 50 ms came with it off too (36 against 45 of 180) |
+| Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene (near the centre, where the wrong width hardly showed) |
 | Minimap and WorldMap textures readable | Yes | 70 `Art\GUI\Minimaps\` images and 24 legend icons decoded (section D) |
 
 ## Plan after round 2
@@ -268,13 +279,12 @@ On Windows (the console command and our own minimap, 2026-12-27):
 | `tests\run_native_tests.cmd` | 23 programs, all passed | 24 programs, all passed (the new one is `minimap-math.exe`) |
 | Release build | — | builds |
 
-In the game: one session on save slot 1 with saving off. The saves were identical afterwards, and the game closed normally.
+In the game: three sessions on save slot 1 with saving off, the last two on a copy of the saves (`RECOMPLAUNCHER_DATA` set to a test folder). The real saves were identical afterwards, and the game closed normally each time.
 
 ## Not tested
 
-- Our minimap outside Bowerstone Market: other levels, going from one level to another, caves, and levels whose picture is turned.
-- Whether it hides in menus, loading screens and photo mode. It isn't meant to hide in cutscenes yet.
-- What it costs in frame time: no comparison with it off was made.
+- Levels whose picture is turned (`MinimapDegreesRotationToNorth` other than 0): it was 0 in every level visited.
+- Whether it hides in menus and photo mode. It isn't meant to hide in cutscenes yet.
 - The Linux build.
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.

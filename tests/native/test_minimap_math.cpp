@@ -22,8 +22,8 @@ TEST_CASE("the middle of the level is the middle of the picture", "[minimap]") {
 
 TEST_CASE("east is right and north is up without a rotation", "[minimap]") {
   const Spot s = WorldToMap(Plain(), 300, 400);
-  CHECK_THAT(s.right, WithinAbs(0.25, 1e-5));
-  CHECK_THAT(s.up, WithinAbs(0.5, 1e-5));
+  CHECK_THAT(s.right, WithinAbs(60.0 / 350, 1e-5));  // the level is 240 of the picture's 350 units
+  CHECK_THAT(s.up, WithinAbs(120.0 / 350, 1e-5));
 }
 
 TEST_CASE("both rotations turn a place counter-clockwise", "[minimap]") {
@@ -32,7 +32,7 @@ TEST_CASE("both rotations turn a place counter-clockwise", "[minimap]") {
   m.icon_deg = 30;
   const Spot s = WorldToMap(m, 400, 200);  // the east edge
   CHECK_THAT(s.right, WithinAbs(0, 1e-5));
-  CHECK_THAT(s.up, WithinAbs(0.5, 1e-5));
+  CHECK_THAT(s.up, WithinAbs(120.0 / 350, 1e-5));
 }
 
 TEST_CASE("the scale applies before the offset, which is in page units", "[minimap]") {
@@ -41,8 +41,22 @@ TEST_CASE("the scale applies before the offset, which is in page units", "[minim
   m.offset_right = 24;
   m.offset_up = -12;
   const Spot s = WorldToMap(m, 400, 400);
-  CHECK_THAT(s.right, WithinAbs(0.35, 1e-5));
-  CHECK_THAT(s.up, WithinAbs(0.2, 1e-5));
+  CHECK_THAT(s.right, WithinAbs((60.0 + 24) / 350, 1e-5));
+  CHECK_THAT(s.up, WithinAbs((60.0 - 12) / 350, 1e-5));
+}
+
+// A real place: just inside Bowerstone Old Town's gate to the market. The picture has an
+// exit mark there at right 0.142, up -0.281, and the road runs up from it.
+TEST_CASE("a place at a gate lands on the road drawn there", "[minimap]") {
+  LevelMap m;
+  m.world_size = 288;
+  m.icon_deg = -90;
+  m.icon_scale = 1.6f;
+  m.offset_right = 16;
+  m.offset_up = -16;
+  const Spot s = WorldToMap(m, 192.6f, 169.1f);
+  CHECK_THAT(s.right, WithinAbs(0.142, 0.01));
+  CHECK_THAT(s.up, WithinAbs(-0.231, 0.01));
 }
 
 TEST_CASE("a level without a size gives the middle", "[minimap]") {
