@@ -153,9 +153,14 @@ The green exit crosses painted on the Bowerstone Market picture aren't exact. Lo
   | --- | --- |
   | `+32` | the target, a vector |
   | `+144` | the target set with `Breadcrumber.OverrideTargetPosition` |
-  | `+320` | points to the route: a linked list with its end marker at `+4` and its length at `+8`. A node is next, previous, position (`+8`) |
+  | `+296`, `+308` | two routes, each a linked list with its end marker at `+4` and its length at `+8`. A node is next, previous, position (`+8`) |
+  | `+320` | points to the route in use, one of those two |
   | `+330` | a byte that has to be on for `LuaBreadcrumber_IsActive_822D3508` to say yes (it also wants a target other than zero) |
 
+- **Verified:** when the hero leaves the trail, the game drops its route and builds a new one. While the hero ran in circles, its length went 24, 16, 4, 3, 10, 6, 11, 17, 23, 0, 9 in readings a second apart. The first version of the minimap drew every one of those, so the line kept vanishing and growing back.
+- `TrailKeeper` (`src/core/minimap_trail.h`) therefore keeps the last finished route until the game has the next one. A route counts as finished when it ends at the target (within 1.5 units; a finished one ended exactly on it) and starts near the hero (within 10; it was 2.6). The line drawn goes from the hero straight to the nearest place on the kept route, and on from there. It's forgotten when the target changes, the trail ends or another level loads. Until there is a first finished route, the unfinished one shows.
+- **Known problem:** that short join is a straight line, so around a corner it cuts across the buildings until the game has its new route. The plan is to follow the way the hero walked instead.
+- **A selected quest doesn't always have a trail.** Slave Rescue had none until the guard was spoken to and the quest accepted: its script takes the guard out of the trail's targets (`QuestTracker.SetObjectiveEntity` with `false`, `LuaQuestTracker_SetObjectiveEntity_825FAA58`). After that the target was in Brightwood, and the trail led to a place on the road out of Bowerstone Market.
 - The world thread reads the route on every update, at most 2,000 points. The line stops where the route leaves the round picture; the dot is only drawn when the whole route fits.
 - A test trail from the console: `lua Breadcrumber.OverrideTargetPosition(GetBreadcrumbEntity(), CVector3(x, y, z))`, and `lua Breadcrumber.ClearOverriddenTargetPosition(GetBreadcrumbEntity())` to remove it. A second target is only taken after the first is cleared.
 
@@ -256,6 +261,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | Our minimap: Quests/Maps page of the pause menu | Hidden, fades back in | closed with Start from that page |
 | Our minimap: expression wheel | Hidden, fades back in at once | opened and closed three times with RB. Before this was added, the map covered the game's Close and Select hints. `GUI.IsQuickMenuOpen()` was true with the wheel open and false before and after; `GUI.IsUIActive()` stayed false |
 | Our minimap: quest trail | Follows the drawn road | two test trails from the tavern in Bowerstone Market: 19 points to the bridge, 66 to the south gate, over the bridge and through the gap in the wall. Gone once cleared |
+| Our minimap: a real quest's trail | Follows the road out | Slave Rescue, accepted in Bowerstone Market, target in Brightwood: 19 points, about 51 units, through the archway like the trail in the scene, with its dot about 20 units before the painted exit. It got shorter as the player ran along it. Off the trail it blinked and grew back; with `TrailKeeper` the player saw it stay steady, but look odd around corners |
 | Our minimap: fade-in | Smooth, about 0.4 s | same pictures, after the pause menu and after photo mode; after the menu it starts about 0.8 s after the game is back on the screen |
 | Our minimap: cost | About 1 ms a frame | 180 frames each with it on and off, taken in turns, in Bowerstone Market: median 16.4 against 15.4 ms. Frames of about 50 ms came with it off too (36 against 45 of 180) |
 | Our minimap: walking | The arrow follows | from (117.4, 256.8) to (116.0, 241.9): it moved on the map in a direction of about 96 degrees and pointed at 96 degrees (reported as -264). In the picture it stood at the west end of the bridge, pointing along it, as in the scene (near the centre, where the wrong width hardly showed) |
@@ -287,8 +293,9 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - `[minimap] show_minimap`: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h` (applied after `Load`), the launcher (`Fable2ConfigFile.cs`, `MainWindow.axaml`, a Minimap panel under Advanced options, texts in `locales.txt`) and `recomplauncher.json`. It isn't an SDK cvar, so `src/main.cpp` has nothing to change.
 - Hiding in cutscenes: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, and the names `LuaPlayer_IsCutsceneInEffect_821A0310` and `LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8` in `fable_2_manifest.toml`. `minimap check` also prints whether a cutscene is playing.
 - The quest trail: the same three files, and the names `LuaBreadcrumber_IsActive_822D3508`, `LuaBreadcrumber_GetTargetPosition_82794ED8`, `LuaBreadcrumber_GetTargetLockingPosition_824DC6B0`, `LuaBreadcrumber_OverrideTargetPosition_824DA608` and `Player_GetBreadcrumbEntity_82788558`. `minimap check` also prints the number of points.
+- Keeping the finished trail: `src/core/minimap_trail.h`, used by `fable2_minimap.h`, and the name `LuaQuestTracker_SetObjectiveEntity_825FAA58`. `minimap check` prints the length of the game's own route next to that of the line drawn.
 - Hiding with the expression wheel: the same three files, and the name `LuaGUI_IsQuickMenuOpen_82907BD8`.
-- `tests/native/test_minimap_math.cpp`, run by `tests/run_native_tests.cmd`.
+- `tests/native/test_minimap_math.cpp` (the arithmetic and `TrailKeeper`), run by `tests/run_native_tests.cmd`.
 - `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
 - This folder and its row in `docs/README.md`.
 
@@ -338,6 +345,6 @@ In the game: thirteen sessions on save slot 1 with saving off and one new game w
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.
 - A successful `minimap cycle` step: only the refusal has been seen.
-- The trail of a real quest, above all one whose target is in another area, and the trail while the hero walks. Only test trails were drawn.
+- A real quest's trail in the next area, after leaving the first one.
 - `Faction.IsMyEnemy`.
 - The launcher's Minimap panel on screen: only the reading and writing of the setting is tested.

@@ -50567,6 +50567,13 @@ name = "LuaQuestTracker_Register_825FE168"
 [entrypoint.functions."0x825FB298"]
 name = "LuaQuestTracker_SetRewardMoney_825FB298"
 
+# The native body of the Lua function QuestTracker.SetObjectiveEntity: r3 = the hero's quest
+# tracker (component type 102), r4 = the quest's name, r5 = an entity, r6 = add or remove.
+# With r6 on it adds the entity to the quest's list of trail targets (quest+120..+124); with
+# r6 off it takes it out again. Read in the generated code.
+[entrypoint.functions."0x825FAA58"]
+name = "LuaQuestTracker_SetObjectiveEntity_825FAA58"
+
 # The native body of the Lua function QuestTracker.SetAsCompleted; reaches
 # Quest_GiveRewards_825FC180 (Verified as the binding and the call path).
 [entrypoint.functions."0x825F9748"]

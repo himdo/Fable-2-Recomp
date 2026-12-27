@@ -1,7 +1,8 @@
-// The minimap's arithmetic (src/core/minimap_math.h).
+// The minimap's arithmetic (src/core/minimap_math.h) and its quest trail (minimap_trail.h).
 #include <catch_amalgamated.hpp>
 
 #include "minimap_math.h"
+#include "minimap_trail.h"
 
 using namespace fable2::minimap;
 using Catch::Matchers::WithinAbs;
@@ -11,6 +12,15 @@ LevelMap Plain() {
   LevelMap m;
   m.world_size = 400;
   return m;
+}
+
+// A finished route along y = 0, from x = `from` to a target at x = 30, a point every 3 units.
+GameTrail Route(float from) {
+  GameTrail t;
+  t.on = true;
+  t.target = {30, 0};
+  for (float x = from; x <= 30; x += 3) t.route.push_back({x, 0});
+  return t;
 }
 }  // namespace
 
@@ -80,4 +90,62 @@ TEST_CASE("the arrow points where the hero would move to", "[minimap]") {
 TEST_CASE("picture ids match the values seen in the game", "[minimap]") {
   CHECK(PictureHash("Art\\GUI\\Minimaps\\bws_market.tex") == 0xADF7DF7Bu);
   CHECK(PictureHash("art\\gui\\legacy\\mm_barrowfields.tex") == 0x7BCE42F0u);
+}
+
+TEST_CASE("the trail starts at the hero and ends at the target", "[minimap]") {
+  TrailKeeper keeper;
+  const auto line = keeper.Update(Route(0), {-2, 0});
+  CHECK(line.front().x == -2);
+  CHECK(line.back().x == 30);
+}
+
+TEST_CASE("the trail stays while the game builds a new route", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail building = Route(0);
+  SECTION("nothing yet") { building.route.clear(); }
+  SECTION("not at the target yet") { building.route.resize(4); }
+  SECTION("not at the hero yet") { building.route.erase(building.route.begin(), building.route.begin() + 9); }
+  const auto line = keeper.Update(building, {10, 5});  // off the trail, a third of the way
+  REQUIRE(line.size() >= 3);
+  CHECK(line[0].x == 10);
+  CHECK(line[0].y == 5);
+  CHECK_THAT(line[1].x, WithinAbs(10, 1e-4));  // straight back to the nearest place on it
+  CHECK_THAT(line[1].y, WithinAbs(0, 1e-4));
+  CHECK(line[2].x == 12);  // and on from there, not back to its start
+  CHECK(line.back().x == 30);
+}
+
+TEST_CASE("a finished new route takes the old one's place", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail next;
+  next.on = true;
+  next.target = {30, 0};
+  next.route = {{0, 9}, {15, 9}, {30, 0}};
+  const auto line = keeper.Update(next, {0, 9});
+  REQUIRE(line.size() >= 3);
+  CHECK(line[line.size() - 2].y == 9);
+}
+
+TEST_CASE("the old trail goes when the target changes or the trail ends", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail other;
+  SECTION("another target") {
+    other.on = true;
+    other.target = {0, 80};
+  }
+  SECTION("no trail") {}
+  CHECK(keeper.Update(other, {0, 0}).empty());
+  GameTrail back = Route(0);  // and it isn't remembered
+  back.route.clear();
+  CHECK(keeper.Update(back, {0, 0}).empty());
+}
+
+TEST_CASE("a first route shows while it is being built", "[minimap]") {
+  TrailKeeper keeper;
+  GameTrail building = Route(0);
+  building.route.resize(4);
+  CHECK(keeper.Update(building, {0, 0}).size() == 4);
 }
