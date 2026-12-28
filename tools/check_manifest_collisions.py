@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """check_manifest_collisions.py - guard against guest function names that
-shadow rexruntimed.dll exports.
+shadow SDK runtime exports.
 
 Why this matters
 ----------------
 Codegen emits each recompiled guest function body as the C symbol
-__imp__<manifest name>. The SDK runtime (rexruntimed.dll) exports
+__imp__<manifest name>. The SDK runtime (rexruntime.dll) exports
 __imp__<XAPI name> for every xboxkrnl/xam import hook. If a manifest name
 equals an XAPI name, the local definition SILENTLY shadows the DLL import
 at link time (no linker error), and the generated import-thunk
@@ -19,7 +19,7 @@ redirected the xboxkrnl import thunks 0x832B28AC/0x832B2CDC into the guest
 wrappers, which expect millisecond timeouts where XAPI callers pass kernel
 100ns LARGE_INTEGERs (0 means "infinite" there).
 
-Usage: python tools/check_manifest_collisions.py [manifest.toml] [rexruntimed.dll]
+Usage: python tools/check_manifest_collisions.py [manifest.toml] [rexruntime.dll]
 Exit code 0 = clean, 1 = collision(s) found, 2 = usage/IO error.
 """
 
@@ -87,26 +87,30 @@ def pe_exports(path: Path) -> set[str]:
     return exports
 
 
+def runtime_dlls(*roots):
+    names = ("rexruntime.dll", "rexruntimed.dll", "rexruntimedd.dll")
+    paths = (root / "win-amd64/bin" / name for root in roots for name in names)
+    return [path for path in paths if path.is_file()]
+
+
 def main() -> int:
     args = sys.argv[1:]
     manifest = Path(args[0]) if len(args) > 0 else ROOT / "fable_2_manifest.toml"
-    # Debug and release DLLs live in the SDK install; accept an explicit path
-    # or probe the known locations.
-    candidates = []
+    # An explicit DLL always wins. Prefer the installed builds so a stale
+    # export from a legacy checkout cannot create a false collision.
     if len(args) > 1:
         candidates = [Path(args[1])]
     else:
-        for base in (ROOT / "thirdparty/rexglue-sdk", ROOT.parent / "rexglue-sdk-0.10.0-win-amd64"):
-            for cfg in ("win-amd64",):
-                for dll in ("rexruntimed.dll", "rexruntimedd.dll"):
-                    p = base / cfg / "bin" / dll
-                    if p.exists():
-                        candidates.append(p)
+        tooling = ROOT / "out/tooling"
+        candidates = runtime_dlls(tooling / "runtime-sdk", tooling / "runtime-sdk-debug")
+        if not candidates:
+            candidates = runtime_dlls(ROOT / "thirdparty/rexglue-sdk",
+                                      ROOT.parent / "rexglue-sdk-0.10.0-win-amd64")
     if not manifest.exists():
         print(f"error: manifest not found: {manifest}")
         return 2
     if not candidates:
-        print("error: no rexruntimed*.dll found; pass the path as 2nd argument")
+        print("error: no rexruntime*.dll found; pass the path as 2nd argument")
         return 2
 
     names = manifest_names(manifest)
@@ -138,7 +142,7 @@ def main() -> int:
         for n, why in bad:
             print(f"  {n}: {why}")
         return 1
-    print("OK - no manifest name collides with a rexruntimed DLL export")
+    print("OK - no manifest name collides with a runtime DLL export")
     return 0
 
 

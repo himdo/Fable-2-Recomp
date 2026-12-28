@@ -165,8 +165,12 @@ def describe_generate():
         with pytest.raises(ValueError, match="Default version must belong"):
             generate(catalogue)
 
-    @pytest.mark.xfail(strict=True, reason="next() finds no version with that id and raises a bare "
-                       "StopIteration, so the error doesn't say what is wrong")
+    def test_should_report_a_missing_default_profile(catalogue, generate):
+        del catalogue["defaultProfile"]
+
+        with pytest.raises(ValueError, match="(?i)default"):
+            generate(catalogue)
+
     def test_should_reject_an_unknown_default_profile(catalogue, generate):
         # Every other check raises a ValueError that names the problem.
         catalogue["defaultProfile"] = "no-such-profile"

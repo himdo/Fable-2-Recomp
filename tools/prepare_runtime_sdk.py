@@ -45,12 +45,13 @@ def main():
 
     if not source.is_dir():
         fail(f"SDK source directory does not exist: {source}")
-    if git(source, "rev-parse", "--is-inside-work-tree", check=False).returncode != 0:
+    # Git walks up to a parent repository in an uninitialised submodule.
+    root = git(source, "rev-parse", "--show-toplevel", check=False)
+    if root.returncode != 0 or Path(root.stdout.rstrip("\r\n")).resolve() != source:
         fail(f"{source} is not a git work tree; run "
              "'git submodule update --init thirdparty/rexglue-sdk' from the repo root.")
 
-    head = git(source, "rev-parse", "HEAD", check=False).stdout.strip()
-    if not head:
+    if git(source, "rev-parse", "--verify", "HEAD^{commit}", check=False).returncode != 0:
         fail(f"{source} has no commits (empty SDK checkout).")
 
     if not args.skip_dependencies:
