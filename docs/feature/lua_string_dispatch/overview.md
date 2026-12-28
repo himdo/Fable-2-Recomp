@@ -8,4 +8,4 @@ To check gameplay, revisit a busy area, talk to several residents and interact w
 
 ## Try it
 
-The option is off by default. Set `native_string_dispatch = true` in the existing `[perf]` section of `fable2_config.toml` and restart. Set it back to `false` and restart to use the original routine.
+In the launcher, open **Advanced Options → Patches → Experimental**, enable **Native Lua string dispatch**, save and restart the game. The option is off by default. To edit the file manually, set `native_string_dispatch = true` in the existing `[perf]` section of `fable2_config.toml` and restart. Set it back to `false` and restart to use the original routine.

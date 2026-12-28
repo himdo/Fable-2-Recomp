@@ -199,6 +199,8 @@ public partial class MainWindow : Window
         UpdateKeybindsSectionText();
         MouseTitle.Text = Localization.GetText("Launcher_Mouse");
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
+        ExperimentalTitle.Text = Localization.GetText("Launcher_Experimental");
+        ExperimentalTitle.Foreground = UnstableBrush;
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
 
@@ -1875,7 +1877,8 @@ public partial class MainWindow : Window
 
     // Build one "checkbox + label + description" row in the PatchList.
     private void AddPatchRow(string nameKey, string key, string descriptionKey, bool value,
-        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null)
+        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null,
+        bool experimental = false)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1887,7 +1890,7 @@ public partial class MainWindow : Window
             Text = PatchRowName(nameKey, unstable),
             FontWeight = FontWeight.SemiBold,
         };
-        if (unstable) nameBlock.Foreground = UnstableBrush;
+        if (unstable || experimental) nameBlock.Foreground = UnstableBrush;
         labelStack.Children.Add(nameBlock);
         var descriptionBlock = new TextBlock
         {
@@ -1916,8 +1919,8 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            // Reddish tint for unstable patches, subtle green for the rest.
-            Background = unstable
+            // Highlight unstable and experimental patches in red.
+            Background = unstable || experimental
                 ? new SolidColorBrush(Color.FromArgb(0x26, 0x4A, 0x2C, 0x2C))
                 : new SolidColorBrush(Color.FromArgb(0x22, 0x2F, 0x49, 0x41)),
             CornerRadius = new CornerRadius(8),
@@ -1925,7 +1928,7 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 10),
             Child = grid,
         };
-        PatchList.Children.Add(border);
+        (experimental ? ExperimentalList : PatchList).Children.Add(border);
         _patchChecks.Add((key, check));
     }
 
@@ -1954,12 +1957,15 @@ public partial class MainWindow : Window
     private void BuildPatchRows()
     {
         PatchList.Children.Clear();
+        ExperimentalList.Children.Clear();
         _patchChecks.Clear();
         _patchRowTexts.Clear();
         AddPatchRow("Launcher_PatchUnlockWebsite", "unlock_website",
             "Launcher_DescriptionPatchUnlockWebsite", _advanced.UnlockWebsite);
         AddPatchRow("Launcher_PatchUnlockCe", "unlock_ce",
             "Launcher_DescriptionPatchUnlockCe", _advanced.UnlockCe);
+        AddPatchRow("Launcher_PatchNativeStringDispatch", "native_string_dispatch",
+            "Launcher_DescriptionPatchNativeStringDispatch", _advanced.NativeStringDispatch, experimental: true);
         AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
             "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
         AddPatchRow("Launcher_PatchHighTickRate", "high_tick_rate",
@@ -2000,6 +2006,7 @@ public partial class MainWindow : Window
             {
                 case "unlock_website": _advanced.UnlockWebsite = value; break;
                 case "unlock_ce": _advanced.UnlockCe = value; break;
+                case "native_string_dispatch": _advanced.NativeStringDispatch = value; break;
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;

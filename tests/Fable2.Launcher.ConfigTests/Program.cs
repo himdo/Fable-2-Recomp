@@ -523,6 +523,20 @@ try
         "unknown section/keys not preserved");
     Require(Fable2ConfigFile.Read(advPath).MouseLookScale == 1024, "mouse scale re-read failed");
     Require(File.Exists(advPath + ".launcher-backup"), "fable2_config backup missing");
+    // Native Lua string dispatch is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeStringDispatchPath = Path.Combine(testDirectory, "native_string_dispatch.toml");
+    Require(!Fable2ConfigFile.Read(nativeStringDispatchPath).NativeStringDispatch, "native_string_dispatch must default to off");
+    File.WriteAllText(nativeStringDispatchPath, "[perf]\nnative_string_dispatch = true\nother_option = 42\n");
+    var nativeStringDispatchValues = Fable2ConfigFile.Read(nativeStringDispatchPath);
+    Require(nativeStringDispatchValues.NativeStringDispatch, "native_string_dispatch was not loaded");
+    nativeStringDispatchValues.NativeStringDispatch = false;
+    Fable2ConfigFile.Write(nativeStringDispatchPath, nativeStringDispatchValues);
+    Require(!Fable2ConfigFile.Read(nativeStringDispatchPath).NativeStringDispatch, "native_string_dispatch stayed enabled");
+    Require(File.ReadAllText(nativeStringDispatchPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeStringDispatchValues.NativeStringDispatch = true;
+    Fable2ConfigFile.Write(nativeStringDispatchPath, nativeStringDispatchValues);
+    Require(Fable2ConfigFile.Read(nativeStringDispatchPath).NativeStringDispatch, "native_string_dispatch was not saved");
+
     // mouse_look_mode: unknown values fall back to "direct"; the old
     // direct_mouse_look key isn't managed, so a save leaves its line alone.
     string modePath = Path.Combine(testDirectory, "fable2_config_mode.toml");

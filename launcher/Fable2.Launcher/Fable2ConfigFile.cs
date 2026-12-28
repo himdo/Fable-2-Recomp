@@ -280,7 +280,7 @@ public static class Fable2ConfigFile
                     break;
                 case "perf":
                     if (key == "native_string_dispatch") values.NativeStringDispatch = ParseBool(rawValue, values.NativeStringDispatch);
-                    if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    else if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     break;
                 case "audio":
