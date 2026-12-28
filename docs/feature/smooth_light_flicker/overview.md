@@ -6,7 +6,9 @@ The light around a fireplace or lantern can change rapidly, especially near the 
 
 ## Enabling it
 
-In fable2_config.toml, set the following key in the existing [patches] section and restart the game.
+In the launcher, open **Advanced Options → Patches → Experimental**, enable **Smooth light flicker**, save and restart the game. The option is off by default.
+
+To edit the file manually, set the following key in the existing [patches] section of fable2_config.toml and restart the game.
 
 ```toml
 smooth_light_flicker = true
