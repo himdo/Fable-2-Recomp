@@ -4,4 +4,4 @@
 
 Test native collision filtering without changing which pairs may collide.
 
-Set `[perf] native_collision_filter = true` to try the experiment. It defaults to false. Restart between runs and compare the same crowded street, stairs and doorways. Watch for missed contacts or stuck characters. No speedup has been established.
+In the launcher, open **Advanced Options → Patches → Experimental**, enable **Native collision filter**, save and restart the game. Alternatively, set `[perf] native_collision_filter = true` to try the experiment. It defaults to false. Restart between runs and compare the same crowded street, stairs and doorways. Watch for missed contacts or stuck characters. No speedup has been established.

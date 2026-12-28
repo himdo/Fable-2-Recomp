@@ -200,6 +200,9 @@
   en = Double the LF tick from 15 to 30 Hz (Xenia "High Tick Rate").
   pt-br = Dobra o tick LF de 15 para 30 Hz (o "High Tick Rate" do Xenia). (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeCollisionFilter]
+  en = Use native code to check which objects can collide. Watch for missed collisions or characters getting stuck.
+  pt-br = Usa código nativo para verificar quais objetos podem colidir. Observe se há falhas de colisão ou personagens presos. (human: false)
 [Launcher_DescriptionPatchHigherHfTickRate]
   en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
   pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta. (credit: Matheus Lima)
@@ -493,6 +496,9 @@
   en = High Tick Rate
   pt-br = Taxa de tick alta (credit: Matheus Lima)
 
+[Launcher_PatchNativeCollisionFilter]
+  en = Native collision filter
+  pt-br = Filtro nativo de colisão (human: false)
 [Launcher_PatchHigherHfTickRate]
   en = Higher HF Tick Rate
   pt-br = Taxa de tick HF mais alta (credit: Matheus Lima)
@@ -517,6 +523,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)
