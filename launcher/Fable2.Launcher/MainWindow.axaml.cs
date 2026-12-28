@@ -206,6 +206,8 @@ public partial class MainWindow : Window
         UpdateKeybindsSectionText();
         MouseTitle.Text = Localization.GetText("Launcher_Mouse");
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
+        ExperimentalTitle.Text = Localization.GetText("Launcher_Experimental");
+        ExperimentalTitle.Foreground = UnstableBrush;
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
 
@@ -2227,7 +2229,8 @@ public partial class MainWindow : Window
 
     // Build one "checkbox + label + description" row in the PatchList.
     private void AddPatchRow(string nameKey, string key, string descriptionKey, bool value,
-        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null)
+        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null,
+        bool experimental = false)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -2239,7 +2242,7 @@ public partial class MainWindow : Window
             Text = PatchRowName(nameKey, unstable),
             FontWeight = FontWeight.SemiBold,
         };
-        if (unstable) nameBlock.Foreground = UnstableBrush;
+        if (unstable || experimental) nameBlock.Foreground = UnstableBrush;
         labelStack.Children.Add(nameBlock);
         var descriptionBlock = new TextBlock
         {
@@ -2268,8 +2271,8 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            // Reddish tint for unstable patches, subtle green for the rest.
-            Background = unstable
+            // Highlight unstable and experimental patches in red.
+            Background = unstable || experimental
                 ? new SolidColorBrush(Color.FromArgb(0x26, 0x4A, 0x2C, 0x2C))
                 : new SolidColorBrush(Color.FromArgb(0x22, 0x2F, 0x49, 0x41)),
             CornerRadius = new CornerRadius(8),
@@ -2277,7 +2280,7 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 10),
             Child = grid,
         };
-        PatchList.Children.Add(border);
+        (experimental ? ExperimentalList : PatchList).Children.Add(border);
         _patchChecks.Add((key, check));
     }
 
@@ -2306,6 +2309,7 @@ public partial class MainWindow : Window
     private void BuildPatchRows()
     {
         PatchList.Children.Clear();
+        ExperimentalList.Children.Clear();
         _patchChecks.Clear();
         _patchRowTexts.Clear();
         AddPatchRow("Launcher_PatchUnlockWebsite", "unlock_website",
@@ -2322,6 +2326,10 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchHigherHfTickRate",
             _advanced.HigherHfTickRate, unstable: true,
             onChecked: () => SetPatchChecked("high_tick_rate", true));
+        AddPatchRow("Launcher_PatchNativeRefcount", "native_refcount",
+            "Launcher_DescriptionPatchNativeRefcount", _advanced.NativeRefcount, experimental: true);
+        AddPatchRow("Launcher_PatchNativeOverlappingCopy", "native_overlapping_copy",
+            "Launcher_DescriptionPatchNativeOverlappingCopy", _advanced.NativeOverlappingCopy, experimental: true);
         AddPatchRow("Launcher_PatchGuiEveryHfTick", "gui_every_hf_tick",
             "Launcher_DescriptionPatchGuiEveryHfTick",
             _advanced.GuiEveryHfTick);
@@ -2355,6 +2363,8 @@ public partial class MainWindow : Window
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
+                case "native_refcount": _advanced.NativeRefcount = value; break;
+                case "native_overlapping_copy": _advanced.NativeOverlappingCopy = value; break;
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;

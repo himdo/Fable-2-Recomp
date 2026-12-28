@@ -88,7 +88,7 @@ public class Fable2ConfigValues
     public bool SessionLog { get; set; } = true;  // the performance session log
     public int SessionKeep { get; set; } = 50;
     public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
-    // Experimental, no launcher control yet (docs/feature/native_memory_refcount/).
+    // Experimental (docs/feature/native_memory_refcount/).
     public bool NativeRefcount { get; set; } = false;
     public bool NativeOverlappingCopy { get; set; } = false;
 

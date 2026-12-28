@@ -18,7 +18,7 @@ The two experimental settings are off. They are meant to make the game a little 
 
 ## What players need to do
 
-Nothing. Testers who want to try the experimental settings can set `native_refcount = true` or `native_overlapping_copy = true` in the `[perf]` section of `fable2_config.toml` and restart the game. Try them one at a time, and report any crash, freeze or glitch together with the setting you changed.
+Nothing. Testers who want to try the experimental settings can open **Advanced Options → Patches → Experimental** in the launcher, turn on **Native reference counting** or **Native overlapping copy**, save and restart the game. (Or set `native_refcount = true` or `native_overlapping_copy = true` in the `[perf]` section of `fable2_config.toml`.) Try them one at a time, and report any crash, freeze or glitch together with the setting you changed.
 
 ## Known issues
 

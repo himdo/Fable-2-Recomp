@@ -192,6 +192,12 @@
   en = New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.
   pt-br = Novo jogo: a carta Hardcore começa com o salvamento travado (salva só ao sair, sem recarregar). Y na carta muda isso. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeOverlappingCopy]
+  en = Copy overlapping blocks of memory in one step using native code. Watch for crashes, freezes and broken graphics or sound.
+
+[Launcher_DescriptionPatchNativeRefcount]
+  en = Lock once instead of twice when the game counts how many things use an object. Watch for crashes and freezes, also when travelling and loading saves.
+
 [Launcher_DescriptionPatchHeroDogTextureReadback]
   en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
   pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real. (credit: Matheus Lima)
@@ -584,6 +590,12 @@
   en = Hardcore Saving
   pt-br = Salvamento hardcore (credit: Matheus Lima)
 
+[Launcher_PatchNativeOverlappingCopy]
+  en = Native overlapping copy
+
+[Launcher_PatchNativeRefcount]
+  en = Native reference counting
+
 [Launcher_PatchHeroDogTextureReadback]
   en = Hero/Dog Texture Readback
   pt-br = Leitura das texturas do herói/cão (credit: Matheus Lima)
@@ -616,6 +628,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)
