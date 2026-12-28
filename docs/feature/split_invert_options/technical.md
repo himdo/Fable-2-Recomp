@@ -114,7 +114,7 @@ Automatic: `tests/native/test_look_invert.cpp` (what each setting flips, the row
 
 - Linux and Vulkan.
 - A second player in co-op (player 2 keeps the game's own option).
-- A real controller, and switching targets with the stick while locked on or aiming at enemies.
+- Switching targets with the stick while locked on or aiming at enemies.
 - The `stick` mouse modes.
 - Languages other than English (the new texts fall back to English; Off is the game's own text).
 - The launcher's two new lists were built and their file handling is tested, but the panel wasn't looked at on screen.
