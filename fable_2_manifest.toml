@@ -36252,7 +36252,7 @@ name = "ProcessAndCopyAndProcess5_821E5168"
 [entrypoint.functions."0x82228C70"]
 name = "ProcessAndIncrementAndProcess3_82228C70"
 
-# A processor that accesses and processes the data (second form). It takes a structure (a: fields at a->0, a->4, and a->84). It accesses an element (AccessElement8_82A1E620, with a). It then reads a->4 (a value); when the value is not 3 it processes (sub_8222D580, with a and a local buffer). This is the "access and process this data" routine (second form), part of the 0x8222A process cluster. 59 lines. 2 callees (AccessElement8 and sub_8222D580). 9 callers (sub_8228EF20, sub_82A2A028, sub_82A2B000, sub_82A26158, sub_82873360, sub_8249A910, sub_8222A668, sub_825E0348, and sub_825360C0).
+# A processor that accesses and processes the data (second form). It takes a structure (a: fields at a->0, a->4, and a->84). It accesses an element (AccessElement8_82A1E620, with a). It then reads a->4 (a value); when the value is not 3 it processes (sub_8222D580, with a and a local buffer). This is the "access and process this data" routine (second form), part of the 0x8222A process cluster. 59 lines. 2 callees (AccessElement8 and sub_8222D580). 9 callers (sub_8228EF20, sub_82A2A028, sub_82A2B000, sub_82A26158, sub_82873360, LuaTiming_SetTimeAsStopped_8249A910, sub_8222A668, sub_825E0348, and sub_825360C0).
 [entrypoint.functions."0x8222A608"]
 name = "ProcessAndAccessAndProcess2_8222A608"
 
@@ -36620,7 +36620,7 @@ name = "ProcessAndDispatchAndProcess25_823F89B0"
 [entrypoint.functions."0x8246E8B0"]
 name = "ProcessAndFreeAndProcess5_8246E8B0"
 
-# Destructs and frees a structure (second form). It takes a structure (a: field at a->4). It reads a->4 (a pointer) and the pointer's +4 field (another pointer). It then destructs the structure (DestroyList_Recursive_82443440, with a and the pointer's +8 field) and frees the memory (Free_SizeBucketed_Thunk_8221BE68, with the pointer). It then releases the reference count (Release_RefCounted_829FF648, with the pointer's +0 field). This is the "destruct and free a structure" routine (second form), part of the 0x8247E destruct cluster. 78 lines. 3 callees (DestroyList_Recursive, Free_SizeBucketed_Thunk, and Release_RefCounted). 12 callers (sub_83225760, sub_83239FA0, sub_832275C0, sub_82A10A18, sub_832AA2F0, sub_8322F768, sub_832273E8, sub_83225D70, sub_832254A8, sub_8322F940, sub_827C4EC0, and sub_824EC530).
+# Destructs and frees a structure (second form). It takes a structure (a: field at a->4). It reads a->4 (a pointer) and the pointer's +4 field (another pointer). It then destructs the structure (DestroyList_Recursive_82443440, with a and the pointer's +8 field) and frees the memory (Free_SizeBucketed_Thunk_8221BE68, with the pointer). It then releases the reference count (Release_RefCounted_829FF648, with the pointer's +0 field). This is the "destruct and free a structure" routine (second form), part of the 0x8247E destruct cluster. 78 lines. 3 callees (DestroyList_Recursive, Free_SizeBucketed_Thunk, and Release_RefCounted). 12 callers (sub_83225760, sub_83239FA0, sub_832275C0, sub_82A10A18, sub_832AA2F0, sub_8322F768, sub_832273E8, sub_83225D70, sub_832254A8, sub_8322F940, sub_827C4EC0, and SaveManager_Reset_824EC530).
 [entrypoint.functions."0x8247E448"]
 name = "DestructAndFree2_8247E448"
 
@@ -50042,6 +50042,31 @@ name = "LuaSaveManager_IsHeroPlayerPlayingWithSaveGame_824EC0A0"
 # quit byte) and saves nothing when it is false. Verified in the generated code.
 [entrypoint.functions."0x824EBF30"]
 name = "SaveManager_CanSave_824EBF30"
+
+# Puts the save manager back to its starting state. r3 = the save manager. Clears the
+# player map at +2028, the pending-save and force bytes at +2088..+2090 and sets bytes
+# +2091..+2093 to 1, so saving is allowed again after
+# LuaSaveManager_SetSavingAsAllowed_824EC748 blocked it. Only direct caller:
+# sub_82354BB8. Verified in the generated code. That quitting to the front end gets here
+# is Inference, but saving did work again after such a quit (Verified in game,
+# docs/feature/benchmark/).
+[entrypoint.functions."0x824EC530"]
+name = "SaveManager_Reset_824EC530"
+
+# The native body of the Lua function SetSavingAsAllowed: stores r4 (a bool) in byte
+# +2093 of the save manager (r3), which SaveManager_CanSave_824EBF30 checks before every
+# save. Verified in the generated code, and in game: AutoSaveGame wrote nothing while it
+# was false (docs/feature/benchmark/).
+[entrypoint.functions."0x824EC748"]
+name = "LuaSaveManager_SetSavingAsAllowed_824EC748"
+
+# The native body of the Lua function Timing.SetTimeAsStopped. r3 = the timing object,
+# r4 = the Lua arguments. (true) takes a new key, stops the clock with it and returns the
+# key; (stopped, key) stops or releases that key (both through sub_8249A870). (false)
+# without a key does nothing, so the caller has to keep the key. Verified in the
+# generated code; in game the time of day stood still for over a minute after (true).
+[entrypoint.functions."0x8249A910"]
+name = "LuaTiming_SetTimeAsStopped_8249A910"
 
 # Adds a button to a GUI menu: r3 = the menu, r4 = the label key (a ref string, turned
 # into the wide text), r5/r6 passed on, r7 = the button's index, r8-r10 passed on (r8 = 2
