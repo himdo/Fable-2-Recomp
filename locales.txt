@@ -188,6 +188,9 @@
   en = Update subtitles and HUD text every HF tick instead of every LF tick.
   pt-br = Atualiza legendas e textos do HUD a cada tick HF em vez de a cada tick LF. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeIntegerLookup]
+  en = Use native code for Lua table reads with integer keys. Check inventory, quests and NPC interactions.
+  pt-br = Usa código nativo para consultar tabelas Lua com chaves inteiras. Verifique o inventário, as missões e as interações com NPCs. (human: false)
 [Launcher_DescriptionPatchHardcoreSaving]
   en = New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.
   pt-br = Novo jogo: a carta Hardcore começa com o salvamento travado (salva só ao sair, sem recarregar). Y na carta muda isso. (credit: Matheus Lima)
@@ -481,6 +484,9 @@
   en = GUI Every HF Tick
   pt-br = GUI a cada tick HF (credit: Matheus Lima)
 
+[Launcher_PatchNativeIntegerLookup]
+  en = Native Lua integer lookup
+  pt-br = Busca nativa de chaves inteiras em Lua (human: false)
 [Launcher_PatchHardcoreSaving]
   en = Hardcore Saving
   pt-br = Salvamento hardcore (credit: Matheus Lima)
@@ -517,6 +523,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)

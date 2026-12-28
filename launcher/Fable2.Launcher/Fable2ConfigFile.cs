@@ -83,6 +83,7 @@ public class Fable2ConfigValues
     public bool HeroDogTextureReadback { get; set; } = false;
 
     // [perf]
+    public bool NativeIntegerLookup { get; set; } = false;
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
 
@@ -278,7 +279,8 @@ public static class Fable2ConfigFile
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
                     break;
                 case "perf":
-                    if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    if (key == "native_integer_lookup") values.NativeIntegerLookup = ParseBool(rawValue, values.NativeIntegerLookup);
+                    else if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     break;
                 case "audio":
@@ -350,6 +352,7 @@ public static class Fable2ConfigFile
             ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
+            ("perf", "native_integer_lookup", values.NativeIntegerLookup ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
