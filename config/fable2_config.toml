@@ -481,6 +481,9 @@ gpu_frame_sync = true
 hardcore_saving = false
 
 [perf]
+# Native collision group filtering (experimental, off by default).
+native_collision_filter = false
+
 # NtYieldExecution batching for the hot-function overrides (see
 # src/core/hotfunc/hotfunc_yield.h): every Nth guest yield does the real
 # SwitchToThread; the others take a full memory fence. The work-loop yield
@@ -489,9 +492,6 @@ hardcore_saving = false
 # every call); 0 = never yield; larger = fewer context switches.
 # Default: 1
 hotfunc_yield_every = 1
-
-# Native collision group filtering (experimental, off by default).
-native_collision_filter = false
 
 # Refresh GPU Memory Each Frame (SDK cvar clear_memory_page_state): at the end of
 # every frame the SDK forgets which guest memory it has already copied to the

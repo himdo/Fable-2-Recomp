@@ -83,7 +83,6 @@ public class Fable2ConfigValues
     public bool HeroDogTextureReadback { get; set; } = false;
 
     // [perf]
-    public bool NativeCollisionFilter { get; set; } = false;
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
 
@@ -101,6 +100,9 @@ public class Fable2ConfigValues
     public double PhotoModeMouseSensitivity { get; set; } = 0.0025; // radians per mouse pixel
     public double PhotoModeMaxDistance { get; set; } = 0.0;        // metres, 0 = no limit
     public string PhotoModeScreenshotFolder { get; set; } = "screenshots";
+
+    // [perf] Experimental collision filtering
+    public bool NativeCollisionFilter { get; set; } = false;
 }
 
 /// <summary>One host-key -> guest-input binding (a "Key:Button" pair).</summary>
@@ -278,9 +280,11 @@ public static class Fable2ConfigFile
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
                     break;
+                case "perf" when key == "native_collision_filter":
+                    values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
+                    break;
                 case "perf":
-                    if (key == "native_collision_filter") values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
-                    else if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     break;
                 case "audio":
@@ -352,7 +356,6 @@ public static class Fable2ConfigFile
             ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
-            ("perf", "native_collision_filter", values.NativeCollisionFilter ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
@@ -364,6 +367,7 @@ public static class Fable2ConfigFile
             ("photo_mode", "mouse_sensitivity", FormatDouble(values.PhotoModeMouseSensitivity)),
             ("photo_mode", "max_distance", FormatDouble(values.PhotoModeMaxDistance)),
             ("photo_mode", "screenshot_folder", Quote(values.PhotoModeScreenshotFolder)),
+            ("perf", "native_collision_filter", values.NativeCollisionFilter ? "true" : "false"),
         };
 
         var updated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

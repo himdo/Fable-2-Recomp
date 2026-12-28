@@ -313,6 +313,8 @@ struct Values {
   // quit only; src/core/hotfunc/difficulty/Difficulty.cpp). Only new heroes; the choice is
   // kept in the save as game level 5.
   bool hardcore_saving = false;
+  // [perf] Native collision group filtering (experimental).
+  bool native_collision_filter = false;
   // [perf] - hot-function override tuning.
   // hotfunc_yield_every: NtYieldExecution batching factor for the hotfunc
   // overrides (see src/core/hotfunc/hotfunc_yield.h). Every Nth call does
@@ -320,8 +322,6 @@ struct Values {
   // original (yield every call), 0 = never yield. Larger = fewer context
   // switches, less frequent CPU rotation to other guest threads.
   int32_t hotfunc_yield_every = 1;
-  // [perf] Native collision group filtering (experimental).
-  bool native_collision_filter = false;
   // [perf] refresh_gpu_memory_each_frame: false seeds the SDK cvar
   // clear_memory_page_state off (see the config file).
   bool refresh_gpu_memory_each_frame = false;

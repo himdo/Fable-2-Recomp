@@ -520,6 +520,9 @@ gpu_frame_sync = true
 hardcore_saving = false
 
 [perf]
+# Native collision group filtering (experimental, off by default).
+native_collision_filter = false
+
 # NtYieldExecution batching for the hot-function overrides (see
 # src/core/hotfunc/hotfunc_yield.h): every Nth guest yield does the real
 # SwitchToThread; the others take a full memory fence. The work-loop yield
@@ -528,9 +531,6 @@ hardcore_saving = false
 # every call); 0 = never yield; larger = fewer context switches.
 # Default: 1
 hotfunc_yield_every = 1
-
-# Native collision group filtering (experimental, off by default).
-native_collision_filter = false
 
 # Refresh GPU Memory Each Frame (SDK cvar clear_memory_page_state): at the end of
 # every frame the SDK forgets which guest memory it has already copied to the
@@ -942,12 +942,12 @@ bool Load(const std::filesystem::path& path) {
   const auto perf = root[perf_path];
   if (perf.is_table()) {
     const toml::table& perf_table = *perf.as_table();
-    values.hotfunc_yield_every = static_cast<int32_t>(Read<int64_t>(
-        perf_table, "perf", "hotfunc_yield_every", "integer",
-        values.hotfunc_yield_every));
     values.native_collision_filter = Read<bool>(
         perf_table, "perf", "native_collision_filter", "boolean",
         values.native_collision_filter);
+    values.hotfunc_yield_every = static_cast<int32_t>(Read<int64_t>(
+        perf_table, "perf", "hotfunc_yield_every", "integer",
+        values.hotfunc_yield_every));
     values.refresh_gpu_memory_each_frame = Read<bool>(
         perf_table, "perf", "refresh_gpu_memory_each_frame", "boolean",
         values.refresh_gpu_memory_each_frame);
