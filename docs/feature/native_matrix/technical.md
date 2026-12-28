@@ -69,7 +69,7 @@ NSA88's version had only an AVX2 path (`#if defined(__AVX2__)`, two rows per 256
 
 - `src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp` (new): the override.
 - `src/core/hotfunc/render/matrix_multiply.h` (new): the maths, `MergeHigh`/`MergeLow`, the finite check and `CrossesMappingSeam`.
-- `[perf] native_matrix` (default `false`, read once at the first call): `config/fable2_config.toml`, `kTemplate`, `Values` and `Load()` in `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` (kept on save; no launcher control yet), and the roundtrip and default-off checks in `tests/Fable2.Launcher.ConfigTests/Program.cs`. Like `[perf] native_refcount` (#311): no launcher UI, no `recomplauncher.json` entry, no cvar.
+- `[perf] native_matrix` (default `false`, read once at the first call): `config/fable2_config.toml`, `kTemplate`, `Values` and `Load()` in `src/core/fable2_config.{h,cpp}`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` (read and written), a row in the launcher's red Experimental section under Advanced Options > Patches (`MainWindow.axaml`, `MainWindow.axaml.cs`; the same section as in PRs #313 to #315 and #325 to #327) with its strings in `locales.txt` (`en` only), and the roundtrip and default-off checks in `tests/Fable2.Launcher.ConfigTests/Program.cs`. Like `[perf] native_refcount` (#311): no `recomplauncher.json` entry, no cvar.
 - `tests/native/test_matrix_multiply.cpp` (new), run by `tests/run_native_tests.cmd` with `-msse4.1`; `tests/README.md`.
 - `docs/reference/hotfunc_overrides.md`: the new override in both lists.
 - `fable_2_manifest.toml`:

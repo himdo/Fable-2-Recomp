@@ -216,6 +216,9 @@
   en = Skip the Microsoft and Lionhead logo videos at boot.
   pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeMatrix]
+  en = Multiply the matrices that place effects and other drawn things using native code. Watch for effects, spells or characters in the wrong place.
+
 [Launcher_DescriptionPatchUnlockCe]
   en = Force-grant the Collectors Edition chest content at save load.
   pt-br = Concede à força o conteúdo do baú da Collectors Edition ao carregar o save. (credit: Matheus Lima)
@@ -608,6 +611,9 @@
   en = Skip Intro Videos
   pt-br = Pular vídeos de abertura (credit: Matheus Lima)
 
+[Launcher_PatchNativeMatrix]
+  en = Native matrix product
+
 [Launcher_PatchUnlockCe]
   en = Unlock Collectors Edition
   pt-br = Liberar conteúdo da Collectors Edition (credit: Matheus Lima)
@@ -616,6 +622,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)

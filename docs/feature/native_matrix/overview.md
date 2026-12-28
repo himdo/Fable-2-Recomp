@@ -16,7 +16,7 @@ With the default settings, nothing: the setting is off. When it is on, the game 
 
 ## What players need to do
 
-Nothing. Testers who want to try it can set `native_matrix = true` in the `[perf]` section of `fable2_config.toml` and restart the game. Report any crash, freeze or graphical glitch (effects, characters, anything that moves or looks wrong), and any change in frame rate.
+Nothing. Testers who want to try it can open **Advanced Options → Patches → Experimental** in the launcher, turn on **Native matrix product**, save and restart the game. (Or set `native_matrix = true` in the `[perf]` section of `fable2_config.toml`.) Report any crash, freeze or graphical glitch (effects, characters, anything that moves or looks wrong), and any change in frame rate.
 
 ## Known issues
 
