@@ -172,9 +172,6 @@
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
   pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
 
-[Launcher_DescriptionMenuLayoutCache]
-  en = On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Also turns off the always-on UI layout log.
-
 [Launcher_DescriptionMouseLook]
   en = Turn the camera with the mouse. Disable to keep the cursor free.
   pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
@@ -210,6 +207,9 @@
 [Launcher_DescriptionPatchInterpolation]
   en = Keep cloth (capes, coats) in step with the drawn body.
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchMenuLayoutCache]
+  en = On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Check the main menu, pause menu, shops and inventory books for parts in the wrong place, also after resizing the window. Also turns off the UI layout log.
 
 [Launcher_DescriptionPatchRealtimeTextureMorphing]
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
@@ -533,9 +533,6 @@
   en = Enable photo mode
   pt-br = Ativar modo foto (credit: Matheus Lima)
 
-[Launcher_LabelMenuLayoutCache]
-  en = Menu layout cache (experimental)
-
 [Launcher_LabelMouseLook]
   en = Mouse look (camera)
   pt-br = Câmera no mouse (credit: Matheus Lima)
@@ -606,6 +603,9 @@
   en = Interpolation
   pt-br = Interpolação (credit: Matheus Lima)
 
+[Launcher_PatchMenuLayoutCache]
+  en = Menu layout cache
+
 [Launcher_PatchRealtimeTextureMorphing]
   en = Realtime Texture Morphing
   pt-br = Morphing de texturas em tempo real (credit: Matheus Lima)
@@ -622,6 +622,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)

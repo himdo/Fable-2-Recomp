@@ -18,7 +18,7 @@ Nothing, unless you turn the option on. With it off, the menus behave exactly as
 
 ## What players need to do
 
-Nothing. To try it: in the launcher, Advanced > Performance > **Menu layout cache (experimental)**, or `menu_layout_cache = true` under `[perf]` in `fable2_config.toml`. It takes effect at the next start.
+Nothing. To try it: in the launcher, open **Advanced Options → Patches → Experimental**, turn on **Menu layout cache** and save, or set `menu_layout_cache = true` under `[perf]` in `fable2_config.toml`. It takes effect at the next start.
 
 ## Known issues
 

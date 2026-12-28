@@ -43,7 +43,7 @@ With `layoutCache` true (all **Verified** in the Lua tests, `tests/core/test_fit
 
 - `src/core/fable2_fit_window_ui.h`: the cache in `kScript`; `MenuLayoutCache()`; `LogLayout()` with the cache; `fit_window_ui_log` defaults to `false`; `layoutCache` in `BuildScript`; the `[menu-layout-cache]` line in `OnGamefaceMessage`; the cache in the startup line. Uses the two new names below.
 - `config/fable2_config.toml`, `src/core/fable2_config.cpp` (template and reader), `src/core/fable2_config.h`: `[perf] menu_layout_cache`, default `false`.
-- Launcher: `Fable2ConfigFile.cs` reads and writes the key; `MainWindow.axaml` and `MainWindow.axaml.cs` add a checkbox under Advanced > Performance; `locales.txt` has `Launcher_LabelMenuLayoutCache` and `Launcher_DescriptionMenuLayoutCache` (`en` only).
+- Launcher: `Fable2ConfigFile.cs` reads and writes the key; `MainWindow.axaml` and `MainWindow.axaml.cs` add a red Experimental section under Advanced Options > Patches (the same section as in PRs #313 to #315 and #325 to #327) with a row for the key; `locales.txt` has `Launcher_PatchMenuLayoutCache` and `Launcher_DescriptionPatchMenuLayoutCache` (`en` only).
 - Tests: `tests/core/test_fit_window_ui.py` (new; restyled from PR #301's `tests/lua/test_fit_window_ui.py` and part of its `tests/core/test_gameface_menu.py`), `tests/Fable2.Launcher.ConfigTests/Program.cs` (the key in the roundtrip), `tests/requirements.txt` (`lupa`, so CI runs the Lua tests instead of skipping them), `tests/README.md`.
 - Not in `recomplauncher.json`: like the other `[perf]` keys it is a developer option, not one of the player settings there.
 

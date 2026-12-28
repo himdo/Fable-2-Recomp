@@ -206,6 +206,8 @@ public partial class MainWindow : Window
         UpdateKeybindsSectionText();
         MouseTitle.Text = Localization.GetText("Launcher_Mouse");
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
+        ExperimentalTitle.Text = Localization.GetText("Launcher_Experimental");
+        ExperimentalTitle.Foreground = UnstableBrush;
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
 
@@ -269,8 +271,6 @@ public partial class MainWindow : Window
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
         PreloadGameDataLabel.Text = Localization.GetText("Launcher_LabelPreloadGameData");
         PreloadGameDataDescription.Text = Localization.GetText("Launcher_DescriptionPreloadGameData");
-        MenuLayoutCacheLabel.Text = Localization.GetText("Launcher_LabelMenuLayoutCache");
-        MenuLayoutCacheDescription.Text = Localization.GetText("Launcher_DescriptionMenuLayoutCache");
         PerformanceCoresLabel.Text = Localization.GetText("Launcher_LabelPerformanceCores");
         PerformanceCoresDescription.Text = Localization.GetText("Launcher_DescriptionPerformanceCores");
         AudioTitle.Text = Localization.GetText("Launcher_AudioTitle");
@@ -1616,7 +1616,6 @@ public partial class MainWindow : Window
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
-            MenuLayoutCacheCheck.IsChecked = _advanced.MenuLayoutCache;
             PerformanceCoresCheck.IsChecked = _advanced.PreferPerformanceCores;
             SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             LoadPhotoMode();
@@ -2230,7 +2229,8 @@ public partial class MainWindow : Window
 
     // Build one "checkbox + label + description" row in the PatchList.
     private void AddPatchRow(string nameKey, string key, string descriptionKey, bool value,
-        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null)
+        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null,
+        bool experimental = false)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -2242,7 +2242,7 @@ public partial class MainWindow : Window
             Text = PatchRowName(nameKey, unstable),
             FontWeight = FontWeight.SemiBold,
         };
-        if (unstable) nameBlock.Foreground = UnstableBrush;
+        if (unstable || experimental) nameBlock.Foreground = UnstableBrush;
         labelStack.Children.Add(nameBlock);
         var descriptionBlock = new TextBlock
         {
@@ -2271,8 +2271,8 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            // Reddish tint for unstable patches, subtle green for the rest.
-            Background = unstable
+            // Highlight unstable and experimental patches in red.
+            Background = unstable || experimental
                 ? new SolidColorBrush(Color.FromArgb(0x26, 0x4A, 0x2C, 0x2C))
                 : new SolidColorBrush(Color.FromArgb(0x22, 0x2F, 0x49, 0x41)),
             CornerRadius = new CornerRadius(8),
@@ -2280,7 +2280,7 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 10),
             Child = grid,
         };
-        PatchList.Children.Add(border);
+        (experimental ? ExperimentalList : PatchList).Children.Add(border);
         _patchChecks.Add((key, check));
     }
 
@@ -2309,6 +2309,7 @@ public partial class MainWindow : Window
     private void BuildPatchRows()
     {
         PatchList.Children.Clear();
+        ExperimentalList.Children.Clear();
         _patchChecks.Clear();
         _patchRowTexts.Clear();
         AddPatchRow("Launcher_PatchUnlockWebsite", "unlock_website",
@@ -2317,6 +2318,8 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchUnlockCe", _advanced.UnlockCe);
         AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
             "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
+        AddPatchRow("Launcher_PatchMenuLayoutCache", "menu_layout_cache",
+            "Launcher_DescriptionPatchMenuLayoutCache", _advanced.MenuLayoutCache, experimental: true);
         AddPatchRow("Launcher_PatchHighTickRate", "high_tick_rate",
             "Launcher_DescriptionPatchHighTickRate",
             _advanced.HighTickRate, unstable: true,
@@ -2356,6 +2359,7 @@ public partial class MainWindow : Window
                 case "unlock_website": _advanced.UnlockWebsite = value; break;
                 case "unlock_ce": _advanced.UnlockCe = value; break;
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
+                case "menu_layout_cache": _advanced.MenuLayoutCache = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
@@ -2493,7 +2497,6 @@ public partial class MainWindow : Window
         _advanced.CoopJoinInGameOnly = CoopJoinInGameCheck.IsChecked == true;
         _advanced.DeviceAssignment = $"P1:{_player1Device},P2:{_player2Device}";
         _advanced.PreloadGameData = PreloadGameDataCheck.IsChecked == true;
-        _advanced.MenuLayoutCache = MenuLayoutCacheCheck.IsChecked == true;
         _advanced.PreferPerformanceCores = PerformanceCoresCheck.IsChecked == true;
         _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();

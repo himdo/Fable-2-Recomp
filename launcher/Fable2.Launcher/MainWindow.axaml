@@ -512,6 +512,8 @@
                            FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,14"
                            TextWrapping="Wrap" />
                 <StackPanel x:Name="PatchList" />
+                <TextBlock x:Name="ExperimentalTitle" Classes="section-title" Margin="0,10,0,8" />
+                <StackPanel x:Name="ExperimentalList" />
               </StackPanel>
             </Border>
 
@@ -549,21 +551,6 @@
                                TextWrapping="Wrap" />
                   </StackPanel>
                   <CheckBox x:Name="PreloadGameDataCheck" Grid.Column="1" IsChecked="False"
-                            VerticalAlignment="Top" Margin="10,0,0,0"
-                            Foreground="{StaticResource TextBrush}" />
-                </Grid>
-                <Grid Margin="0,14,0,0">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel>
-                    <TextBlock x:Name="MenuLayoutCacheLabel" Text="Menu layout cache (experimental)" FontWeight="SemiBold" />
-                    <TextBlock x:Name="MenuLayoutCacheDescription" Text="On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Also turns off the always-on UI layout log."
-                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
-                               TextWrapping="Wrap" />
-                  </StackPanel>
-                  <CheckBox x:Name="MenuLayoutCacheCheck" Grid.Column="1" IsChecked="False"
                             VerticalAlignment="Top" Margin="10,0,0,0"
                             Foreground="{StaticResource TextBrush}" />
                 </Grid>
