@@ -25,7 +25,8 @@ endif()
 set(CMAKE_CXX_STANDARD 23)
 list(JOIN FABLE2_SELECTED_PROFILES "\", \"" FABLE2_PROFILES_JSON)
 set(FABLE2_SUPPORTED_PROFILES "[\"${FABLE2_PROFILES_JSON}\"]")
-configure_file(config/fable2_build.json.in ${CMAKE_CURRENT_BINARY_DIR}/fable2_build.json @ONLY)
+# Configured apart from the exe's own copy, which the build stamps with the commit.
+configure_file(config/fable2_build.json.in ${CMAKE_CURRENT_BINARY_DIR}/build_info/fable2_build.json @ONLY)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Needed by the recomp-level patch step below (tools/apply_recomp_patches.py).
@@ -130,10 +131,10 @@ if(UNIX AND NOT APPLE)
         VERBATIM)
 endif()
 add_custom_command(TARGET fable_2 POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_BINARY_DIR}/fable2_build.json"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tools/stamp_build_info.py"
+        "${CMAKE_CURRENT_BINARY_DIR}/build_info/fable2_build.json"
         "$<TARGET_FILE_DIR:fable_2>/fable2_build.json"
-    COMMENT "Staging supported game profiles for the launcher"
+    COMMENT "Staging the supported game profiles and the commit next to fable_2"
     VERBATIM)
 # Stage the string translation file next to the exe. Both the launcher (never
 # wired into the game yet) and the future game-side string loader read

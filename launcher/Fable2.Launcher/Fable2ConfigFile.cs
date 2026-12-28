@@ -83,9 +83,12 @@ public class Fable2ConfigValues
     public bool HeroDogTextureReadback { get; set; } = false;
 
     // [perf]
-    public bool NativeStringDispatch { get; set; } = false;
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
+    public bool SessionLog { get; set; } = true;  // the performance session log
+    public int SessionKeep { get; set; } = 50;
+    public bool NativeStringDispatch { get; set; } = false;
+    public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
 
     // [audio]
     // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
@@ -279,9 +282,12 @@ public static class Fable2ConfigFile
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
                     break;
                 case "perf":
-                    if (key == "native_string_dispatch") values.NativeStringDispatch = ParseBool(rawValue, values.NativeStringDispatch);
-                    else if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
+                    else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
+                    else if (key == "native_string_dispatch") values.NativeStringDispatch = ParseBool(rawValue, values.NativeStringDispatch);
+                    else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
                     break;
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
@@ -352,9 +358,12 @@ public static class Fable2ConfigFile
             ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
-            ("perf", "native_string_dispatch", values.NativeStringDispatch ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("perf", "session_log", values.SessionLog ? "true" : "false"),
+            ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
+            ("perf", "native_string_dispatch", values.NativeStringDispatch ? "true" : "false"),
+            ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),

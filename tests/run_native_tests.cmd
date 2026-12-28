@@ -92,12 +92,21 @@ rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's folder).
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_data_root.cpp" %CATCH_MAIN% -o "%OUT%\data-root.exe" || exit /b 1
 "%OUT%\data-root.exe" %RUN% || exit /b 1
+rem The performance session log's maths: lows, stutters, pacing, retention.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_perf_metrics.cpp" %CATCH_MAIN% -o "%OUT%\perf-metrics.exe" || exit /b 1
+"%OUT%\perf-metrics.exe" %RUN% || exit /b 1
+rem The in-game benchmark's results: laps, verdicts, and finding the previous run.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_metrics.cpp" %CATCH_MAIN% -o "%OUT%\bench-metrics.exe" || exit /b 1
+"%OUT%\bench-metrics.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1
 rem Recomp Lua scripts copied into a separate game folder.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_recomp_scripts.cpp" %CATCH_MAIN% -o "%OUT%\recomp-scripts.exe" || exit /b 1
 "%OUT%\recomp-scripts.exe" %RUN% || exit /b 1
+rem Camera-local depth-of-field override and restoration.
+%CXX% -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_photo_mode_dof.cpp" %CATCH_MAIN% -o "%OUT%\photo-dof.exe" || exit /b 1
+"%OUT%\photo-dof.exe" %RUN% || exit /b 1
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
