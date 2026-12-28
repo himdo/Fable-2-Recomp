@@ -59,11 +59,13 @@
 #include "coop_gate.h"  // co-op: publish "gameplay is running" for device routing
 #include "fable2_config.h"
 #include "fable2_frame_capture.h"
+#include "fable2_perf_state.h"  // the session log's gameplay / menu / photo mode state
 #include "hotfunc/difficulty/difficulty.h"  // the difficulty cards read the pad here
 #include "host_keys.h"  // host key reads (Win32 / SDL3)
 #include "host_pad.h"
 #include "mouse_look.h"
 #include "photo_mode_state.h"
+#include "photo_mode_dof.h"
 #include "game_locales.h"
 #include "world_thread.h"
 #include "fable2_func_trace.h"
@@ -99,12 +101,14 @@ inline bool ptr_ok(uint32_t a) { return a != 0 && a != 0xFFFFFFFFu && (a & 3) ==
 
 // Camera fields photo mode writes and restores on exit (byte ranges, inclusive).
 struct Range { uint32_t from, to; };
-constexpr Range kSavedRanges[] = {{24, 100}, {144, 188}, {196, 228}};
+// The DOF words at 32..84 are released per field when an override ends.
+constexpr Range kSavedRanges[] = {{24, 28}, {88, 100}, {144, 188}, {196, 228}};
 
 struct CameraSnapshot {
   uint32_t cam = 0;
   bool restore_pending = false;
-  uint32_t words[((100 - 24) / 4 + 1) + ((188 - 144) / 4 + 1) + ((228 - 196) / 4 + 1)] = {};
+  CameraDof dof;
+  uint32_t words[2 + 4 + ((188 - 144) / 4 + 1) + ((228 - 196) / 4 + 1)] = {};
 };
 
 struct ThemeSlotState {
@@ -353,7 +357,13 @@ inline CameraSnapshot* take_snapshot(uint8_t* base, uint32_t cam) {
     for (uint32_t off = r.from; off <= r.to; off += 4) s.words[w++] = ld32(base, cam + off);
   return &s;
 }
+inline void apply_camera_dof(uint8_t* base, CameraSnapshot& camera, const Settings* settings) {
+  camera.dof.apply(settings,
+                   [&](uint32_t off) { return ld32(base, camera.cam + off); },
+                   [&](uint32_t off, uint32_t word) { st32(base, camera.cam + off, word); });
+}
 inline void restore_snapshot(uint8_t* base, CameraSnapshot& s) {
+  apply_camera_dof(base, s, nullptr);
   int w = 0;
   for (const Range& r : kSavedRanges)
     for (uint32_t off = r.from; off <= r.to; off += 4) {
@@ -842,7 +852,8 @@ inline void on_camera_update(PPCContext& ctx, uint8_t* base) {
   }
 
   if (!has_eye) return;  // not a live view camera
-  if (!take_snapshot(base, cam)) return;
+  auto* snapshot = take_snapshot(base, cam);
+  if (!snapshot) return;
 
   ++g.diag_cam_writes;
   const Settings& s = g.s;
@@ -865,41 +876,7 @@ inline void on_camera_update(PPCContext& ctx, uint8_t* base) {
   stf(base, cam + 24, fov);
   stf(base, cam + 28, fov);
 
-  float dof[6];
-  bool write_dof = true;
-  switch (s.dof_mode) {
-    case DofMode::kGame:
-      write_dof = false;
-      break;
-    case DofMode::kOff:
-      for (int i = 0; i < 6; ++i) dof[i] = ldf(base, cam + 56 + 4 * i);
-      dof[0] = dof[1] = 0.0f;
-      break;
-    case DofMode::kFocus: {
-      const float near_focus = std::max(0.05f, s.dof_focus - s.dof_range * 0.5f);
-      const float far_focus = s.dof_focus + s.dof_range * 0.5f;
-      dof[0] = dof[1] = std::clamp(s.dof_strength, 0.0f, 1.0f);
-      dof[2] = std::max(0.01f, near_focus - s.dof_falloff);
-      dof[3] = near_focus;
-      dof[4] = far_focus;
-      dof[5] = far_focus + s.dof_falloff;
-      break;
-    }
-    case DofMode::kRaw:
-      for (int i = 0; i < 6; ++i) dof[i] = s.dof_raw[i];
-      break;
-  }
-  if (write_dof) {
-    for (int i = 0; i < 6; ++i) {
-      stf(base, cam + 32 + 4 * i, dof[i]);
-      stf(base, cam + 56 + 4 * i, dof[i]);
-    }
-    if (s.dof_mode != DofMode::kOff) {
-      const float alpha = s.dof_mode == DofMode::kFocus ? 1.0f : s.dof_alpha;
-      stf(base, cam + 80, alpha);
-      stf(base, cam + 84, alpha);
-    }
-  }
+  apply_camera_dof(base, *snapshot, &s);
   stf(base, cam + 196, s.vignette_a);
   stf(base, cam + 200, s.vignette_a);
   stf(base, cam + 204, s.vignette_b);
@@ -1301,7 +1278,13 @@ extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
   // second of the world coming up. world_is_top() clobbers ctx, so it is
   // sampled before the hook runs, while r3 is still the GameWorldState `this`,
   // and ctx is restored afterwards.
-  if (fable2::config::Get().enable_coop) {
+  //
+  // The performance session log (src/core/fable2_perf_state.h) takes the same
+  // sample while it runs, with whether photo mode is on, to tell gameplay from
+  // menus and loading.
+  const bool sample_coop = fable2::config::Get().enable_coop;
+  const bool sample_perf = fable2::perfstate::Wanted();
+  if (sample_coop || sample_perf) {
     constexpr int64_t kSampleIntervalMs = 250;
     static int64_t last_sample_ms = 0;
     const int64_t now = fable2::coop::NowMs();
@@ -1311,7 +1294,12 @@ extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
       const PPCContext saved = ctx;
       const bool top = fable2::photomode::detail::world_is_top(ctx, base, self);
       ctx = saved;
-      fable2::coop::NoteWorldSample(top, now);
+      if (sample_coop) fable2::coop::NoteWorldSample(top, now);
+      if (sample_perf) {
+        const bool photo =
+            fable2::photomode::detail::st().phase == fable2::photomode::detail::Phase::kOn;
+        fable2::perfstate::NoteWorldSample(top, photo, fable2::perfstate::NowMs());
+      }
     }
   }
   fable2::photomode::on_world_update(ctx, base);

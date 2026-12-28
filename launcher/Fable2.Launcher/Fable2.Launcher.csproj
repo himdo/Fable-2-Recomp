@@ -48,6 +48,9 @@
          shared with tools/x360extract. -->
     <ProjectReference Include="..\..\tools\x360extract\lib\X360Extract.Core.csproj" />
     <AvaloniaResource Include="..\..\assets\app-icon.png" Link="Assets\app-icon.png" />
+    <!-- The recommended-settings presets, built in (RecommendedSettings.EmbeddedJson);
+         a presets.json placed next to the exe replaces them. -->
+    <EmbeddedResource Include="presets.json" LogicalName="presets.json" />
     <!-- Translation strings: one plain-text file, copied next to the exe. -->
     <Content Include="..\..\locales.txt" Link="locales.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
