@@ -26,7 +26,7 @@ namespace fable2::bench {
 struct Scene {
   std::string id;           // `f2 bench run <id>`, and the key in bench_stage.lua
   int version = 1;          // raise it when the route, area or staging changes
-  const char* name_key;     // its name in locales.txt
+  const char* name_key;     // its name in locales.txt; the same with _About says what it is
   std::vector<CameraPoint> route;
   double lap_seconds = 30.0;
   int laps = 2;             // measured per part, after one lap to warm up
@@ -54,6 +54,7 @@ inline std::vector<Part> Parts(const Scene& scene) {
 
 // What the player reads at the top of the screen.
 enum class Banner {
+  kSettling,  // a save was just loaded
   kLoading,
   kClearing,
   kWarmUp,
@@ -88,6 +89,8 @@ class Host {
   // One step of bench_stage.lua. Its answer, or nothing when the script
   // failed or didn't answer in time.
   virtual std::optional<std::string> Script(const std::string& step, double timeout) = 0;
+  // The player is in the game, with nothing over the world.
+  virtual bool Playing() = 0;
   // The area asked for with the "load" step is there and the world runs.
   virtual bool Loaded() = 0;
   // Takes the player's frame limits off, and puts them back.
@@ -123,7 +126,8 @@ namespace detail {
 
 class SceneRun {
  public:
-  SceneRun(Host& host, const Scene& scene) : host_(host), scene_(scene) {}
+  SceneRun(Host& host, const Scene& scene, bool just_loaded)
+      : host_(host), scene_(scene), just_loaded_(just_loaded) {}
 
   Outcome Go(RunResult result) {
     Outcome out;
@@ -131,6 +135,7 @@ class SceneRun {
     out.result.scene = scene_.id;
     out.result.scene_version = scene_.version;
     try {
+      if (just_loaded_) Settle();
       Stage();
       Measure(out.result);
       out.end = End::kFinished;
@@ -153,6 +158,9 @@ class SceneRun {
   static constexpr int kInterruptions = 5;       // before giving up
   static constexpr double kAwaySeconds = 120.0;  // how long the player may be away
   static constexpr double kLoadSeconds = 120.0;
+  // Starting a script right after a save has loaded crashed the game for some
+  // saves; photo mode waits this long too (kWarmupSettleMs).
+  static constexpr double kSettleSeconds = 20.0;
 
   [[noreturn]] static void Fail(std::string error) { throw Ended{End::kFailed, std::move(error)}; }
 
@@ -182,6 +190,17 @@ class SceneRun {
     const auto answer = host_.Script(step, timeout);
     if (!answer) Fail("the step \"" + step + "\" didn't work");
     return *answer;
+  }
+
+  void Settle() {
+    host_.Show({Banner::kSettling});
+    const double give_up = host_.Now() + kAwaySeconds;
+    double since = host_.Now();
+    while (host_.Now() - since < kSettleSeconds) {
+      if (host_.Now() >= give_up) Fail("the game didn't get going after the save loaded");
+      Wait(kPoll);
+      if (!host_.Playing()) since = host_.Now();
+    }
   }
 
   void Stage() {
@@ -325,6 +344,7 @@ class SceneRun {
 
   Host& host_;
   const Scene& scene_;
+  const bool just_loaded_;
   int interruptions_ = 0;
   bool quit_ = false;
   bool loading_ = false;
@@ -334,8 +354,9 @@ class SceneRun {
 }  // namespace detail
 
 // Plays the scene. `result` comes in with the build and the player's settings.
-inline Outcome RunScene(Host& host, const Scene& scene, RunResult result) {
-  return detail::SceneRun(host, scene).Go(std::move(result));
+// `just_loaded`: a save is still settling, so give it time first.
+inline Outcome RunScene(Host& host, const Scene& scene, RunResult result, bool just_loaded = false) {
+  return detail::SceneRun(host, scene, just_loaded).Go(std::move(result));
 }
 
 }  // namespace fable2::bench

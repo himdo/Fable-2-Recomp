@@ -1080,7 +1080,7 @@ class Fable2App : public rex::ReXApp {
     // fable2::deadbeef_overlay::register_overlay(drawer);
     photo_dialog_ = std::make_unique<fable2::photomode::PhotoModeDialog>(drawer);
     difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
-    bench_dialog_ = std::make_unique<fable2::bench::BenchDialog>(drawer);
+    bench_dialog_ = std::make_unique<fable2::bench::BenchDialog>(drawer, game_data_root());
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif

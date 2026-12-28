@@ -26,6 +26,7 @@ struct FakeGame : Host {
   double load_seconds = 10.0;
   double stop_at = 1e9;
   std::vector<std::pair<double, double>> away;  // when something is in the way
+  std::vector<std::pair<double, double>> busy;  // when the player isn't in the game
   bool stop_in_lap = false;                     // the player stops during lap 1
   std::string window = "2560x1440";
   std::vector<std::pair<double, std::string>> resized;  // from when, to what
@@ -64,6 +65,11 @@ struct FakeGame : Host {
     const std::string answer = list.front();
     if (list.size() > 1) list.erase(list.begin());
     return answer;
+  }
+  bool Playing() override {
+    for (const auto& [from, to] : busy)
+      if (now >= from && now < to) return false;
+    return true;
   }
   bool Loaded() override { return now >= loaded_at; }
   void LiftLimits() override { limits_lifted = ever_lifted = true; }
@@ -248,6 +254,34 @@ TEST_CASE("A benchmark run with a crowd", "[bench-run]") {
     CHECK_FALSE(game.flown_frozen[5]);
     CHECK(game.steps == undisturbed.steps);
     CHECK(out.result.parts[3].stats.avg_fps == Approx(40.0));
+  }
+}
+
+TEST_CASE("A benchmark run right after a save has loaded", "[bench-run]") {
+  FakeGame game;
+  const Scene lane{"lane", 1, "", {{0, 0, 2, 0, 0}, {0, 50, 2, 0, 0}}};
+
+  SECTION("runs no script until the game has been going for 20 s without a break") {
+    game.busy = {{110.0, 115.0}};
+    game.broken_step = "block";  // the first one: stop there
+    CHECK(RunScene(game, lane, RunResult{}, true).end == End::kFailed);
+    CHECK(game.now >= 135.0);
+    CHECK(game.now < 140.0);
+    CHECK(game.banners.front() == Banner::kSettling);
+  }
+
+  SECTION("gives up when the game never gets going, and leaves it alone") {
+    game.busy = {{0.0, 1e9}};
+    CHECK(RunScene(game, lane, RunResult{}, true).end == End::kFailed);
+    CHECK(game.now < 300.0);
+    CHECK(game.steps.empty());
+    CheckPutBack(game);
+  }
+
+  SECTION("can be stopped before anything changed") {
+    game.stop_at = 105.0;
+    CHECK(RunScene(game, lane, RunResult{}, true).end == End::kStopped);
+    CHECK(game.steps.empty());  // no quit: the player goes on playing
   }
 }
 

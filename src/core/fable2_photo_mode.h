@@ -57,6 +57,7 @@
 #include <rex/ui/presenter.h>
 
 #include "fable2_bench_route.h"  // marking and previewing a benchmark route
+#include "fable2_bench_menu.h"   // the benchmark's own screens read the pad here
 #include "fable2_bench_state.h"  // a running benchmark flies this camera
 #include "coop_gate.h"  // co-op: publish "gameplay is running" for device routing
 #include "fable2_config.h"
@@ -1329,6 +1330,7 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
   }
 
   const bool difficulty_blank = u == 0 && fable2::difficulty::OnPadRead(ctx, base, all, p.lx);
+  const bool bench_blank = u == 0 && fable2::bench::menu().OnPad(all, p.lx, p.ly);
 
   if (g.suppress_pad && !active()) {
     const bool neutral = p.buttons == 0 && p.lt < 30 && p.rt < 30 && std::abs(int(p.lx)) < 7849 &&
@@ -1336,7 +1338,7 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
                          std::abs(int(p.ry)) < 8689;
     if (neutral) g.suppress_pad = false;
   }
-  if (active() || g.suppress_pad || difficulty_blank) blank_pad(base, state_ptr);
+  if (active() || g.suppress_pad || difficulty_blank || bench_blank) blank_pad(base, state_ptr);
 }
 
 }  // namespace fable2::photomode
@@ -1365,9 +1367,11 @@ extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
   //
   // The performance session log (src/core/fable2_perf_state.h) takes the same
   // sample while it runs, with whether photo mode is on, to tell gameplay from
-  // menus and loading. A benchmark waits for its area to load with it.
+  // menus and loading. A benchmark waits with it for its area to load, and its
+  // menu for the player's save.
   const bool sample_coop = fable2::config::Get().enable_coop;
-  const bool sample_perf = fable2::perfstate::Wanted() || fable2::bench::Running();
+  const bool sample_perf = fable2::perfstate::Wanted() || fable2::bench::Running() ||
+                           fable2::bench::menu().screen() == fable2::bench::Screen::kWaiting;
   if (sample_coop || sample_perf) {
     constexpr int64_t kSampleIntervalMs = 250;
     static int64_t last_sample_ms = 0;

@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research, the results code, the code that plays a run, marking a route, and two scenes (Bowerstone Market and the test with people, from the console) are written; the menu and the results screen aren't (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits) · **Last checked against:** adca002
+**Status:** in progress: works in the game, from the menu to the results screen (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits), 4d62c11 (window size), c6d44b2 (menu) · **Last checked against:** f0de943
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -13,7 +13,7 @@ There are two kinds of test:
 - **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market is written. Westcliff comes next, then maybe Wraithmarsh.
 - **[The test with people](#the-test-with-people), in Memory Lane:** 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
 
-This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. There is no menu item or results screen yet: a run starts with `f2 bench run market` or `f2 bench run crowd` and prints its result in the console.
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. A run starts from [the main menu](#the-menu-and-the-results), or with `f2 bench run market` or `f2 bench run crowd` in the console.
 
 ## Result
 
@@ -23,7 +23,8 @@ This document covers the research (is there a scene that repeats well enough, an
 | Is there a scene without a random crowd? | Yes: Memory Lane, with our own cast |
 | Is the frozen part repeatable across restarts? | Yes: average FPS within 1.6%, draw calls identical |
 | Is the living part repeatable across restarts? | Yes: average FPS within 2.8% |
-| Can one run be trusted? | Mostly. Two launches in about 25 were about 6% faster for a reason we don't know |
+| Can one run be trusted? | Mostly. On the first PC, two launches in about 25 were about 6% faster for a reason we don't know |
+| Does it work on an AMD card? | Yes: [ten runs on a second PC](#a-second-pc-with-an-amd-card), none more than 6.2% apart |
 
 ## Design
 
@@ -84,10 +85,10 @@ This only suits a run with saving blocked that ends at the title. The runner als
 | Average FPS | 2.8% (living, 8 launches) | 7.8% | below 3% | 3% to 8% |
 | 1% low | 6.4% (empty scene, 8 launches) | 12.6% | below 9% | 9% to 13% |
 
-- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches so far. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
+- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches on the first PC and not in ten on the second. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
 - The limits were first 6% (average FPS) and 7% (1% low). Seven runs of the finished test with people, one of them in such a fast launch, showed that this is too tight: of the 420 comparisons between two of those runs, 21 reached 6% although nothing had changed. None reached 8%. Those runs are described under [Five launches of the test with people](#five-launches-of-the-test-with-people).
 - **To confirm a difference, restart the game** and run again. A second run in the same launch would be just as fast.
-- These limits come from one PC.
+- These limits come from one PC. Ten runs on [a second one](#a-second-pc-with-an-amd-card) stayed within them.
 
 ### Results and comparison
 
@@ -173,6 +174,26 @@ A route is a list of points, each a place and a look direction. The first point 
 - **The area counts as deserted** (`deserted` in `bench_stage.lua`), so the switches that empty a town aren't used. Whoever is there is still removed, and the run starts only at zero.
 - **The result has ten parts,** `frozen-0`, `living-0`, `frozen-5` and so on, each compared with the same part of the previous run. `CostOfCrowd` gives the difference with nobody there, in FPS and in milliseconds per frame. Milliseconds are the fairer measure per guard: the same extra work costs more FPS in a faster scene.
 - An interrupted step is measured again with the same guards.
+
+### The menu and the results
+
+1. **Benchmark** opens a screen that asks which test to play. It is in the main menu, in a submenu of ours called **Options**, above Quit. The game's main menu has no Options of its own. An item is in a submenu when its parent is another item instead of `Root`, as the game's own On and Off are under Subtitles. (Verified in `FrontMenu_Populate`)
+2. After the choice, a text at the top asks the player to load a save. The game has the buttons again, so the player loads it as usual. Choosing Benchmark again is the way back, and starting a new game cancels it.
+3. Once the save is there, the run starts by itself. It first waits until the game has been going for 20 s without a break, with the controls off. A script right after a load crashed the game for some saves, and photo mode waits as long for the same reason.
+4. After the run, at the title screen, the results open by themselves, also for a run from the console.
+
+| File | What it does |
+| --- | --- |
+| `src/core/fable2_bench_menu.h` | Which screen is open, and its buttons. While one is open the game sees no buttons, and the press that closes it doesn't reach the game |
+| `src/core/fable2_bench_view.h` | The table as text: Current, Previous, Difference |
+| `src/core/bench_dialog.h` | Draws them, in the style of the difficulty cards |
+| `src/menu/menu_items.h`, `main_menu.cpp` | The main menu's items and their submenu |
+
+**The results** are one page for a tour: average FPS, 1% low, slowest frame, stutters and what held the frame rate back. The test with people has a page for the world standing still and one for the world moving, each with the average FPS, what the guards cost in milliseconds, and the 1% low per step.
+
+- Only the average FPS and the 1% low get a verdict. The slowest frame and the stutters vary by chance, and the guards' cost isn't a score.
+- Below the table: which settings, build or renderer changed since the previous run, and when to run again.
+- The lines get closer together when there are many, so a page fits on any window.
 
 ### Commit stamp
 
@@ -356,14 +377,59 @@ One run per start of the game, `20261227-001709` to `20261227-004231`, same PC a
 - **A real interruption:** in launch 5 the player switched to another window for a moment during `frozen-20`. The step was measured again, and its result fits the other launches.
 - No stutters, all counts right, and the saves matched the backup before and after every launch.
 
+### A second PC, with an AMD card
+
+Five starts per test on 27 December (`20261227-170102` to `20261227-174055`), after one practice run each, with a build of 6a6d4b1. D3D12, 2560x1440 at resolution scale 2, and the same save and picture settings as on the first PC. AMD's own frame generation, upscaling and limits were reported off.
+
+| | First PC | Second PC |
+| --- | --- | --- |
+| Processor | Intel Core i5-8600K | Intel Core Ultra 7 270K Plus |
+| Graphics card | NVIDIA GTX 1080 Ti | AMD Radeon RX 9070 XT (driver 32.0.32031.5009) |
+
+The FPS below is the middle one of five runs. The first PC's numbers are the five launches described above, its fast launch included.
+
+| Part | First PC | Second PC | Times as fast | 1% low, first and second | Spread, second PC |
+| --- | --- | --- | --- | --- | --- |
+| Market tour | 55.2 | 109.6 | 1.99 | 49.7 and 92.4 | 1.7% |
+| `frozen-0` | 53.0 | 143.3 | 2.70 | 50.5 and 125.1 | 2.3% |
+| `frozen-5` | 50.6 | 134.5 | 2.66 | 48.2 and 116.6 | 2.1% |
+| `frozen-10` | 49.1 | 127.6 | 2.60 | 47.1 and 109.6 | 3.0% |
+| `frozen-15` | 48.0 | 121.8 | 2.54 | 45.8 and 104.1 | 2.0% |
+| `frozen-20` | 46.4 | 115.8 | 2.49 | 44.3 and 100.0 | 2.1% |
+| `living-0` | 51.9 | 133.4 | 2.57 | 45.5 and 94.9 | 4.6% |
+| `living-5` | 48.5 | 119.7 | 2.47 | 42.4 and 89.4 | 3.4% |
+| `living-10` | 45.8 | 109.0 | 2.38 | 40.6 and 82.9 | 4.5% |
+| `living-15` | 45.0 | 104.9 | 2.33 | 42.2 and 81.4 | 1.0% |
+| `living-20` | 42.9 | 98.4 | 2.30 | 37.7 and 74.1 | 6.1% |
+
+- **It works on an AMD card.** All ten runs finished the first time, without stutters, and the saves were unchanged. The draws per frame are within 0.2% of the first PC's, so both drew the same scene.
+- **The limits for the verdict hold there too.** Of the 220 comparisons between two of these runs, 31 reached 3% and none reached 8%; the largest was 6.2%. All but one of the 31 were in living parts. The 1% low differed by 7.4% at most, below its 9%.
+- **The runs agree a little less well** than on the first PC, where the frozen parts spread 0.5% to 0.7% without the fast launch. No launch stood out as a fast one here.
+- **Twenty guards cost less time, but a larger share.** They added 1.6 to 1.8 ms to a frozen frame (2.7 ms on the first PC). That is 19% to 20% of the FPS, against 12% to 13%. Living, it was 2.3 to 2.9 ms.
+- **`limited_by` says `gpu` in every part.** Waiting for the card took about half of each frame, yet the card was only about 70% busy, much like on the first PC.
+- **In the market the card ran at only about 1600 MHz,** against roughly 2300 to 3200 MHz in the test with people, at a similar load. It was about 50 °C at its hottest point, so heat isn't the reason. The wait for the card became 1.9 times as short in the market, and 2.8 to 3.2 times in the frozen parts with people. The low clock may be why the market gained less, for example because the driver saves power while the card is partly idle. (Inference) If so, the market tour also measures what the driver does with the clock.
+- **The [45 FPS effect](#what-the-living-part-can-hide) is hardly visible there.** `living-15` averaged 104.4 to 105.4 FPS in all five runs, close to seven frames per world update, but the frame times don't show a clear lock.
+- **What this can't tell:** the processor and the card both differ, so the share of each is unknown.
+- **The builds differ.** The first PC's runs came from earlier builds of the benchmark. One run of the test with people there with a later build (f0de943, `20261227-141456`) gave 52.5 FPS in `frozen-0` and 46.2 in `frozen-20`, in line with launches 2 to 5.
+- The first PC had a 60 FPS limit in its settings and the second had none. The benchmark lifts the limit, and `limiter` was 0 ms during the runs on both.
+
+### The menu and the results screen
+
+- **Native tests:** `bench-menu.exe` passes. It covers the buttons (one press at a time, and none that reaches the game by accident), the table for both kinds of test, a first run without a previous one, and the notes. `bench-run.exe` also covers the wait after a load.
+- **`python -m pytest`:** 814 passed, 1 skipped, 15 xfailed. The build succeeds.
+- **In the game:** the user played both tests from the menu in one start (`20261227-143359` and `20261227-143709`) and found the menu fine. Both runs finished, the settings file still had the player's limits and the saves were unchanged. Afterwards Benchmark moved into its Options submenu; the user looked at that too, without starting a run.
+- **Another save gives other numbers.** Those two runs used another hero than the runs before them. The camera's route and the settings were the same, but each frame had 30 to 50 fewer draws. In the test with people the average FPS was 3% to 4% higher frozen and 3% to 8% living, and the 1% low 3% to 5% and 11% to 16%. (Verified, one run per hero) The hero and the dog are out of view, so why isn't known. The result doesn't say which save was used, so the table can call this "better".
+
 ## Not tested
 
+- **A window that changes size** during a run in the game, only in the native test. The run that led to the check was real.
 - **Stopping the test with people** in the game, only in the native test.
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
 - **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
 - **Tours:** a save with other quests, and any area besides Bowerstone Market.
-- **Other PCs, Vulkan and Linux.**
+- **Vulkan and Linux,** and PCs other than [these two](#a-second-pc-with-an-amd-card).
+- **The market tour with the AMD card's clock held high,** which would show whether the low clock costs FPS. A higher resolution scale wasn't tried there either.
 - **Saves other than one single-player save** with a living dog.
 
 ## Follow-ups
@@ -372,7 +438,7 @@ Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
 2. Written: the runner, camera path and staging, the Bowerstone Market tour, and the test with people in Memory Lane.
-3. The results screen, menu item and `locales.txt` keys.
+3. Written: the menu item, the results screen and the `locales.txt` keys. Tried in the game.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
 5. Find out why some launches are about 6% faster.
 6. A hero that is the same for everyone. Until then, don't compare results from different saves.

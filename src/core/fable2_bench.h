@@ -26,10 +26,12 @@
 #include <utility>
 #include <vector>
 
+#include "fable2_bench_menu.h"
 #include "fable2_bench_metrics.h"
 #include "fable2_bench_run.h"
 #include "fable2_bench_scenes.h"
 #include "fable2_bench_state.h"
+#include "fable2_bench_view.h"
 #include "fable2_data_root.h"
 #include "fable2_perf_session.h"
 #include "fable2_perf_state.h"
@@ -45,16 +47,14 @@ inline std::string Tr(std::string_view id, std::initializer_list<std::string_vie
   return fable2::menu::ResolveGameTextF(id, fable2::menu::LastGuestLocale(), args);
 }
 
-inline std::string Fps(double value) {
-  char text[32];
-  std::snprintf(text, sizeof(text), "%.1f", value);
-  return text;
+inline std::string Title(const Scene& scene) {
+  return Tr("Game_Benchmark_Title", {Tr(scene.name_key)});
 }
 
 class GameHost final : public Host {
  public:
   GameHost(const Scene& scene, std::filesystem::path game_root)
-      : title_(Tr(scene.name_key)),
+      : title_(Title(scene)),
         script_file_(std::move(game_root) / "data" / "scripts" / "recomp" / "bench_run.lua"),
         scene_(scene.id) {
     // The session log may have it on already.
@@ -99,6 +99,8 @@ class GameHost final : public Host {
     REXSYS_WARN("[bench] {}: no answer within {:.0f} s", step, timeout);
     return std::nullopt;
   }
+
+  bool Playing() override { return perfstate::Current() == perf::GameState::kGameplay; }
 
   bool Loaded() override {
     // The world stops updating while an area loads. (The game's own event,
@@ -164,6 +166,7 @@ class GameHost final : public Host {
     const std::string people = std::to_string(progress.people);
     std::string line;
     switch (progress.banner) {
+      case Banner::kSettling: line = Tr("Game_Benchmark_Step_Settling"); break;
       case Banner::kLoading: line = Tr("Game_Benchmark_Step_Loading"); break;
       case Banner::kClearing: line = Tr("Game_Benchmark_Step_Clearing"); break;
       case Banner::kWarmUp: line = Tr("Game_Benchmark_Step_WarmUp"); break;
@@ -233,21 +236,6 @@ class GameHost final : public Host {
   bool have_offset_ = false;
 };
 
-// One line for the screen. The frozen part is the one to trust.
-inline std::string Summary(const Scene& scene, const RunResult& result) {
-  if (scene.crowd.empty()) {
-    const perf::FrameStats& stats = result.parts.back().stats;
-    return Tr("Game_Benchmark_Finished", {Fps(stats.avg_fps), Fps(stats.low1_fps)});
-  }
-  auto frozen = [&](int people) {
-    for (const PartResult& part : result.parts)
-      if (part.id == PartId(false, people)) return Fps(part.stats.avg_fps);
-    return std::string("?");
-  };
-  return Tr("Game_Benchmark_Finished_Crowd",
-            {frozen(scene.crowd.front()), frozen(scene.crowd.back()), std::to_string(scene.crowd.back())});
-}
-
 inline RunResult NewResult(const std::filesystem::path& exe_dir) {
   RunResult result;
   result.started = perf::SessionFolderName(perfsession::detail::NowLocal());
@@ -265,10 +253,12 @@ inline RunResult NewResult(const std::filesystem::path& exe_dir) {
 
 }  // namespace detail
 
-// Starts a run on a thread of its own. `report` gets lines for the console.
-// Says what is wrong, or nothing.
+// Starts a run on a thread of its own; its results open by themselves.
+// `report` gets lines for the console. `just_loaded`: see RunScene(). Says what
+// is wrong, or nothing.
 inline std::string Start(const std::string& id, std::filesystem::path game_root,
-                         std::function<void(const std::string&, bool error)> report) {
+                         std::function<void(const std::string&, bool error)> report,
+                         bool just_loaded = false) {
   std::optional<Scene> scene;
   std::string known;
   for (Scene& s : Scenes()) {
@@ -278,16 +268,17 @@ inline std::string Start(const std::string& id, std::filesystem::path game_root,
   if (!scene) return "unknown scene \"" + id + "\" (there is: " + (known.empty() ? "none" : known) + ")";
   if (run_state().running.exchange(true)) return "a benchmark is running already";
   run_state().stop = false;
+  menu().Open(Screen::kNone);
 
   std::thread([scene = std::move(*scene), game_root = std::move(game_root),
-               report = std::move(report)] {
+               report = std::move(report), just_loaded] {
     const std::filesystem::path exe_dir = rex::filesystem::GetExecutableFolder();
     const std::filesystem::path results = dataroot::Resolve(exe_dir) / "perf" / "benchmarks";
-    const std::string title = detail::Tr(scene.name_key);
+    const std::string title = detail::Title(scene);
     Outcome out;
     {
       detail::GameHost host(scene, game_root);
-      out = RunScene(host, scene, detail::NewResult(exe_dir));
+      out = RunScene(host, scene, detail::NewResult(exe_dir), just_loaded);
     }
     run_state().running = false;
 
@@ -329,7 +320,8 @@ inline std::string Start(const std::string& id, std::filesystem::path game_root,
         report(line, false);
       }
     }
-    run_state().SetText({title, detail::Summary(scene, out.result), {}}, 20.0);
+    run_state().SetText({});
+    menu().ShowResults(BuildResults(scene, out.result, previous, detail::Tr));
     for (const Change& change : comparison.changes)
       report("changed since then: " + change.name + " " + change.previous + " -> " + change.current, false);
     report(saved ? "finished " + out.result.started : "finished, but the result could not be saved", !saved);

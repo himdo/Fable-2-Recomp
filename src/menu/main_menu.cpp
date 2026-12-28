@@ -38,11 +38,18 @@ constexpr uint32_t kIconChars = 0x130;
 constexpr uint32_t kTextChars = 0x160;
 constexpr size_t kMaxTextLength = (kFrameSize - kTextChars) / 2 - 1;
 
-// The game's main-menu items all use event type 2, hang off the "Root" item
-// and show an icon.
+// The game's main-menu items all use event type 2 and show an icon. They hang
+// off the "Root" item, or off another item, whose submenu they are then in
+// (the game's own SubtitlesOn and SubtitlesOff hang off Subtitles).
 constexpr uint32_t kMenuButtonEventType = 2;
-constexpr std::string_view kRootParent = "Root";
 constexpr std::string_view kIcon = "Art\\GUI\\icon_options.tga";
+
+static_assert([] {
+  for (const MenuItem& item : kMainMenuItems)
+    if (item.parent.size() >= kIconChars - kParentChars || item.id.size() >= kParentChars - kNameChars)
+      return false;
+  return true;
+}(), "an item's id or parent doesn't fit in AddItem's stack frame");
 
 void WriteString(uint8_t* base, uint32_t addr, std::string_view text, size_t max_length) {
   text = text.substr(0, max_length);
@@ -80,7 +87,7 @@ void AddItem(PPCContext& ctx, uint8_t* base, uint32_t menu, const MenuItem& item
   REX_STORE_U32(sp, caller_sp);
   REX_STORE_U32(sp + 84, 0);
   WriteString(base, sp + kNameChars, item.id, kParentChars - kNameChars - 1);
-  WriteString(base, sp + kParentChars, kRootParent, kIconChars - kParentChars - 1);
+  WriteString(base, sp + kParentChars, item.parent, kIconChars - kParentChars - 1);
   WriteString(base, sp + kIconChars, kIcon, kTextChars - kIconChars - 1);
   WriteWideString(base, sp + kTextChars, fable2::menu::ResolveGameText(item.label, fable2::menu::CurrentGuestLanguage(base)));
   REX_STORE_U32(sp + kTextSlot, sp + kTextHandle);
@@ -161,7 +168,8 @@ extern "C" void FrontMenu_Populate(PPCContext& ctx, uint8_t* base) {
 
 extern "C" void __imp__FrontMenu_HandleEvent(PPCContext& ctx, uint8_t* base);
 extern "C" void FrontMenu_HandleEvent(PPCContext& ctx, uint8_t* base) {
-  if (const auto* item = fable2::menu::FindChosenItem(base, ctx.r4.u32)) {
+  const auto* item = fable2::menu::FindChosenItem(base, ctx.r4.u32);
+  if (item && item->activate) {
     item->activate();
     return;
   }
