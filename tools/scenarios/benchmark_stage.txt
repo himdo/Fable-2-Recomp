@@ -1,0 +1,36 @@
+# Benchmark stage: does the benchmark's scene still set up the same way?
+#
+# Needs a loaded save: run smoke.txt first (it boots), or load one by hand.
+#   python tools/run_scenario.py --root <game root> tools/scenarios/benchmark_stage.txt
+#
+# RUN IT LAST: it blocks saving, jumps to Memory Lane and ends by quitting to
+# the title without saving, so anything not saved yet is lost. Quitting makes
+# saving work again (docs/feature/benchmark/technical.md).
+#
+# Sets the scene the benchmark research measured: noon with the clock stopped,
+# the dog sitting, and 20 guards in the lane who don't act on their own. Guards
+# because villagers get random clothes. Then 10 s frozen (photo mode) and 10 s
+# running. Fails when the hero doesn't arrive, a guard is missing or moves more
+# than 1 m, or a game call fails. About a minute.
+
+lua SetSavingAsAllowed(false)
+warp level DemonDoors\DunecrestDD DDStartFromDune
+wait 16s
+lua __f2_xyz = function(e) local x, y, z = tostring(e:GetPosition()):match("CVector3%((%-?[%d%.]+),%s*(%-?[%d%.]+),%s*(%-?[%d%.]+)"); return tonumber(x), tonumber(y), tonumber(z) end
+lua local x, y = __f2_xyz(QuestManager.HeroEntity); assert(math.abs(x - 97.93) < 1 and math.abs(y - 110.06) < 1, "the hero is not at the start of Memory Lane")
+time 12
+lua __f2_clock = Timing.SetTimeAsStopped(true)
+lua ScriptFunction.DogTeleportToSitAtPosition(CVector3(97.2, 111.6, 18.4), {direction = CVector3(-0.951, 0.257, 0)})
+lua __f2_cast = {}; local x, y, z = __f2_xyz(QuestManager.HeroEntity); for i = 0, 19 do local a = 4 + 2.5 * math.floor(i / 4); local s = (i % 4 - 1) * 1.5; __f2_cast[i + 1] = Debug.CreateEntityAtPosition("CreatureVillagerGuard", "F2Bench" .. (i + 1), CVector3(x - 0.951 * a - 0.257 * s, y + 0.257 * a - 0.951 * s, z + 0.3)) end
+wait 3s
+lua for i, e in ipairs(__f2_cast) do assert(e:IsAlive(), "guard " .. i .. " was not created"); AIManager:ReplaceEntityBrain(e, "IdleBrain"); ScriptFunction.DisableSimBehaviours(e); Navigation.StopMoving(e); Navigation.SetMovementPaused(e, true); Health.SetAsInvulnerable(e, true) end
+wait 5s
+lua __f2_from = {}; for i, e in ipairs(__f2_cast) do __f2_from[i] = { __f2_xyz(e) } end
+photo on
+wait 10s
+shot shots/scenario/benchmark_stage.png
+photo off
+wait 10s
+lua assert(#__f2_cast == 20, "not 20 guards"); for i, e in ipairs(__f2_cast) do assert(e:IsAlive(), "guard " .. i .. " is gone"); local x, y = __f2_xyz(e); assert(math.abs(x - __f2_from[i][1]) < 1 and math.abs(y - __f2_from[i][2]) < 1, "guard " .. i .. " moved") end
+lua Timing.SetTimeAsStopped(false, __f2_clock)
+quitmenu confirm
