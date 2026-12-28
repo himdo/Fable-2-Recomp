@@ -1,6 +1,6 @@
 # GUI Lua queue read without its lock: technical notes
 
-**Status:** open PR #308 (branch `fix/gui-lua-pending-race`) · **Commits:** c6335af · **Last checked against:** 86c7d0b
+**Status:** merged · **Commits:** 7fc316b (#308) · **Last checked against:** c9b4832
 
 Labels: **Verified** (read in the code), **Reported** (seen by someone, not reproduced here),
 **Inference** (reasoned, not checked).
@@ -81,6 +81,8 @@ hook switched back to `!s.pending.empty()`, and with the `has_work.store` after 
 removed. It reported both.
 
 ## Not tested
+
+Merged on 2026-12-23 as 7fc316b (#308). This list is what the PR itself didn't test; add any in-game check made since.
 
 - No build: the change was made on a Mac, without the game files or `generated/`, so it has not
   been compiled.
