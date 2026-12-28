@@ -104,9 +104,6 @@ def describe_is_hand_tuned():
         write_override(folders, f"// generated\n{hotfunc.HAND_TUNED_MARKER}\n")
         assert not hotfunc.is_hand_tuned(str(folders.output))
 
-    # --- Known issues -----------------------------------------------------
-
-    @pytest.mark.xfail(strict=True, reason="a file saved with a BOM isn't recognized, so the generator would overwrite it")
     def test_should_count_a_marker_after_a_byte_order_mark(folders):
         folders.output.parent.mkdir(parents=True)
         folders.output.write_bytes(b"\xef\xbb\xbf" + hotfunc.HAND_TUNED_MARKER.encode() + b"\n")
@@ -130,6 +127,15 @@ def describe_emit():
         write_override(folders, hand_written)
         emit()
         assert folders.output.read_text(encoding="utf-8") == hand_written
+
+    def test_should_preserve_a_hand_tuned_file_with_a_byte_order_mark(folders):
+        original = b"\xef\xbb\xbf// Hand-tuned override\r\n// local edits\r\n"
+        folders.output.parent.mkdir(parents=True)
+        folders.output.write_bytes(original)
+
+        emit()
+
+        assert folders.output.read_bytes() == original
 
     def test_should_replace_an_older_generated_file(folders):
         write_override(folders, "// old generated copy\n")
@@ -267,9 +273,12 @@ def describe_main():
         assert not folders.output.exists()
         assert (folders.overrides / "frame" / f"{other}.cpp").exists()
 
-    # --- Known issues -----------------------------------------------------
+    def test_should_reject_bad_names_before_writing_any_override(folders):
+        (folders.generated / SOURCE_FILE).write_text(GENERATED, encoding="utf-8")
+        with pytest.raises(SystemExit, match="Typo_Name"):
+            run_main({NAME: dict(dir="frame")}, NAME, "Typo_Name")
+        assert not folders.output.exists()
 
-    @pytest.mark.xfail(strict=True, reason="a mistyped name does nothing and the run still reports success")
     def test_should_fail_on_an_unknown_function_name(folders):
         (folders.generated / SOURCE_FILE).write_text(GENERATED, encoding="utf-8")
         with pytest.raises(SystemExit):
@@ -285,18 +294,17 @@ def describe_the_real_overrides():
                          != hotfunc.is_hand_tuned(str(real_override_path(name)))]
         assert disagreements == []
 
-    # --- Known issues -----------------------------------------------------
+    def test_should_keep_the_existing_stick_override_out_of_regeneration():
+        name = "LookStickProcess_83045778"
+        assert real_override_path(name) == REAL_OVERRIDES / "unsorted" / f"{name}.cpp"
+        assert hotfunc.FUNCTIONS[name]["hand_tuned"]
 
-    @pytest.mark.xfail(strict=True, reason="LookStickProcess is in unsorted/ and RightStickLookProcess doesn't exist")
     def test_should_have_a_file_for_each_generated_entry():
-        # A full run would add a second LookStickProcess override, and one that isn't in today's build.
         generated = [name for name, config in hotfunc.FUNCTIONS.items() if not config.get("hand_tuned")]
         missing = [name for name in generated if not real_override_path(name).exists()]
         assert missing == []
 
-    @pytest.mark.xfail(strict=True, reason="the ui_rendering entries are stale")
     def test_should_have_a_file_for_each_hand_tuned_entry():
-        # Harmless today, because hand-tuned entries get skipped.
         hand_tuned = [name for name, config in hotfunc.FUNCTIONS.items() if config.get("hand_tuned")]
         missing = [name for name in hand_tuned if not real_override_path(name).exists()]
         assert missing == []

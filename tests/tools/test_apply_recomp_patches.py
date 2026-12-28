@@ -129,13 +129,16 @@ def describe_main():
         assert run_patches(SAMPLE_PATCH) == 0
         assert read(generated, SOURCE_FILE) == f"{REPLACEMENT}\n"
 
-    # --- Known issues -----------------------------------------------------
-
-    @pytest.mark.xfail(strict=True, reason="only the first copy is patched and the run reports success")
     def test_should_fail_on_an_anchor_found_twice_in_one_file(generated):
         # The tool's own comment says an anchor must occur exactly once per file.
         write(generated, SOURCE_FILE, f"{ANCHOR}\n{ANCHOR}\n")
         assert run_patches(SAMPLE_PATCH) == 1
+        assert read(generated, SOURCE_FILE) == f"{ANCHOR}\n{ANCHOR}\n"
+
+    def test_should_reject_overlapping_matches(generated):
+        write(generated, SOURCE_FILE, "aaa")
+        assert run_patches(("sample", "aa", REPLACEMENT)) == 1
+        assert read(generated, SOURCE_FILE) == "aaa"
 
 
 def describe_the_real_patches():

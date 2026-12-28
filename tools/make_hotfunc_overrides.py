@@ -10,8 +10,7 @@ existing group instead of piling up in one directory):
   subsystems/       lazy subsystem init + reference resolution
   player/           active-player method query/call
   entity/           game-entity init / state update
-  ui_rendering/     UI text per-frame render + item dispatch
-  camera/           per-controller input handler driving the hero-camera orbit
+  unsorted/         overrides waiting for a confirmed category
   yield/            thread-yield throttling (hotfunc_yield.h stays at the
                     hotfunc/ root as a shared helper header)
   vblank/           vblank counter gate (per-frame 30 fps pacing wait)
@@ -80,25 +79,8 @@ FUNCTIONS = {
     "DispatchOsNotifications_82185080": dict(dir="os_notifications", hand_tuned=True),
     "Game_QuitToFrontEnd_8233CAC8": dict(dir="entity", hand_tuned=True),
     "ProcessGameStateUpdate_821C9008": dict(dir="entity", hand_tuned=True),
-    "UIText_FrameRender": dict(dir="ui_rendering", hand_tuned=True),
-    "UIText_FrameRenderIter": dict(dir="ui_rendering", hand_tuned=True),
-    "UITextItem_Dispatch": dict(dir="ui_rendering", hand_tuned=True),
-    "ConstructString_8217AB58": dict(dir="ui_rendering", hand_tuned=True),
-    "Trampoline_8217A978": dict(dir="ui_rendering", hand_tuned=True),
-    # Look-stick (right-stick) input handler in the 8304x per-controller cluster.
-    # Reads RY (at *(r31+24)+10), normalizes it via VectorMathThunk_821F4D88, and
-    # caches the result at handler+56 to drive the hero-camera orbit. Pulled in as a
-    # strong-symbol override so the mouse look offset can be folded into the stick
-    # RY before the native pipeline (normalize -> controller -> orbit) runs, giving
-    # 1:1 native behavior.
-    "LookStickProcess_83045778": dict(dir="camera", nv=True),
-    # Confirmed right-stick Y (sThumbRY) consumer on the per-frame camera-orbit path.
-    # Reads raw u16 stick axes from a local XINPUT_STATE buffer (r10 = r1+708), packs
-    # them, and feeds the camera look/orbit pipeline. Called 4x/frame from
-    # ProcessAndProcessAndProcess1676_832BD3E8. The mouse delta is added to sThumbRY
-    # (r23) at the r10+14 read site so the entire native downstream pipeline runs with
-    # combined stick+mouse input, giving 1:1 native bounds and behavior.
-    "RightStickLookProcess_832BB018": dict(dir="camera", nv=True),
+    # This copy has hand-written field accessors. Its role is still under review.
+    "LookStickProcess_83045778": dict(dir="unsorted", hand_tuned=True),
     "Yield_82CBD098": dict(dir="yield", nv=True, batchyield=True),
     "FrameLimiterWait_82242628": dict(dir="vblank", hand_tuned=True),
 }
@@ -278,7 +260,7 @@ static inline std::recursive_mutex& hotfunc_gcr_mutex() {
 def is_hand_tuned(path):
     if not os.path.exists(path):
         return False
-    with io.open(path, "r", encoding="utf-8", errors="replace") as f:
+    with io.open(path, "r", encoding="utf-8-sig", errors="replace") as f:
         return f.readline().startswith(HAND_TUNED_MARKER)
 
 
@@ -318,6 +300,9 @@ def emit(name, func_dir, srcfile, span, body, active):
 
 def main():
     only = sys.argv[1:]
+    unknown = sorted(set(only).difference(FUNCTIONS))
+    if unknown:
+        sys.exit(f"Unknown override name(s): {', '.join(unknown)}")
     for name, cfg in FUNCTIONS.items():
         if only and name not in only:
             continue

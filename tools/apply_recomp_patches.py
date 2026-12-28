@@ -55,8 +55,13 @@ def main() -> int:
             if marker in data:
                 found = True  # already applied (idempotent)
                 continue
-            if anchor not in data:
+            first = data.find(anchor)
+            if first < 0:
                 continue
+            if not anchor or data.find(anchor, first + 1) >= 0:
+                print(f"[recomp-patches] ERROR: ambiguous anchor for '{name}' in {fname}",
+                      file=sys.stderr)
+                return 1
             data = data.replace(anchor, replacement, 1)
             with open(path, "wb") as f:
                 f.write(data.encode("utf-8"))
