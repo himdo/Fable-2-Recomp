@@ -1110,6 +1110,207 @@
 [Game_PhotoMode_Toast_ShortcutUnchanged]
   en = Shortcut unchanged
 
+[Game_OptionsMenuItem]
+  en = Options
+
+[Game_BenchmarkMenuItem]
+  en = Benchmark
+
+[Game_Benchmark_Title]
+  en = Benchmark: {0}
+
+[Game_Benchmark_Scene_Market]
+  en = Bowerstone Market
+
+[Game_Benchmark_Scene_Market_About]
+  en = A flight through the empty town. About 2 minutes.
+
+[Game_Benchmark_Scene_Crowd]
+  en = A crowd in Memory Lane
+
+[Game_Benchmark_Scene_Crowd_About]
+  en = What do up to 20 guards cost? About 6 minutes.
+
+[Game_Benchmark_Menu_Title]
+  en = Which benchmark?
+
+[Game_Benchmark_Menu_Note]
+  en = Load a save after this, and it plays by itself. It ends at the title screen and saves nothing.
+
+[Game_Benchmark_Prompt_Choose]
+  en = Choose
+
+[Game_Benchmark_Prompt_Back]
+  en = Back
+
+[Game_Benchmark_Prompt_Close]
+  en = Close
+
+[Game_Benchmark_Waiting]
+  en = Load a save, and it starts by itself
+
+[Game_Benchmark_Waiting_Hint]
+  en = To cancel, choose Benchmark again and go back.
+
+[Game_Benchmark_Step_Settling]
+  en = The save is loaded: it starts in a moment
+
+[Game_Benchmark_Step_Loading]
+  en = Loading the area
+
+[Game_Benchmark_Step_Clearing]
+  en = Clearing the area
+
+[Game_Benchmark_Step_WarmUp]
+  en = Warm-up: nothing is measured yet
+
+[Game_Benchmark_Step_Lap]
+  en = Measuring: lap {0} of {1}
+
+[Game_Benchmark_Step_Placing]
+  en = Bringing in more guards, up to {0}
+
+[Game_Benchmark_Step_Frozen]
+  en = Step {0} of {1}: {2} guards, the world stands still
+
+[Game_Benchmark_Step_Living]
+  en = Step {0} of {1}: {2} guards, the world moves
+
+[Game_Benchmark_Step_Interrupted]
+  en = Interrupted: this step starts again when you're back
+
+[Game_Benchmark_Step_Leaving]
+  en = Returning to the title screen. Nothing is saved.
+
+[Game_Benchmark_StopHint]
+  en = Escape or Start stops the benchmark. The other controls are off.
+
+[Game_Benchmark_Column_Current]
+  en = Current
+
+[Game_Benchmark_Column_Previous]
+  en = Previous
+
+[Game_Benchmark_Column_Difference]
+  en = Difference
+
+[Game_Benchmark_Page_Frozen]
+  en = The world stands still
+
+[Game_Benchmark_Page_Living]
+  en = The world moves
+
+[Game_Benchmark_Row_Average]
+  en = Average FPS
+
+[Game_Benchmark_Row_Low1]
+  en = 1% low FPS
+
+[Game_Benchmark_Row_Slowest]
+  en = Slowest frame
+
+[Game_Benchmark_Row_Stutters]
+  en = Stutters
+
+[Game_Benchmark_Row_Limit]
+  en = Held back by
+
+[Game_Benchmark_Row_Cost]
+  en = What the guards cost per frame
+
+[Game_Benchmark_Row_Guards]
+  en = {0} guards
+
+[Game_Benchmark_Milliseconds]
+  en = {0} ms
+
+[Game_Benchmark_Limit_cap]
+  en = Frame limit
+
+[Game_Benchmark_Limit_gpu]
+  en = Graphics card
+
+[Game_Benchmark_Limit_game]
+  en = Processor
+
+[Game_Benchmark_Limit_shaders]
+  en = Loading shaders
+
+[Game_Benchmark_Limit_mixed]
+  en = Nothing in particular
+
+[Game_Benchmark_Verdict_Noise]
+  en = about the same
+
+[Game_Benchmark_Verdict_Again]
+  en = run again
+
+[Game_Benchmark_Verdict_Better]
+  en = better
+
+[Game_Benchmark_Verdict_Worse]
+  en = worse
+
+[Game_Benchmark_Change]
+  en = {0}: {1}, now {2}
+
+[Game_Benchmark_Change_Build]
+  en = build
+
+[Game_Benchmark_Change_Renderer]
+  en = renderer
+
+[Game_Benchmark_Note_First]
+  en = This is the first run of this benchmark. Change a setting and run it again to compare.
+
+[Game_Benchmark_Note_Same]
+  en = The same build and settings as the previous run.
+
+[Game_Benchmark_Note_Changed]
+  en = Changed since the previous run: {0}
+
+[Game_Benchmark_Note_More]
+  en = and {0} more
+
+[Game_Benchmark_Note_Again]
+  en = "Run again" can be chance. Restart the game and run it once more to be sure.
+
+[Game_Benchmark_Note_Frozen]
+  en = For small differences, trust the page where the world stands still.
+
+[Game_Benchmark_Stopped]
+  en = Stopped
+
+[Game_Benchmark_Resized]
+  en = The window changed size, so this run doesn't count. Please run it again.
+
+[Game_Benchmark_Failed]
+  en = The benchmark couldn't finish. The log says why.
+
+[Game_Benchmark_Route_Marked]
+  en = Point {0} of {1} marked
+
+[Game_Benchmark_Route_AlreadyThere]
+  en = Point {0} is already here
+
+[Game_Benchmark_Route_Unmarked]
+  en = Point {0} removed, {1} left
+
+[Game_Benchmark_Route_NothingToUnmark]
+  en = No earlier point to remove
+
+[Game_Benchmark_Route_NeedsPoints]
+  en = Mark at least two points first
+
+[Game_Benchmark_Route_PreviewStarted]
+  en = Preview started: P stops it
+
+[Game_Benchmark_Route_PreviewDone]
+  en = Preview finished
+
+[Game_Benchmark_Route_PreviewStopped]
+  en = Stopped after point {0}. The next mark goes here.
+
 [Game_ErrorDialog_HashMismatch]
   en = default.xex hash mismatch\n\nThis build only supports verified original GOTY executables.\nThe XEX in the selected game folder is not supported.\n\nFile:     {0}\nActual:   {1}\nExpected: {2}\n\nYou can check the hash yourself in a Windows terminal:\n  certutil -hashfile "{3}" SHA256\n(PowerShell: Get-FileHash "{4}" -Algorithm SHA256)\n\nSelect a complete matching GOTY dump and start again.\nDo not mix an XEX from another version with these game files.
 

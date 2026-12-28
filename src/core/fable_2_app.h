@@ -9,6 +9,7 @@
 
 #include <rex/perf/counter.h>
 #include <rex/rex_app.h>
+#include <rex/ui/keybinds.h>
 #include <rex/system.h>
 #include <rex/system/gpu_plugin.h>
 
@@ -56,6 +57,7 @@
 // The console pad (f2 pad) uses the remote-pad driver in every build.
 #include "remote_gamepad_driver.h"
 #include "fable2_crash_log.h"  // host crash report (fable2_crash.log)
+#include "bench_dialog.h"  // what a running benchmark is doing (ImGui)
 #include "photo_mode_dialog.h"  // photo mode settings panel (ImGui)
 #include "difficulty_dialog.h"  // the difficulty cards (New Game, F8)
 #include "fable2_minimap.h"  // our own minimap: reads the game (world thread)
@@ -159,6 +161,7 @@ class Fable2App : public rex::ReXApp {
   std::unique_ptr<fable2::difficulty::DifficultyDialog> difficulty_dialog_;
   // Our own minimap (src/core/minimap_dialog.h), same lifetime.
   std::unique_ptr<fable2::minimap::MinimapDialog> minimap_dialog_;
+  std::unique_ptr<fable2::bench::BenchDialog> bench_dialog_;
 
   // Emulate the Xbox 360 Xenos GPU. Both plugin files staged next to the exe
   // are the same dual-backend build (tools/build_runtime_sdk.cmd):
@@ -750,6 +753,11 @@ class Fable2App : public rex::ReXApp {
     }
   }
 
+  // The SDK's shortcuts (its overlays) stay shut while a benchmark runs.
+  void OnKeyDown(rex::ui::KeyEvent& e) override {
+    if (!fable2::bench::Running()) rex::ui::ProcessKeyEvent(e);
+  }
+
   void OnShutdown() override {
     // Stop the title-bar fps sampler first: its refresh only posts to the UI
     // thread (fire-and-forget), so the join cannot deadlock against it.
@@ -762,6 +770,7 @@ class Fable2App : public rex::ReXApp {
     photo_dialog_.reset();
     difficulty_dialog_.reset();
     minimap_dialog_.reset();
+    bench_dialog_.reset();
 #ifdef FABLE2_REMOTE_CONTROL
     // Stop the state classifier thread, then the remote control server
     // threads, before anything else tears down.
@@ -1080,6 +1089,7 @@ class Fable2App : public rex::ReXApp {
     difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
     minimap_dialog_ = std::make_unique<fable2::minimap::MinimapDialog>(
         drawer, [this] { return immediate_drawer(); }, game_data_root());
+    bench_dialog_ = std::make_unique<fable2::bench::BenchDialog>(drawer, game_data_root());
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif

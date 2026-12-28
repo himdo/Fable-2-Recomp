@@ -99,6 +99,14 @@ rem The performance session log's maths: lows, stutters, pacing, retention.
 rem The in-game benchmark's results: laps, verdicts, and finding the previous run.
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_metrics.cpp" %CATCH_MAIN% -o "%OUT%\bench-metrics.exe" || exit /b 1
 "%OUT%\bench-metrics.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_path.cpp" %CATCH_MAIN% -o "%OUT%\bench-path.exe" || exit /b 1
+"%OUT%\bench-path.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_route.cpp" %CATCH_MAIN% -o "%OUT%\bench-route.exe" || exit /b 1
+"%OUT%\bench-route.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_run.cpp" %CATCH_MAIN% -o "%OUT%\bench-run.exe" || exit /b 1
+"%OUT%\bench-run.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_menu.cpp" %CATCH_MAIN% -o "%OUT%\bench-menu.exe" || exit /b 1
+"%OUT%\bench-menu.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1

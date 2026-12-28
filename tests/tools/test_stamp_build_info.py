@@ -42,6 +42,16 @@ class TestCommit:
         (checkout / "notes.txt").write_text("mine")
         assert tool.commit(checkout) == clean
 
+    def test_ignores_line_endings_the_build_rewrote(self, checkout):
+        git(checkout, "config", "core.autocrlf", "true")
+        (checkout / "made.toml").write_bytes(b"one\r\ntwo\r\n")
+        git(checkout, "add", "made.toml")
+        git(checkout, "commit", "-m", "Second")
+        clean = tool.commit(checkout)
+        (checkout / "made.toml").write_bytes(b"one\ntwo\n")
+        assert tool.commit(checkout) == clean
+        assert not clean.endswith("-dirty")
+
     def test_has_none_outside_a_checkout(self, checkout):
         inside = checkout / "unpacked-source"
         inside.mkdir()
