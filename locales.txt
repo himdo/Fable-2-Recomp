@@ -204,6 +204,9 @@
   en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
   pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativePosePack]
+  en = Pack character poses for the GPU using native code. Check character and clothing movement while running.
+  pt-br = Usa código nativo para preparar poses para a GPU. Observe os personagens e as roupas durante a corrida. (human: false)
 [Launcher_DescriptionPatchInterpolation]
   en = Keep cloth (capes, coats) in step with the drawn body.
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
@@ -497,6 +500,9 @@
   en = Higher HF Tick Rate
   pt-br = Taxa de tick HF mais alta (credit: Matheus Lima)
 
+[Launcher_PatchNativePosePack]
+  en = Native pose packing
+  pt-br = Compactação nativa de poses (human: false)
 [Launcher_PatchInterpolation]
   en = Interpolation
   pt-br = Interpolação (credit: Matheus Lima)
@@ -517,6 +523,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)
