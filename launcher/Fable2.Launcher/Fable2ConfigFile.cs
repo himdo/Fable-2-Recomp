@@ -249,6 +249,8 @@ public static class Fable2ConfigFile
             int comment = rawValue.IndexOf('#');
             if (comment >= 0) rawValue = rawValue.Substring(0, comment).Trim();
 
+            if (section == "perf" && key == "native_collision_filter") values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
+
             switch (section)
             {
                 case "input":
@@ -279,9 +281,6 @@ public static class Fable2ConfigFile
                     else if (key == "disable_msaa") values.DisableMsaa = ParseBool(rawValue, values.DisableMsaa);
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
-                    break;
-                case "perf" when key == "native_collision_filter":
-                    values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
                     break;
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
