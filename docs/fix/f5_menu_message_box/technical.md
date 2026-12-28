@@ -1,6 +1,6 @@
 # F5 menu dead after a message box: technical notes
 
-**Status:** open PR · **Commits:** — · **Last checked against:** 9233b84
+**Status:** open PR #343 · **Commits:** a4e33b7 · **Last checked against:** 9233b84
 
 ## Symptom
 
