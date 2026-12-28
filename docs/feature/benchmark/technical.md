@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research and the results code are done, the run itself isn't built yet (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress: the research, the results code and the code that plays a run are written; the scenes, the menu and the results screen aren't (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -8,9 +8,12 @@ Labels: **Verified** means read in the code or measured in the running game. **I
 
 The performance session log ([perf_session_log](../perf_session_log/technical.md)) records whatever the player happens to do, so two sessions are never the same test. The benchmark should play the same scene every time and end with a table: **Current | Previous | Difference**. Players use it to see whether a setting helped, developers to spot a slowdown between builds.
 
-One run has two measured parts: **frozen** (the world stands still, so the drawing load is identical) and **living** (the world runs, so game logic counts too).
+There are two kinds of test:
 
-This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results. The runner, camera path and results screen don't exist yet, so nothing in the game writes a result so far.
+- **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market comes first, then Westcliff, then maybe Wraithmarsh.
+- **The test with people, in Memory Lane** (not written yet): 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
+
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. There is no scene to play yet, and no menu item or results screen. Those come in changes of their own, on top of this one.
 
 ## Result
 
@@ -20,7 +23,7 @@ This document covers the research (is there a scene that repeats well enough, an
 | Is there a scene without a random crowd? | Yes: Memory Lane, with our own cast |
 | Is the frozen part repeatable across restarts? | Yes: average FPS within 1.6%, draw calls identical |
 | Is the living part repeatable across restarts? | Yes: average FPS within 2.8% |
-| Can one run be trusted? | Mostly. One launch in 13 was about 6% faster for a reason we don't know |
+| Can one run be trusted? | Mostly. Two launches in about 25 were about 6% faster for a reason we don't know |
 
 ## Design
 
@@ -28,7 +31,7 @@ This document covers the research (is there a scene that repeats well enough, an
 
 - **Memory Lane**, the area behind a demon door: `Debug.LoadLevel("Albion", "DemonDoors\\DunecrestDD", "DDStartFromDune")`. Outdoors, with no villagers or creature spawners found in its data. (Verified)
 - It loads directly from a save in Bowerstone Market in about 9 s, without a cutscene. (Verified) Whether that save had already opened the door isn't known.
-- **The usual "loaded" event can't be used.** `FINISHED_TRANSITIONING_TO_GAME` did not fire within 45 s of this jump, although it does after loading a save. (Verified) The runner needs another signal, such as the level name plus a draw count that has settled.
+- **The usual "loaded" event can't be used.** `FINISHED_TRANSITIONING_TO_GAME` did not fire within 45 s of this jump, although it does after loading a save. (Verified) It doesn't fire for a jump to Bowerstone Market either. What does show in both is that the world stops updating while the area loads (5.5 s for the market, the `O` state in the session log), so that is what the runner waits for.
 - **Clock:** `time 12`, then `key = Timing.SetTimeAsStopped(true)`. Keep the key: `LuaTiming_SetTimeAsStopped_8249A910` ignores `false` without it. (Verified)
 
 ### The cast
@@ -51,14 +54,17 @@ A tour is a camera flight through a town or area, frozen and without people. The
 
 1. `ScriptFunction.TurnOffTransientsInLevel("Albion", "BWSMarket", true)`, and the same call for `TurnOffGuardsInLevel`, `TurnOffWhoresInLevel` and `TurnOffCoachDriversAndShipCaptainsInLevel`. They stop new arrivals, and `true` also removes the ones already there. Each has a `TurnOn...` counterpart.
 2. `ScriptFunction.DebugPutVillageInLimbo()` takes the villagers away.
-3. **Three quest characters stay behind** on the save used, and one of them walks around the tavern. Terminate their behaviour and call `Destroy()` on them, as the functions above do. Which ones stay depends on the save's quests, so search for them rather than naming them: `SearchTools.FilterWithEC(SearchTools.StartNewSearch("creature"), Villager.GetECType())`.
+3. **Some stay behind:** three quest characters on the save used, one of which walks around the tavern, and three crows. Terminate their behaviour and call `Destroy()` on them, as the functions above do. Which ones stay depends on the save's quests, so search for them rather than naming them: `SearchTools.FilterWithEC(SearchTools.StartNewSearch("creature"), Creature.GetECType())` finds everything that lives, the hero and the dog included. Searching for `Villager` misses the animals.
+4. **The exit to Bower Lake** (`BMktExitToBL`) stands 9 m from where the hero waits. Close to it, the game shows the journey to Bower Lake on screen, and `Debug.SetDrawGUI(false)` doesn't hide that. Destroying the exit does, and the hero can't leave the map either.
+5. **The tavern's door** at the end of the route is closed: `Door.SetOpenImmediately(door, true)`. Don't trust `Door.IsOpen`: it said the door was open while it looked closed.
+6. **Let the world run for a few seconds** before it freezes. The area's name stays on screen otherwise.
 
 This only suits a run with saving blocked that ends at the title. The runner also has to:
 
 - **Place the dog.** It follows the hero in one launch and stays behind in the next.
-- **Start outside.** The save used starts in a tavern. The town square has the marker `Travel_BWSMTownSquare` (`Debug.GetEntityWithName`).
+- **Keep the hero and dog out of view, but outdoors.** The runner puts them behind the start of the route. With the hero in a cellar, the sky and the daylight were gone from the whole town.
 
-**The camera can leave the hero behind.** With the hero about 50 m away or right below the camera, the same view had 2631 and 2630 draws and looked the same. (Verified for one view across the bridge; farther away not tested)
+**The camera can leave the hero behind.** With the hero about 50 m away or right below the camera, the same view had 2631 and 2630 draws and looked the same. (Verified for one view across the bridge) At the end of the market's route the hero is about 175 m away, and the tavern still looked complete.
 
 ### Saves
 
@@ -73,30 +79,69 @@ This only suits a run with saving blocked that ends at the title. The runner als
 
 ### What the table should call noise
 
-| Measure | Largest difference seen | Suggested "within noise" |
-| --- | --- | --- |
-| Average FPS | 2.8% (living, 8 launches) | below 3% |
-| 1% low | 6.4% (empty scene, 8 launches) | below 7% |
+| Measure | Most launches agree within | Largest difference between two launches | Noise | Run again to confirm |
+| --- | --- | --- | --- | --- |
+| Average FPS | 2.8% (living, 8 launches) | 7.8% | below 3% | 3% to 8% |
+| 1% low | 6.4% (empty scene, 8 launches) | 12.6% | below 9% | 9% to 13% |
 
-- The plan's 5% for the 1% low is too tight.
-- **One launch in 13 was about 6% faster** (see below). A difference under 6% between two launches should be confirmed with a second run before anyone relies on it.
-- These limits come from one PC and a camera that doesn't move. The camera path will need its own measurement.
+- **Now and then a whole launch is about 6% faster by itself,** twice in about 25 launches so far. The game draws the same, but waits about 1 ms less per frame for the graphics card. The cause isn't known.
+- The limits were first 6% (average FPS) and 7% (1% low). Seven runs of the finished test with people, one of them in such a fast launch, showed that this is too tight: of the 420 comparisons between two of those runs, 21 reached 6% although nothing had changed. None reached 8%. Those runs are written up with that test, on its own branch.
+- **To confirm a difference, restart the game** and run again. A second run in the same launch would be just as fast.
+- These limits come from one PC.
 
 ### Results and comparison
 
 `src/core/fable2_bench_metrics.h` (standard library only) holds everything about a run's numbers. The frame maths comes from `fable2_perf_metrics.h`, so a benchmark and the session log agree on the same frames.
 
 - **`PartRecorder`** collects one part's frames, a lap at a time. A lap's frames count only once it has ended undisturbed. The stutter detector starts afresh for each lap, because the camera jumps back to the start.
-- **`SaveRun`** writes `<data>/perf/benchmarks/<yyyyMMdd-HHmmss>/result.json` through a temp file. It holds the scene and its version, the build (version, commit, renderer), the settings and the stats per part. No user names or paths.
+- **`SaveRun`** writes `<data>/perf/benchmarks/<yyyyMMdd-HHmmss>/result.json` through a temp file. It holds the scene and its version, the build (version, commit, renderer), the settings, the window's real size and the stats per part. No user names or paths.
 - **`LoadPrevious`** returns the newest earlier run that finished, with the same scene and scene version. Raise the scene version whenever its route, cast or location changes. It passes over damaged files: the reader accepts complete JSON only, so a file cut off by a crash never reads as zeros.
 - **`CompareRuns`** matches the parts by name, gives a verdict per number and lists the settings, build and renderer that differ. A setting the older run didn't record isn't listed.
 
 | Difference | Average FPS | 1% low |
 | --- | --- | --- |
 | Below 3% | Noise | Noise |
-| 3% to 6% | Small: run again to confirm | Noise |
-| 6% to 7% | Better or worse | Noise |
-| 7% and up | Better or worse | Better or worse |
+| 3% to 8% | Small: run again to confirm | Noise |
+| 8% to 9% | Better or worse | Noise |
+| 9% to 13% | Better or worse | Small: run again to confirm |
+| 13% and up | Better or worse | Better or worse |
+
+### The camera's route
+
+A route is a list of points, each a place and a look direction. The first point is the start, so the route never depends on where the game's camera happens to be.
+
+- **`src/core/fable2_bench_path.h`** joins the points into one smooth curve (a centripetal Catmull-Rom spline, which goes through every point and makes no loops) flown at one speed. Ten degrees of turning count as one metre. Where the camera is depends on the time alone, so a slow PC flies the same route in the same time.
+- Every route is flown with a field of view of 75 degrees, what the game's camera had when the first route was marked, and no roll.
+
+### The run
+
+`f2 bench run <scene>` plays a whole run by itself, a little over two minutes. It needs a loaded save.
+
+| Step | What happens |
+| --- | --- |
+| Load | Saving is blocked, then `Debug.LoadLevel` jumps to the area |
+| Clear | Noon, clock stopped, everyone removed, hero and dog out of view. The runner counts every creature on the map and clears again, up to four times, until nobody is left |
+| Warm-up | One lap that isn't measured: the first lap was about 3% slower in the trials |
+| Measure | Two laps of 30 s with VSync and the frame limits off |
+| Check | Everyone is counted again. If somebody turned up, the run fails |
+| Leave | The player's limits come back, and the game quits to the title without saving. The result is written if the run finished |
+
+| File | What it does |
+| --- | --- |
+| `src/core/fable2_bench_run.h` | The order of a run. It knows the game only through the `Host` interface, so the native test plays whole runs against a fake game with a fake clock |
+| `src/core/fable2_bench_scenes.h` | The list of scenes |
+| `src/core/fable2_bench.h` | The real `Host`, on a thread of its own: files, settings and the frame recorder never touch the game's threads |
+| `src/core/fable2_bench_state.h` | What the other threads need to know while a run goes on |
+| `src/lua/bench_stage.lua` | The steps inside the game. The host writes the step's name to `bench_run.lua`, `console::service_world_thread` runs the script, and it answers through `cprint` |
+| `src/core/bench_dialog.h` | The text at the top of the screen |
+
+- **Photo mode's camera flies the route,** also when photo mode is switched off in the settings. The run uses its own photo mode settings, so a player's filter or field of view doesn't count.
+- **All controls are off,** the app's and SDK's shortcuts too. Escape or Start stops the run. A stopped run still gives everything back, ends at the title and has no result.
+- **An interrupted lap doesn't count.** When the window loses focus or something covers the world, the runner waits up to two minutes for the player and flies that lap again. After five interruptions it gives up.
+- **The window has to keep its size** from the warm-up lap to the last one. If it changes, the run ends at the title and doesn't count. The window's shape decides how much of the scene the camera sees: a run at 1718x1360 instead of 2560x1440 drew 2896 objects a frame instead of about 3210, and was 5% faster. (Verified) The result has the size the run was measured at (`window`), not `window_width` and `window_height`, which only say how large the window was at the start. Results made before this don't have it.
+- **Which frames count:** only those that began and ended within the lap. The recorder counts from its own first frame, so the runner works out the difference between the two clocks from the frame it read soonest after that frame ended.
+- **The text doesn't change during a lap,** so it costs the same in every run.
+- **Raise the scene's version** when its route or staging changes. Older results then no longer count as "previous".
 
 ### Commit stamp
 
@@ -105,10 +150,11 @@ A local build had nothing that said which code it was. `tools/stamp_build_info.p
 - It isn't the `version` key, because the launcher treats a build with a version as a release.
 - CMake configures the file in `build_info/` in the build folder. The exe's folder is CMake's own output folder, so a reconfigure would otherwise put the file back without its commit.
 - Without git the key is left out, and the build goes on.
+- A file whose line endings alone changed doesn't count. Codegen writes `fable_2_manifest.toml` and `generated/rexglue.cmake` back with other line endings, so the first full build called itself `-dirty` straight after a commit. (Verified) That is why the script asks `git diff` and not `git status`.
 
 ### What the living part can hide
 
-The living part's slow frames sit on multiples of 66.7 ms: in each of the 13 launches with a cast, 92% to 100% of the gaps between slow frames (more than 1.2 ms above the median) were within 10 ms of one. The frozen part has no such frames. (Verified in `frames.csv`; what runs at that rhythm isn't known)
+The living part's slow frames sit on multiples of 66.7 ms: in each of the 13 launches with a cast, 92% to 100% of the gaps between slow frames (more than 1.2 ms above the median) were within 10 ms of one. The frozen part has no such frames. (Verified in `frames.csv`) That is the rhythm of the game's world update: it runs 15 times a second (Verified in photo mode's log: 15 or 16 updates in each second; see `high_tick_rate` in `fable2_config.toml`). That the update is what makes those frames slow is Inference.
 
 When three frames fit exactly in one 66.7 ms step, the average can stay at 45 FPS. Launches `20261224-183152` and `20261224-183855` both averaged 45.01 FPS, although the first was about 6% faster in the empty scene. (The numbers are Verified, the cause is Inference)
 
@@ -122,6 +168,9 @@ So the **frozen part is the one to trust for small differences**, and the result
   - `0x8249A910` `LuaTiming_SetTimeAsStopped_8249A910` (was `sub_8249A910`)
 - `tools/scenarios/benchmark_stage.txt`: sets up the scene and checks it, with its entry in `tests/tools/test_run_scenario.py` and `tests/README.md`.
 - `src/core/fable2_bench_metrics.h` and `tests/native/test_bench_metrics.cpp`, added to `tests/run_native_tests.cmd`.
+- `src/core/fable2_bench_path.h` with its native test.
+- The files of [the run](#the-run), `tests/native/test_bench_run.cpp`, and an empty `src/lua/bench_run.lua`, which has to exist when the game starts. `recomp_scripts.h` leaves the game folder's copy of it alone, as it does for the console's.
+- Hooks for the run: `fable2_photo_mode.h` (camera and pad), `keyboard_gamepad.h` (keys), `fable2_console.h` (script, answers, `bench run` and `bench cancel`), `photo_mode_dialog.h` (no panel) and `fable_2_app.h` (the text, the SDK's shortcuts).
 - `tools/stamp_build_info.py` and `tests/tools/test_stamp_build_info.py`, called from `CMakeLists.txt`.
 - `src/core/fable2_perf_session.h`: `BuildVersion` became `BuildInfo(folder, key)`, and `session.json` has `build.commit`.
 
@@ -174,15 +223,25 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 
 - **Native tests:** `bench-metrics.exe` passes. It covers laps that count and laps that don't, the verdict limits, runs with other settings, writing and reading back, a file cut off at every possible place, and finding the previous run.
 - **`python -m pytest`:** 802 passed before, 811 after (3 skipped and 15 xfailed both times).
-- **`stamp_build_info.py`** was run by hand on an existing build's file and gave the right commit. The CMake step gave the same result in a small test project, also after a reconfigure, and `src/main.cpp` compiles with the changed session log. A full build of this branch, and a session log written by it, are still to be checked.
+- **`stamp_build_info.py`** was run by hand on an existing build's file and gave the right commit. The CMake step gave the same result in a small test project, also after a reconfigure, and `src/main.cpp` compiles with the changed session log. A full build of this branch writes the commit too. So does a session log written by that build, which also lists the settings that changed during the session.
+
+### Route code
+
+- **Native tests:** `bench-path.exe` passes. It covers the curve (through every point, one speed, the short way round, by time alone).
+- **`python -m pytest`:** 814 passed, 1 skipped, 15 xfailed. The build succeeds.
+
+### The run's code
+
+- **Native tests:** `bench-run.exe` passes. It covers a whole run, a step that fails, an area that won't empty, somebody turning up during the laps, a load that never ends, stopping at three moments, interrupted laps, and a window that changes size before, during and after the laps.
+- **In the game:** tried with the Bowerstone Market tour, which is a change of its own. Its results are there.
 
 ## Not tested
 
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
 - **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
-- **Tours:** a moving camera, a save with other quests, and any area besides Bowerstone Market.
-- **A moving camera**, other PCs, Vulkan and Linux.
+- **Tours:** a save with other quests, and any area besides Bowerstone Market.
+- **Other PCs, Vulkan and Linux.**
 - **Saves other than one single-player save** with a living dog.
 
 ## Follow-ups
@@ -190,21 +249,12 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
-2. The runner, camera path and staging, started with `f2 bench`.
+2. Written: the runner, camera path and staging. Next, each a change of its own: the Bowerstone Market tour, and the test with people in Memory Lane.
 3. The results screen, menu item and `locales.txt` keys.
-4. Tours: camera flights through an area with the people removed, Bowerstone Market first.
-5. Optional: a launcher view and automatic comparison of settings.
+4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
+5. A hero that is the same for everyone. Until then, don't compare results from different saves.
+6. Optional: a launcher view and automatic comparison of settings.
 
-Things the runner has to do:
-
-- Read the player's settings before it lifts VSync and the frame limit. Otherwise the result lists the benchmark's own values.
-- Decide for itself which frames count, by lap. The session log's gameplay label still covers the first moments of a quit or a load.
-- Allow for a single frame of about 5.3 s while Memory Lane loads.
-- Remove leftover characters and place the dog before the first measured part.
-- Give no better or worse verdict on the slowest frame or the number of stutters.
-- Be separate from the console queue: photo mode's commands wait behind a running scenario.
-- Follow real time, so a slow PC flies the same path in the same time.
-- Void a lap interrupted by alt-tab, minimising, a menu or a cutscene.
-- Restore settings and end at the title after an error or a cancel.
+The results screen must give no better or worse verdict on the slowest frame or the number of stutters.
 
 Found along the way: `tools/scenarios/time.txt` ends with `stoptime off`, which passes no key. By the code above, that leaves the clock stopped. (Inference, not checked in the game)

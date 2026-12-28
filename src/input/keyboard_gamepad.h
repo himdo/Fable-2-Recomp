@@ -62,6 +62,7 @@
 #include "mouse_direct.h"   // direct mouse camera (mouse_look_mode = "direct")
 #include "mouse_look.h"     // fable2::mouselook (accumulates the mouse delta)
 #include "mouse_stick.h"    // velocity window + deadzone compensation
+#include "../core/fable2_bench_state.h"  // a running benchmark blocks every key
 #include "photo_mode_state.h"  // fable2::photomode (hotkeys, RMB-drag look)
 #include "pubgame_cursor.h"    // the pub games' mouse cursor
 #include "../core/hotfunc/difficulty/difficulty.h"  // F8: the difficulty cards
@@ -759,7 +760,16 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // Focus: the game window is the foreground (top-level) window. Gates all
     // host input so nothing fires while alt-tabbed away.
     const bool focused = hostkeys::WindowFocused(win);
-    host_focused_ = focused;
+    fable2::photomode::window_focused().store(focused, std::memory_order_relaxed);
+
+    // A benchmark runs: no key or mouse button reaches the game or this app.
+    // Only Escape does something, it stops the run.
+    const bool bench_run = fable2::bench::Running();
+    host_focused_ = focused && !bench_run;
+    const bool escape = focused && hostkeys::KeyHeld(VK_ESCAPE);
+    if (bench_run && escape && !bench_escape_prev_) fable2::bench::run_state().stop = true;
+    bench_escape_prev_ = escape;
+    if (bench_run) return;
 
     // F5 (host) -> run the external Lua file (fable2_f5_lua.h). Poll per frame;
     // the actual run happens on the guest main thread via the RunScript binding
@@ -790,7 +800,6 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // Photo mode (src/core/fable2_photo_mode.h): hotkeys here; while it is on,
     // the keyboard map is not fed to the game and the mouse only looks while
     // the right button is held (the cursor is free for the settings panel).
-    fable2::photomode::window_focused().store(focused, std::memory_order_relaxed);
     PollPhotoModeKeys(focused);
 
     // The difficulty cards in game (src/core/difficulty_dialog.h). They are driven
@@ -1034,6 +1043,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   // Published by PollHostHotkeys for the pad-assembly path to reuse, so the
   // window-focus read and the unlock-key lookup happen once per poll.
   bool host_focused_ = false;
+  bool bench_escape_prev_ = false;
   uint16_t unlock_vk_ = 0;
   int64_t host_hotkeys_ms_ = 0;  // last PollHostHotkeys run (0 = never)
   bool player2_empty_map_warned_ = false;
