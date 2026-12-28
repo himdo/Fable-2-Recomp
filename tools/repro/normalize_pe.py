@@ -142,25 +142,25 @@ def normalize(path, stamp, pdb_name, quiet):
                     guid_off = data_off + 4
                     age_off = guid_off + 16
                     path_off = age_off + 4
-                    # pin GUID
-                    buf[guid_off:guid_off + 16] = DEFAULT_GUID
-                    changed = True
-                    # find original path extent: from path_off to first NUL (utf-16)
-                    p = path_off
-                    path_end = p
-                    while path_end + 1 < len(buf) and buf[path_end:path_end + 2] != b"\x00\x00":
-                        path_end += 2
-                    # region to overwrite = [path_off, path_end)
-                    region = path_end - path_off
-                    newp = pdb_name.encode("utf-16-le")
-                    if len(newp) > region:
-                        # can't fit; truncate to fit (keeps size stable)
-                        newp = newp[:region - 2]
-                    if bytes(buf[path_off:path_end]) != newp:
-                        buf[path_off:path_off + len(newp)] = newp
-                        # pad remainder of region with NUL
-                        if path_off + len(newp) < path_end:
-                            buf[path_off + len(newp):path_end] = b"\x00" * (path_end - (path_off + len(newp)))
+                    # RSDS stores a UTF-8 byte string. A following record or
+                    # section padding is never part of the path.
+                    record_end = data_off + dsize
+                    if record_end > len(buf):
+                        raise ValueError("truncated RSDS record")
+                    path_end = buf.find(b"\0", path_off, record_end)
+                    if path_end < 0:
+                        raise ValueError("unterminated RSDS PDB path")
+                    capacity = path_end - path_off
+                    name = pdb_name.encode("utf-8")
+                    if len(name) > capacity:
+                        # Keep a complete UTF-8 prefix in the original slot.
+                        name = name[:capacity].decode("utf-8", errors="ignore").encode("utf-8")
+                    path_bytes = name.ljust(capacity, b"\0")
+                    if buf[guid_off:age_off] != DEFAULT_GUID:
+                        buf[guid_off:age_off] = DEFAULT_GUID
+                        changed = True
+                    if buf[path_off:path_end] != path_bytes:
+                        buf[path_off:path_end] = path_bytes
                         changed = True
 
     if changed:
