@@ -8,4 +8,4 @@ For a visual check, turn the camera across a busy area and check characters, sur
 
 ## Try it
 
-The option is off by default. Set `native_constant_packets = true` in the existing `[perf]` section of `fable2_config.toml` and restart. Set it back to `false` and restart to use the original routine.
+In the launcher, open **Advanced Options → Patches → Experimental**, enable **Native GPU constant packets**, save and restart the game. The option is off by default. To edit the file manually, set `native_constant_packets = true` in the existing `[perf]` section of `fable2_config.toml` and restart. Set it back to `false` and restart to use the original routine.

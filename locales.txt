@@ -180,6 +180,9 @@
   en = Zero the camera's full-screen motion blur amount each frame.
   pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeConstantPackets]
+  en = Build shader constant commands using native code. Watch for incorrect lighting or materials.
+  pt-br = Usa código nativo para gerar comandos de constantes dos shaders. Verifique a iluminação e os materiais. (human: false)
 [Launcher_DescriptionPatchDisableMsaa]
   en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
   pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização. (credit: Matheus Lima)
@@ -473,6 +476,9 @@
   en = Disable Motion Blur
   pt-br = Desativar desfoque de movimento (credit: Matheus Lima)
 
+[Launcher_PatchNativeConstantPackets]
+  en = Native GPU constant packets
+  pt-br = Pacotes nativos de constantes da GPU (human: false)
 [Launcher_PatchDisableMsaa]
   en = Disable MSAA
   pt-br = Desativar MSAA (credit: Matheus Lima)
@@ -517,6 +523,9 @@
   en = Unlock Website Items
   pt-br = Liberar itens do site (credit: Matheus Lima)
 
+[Launcher_Experimental]
+  en = Experimental
+  pt-br = Experimental (human: false)
 [Launcher_PatchUnstable]
   en = (unstable)
   pt-br = (instável) (credit: Matheus Lima)
