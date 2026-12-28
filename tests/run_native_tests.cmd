@@ -108,6 +108,9 @@ rem The RunScript gate: host scripts only run inside the world-update service.
 rem Recomp Lua scripts copied into a separate game folder.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_recomp_scripts.cpp" %CATCH_MAIN% -o "%OUT%\recomp-scripts.exe" || exit /b 1
 "%OUT%\recomp-scripts.exe" %RUN% || exit /b 1
+rem Camera-local depth-of-field override and restoration.
+%CXX% -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_photo_mode_dof.cpp" %CATCH_MAIN% -o "%OUT%\photo-dof.exe" || exit /b 1
+"%OUT%\photo-dof.exe" %RUN% || exit /b 1
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
