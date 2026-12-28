@@ -116,6 +116,7 @@ class GameHost final : public Host {
   void RestoreLimits() override { Restore(limits_); }
 
   void HoldCamera(bool hold) override {
+    run_state().frozen = true;
     run_state().camera = hold;
     if (!hold) run_state().Fly(nullptr, 0.0);
     AskPhotoMode(hold);
@@ -126,6 +127,7 @@ class GameHost final : public Host {
     if (!held && run_state().camera) AskPhotoMode(true);
     return held;
   }
+  void Freeze(bool frozen) override { run_state().frozen = frozen; }
   void Fly(const CameraPath& path, double start) override {
     frames_.clear();
     run_state().Fly(std::make_shared<const CameraPath>(path), start);
@@ -157,21 +159,28 @@ class GameHost final : public Host {
     return out;
   }
 
-  void Show(Banner banner, int lap, int laps) override {
+  void Show(const Progress& progress) override {
+    const std::string part = std::to_string(progress.part), parts = std::to_string(progress.parts);
+    const std::string people = std::to_string(progress.people);
     std::string line;
-    switch (banner) {
+    switch (progress.banner) {
       case Banner::kLoading: line = Tr("Game_Benchmark_Step_Loading"); break;
       case Banner::kClearing: line = Tr("Game_Benchmark_Step_Clearing"); break;
       case Banner::kWarmUp: line = Tr("Game_Benchmark_Step_WarmUp"); break;
       case Banner::kLap:
-        line = Tr("Game_Benchmark_Step_Lap", {std::to_string(lap), std::to_string(laps)});
+        line = Tr("Game_Benchmark_Step_Lap",
+                  {std::to_string(progress.lap), std::to_string(progress.laps)});
         break;
+      case Banner::kPlacing: line = Tr("Game_Benchmark_Step_Placing", {people}); break;
+      case Banner::kFrozen: line = Tr("Game_Benchmark_Step_Frozen", {part, parts, people}); break;
+      case Banner::kLiving: line = Tr("Game_Benchmark_Step_Living", {part, parts, people}); break;
       case Banner::kInterrupted: line = Tr("Game_Benchmark_Step_Interrupted"); break;
       case Banner::kLeaving: line = Tr("Game_Benchmark_Step_Leaving"); break;
     }
     REXSYS_INFO("[bench] {}", line);
     run_state().SetText(
-        {title_, line, banner == Banner::kLeaving ? std::string() : Tr("Game_Benchmark_StopHint")});
+        {title_, line,
+         progress.banner == Banner::kLeaving ? std::string() : Tr("Game_Benchmark_StopHint")});
   }
 
  private:
@@ -223,6 +232,21 @@ class GameHost final : public Host {
   double clock_offset_ = 0.0;
   bool have_offset_ = false;
 };
+
+// One line for the screen. The frozen part is the one to trust.
+inline std::string Summary(const Scene& scene, const RunResult& result) {
+  if (scene.crowd.empty()) {
+    const perf::FrameStats& stats = result.parts.back().stats;
+    return Tr("Game_Benchmark_Finished", {Fps(stats.avg_fps), Fps(stats.low1_fps)});
+  }
+  auto frozen = [&](int people) {
+    for (const PartResult& part : result.parts)
+      if (part.id == PartId(false, people)) return Fps(part.stats.avg_fps);
+    return std::string("?");
+  };
+  return Tr("Game_Benchmark_Finished_Crowd",
+            {frozen(scene.crowd.front()), frozen(scene.crowd.back()), std::to_string(scene.crowd.back())});
+}
 
 inline RunResult NewResult(const std::filesystem::path& exe_dir) {
   RunResult result;
@@ -293,18 +317,19 @@ inline std::string Start(const std::string& id, std::filesystem::path game_root,
                     part.id.c_str(), now.avg_fps, now.low1_fps, now.max_ms, part.current.laps,
                     part.current.draws_per_frame);
       report(line, false);
+      if (const auto cost = CostOfCrowd(out.result, part.current)) {
+        std::snprintf(line, sizeof(line), "%s against nobody there: %+.1f%% FPS, %+.2f ms a frame",
+                      part.id.c_str(), 100.0 * cost->fps, cost->ms);
+        report(line, false);
+      }
       if (part.previous) {
         std::snprintf(line, sizeof(line), "%s before: average %.1f FPS (%+.1f%%), 1%% low %.1f (%+.1f%%)",
                       part.id.c_str(), part.previous->stats.avg_fps, 100.0 * part.avg.change,
                       part.previous->stats.low1_fps, 100.0 * part.low1.change);
         report(line, false);
       }
-      run_state().SetText({title,
-                           detail::Tr("Game_Benchmark_Finished",
-                                      {detail::Fps(now.avg_fps), detail::Fps(now.low1_fps)}),
-                           {}},
-                          20.0);
     }
+    run_state().SetText({title, detail::Summary(scene, out.result), {}}, 20.0);
     for (const Change& change : comparison.changes)
       report("changed since then: " + change.name + " " + change.previous + " -> " + change.current, false);
     report(saved ? "finished " + out.result.started : "finished, but the result could not be saved", !saved);

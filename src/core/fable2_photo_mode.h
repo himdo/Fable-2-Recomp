@@ -735,6 +735,7 @@ inline void step_bench_route() {
 inline Settings bench_settings() {
   Settings s;
   s.fov_deg = fable2::bench::kRouteFovDeg;
+  s.freeze_world = fable2::bench::run_state().frozen;
   return s;
 }
 inline void step_bench_run() {

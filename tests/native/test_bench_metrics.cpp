@@ -255,6 +255,38 @@ TEST_CASE("Benchmark result files", "[bench-metrics]") {
   }
 }
 
+TEST_CASE("What a crowd costs", "[bench-metrics]") {
+  auto part = [](const std::string& id, double fps) {
+    PartResult p;
+    p.id = id;
+    p.stats.avg_fps = fps;
+    return p;
+  };
+  RunResult run;
+  run.parts = {part(PartId(false, 0), 50.0), part(PartId(true, 0), 40.0),
+               part(PartId(false, 20), 40.0), part(PartId(true, 20), 32.0)};
+
+  SECTION("is told against the same part with nobody there") {
+    const auto frozen = CostOfCrowd(run, run.parts[2]);
+    REQUIRE(frozen);
+    CHECK(frozen->fps == Approx(-0.2));
+    CHECK(frozen->ms == Approx(5.0));
+    const auto living = CostOfCrowd(run, run.parts[3]);
+    REQUIRE(living);
+    CHECK(living->ms == Approx(6.25));
+  }
+
+  SECTION("is nothing for an empty scene or a tour") {
+    CHECK_FALSE(CostOfCrowd(run, run.parts[0]));
+    run.parts = {part("frozen", 50.0)};
+    CHECK_FALSE(CostOfCrowd(run, run.parts[0]));
+  }
+
+  SECTION("is unknown without a part to compare with") {
+    CHECK_FALSE(CostOfCrowd(run, part("other-5", 30.0)));
+  }
+}
+
 TEST_CASE("Finding the previous benchmark", "[bench-metrics]") {
   TempFolder temp;
   const RunResult current = Run("20261226-120000", 20.0);

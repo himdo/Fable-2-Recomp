@@ -29,6 +29,7 @@ struct FakeGame : Host {
   bool stop_in_lap = false;                     // the player stops during lap 1
   std::string window = "2560x1440";
   std::vector<std::pair<double, std::string>> resized;  // from when, to what
+  int strangers = 0;                            // who join the crowd
 
   // What was asked of it.
   double now = 100.0;
@@ -36,7 +37,9 @@ struct FakeGame : Host {
   std::vector<Banner> banners;
   std::vector<double> flights;                     // when each lap began
   std::vector<std::pair<double, double>> windows;  // the frames that were counted
-  bool limits_lifted = false, ever_lifted = false, camera = false;
+  std::vector<bool> flown_frozen;                  // per lap, with the warm-up
+  bool limits_lifted = false, ever_lifted = false, camera = false, frozen = true;
+  int people = 0;
   double loaded_at = 1e9;
 
   bool Asked(const std::string& step) const {
@@ -53,6 +56,9 @@ struct FakeGame : Host {
     now += 0.1;
     if (step == broken_step) return std::nullopt;
     if (step == "load") loaded_at = now + load_seconds;
+    // Placed while the world stands still, people would never turn up.
+    if (step.rfind("people ", 0) == 0 && !frozen) people = std::atoi(step.c_str() + step.rfind(' '));
+    if (step.rfind("count 1 ", 0) == 0) return std::to_string(people + strangers);
     auto& list = answers[step];
     if (list.empty()) return std::string();
     const std::string answer = list.front();
@@ -64,7 +70,11 @@ struct FakeGame : Host {
   void RestoreLimits() override { limits_lifted = false; }
   void HoldCamera(bool hold) override { camera = hold; }
   bool CameraHeld() override { return camera; }
-  void Fly(const CameraPath&, double start) override { flights.push_back(start); }
+  void Freeze(bool on) override { frozen = on; }
+  void Fly(const CameraPath&, double start) override {
+    flights.push_back(start);
+    flown_frozen.push_back(frozen);
+  }
   bool Disturbed() override {
     for (const auto& [from, to] : away)
       if (now >= from && now < to) return true;
@@ -79,11 +89,11 @@ struct FakeGame : Host {
   std::vector<Frame> Frames(double from, double to) override {
     windows.push_back({from, to});
     Frame frame;
-    frame.zones.frame_ms = 20.0;
+    frame.zones.frame_ms = 20.0 + people;  // everyone costs a millisecond
     frame.draws = 3000;
     return std::vector<Frame>(size_t((to - from) * 50.0), frame);
   }
-  void Show(Banner banner, int, int) override { banners.push_back(banner); }
+  void Show(const Progress& progress) override { banners.push_back(progress.banner); }
 };
 
 Outcome Run(FakeGame& game) {
@@ -91,6 +101,12 @@ Outcome Run(FakeGame& game) {
   RunResult result;
   result.started = "20261226-120000";
   return RunScene(game, lane, result);
+}
+
+Outcome RunCrowd(FakeGame& game) {
+  Scene crowd{"crowd", 1, "", {{0, 0, 2, 0, 0}}, 20.0, 1};
+  crowd.crowd = {0, 5, 10};
+  return RunScene(game, crowd, RunResult{});
 }
 
 // However a run ends, the player gets their game back.
@@ -170,6 +186,68 @@ TEST_CASE("A benchmark run", "[bench-run]") {
     CHECK(Run(game).end == End::kFailed);
     CHECK(game.now < 1000.0);
     CHECK(game.steps.back() == "quit");
+  }
+}
+
+TEST_CASE("A benchmark run with a crowd", "[bench-run]") {
+  FakeGame game;
+
+  SECTION("measures every step frozen and then living, with more people each time") {
+    const Outcome out = RunCrowd(game);
+    REQUIRE(out.end == End::kFinished);
+    CHECK(game.steps ==
+          std::vector<std::string>{"block", "load", "arrived", "clear", "empty", "count",  //
+                                   "count", "count",                                       //
+                                   "people 1 5", "hold 1 5", "count 1 5", "count 1 5",     //
+                                   "people 6 10", "hold 6 10", "count 1 10", "count 1 10", "quit"});
+    CHECK(game.flown_frozen == std::vector<bool>{true, true, false, true, false, true, false});
+    REQUIRE(out.result.parts.size() == 6);
+    const std::vector<std::string> ids = {"frozen-0", "living-0",  "frozen-5",
+                                          "living-5", "frozen-10", "living-10"};
+    for (size_t i = 0; i < ids.size(); ++i) {
+      CHECK(out.result.parts[i].id == ids[i]);
+      CHECK(out.result.parts[i].laps == 1);
+    }
+    CHECK(out.result.parts[5].stats.avg_fps == Approx(1000.0 / 30.0));
+    CheckPutBack(game);
+  }
+
+  SECTION("fails when somebody else turns up") {
+    game.strangers = 1;
+    const Outcome out = RunCrowd(game);
+    CHECK(out.end == End::kFailed);
+    CHECK(out.error.find("frozen-5") != std::string::npos);
+    CHECK_FALSE(out.result.complete);
+    CheckPutBack(game);
+  }
+
+  SECTION("fails when a guard isn't there or left their place") {
+    game.broken_step = "count 1 10";
+    CHECK(RunCrowd(game).end == End::kFailed);
+    CHECK(game.steps.back() == "quit");
+  }
+
+  SECTION("waits for a player who is away before it places anyone") {
+    FakeGame undisturbed;
+    RunCrowd(undisturbed);
+    const double living_0_ends = undisturbed.flights[2] + 20.0;
+    game.away = {{living_0_ends + 0.1, living_0_ends + 30.0}};
+    REQUIRE(RunCrowd(game).end == End::kFinished);
+    CHECK(game.flights.size() == undisturbed.flights.size());  // no lap was lost
+    CHECK(std::count(game.banners.begin(), game.banners.end(), Banner::kInterrupted) == 1);
+  }
+
+  SECTION("measures an interrupted step again, with the same people") {
+    FakeGame undisturbed;
+    RunCrowd(undisturbed);
+    const double lap = undisturbed.flights[4];  // living-5
+    game.away = {{lap + 5.0, lap + 6.0}};
+    const Outcome out = RunCrowd(game);
+    REQUIRE(out.end == End::kFinished);
+    CHECK(game.flights.size() == undisturbed.flights.size() + 1);
+    CHECK_FALSE(game.flown_frozen[5]);
+    CHECK(game.steps == undisturbed.steps);
+    CHECK(out.result.parts[3].stats.avg_fps == Approx(40.0));
   }
 }
 
@@ -299,7 +377,10 @@ TEST_CASE("A lap that is interrupted", "[bench-run]") {
 TEST_CASE("The benchmark's scenes", "[bench-run]") {
   for (const Scene& scene : Scenes()) {
     INFO(scene.id);
-    CHECK(scene.route.size() >= 2);
+    // A tour flies. A crowd is watched from one spot, and grows from nobody.
+    CHECK(scene.route.size() >= (scene.crowd.empty() ? 2u : 1u));
+    CHECK((scene.crowd.empty() || scene.crowd.front() == 0));
+    CHECK(std::is_sorted(scene.crowd.begin(), scene.crowd.end()));
     CHECK(scene.laps >= 1);
     // An even pace: a jump in the route would show as a jump on screen.
     const CameraPath path(scene.route, scene.lap_seconds);
