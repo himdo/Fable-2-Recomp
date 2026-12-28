@@ -8,10 +8,21 @@
 -- comes first and the run always ends with "quit", which loads nothing back
 -- and saves nothing.
 
--- Per scene: region and start (a marker) for Debug.LoadLevel; hero, dog and
--- dog_looks, where the two wait out of the camera's view; exits to remove and
--- doors to open.
-local SCENES = {}
+local SCENES = {
+  market = {
+    region = "BWSMarket",
+    start = "BMktStartFromBL",
+    -- Behind the start of the route, where the camera never looks. Not indoors:
+    -- then the game drops the sky and the daylight from the whole town.
+    hero = { 115.7, 105, 38.6 },
+    dog = { 114.6, 104.5, 38.6 },
+    dog_looks = { 0, 1, 0 },
+    -- 9 m from the hero. It would show the journey to Bower Lake on screen.
+    exits = { "BMktExitToBL" },
+    -- The tavern's, at the end of the route.
+    doors = { { 117.3, 285.0 } },
+  },
+}
 
 local f = loadfile("scripts/recomp/bench_run.lua")
 if not f then return end

@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: the research, the results code and the code that plays a run are written; the scenes, the menu and the results screen aren't (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp) · **Last checked against:** adbb4dc
+**Status:** in progress: the research, the results code, marking a route and the run itself (Bowerstone Market, from the console) are written; the menu, the results screen and the test with people aren't (branch `feature/benchmark`, on top of `feature/performance-tracking`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market) · **Last checked against:** 53b665e
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -10,10 +10,10 @@ The performance session log ([perf_session_log](../perf_session_log/technical.md
 
 There are two kinds of test:
 
-- **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market comes first, then Westcliff, then maybe Wraithmarsh.
+- **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market is written. Westcliff comes next, then maybe Wraithmarsh.
 - **The test with people, in Memory Lane** (not written yet): 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
 
-This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. There is no scene to play yet, and no menu item or results screen. Those come in changes of their own, on top of this one.
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. There is no menu item or results screen yet: a run starts with `f2 bench run market` and prints its result in the console.
 
 ## Result
 
@@ -111,11 +111,22 @@ This only suits a run with saving blocked that ends at the title. The runner als
 A route is a list of points, each a place and a look direction. The first point is the start, so the route never depends on where the game's camera happens to be.
 
 - **`src/core/fable2_bench_path.h`** joins the points into one smooth curve (a centripetal Catmull-Rom spline, which goes through every point and makes no loops) flown at one speed. Ten degrees of turning count as one metre. Where the camera is depends on the time alone, so a slow PC flies the same route in the same time.
+- **`src/core/fable2_bench_route.h`** is the tool for marking one, for developers. `f2 bench route <name>` opens a route and keeps it in `console/bench_route_<name>.txt`. From then on, in photo mode:
+
+| Key | Command | What it does |
+| --- | --- | --- |
+| M | `f2 bench mark` | Marks where the camera is |
+| Backspace | `f2 bench unmark` | Takes the last mark back |
+| P | `f2 bench preview [seconds]` | Flies the route without measuring (30 s), or stops the preview |
+
+- **Clipping:** the curve between two points can still cut a corner through a wall. Stop the preview there, move the camera to where it should pass and mark it: marks made after a stopped preview go on that stretch instead of at the end.
+- `f2 bench points` lists the points in the form the scene list in the code will take.
+- The keys do nothing until a route is open, so players' photo mode is unchanged.
 - Every route is flown with a field of view of 75 degrees, what the game's camera had when the first route was marked, and no roll.
 
 ### The run
 
-`f2 bench run <scene>` plays a whole run by itself, a little over two minutes. It needs a loaded save.
+`f2 bench run market` plays a whole run by itself, a little over two minutes. It needs a loaded save.
 
 | Step | What happens |
 | --- | --- |
@@ -168,7 +179,7 @@ So the **frozen part is the one to trust for small differences**, and the result
   - `0x8249A910` `LuaTiming_SetTimeAsStopped_8249A910` (was `sub_8249A910`)
 - `tools/scenarios/benchmark_stage.txt`: sets up the scene and checks it, with its entry in `tests/tools/test_run_scenario.py` and `tests/README.md`.
 - `src/core/fable2_bench_metrics.h` and `tests/native/test_bench_metrics.cpp`, added to `tests/run_native_tests.cmd`.
-- `src/core/fable2_bench_path.h` with its native test.
+- `src/core/fable2_bench_path.h` and `src/core/fable2_bench_route.h`, each with a native test. The route tool is called from photo mode (`step_bench_route` in `fable2_photo_mode.h`), its keys are in `keyboard_gamepad.h`, its commands in `fable2_console.h` and its messages in `locales.txt` (`Game_Benchmark_Route_*`).
 - The files of [the run](#the-run), `tests/native/test_bench_run.cpp`, and an empty `src/lua/bench_run.lua`, which has to exist when the game starts. `recomp_scripts.h` leaves the game folder's copy of it alone, as it does for the console's.
 - Hooks for the run: `fable2_photo_mode.h` (camera and pad), `keyboard_gamepad.h` (keys), `fable2_console.h` (script, answers, `bench run` and `bench cancel`), `photo_mode_dialog.h` (no panel) and `fable_2_app.h` (the text, the SDK's shortcuts).
 - `tools/stamp_build_info.py` and `tests/tools/test_stamp_build_info.py`, called from `CMakeLists.txt`.
@@ -227,13 +238,56 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 
 ### Route code
 
-- **Native tests:** `bench-path.exe` passes. It covers the curve (through every point, one speed, the short way round, by time alone).
+- **Native tests:** `bench-path.exe` and `bench-route.exe` pass. They cover the curve (through every point, one speed, the short way round, by time alone), the route's file, marking, taking marks back, previews, and marks on the stretch where a preview was stopped.
 - **`python -m pytest`:** 814 passed, 1 skipped, 15 xfailed. The build succeeds.
+- **In the game:** the user marked the market's route and watched the preview. Nothing clips except the closed tavern door, and the speed is right. The curve stays within about a metre of the line that was flown.
+
+### Trials of the market route
+
+Laps of 15 s in one session, world frozen, everybody removed, VSync and the frame limit off. Same PC as above. Each row is one lap, so these numbers decided the staging and are not results.
+
+| Hero | Average FPS | 1% low | Draws per frame | |
+| --- | --- | --- | --- | --- |
+| At the gate | 55.2 | 33.6 | 2935 | The exit's text is on screen |
+| In a cellar | 68.7 | 37.6 | 2595 | Rejected: no sky or daylight |
+| At the gate, exit removed | 56.8 | 50.0 | 2928 | Used |
+
+Before clearing there were 53 villagers and 3 crows. Afterwards only the hero and the dog were left, before and after the flights. The saves matched the backup.
 
 ### The run's code
 
 - **Native tests:** `bench-run.exe` passes. It covers a whole run, a step that fails, an area that won't empty, somebody turning up during the laps, a load that never ends, stopping at three moments, interrupted laps, and a window that changes size before, during and after the laps.
-- **In the game:** tried with the Bowerstone Market tour, which is a change of its own. Its results are there.
+- **In the game** (26 December, one start of the game, a copy of the save, same PC as above, resolution scale 2, 2560x1440):
+
+| Run | Average FPS | 1% low | Slowest frame | Draws per frame |
+| --- | --- | --- | --- | --- |
+| `20261226-162324` | 53.6 | 47.1 | 22.8 ms | 3207 |
+| `20261226-162626` | 53.5 (-0.1%) | 47.7 (+1.2%) | 21.7 ms | 3209 |
+
+- A run takes 2 minutes and 10 seconds. Six characters or animals were left after the game's own functions, and none after the runner's.
+- **Stopping:** Escape during the warm-up lap and `f2 bench cancel` during a measured lap both ended at the title within 6 seconds, without a result.
+- **Interruptions:** another window in front voided the lap, which started again when the game was back. With the window left there, the run gave up after two minutes and went to the title.
+- **Blocked keys:** F4 and F9 did nothing.
+- VSync, the 60 FPS limit and the frame recorder had the player's values after every one of these. The saves matched the backup.
+- The Start button on a controller wasn't tried.
+
+### Five launches of the market tour
+
+One run per start of the game, 26 December 17:10 to 17:25, same PC and settings as the two runs above. Each run was the first thing the game did after loading the save.
+
+| Run | Average FPS | 1% low | Slowest frame | Draws per frame |
+| --- | --- | --- | --- | --- |
+| `20261226-171046` | 55.2 | 48.8 | 21.4 ms | 3209 |
+| `20261226-171353` | 55.0 | 48.9 | 21.1 ms | 3213 |
+| `20261226-171706` | 55.3 | 49.9 | 20.9 ms | 3207 |
+| `20261226-172014` | 55.0 | 49.9 | 21.4 ms | 3212 |
+| `20261226-172322` | 55.3 | 49.7 | 21.6 ms | 3208 |
+| **Spread** | **0.6%** | **2.3%** | 3.3% | 0.2% |
+
+- **Within the limit** of 3% for a frozen part. No run had a stutter, nobody was left on the map before or after the laps, and the saves matched the backup after every launch.
+- The graphics card ran at 1936 MHz in all five, at 41 to 45 °C, and was 67% to 68% busy.
+- **The two runs of 50 minutes earlier were about 3% slower** (53.6 and 53.5 FPS), so all seven together spread 3.3%. Both the time spent on draws (5.8 ms a frame against 5.4 to 5.5) and the wait for the graphics card (9.4 ms against 9.2) were longer. Why isn't known: the clock speed wasn't logged then, and the game was rebuilt in between, with the same drawing code. So compare runs made shortly after each other, and don't trust a difference of about 3% between two moments of the day.
+- `limited_by` says `gpu`: waiting for the graphics card takes half of each frame. The card is still idle for a third of the time, because the processor and the card partly wait for each other. (Inference)
 
 ## Not tested
 
@@ -249,7 +303,7 @@ Sessions `20261225-235634`, `20261226-000210` and `20261226-000524`, on the same
 Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
-2. Written: the runner, camera path and staging. Next, each a change of its own: the Bowerstone Market tour, and the test with people in Memory Lane.
+2. Written: the runner, camera path and staging for the market. Next: the test with people in Memory Lane.
 3. The results screen, menu item and `locales.txt` keys.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
 5. A hero that is the same for everyone. Until then, don't compare results from different saves.

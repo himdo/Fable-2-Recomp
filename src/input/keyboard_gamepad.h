@@ -62,6 +62,7 @@
 #include "mouse_direct.h"   // direct mouse camera (mouse_look_mode = "direct")
 #include "mouse_look.h"     // fable2::mouselook (accumulates the mouse delta)
 #include "mouse_stick.h"    // velocity window + deadzone compensation
+#include "../core/fable2_bench_route.h"  // marking a benchmark route
 #include "../core/fable2_bench_state.h"  // a running benchmark blocks every key
 #include "photo_mode_state.h"  // fable2::photomode (hotkeys, RMB-drag look)
 #include "pubgame_cursor.h"    // the pub games' mouse cursor
@@ -859,6 +860,9 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     const bool h = edge('H');
     const bool r = edge('R');
     const bool x = edge('X');
+    const bool m = edge('M');
+    const bool p = edge('P');
+    const bool back = edge(VK_BACK);
     const bool tab = edge(VK_TAB);
     const bool enter = edge(VK_RETURN);
     int digit = 0;
@@ -886,6 +890,13 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     if (x) {
       std::lock_guard<std::mutex> lock(pm::settings_mutex());
       pm::settings_unlocked().roll_deg = 0.0f;
+    }
+    // Only while a benchmark route is open (`f2 bench route`).
+    if (auto& route = fable2::bench::route_tool(); route.is_open()) {
+      if (m) route.RequestMark();
+      if (back) route.RequestUnmark();
+      if (p && route.previewing()) route.RequestStop();
+      else if (p) route.RequestPreview();
     }
     if (tab) pm::nav_tab().fetch_add(hostkeys::KeyHeld(VK_SHIFT) ? -1 : 1);
     if (digit) pm::nav_tab_direct().store(digit);
