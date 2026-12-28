@@ -247,7 +247,7 @@ The Lua bindings are registered in `sub_824EC750` (`.49:6528`) on the save-manag
 | `SaveGame` | `LuaSaveManager_SaveGame_824E8978` | calls `SaveManager_Save_824E8990(mgr, 0)` |
 | `AutoSaveGame` | `LuaSaveManager_AutoSaveGame_824E8D28` | arg set: sets pending byte +2088; otherwise throttled by `FrameLastAutoSaved` (+2008) unless force byte +2089 is set, then calls `SaveManager_Save_824E8990(mgr, 1, 0, 0, 1)` |
 | `SaveFailQuestSave` | `LuaSaveManager_SaveFailQuestSave_824E8D18` | sets byte +2090 |
-| `SetSavingAsAllowed` | `sub_824EC748` | sets byte +2093 |
+| `SetSavingAsAllowed` | `LuaSaveManager_SetSavingAsAllowed_824EC748` | sets byte +2093 |
 | `LoadFailQuestSave` | `LuaSaveManager_LoadFailQuestSave_824ECCB8` | |
 
 - **`SaveManager_Save_824E8990`** (`.190`) is where every save goes. It first calls `sub_824EBF30`, which returns false when +2093 is 0. **This is the best single gate.**
