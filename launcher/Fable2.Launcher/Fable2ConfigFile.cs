@@ -279,11 +279,7 @@ public static class Fable2ConfigFile
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
                     break;
                 case "perf":
-                    if (key == "native_pose_pack")
-                    {
-                        values.NativePosePack = ParseBool(rawValue, values.NativePosePack);
-                        break;
-                    }
+                    if (key == "native_pose_pack") values.NativePosePack = ParseBool(rawValue, values.NativePosePack);
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     break;
