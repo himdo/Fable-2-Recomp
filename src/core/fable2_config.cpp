@@ -629,6 +629,16 @@ native_refcount = false
 # false = the recompiled code (original behaviour). Default: false
 native_overlapping_copy = false
 
+# Native Matrix (experimental): Matrix_Multiply4x4_8221ACC0, a 4x4 matrix
+# product with 84 callers (effects and other drawing code), runs as a handful
+# of host SSE instructions instead of the recompiled dot-product sequence. The
+# result and every register it leaves behind are the same; when a result is
+# infinite or NaN it runs the recompiled code instead. Not yet compared with
+# the recompiled body or tested in game, so it is off by default
+# (docs/feature/native_matrix/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_matrix = false
+
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
 # surround. "auto" folds it to stereo when the sound device reports 2 channels
@@ -1035,6 +1045,9 @@ bool Load(const std::filesystem::path& path) {
     values.native_overlapping_copy = Read<bool>(
         perf_table, "perf", "native_overlapping_copy", "boolean",
         values.native_overlapping_copy);
+    values.native_matrix = Read<bool>(
+        perf_table, "perf", "native_matrix", "boolean",
+        values.native_matrix);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];

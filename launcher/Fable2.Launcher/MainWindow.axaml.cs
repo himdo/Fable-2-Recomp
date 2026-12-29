@@ -2359,6 +2359,8 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchDisableMsaa", "disable_msaa",
             "Launcher_DescriptionPatchDisableMsaa",
             _advanced.DisableMsaa);
+        AddPatchRow("Launcher_PatchNativeMatrix", "native_matrix",
+            "Launcher_DescriptionPatchNativeMatrix", _advanced.NativeMatrix, experimental: true);
         AddPatchRow("Launcher_PatchRealtimeTextureMorphing", "realtime_texture_morphing",
             "Launcher_DescriptionPatchRealtimeTextureMorphing",
             _advanced.RealtimeTextureMorphing);
@@ -2388,6 +2390,7 @@ public partial class MainWindow : Window
                 case "interpolation": _advanced.Interpolation = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
                 case "disable_msaa": _advanced.DisableMsaa = value; break;
+                case "native_matrix": _advanced.NativeMatrix = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
                 case "hardcore_saving": _advanced.HardcoreSaving = value; break;

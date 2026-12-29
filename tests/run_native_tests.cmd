@@ -58,6 +58,10 @@ rem loaded at run time, so it needs no library here.
 rem Lua string lookup (synthetic word loads with the real PPC context).
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
 "%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1
+rem The native 4x4 matrix product behind [perf] native_matrix, against the
+rem recompiled DPPS. -msse4.1 like the game build, for _mm_dp_ps.
+%CXX% -msse4.1 -I"%ROOT%\src" "%~dp0native\test_matrix_multiply.cpp" %CATCH_MAIN% -o "%OUT%\matrix-multiply.exe" || exit /b 1
+"%OUT%\matrix-multiply.exe" %RUN% || exit /b 1
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1

@@ -197,8 +197,11 @@ half of the string while a file without the line keeps it; see
 `src/input/device_routing.h`), the guest memory views the native memcpy,
 memmove and memset check (which ranges are one contiguous host block, and when
 two views name the same bytes; see `src/core/hotfunc/memory/guest_memory_views.h`),
-and the version catalogue in each build profile.
-Test executables go under `out/tests`.
+the native 4x4 matrix product behind `[perf] native_matrix` (bit for bit against
+the DPPS the recompiled code runs, under each rounding and flush mode, the
+registers it leaves behind, when it hands over to the recompiled code, and the
+address check; see `src/core/hotfunc/render/matrix_multiply.h`), and the version
+catalogue in each build profile. Test executables go under `out/tests`.
 
 `test_look_invert.cpp` covers Invert Camera and Invert Aim
 (`src/input/look_invert.h`): the setting names, which directions each one flips

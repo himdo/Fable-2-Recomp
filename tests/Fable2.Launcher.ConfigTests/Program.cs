@@ -455,6 +455,7 @@ try
         SessionKeep = 12,
         NativeRefcount = true,
         NativeOverlappingCopy = true,
+        NativeMatrix = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -500,6 +501,8 @@ try
     Require(readBack.NativeOverlappingCopy, "native_overlapping_copy roundtrip failed");
     Require(!new Fable2ConfigValues().NativeRefcount && !new Fable2ConfigValues().NativeOverlappingCopy,
         "the experimental [perf] native_* settings must default to off");
+    Require(readBack.NativeMatrix, "native_matrix roundtrip failed");
+    Require(!new Fable2ConfigValues().NativeMatrix, "the experimental [perf] native_matrix setting must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
@@ -518,6 +521,19 @@ try
     Require(readBack.PhotoModeMaxDistance == 25.0, "photo_mode.max_distance roundtrip failed");
     Require(readBack.PhotoModeScreenshotFolder == @"D:\Photos\Fable 2", "photo_mode.screenshot_folder roundtrip failed");
     Require(writtenAdv.Contains("move_speed = 8.0"), "photo_mode.move_speed must stay a TOML float");
+    // The native matrix product is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeMatrixPath = Path.Combine(testDirectory, "native_matrix.toml");
+    Require(!Fable2ConfigFile.Read(nativeMatrixPath).NativeMatrix, "native_matrix must default to off");
+    File.WriteAllText(nativeMatrixPath, "[perf]\nnative_matrix = true\nother_option = 42\n");
+    var nativeMatrixValues = Fable2ConfigFile.Read(nativeMatrixPath);
+    Require(nativeMatrixValues.NativeMatrix, "native_matrix was not loaded");
+    nativeMatrixValues.NativeMatrix = false;
+    Fable2ConfigFile.Write(nativeMatrixPath, nativeMatrixValues);
+    Require(!Fable2ConfigFile.Read(nativeMatrixPath).NativeMatrix, "native_matrix stayed enabled");
+    Require(File.ReadAllText(nativeMatrixPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeMatrixValues.NativeMatrix = true;
+    Fable2ConfigFile.Write(nativeMatrixPath, nativeMatrixValues);
+    Require(Fable2ConfigFile.Read(nativeMatrixPath).NativeMatrix, "native_matrix was not saved");
     // Older files have gamepad_toggle as a boolean (true = Guide, false = off).
     string legacyPath = Path.Combine(testDirectory, "legacy_photo.toml");
     File.WriteAllText(legacyPath, "[photo_mode]\ngamepad_toggle = true\n");
