@@ -1,6 +1,6 @@
 # Performance session log: technical notes
 
-**Status:** in review, PR #318 (branch `feature/performance-tracking`) · **Commits:** 5c5e766 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 Part of the performance project (`docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c (`docs/feature/perf_history_screen/`).
 

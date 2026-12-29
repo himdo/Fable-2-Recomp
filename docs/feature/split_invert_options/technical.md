@@ -1,6 +1,6 @@
 # Invert Camera and Invert Aim: technical notes
 
-**Status:** no commit yet · **Commits:** — · **Last checked against:** 5162170
+**Status:** merged · **Commits:** d54421c (#297) · **Last checked against:** 5162170
 
 Labels: **Verified** means read in the generated code or measured in the game. **Inference** means reasoned, not tested.
 

@@ -66,6 +66,7 @@ that don't follow the rules yet. See
 |---|---|
 | `config/test_config_template.py` | The template in `src/core/fable2_config.cpp`, the launcher's default settings, and the game's own config reader and defaults all match `config/fable2_config.toml`. Each staged value is the kind the game accepts, and each setting is stored under its own name. Each cvar the game seeds from the config is seeded from the setting of the same name, and its default in `src/main.cpp` matches the staged value |
 | `core/test_fit_window_ui.py` | The menu layout cache (`[perf] menu_layout_cache`, `src/core/fable2_fit_window_ui.h`). Host side: with the cache off the layout log stays forced on, with it on only `fit_window_ui_log` decides, the setting reaches the script, there is no environment switch, menu video and UI events are handled before the logging gate, and the script fits its guest buffer. Script side: runs the real Lua chunk with [lupa](https://pypi.org/project/lupa/) on a small stand-in for a main menu or book screen. With the cache off it walks and searches the tree on every update as before. With it on, a menu at 16:9 stops after one pass but still reports itself and calls the game's own update; at other aspects it replays the recorded moves without searching, follows resizes, slide resets and live tuning like the uncached script, leaves an animated page alone until it settles, picks up swapped pages and new map tokens, and leaves the title screen alone. Skipped without lupa |
+| `core/test_gui_lua_queue.py` | The GUI Lua queue (`src/core/fable2_gui_lua.h`) is only touched under its lock: the three GameFace hooks read `has_work`, never the queue itself, every change to the queue sets `has_work` in the same block, and every use of the queue sits in a block that holds the lock. Reads the C++ source |
 | `core/test_recomp_scripts_startup.py` | The recomp Lua scripts are copied into a separate game folder (`--game_data_root`) from `OnPostInitLogging` and nowhere later. The SDK lists the game folder once, when it mounts it right after that hook, so a script copied later can't be opened by the game until the next start. Reads the C++ source |
 | `config/test_manifest_codegen_flags.py` | Codegen can see the eight register flags in `fable_2_manifest.toml`: they are keys of `[entrypoint]`, written above the first `[[entrypoint.midasm_hook]]`. Below a hook header they become keys of that hook and read as false without a warning. No hook or invalid-instruction entry carries a key codegen does not read |
 | `core/test_world_thread_runscript.py` | Every host RunScript (`f5lua::run_external`) is reached only from `console::service_world_thread`, which runs at the start of a world update on the world's own thread. That function is wired only to photo mode's world-update hook, inside the scope the runtime gate checks, and the MainRenderLoop hook `console::poll` starts no script. RunScript from any other thread corrupts the game's script engine (the 1.6 alt-tab crash, #189). Reads the C++ source and prints the call chain that breaks the rule |
@@ -79,7 +80,7 @@ that don't follow the rules yet. See
 | `tools/repro/test_normalize_pe.py` | The stable-hash step pins timestamps and the PDB GUID, so two builds come out identical. It leaves files that aren't a PE alone, skips missing files, and exits with 2 on a broken PE. Three known bugs are marked as expected failures |
 | `tools/repro/test_trim_exports.py` | The standalone export trimmer keeps only the names in a `.def`, keeps each pointing at its own function, and leaves a file alone when it isn't a PE, has no exports or matches nothing in the `.def` |
 | `tools/test_apply_recomp_patches.py` | The patch step applies each patch once, fails on a missing anchor and honors its on/off switch. One known issue is marked as an expected failure |
-| `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. `console` sends the commands from the argument or a file with their timeout (1 ms at least), waits for the reply that long plus a grace while every other command keeps the 10 s socket timeout, and rejects neither or both sources and a missing file. One known issue is marked as an expected failure |
+| `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. `console` sends the commands from the argument or a file with their timeout (1 ms at least), waits for the reply that long plus a grace while every other command keeps the 10 s socket timeout, and rejects neither or both sources and a missing file. A reply that isn't valid UTF-8, isn't JSON or isn't an object is reported as JSON too, and a login reply that isn't an object stops before the command is sent |
 | `tools/test_game_versions.py` | Generated version files match the catalogue, invalid or duplicate entries are rejected, the default profile must be compatible and in the validated code group, only those versions get a CMake profile, and `--check` reports stale or missing files. Without `--check` it writes them, with LF line endings even on Windows. One known issue is marked as an expected failure |
 | `tools/test_lua_callshapes.py` | The Lua call-shapes generator prints string literals only when they look like a key, an ID or a path (at most 64 characters of letters, digits and `_ . : \ / -`, no `..`). Anything else, such as on-screen text, prompts or debug messages, is printed as `"…"`, and the output never contains it. Numbers, booleans and nil print as before. The bytecode walk itself isn't tested (it needs the game's script banks) |
 | `tools/test_make_hotfunc_overrides.py` | The override generator extracts and transforms functions correctly and never overwrites a hand-tuned file. Four known issues are marked as expected failures |
@@ -154,6 +155,16 @@ manifest's defaults, a `Section/Key` default landing in its section, a file
 under `{install}` left alone, a player's own file never replaced, and a launcher
 with no manifest beside it still succeeding.
 
+`Fable2.Launcher.ConfigTests/PerfTests.cs` covers the Performance window's side
+of the session log (`PerfSession.cs`, `PerfHistory.cs`): the same maths cases as
+`native/test_perf_metrics.cpp`, reading frames and session folders, the settings
+of a session and the comparison of two. `HardwareProbeTests.cs` covers the rules
+and the Windows and Linux parsers behind the "Your PC" panel, and
+`RecommendedSettingsTests.cs` the shipped `presets.json`, the picks for sample
+machines, the change list, Custom detection and the Revert snapshot.
+`LocalizationTests.cs` and `PortuguesePackTests.cs` cover `locales.txt` lookups
+and installing the PT-BR pack, with conflict detection, recovery and removal.
+
 `Fable2.Launcher.ConfigTests/ReleaseUpgradeTests.cs` covers the in-place
 upgrade with small made-up releases served from memory:
 
@@ -218,6 +229,56 @@ and one whose screen isn't up doesn't hold up the other.
 separate game folder (`src/core/recomp_scripts.h`), including the console's
 `console_run.lua` and the benchmark's `bench_run.lua`, which are only copied when
 the game folder has none.
+
+The `test_bench_*.cpp` files cover the benchmark (`src/core/fable2_bench_*.h`):
+the laps, stutters and verdicts of a run and its comparison with the previous one
+(`metrics`), the steps of a run, with and without a crowd, and what makes it stop
+or measure again (`run`), the fly-through camera route (`path`), marking, saving
+and previewing a route (`route`), and the menu's buttons and results screens
+(`menu`).
+
+`test_perf_metrics.cpp` covers the numbers behind the session log and the F3
+panel (`src/core/fable2_perf_metrics.h`, `src/core/fable2_live_perf.h`): average
+FPS, the 1% and 0.1% lows, percentiles, pacing against the target and the
+stutter detector.
+
+`test_photo_mode_dof.cpp` covers photo mode giving back each camera's depth of
+field (`src/core/photo_mode_dof.h`): which words each lens mode releases, and
+that changes the game made meanwhile are kept, per camera.
+
+`test_lua_string_lookup.cpp` covers the one-pass world Lua string lookup
+(`src/core/hotfunc/lua/string_lookup.h`): a bucket chain is walked once, a
+non-string node is skipped, and a miss returns the nil object.
+
+`test_swf_patch.cpp` covers the pub-game movie patch (`src/gui/pubgame_swf.h`,
+`src/gui/pubgame_movies.h`): a movie reads and writes back byte for byte, the
+keycaps and the cursor script go in, and a window position maps to the stage,
+with and without the 16:9 fit.
+
+`test_entity_visibility.cpp` covers the native entity visibility checks
+(`src/core/hotfunc/entity/entity_visibility.h`): a check is used up once while
+the refresh timestamp stays, the phase picks exactly one frame in four, and the
+recent and stale render-time limits stay strict.
+
+`test_native_string_dispatch.cpp` covers `[perf] native_string_dispatch`
+(`src/core/hotfunc/lua/string_dispatch.h`): only plain table reads with a
+string key take the short path, nil leaves the null metatable in r3, and a
+result that overlaps sees the word stored before it.
+
+`test_native_constant_packets.cpp` covers `[perf] native_constant_packets`
+(`src/core/hotfunc/render/constant_packets.h`): runs of constants are read from
+the mask high bit first, the full width included, a packet that would need a
+refill, overlap the state or cross a mapping change is refused, and
+overlapping packets read each block before their own stores.
+
+`test_native_pose_pack.cpp` covers `[perf] native_pose_pack`
+(`src/core/hotfunc/render/pose_pack.h`): packing truncates and keeps the sign on
+zeros and overflows, and the packed rows match the one-at-a-time packing across
+exponent and mantissa boundaries.
+
+`test_light_flicker.cpp` covers the smoother light flicker (`src/core/light_flicker.h`):
+both swings around the authored value are halved, and each light's targets
+follow a steady clock and join without jumps.
 
 They use [Catch2](https://github.com/catchorg/Catch2) v3, from the SDK's own
 `thirdparty/catch2`, and read like the Python specs:

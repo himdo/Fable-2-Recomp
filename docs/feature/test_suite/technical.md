@@ -34,7 +34,7 @@ Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 sk
 | `tools/repro/normalize_pe.py` (2 bugs, 3 tests) | **The PDB path is written as UTF-16 into a UTF-8 field.** Read as UTF-8 it says `f`. Clearing up to a UTF-16 double NUL also zeroes the bytes after the path |
 | | **Short paths get cut further on every run** (`fable_2.` → `fable_2` → `fable_`), so the output isn't stable, which defeats the tool's purpose |
 | `tools/apply_recomp_patches.py` | An anchor that appears twice in one file only has its first copy replaced, and the run still reports success |
-| `tools/fable2_control.py` | A reply that isn't JSON ends in a `JSONDecodeError` traceback, although the tool promises JSON output |
+| `tools/fable2_control.py` | A reply that isn't JSON ends in a `JSONDecodeError` traceback, although the tool promises JSON output. **Fixed** in #347 (58bcf8a), where the test became a normal one |
 | `tools/generate_game_versions.py` | A `defaultProfile` that names no profile raises a bare `StopIteration` instead of a `ValueError` |
 | `tools/make_hotfunc_overrides.py` | **A UTF-8 BOM hides the `// Hand-tuned override` marker**, so the generator would overwrite hand work. The most serious one: Windows editors add BOMs easily |
 | | A mistyped function name does nothing and still reports success |

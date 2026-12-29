@@ -1,6 +1,6 @@
 # Silent dialogue in the prologue: overview
 
-**Status:** open PR #276 (not reproduced; opt-in option; needs SDK [himdo/rexglue-sdk#51](https://github.com/himdo/rexglue-sdk/pull/51)) · **Commits:** 99e90d3, d96d8f1 (research notes), dcf8751 · **Last checked against:** 0c0593a (SDK 22ef700 + 29bd67e from SDK #51)
+**Status:** merged (not reproduced; opt-in option) · **Commits:** 50bb4a1 (#276), SDK a6c5587 (rexglue-sdk#51) · **Last checked against:** 0c0593a (SDK 22ef700 + 29bd67e from SDK #51)
 
 ## What players saw
 

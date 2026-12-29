@@ -1,6 +1,6 @@
 # Function naming for recent PRs: overview
 
-**Status:** first round merged; second round in an open PR · **Commits:** f451b72 (#238) · **Last checked against:** 779aa24
+**Status:** merged · **Commits:** f451b72 (#238), 9c6694c (#339) · **Last checked against:** 779aa24
 
 ## What it is
 

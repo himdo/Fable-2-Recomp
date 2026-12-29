@@ -1,6 +1,6 @@
 # Native entity visibility overview
 
-**Status:** open PR · **Commits:** — · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 12047fa (#323) · **Last checked against:** c9b4832
 
 In busy streets the game repeatedly decides whether each character is close enough to draw. The same decisions now run in native code. Character counts, view distance and update intervals stay the same.
 

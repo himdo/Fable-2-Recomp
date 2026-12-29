@@ -1,6 +1,6 @@
 # Photo mode move speed: technical notes
 
-**Status:** open PR #342 · **Commits:** 177e78b · **Last checked against:** a3e822d
+**Status:** merged · **Commits:** 55d9581 (#342) · **Last checked against:** a3e822d
 
 ## Symptom
 

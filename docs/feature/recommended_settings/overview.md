@@ -1,6 +1,6 @@
 # Recommended settings: overview
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5ffc7c2 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 ## What it does
 

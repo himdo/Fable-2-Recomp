@@ -1,6 +1,6 @@
 # F5 Morality / Purity box: overview
 
-**Status:** open PR #341 · **Commits:** 3d48419 · **Last checked against:** a3e822d
+**Status:** merged · **Commits:** 71ed504 (#341) · **Last checked against:** a3e822d
 
 ## What it does
 

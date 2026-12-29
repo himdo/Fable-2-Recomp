@@ -1,6 +1,6 @@
 # Batch GPU constant writes
 
-**Status** Open PR · **Commits** Pending · **Last checked against** c9b4832
+**Status** Merged · **Commits** 55e42e7 (#314) · **Last checked against** c9b4832
 
 ## Design
 

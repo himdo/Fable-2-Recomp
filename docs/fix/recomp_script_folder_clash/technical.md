@@ -1,6 +1,6 @@
 # Folder in place of a recomp script: technical notes
 
-**Status:** open PR #352 · **Commits:** 6eec21a · **Last checked against:** a3e822d
+**Status:** merged · **Commits:** c79ae63 (#352) · **Last checked against:** a3e822d
 
 ## Symptom
 

@@ -1,6 +1,6 @@
 # Smoother flickering lights overview
 
-**Status:** open PR · **Commits:** — · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** a3e822d (#325) · **Last checked against:** c9b4832
 
 The light around a fireplace or lantern can change rapidly, especially near the edge of the illuminated area. This option lets each light ease toward a new target every two to three seconds. It also halves the variation of the light's brightness and variable radius around their normal values. Flames and sparks keep their original animation.
 

@@ -1,6 +1,6 @@
 # Export ImGui::GetIO, Text and TextUnformatted from rexruntime.dll
 
-**Status** · Open (branch fix/imgui-perf-panel-exports) against 58bcf8a.
+**Status:** merged · **Commits:** e6f81a1 (#350), SDK bd4654f (rexglue-sdk#95) · **Last checked against:** 58bcf8a
 
 Release builds of the game were failing at link time: the F3 frame-metrics
 overlay (added in #348's work) calls three Dear ImGui functions that the

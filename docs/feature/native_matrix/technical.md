@@ -1,6 +1,6 @@
 # Native matrix product: technical notes
 
-**Status:** open PR #312 (branch feature/native-matrix; not built, not tested in game) · **Commits:** 6f09676 · **Last checked against:** 819fd85
+**Status:** merged, not tested in game · **Commits:** e171ba7 (#312) · **Last checked against:** 819fd85
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # Fit game to window (widescreen): overview
 
-**Status:** merged; function names in open PR #340 · **Commits:** 4f0afe5 (#127), docs be92838, 0b1b441 · **Last checked against:** 7863041
+**Status:** merged · **Commits:** 4f0afe5 (#127), docs be92838, function names 2157793 (#340) · **Last checked against:** 7863041
 
 ## What it does
 

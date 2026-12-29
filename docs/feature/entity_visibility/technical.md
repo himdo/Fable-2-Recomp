@@ -1,6 +1,6 @@
 # Native entity visibility technical notes
 
-**Status:** open PR · **Commits:** — · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 12047fa (#323) · **Last checked against:** c9b4832
 
 ## Reason and implementation
 

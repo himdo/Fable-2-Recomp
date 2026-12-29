@@ -1,6 +1,6 @@
 # Keep version resources ordered and bound PDB writes to the CodeView record
 
-**Status** · Prepared for review against 9233b84.
+**Status** · Merged as 4e4371b (#345). Prepared against 9233b84.
 
 ## Implementation
 

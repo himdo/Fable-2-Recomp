@@ -1,6 +1,6 @@
 # Linux build stopped at the benchmark: overview
 
-**Status:** open PR #351 · **Commits:** e8a85b4 · **Last checked against:** a3e822d
+**Status:** merged · **Commits:** ef3b7c0 (#351) · **Last checked against:** a3e822d
 
 ## What players saw
 

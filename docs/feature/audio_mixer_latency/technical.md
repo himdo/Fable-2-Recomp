@@ -1,6 +1,6 @@
 # Audio mixer latency: technical notes
 
-**Status:** rexglue-sdk [#62](https://github.com/himdo/rexglue-sdk/pull/62)–[#65](https://github.com/himdo/rexglue-sdk/pull/65) merged, [#66](https://github.com/himdo/rexglue-sdk/pull/66) open; #62–#65 are in `master` since #318 moved the submodule to e85f09f, not tested in game · **Commits:** SDK 632971d (#62), 521fe47 (#63), 8c6acc8 (#64), 22d2ca4 (#65), pin in 779aa24 (#318) · **Last checked against:** 779aa24 (SDK main e85f09f)
+**Status:** merged, not tested in game · **Commits:** SDK 632971d, 521fe47, 8c6acc8, 22d2ca4, f9e548d (rexglue-sdk#62–#66), pins in 779aa24 (#318) and e6f81a1 (#350) · **Last checked against:** 779aa24 (SDK main e85f09f)
 
 Ported from the audio part of NSA88's PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301), which shipped its SDK changes as a `.patch` file. That PR describes this area as "Remove an extra mixer wait, adjust the SDL buffer and XMA paths". The SDK changes here are real commits on an SDK branch instead; the game side needed only a submodule bump, which came with #318 (779aa24).
 
@@ -48,9 +48,9 @@ SDK (`thirdparty/rexglue-sdk`), split into five PRs so each can merge on its own
 | [rexglue-sdk#63](https://github.com/himdo/rexglue-sdk/pull/63) | `fix/xma-kick-double-decode` | 9 | merged, 521fe47 |
 | [rexglue-sdk#64](https://github.com/himdo/rexglue-sdk/pull/64) | `feature/audio-timing-cvars` | 3, 4, 10 | merged, 8c6acc8 |
 | [rexglue-sdk#65](https://github.com/himdo/rexglue-sdk/pull/65) | `feature/sdl-audio-frame-pipe` | 5, 6, 7 | merged, 22d2ca4 |
-| [rexglue-sdk#66](https://github.com/himdo/rexglue-sdk/pull/66) | `feature/sdl-audio-underrun-fade` (rebased onto main) | 8 | open |
+| [rexglue-sdk#66](https://github.com/himdo/rexglue-sdk/pull/66) | `feature/sdl-audio-underrun-fade` (rebased onto main) | 8 | merged, f9e548d |
 
-`master` pins `thirdparty/rexglue-sdk` at e85f09f since #318 (779aa24), which includes #62–#65. #66 gets its own bump after it merges.
+`master` has pinned `thirdparty/rexglue-sdk` at e85f09f since #318 (779aa24), which includes #62–#65, and at bd4654f since #350 (e6f81a1), which also includes #66.
 
 Files:
 

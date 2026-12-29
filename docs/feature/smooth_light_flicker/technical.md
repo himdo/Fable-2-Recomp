@@ -1,6 +1,6 @@
 # Smoother flickering lights technical notes
 
-**Status:** open PR · **Commits:** — · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** a3e822d (#325) · **Last checked against:** c9b4832
 
 ## Reason and scope
 

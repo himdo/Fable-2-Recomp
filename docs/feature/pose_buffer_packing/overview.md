@@ -1,6 +1,6 @@
 # Pack animation transforms for drawing
 
-**Status** Open PR · **Commits** Pending · **Last checked against** c9b4832
+**Status** Merged · **Commits** 107ade3 (#313) · **Last checked against** c9b4832
 
 Each visible animated character can send many transforms to the graphics buffer on each frame. This option groups the four components of each row on CPUs with SSE2. Animation timing and the number of characters stay the same.
 

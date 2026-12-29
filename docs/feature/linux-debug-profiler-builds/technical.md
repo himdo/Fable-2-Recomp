@@ -1,6 +1,6 @@
 # Linux Debug and profiler builds: technical
 
-**Status:** open (branch fix/linux-wayland-whitescreen; SDK branch fix/release-white-screen) · **Last checked against:** a6ba107
+**Status:** merged · **Commits:** 3cd2ad3 (#287) · **Last checked against:** a6ba107
 
 ## Goal
 

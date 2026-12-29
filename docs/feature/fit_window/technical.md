@@ -1,6 +1,6 @@
 # Fit game to window (widescreen)
 
-**Status:** merged; function names in open PR #340 · **Commits:** 4f0afe5 (#127), docs be92838, 0b1b441 · **Last checked against:** 7863041
+**Status:** merged · **Commits:** 4f0afe5 (#127), docs be92838, function names 2157793 (#340) · **Last checked against:** 7863041
 
 `src/core/fable2_fit_window.h` renders the game at the window's aspect ratio
 (4:3 up to 4:1) and stretches the frame to fill the window.

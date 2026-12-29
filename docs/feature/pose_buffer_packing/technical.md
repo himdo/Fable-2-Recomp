@@ -1,6 +1,6 @@
 # Pack animation transforms for drawing
 
-**Status** Open PR · **Commits** Pending · **Last checked against** c9b4832
+**Status** Merged · **Commits** 107ade3 (#313) · **Last checked against** c9b4832
 
 ## Design
 

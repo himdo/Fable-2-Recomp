@@ -1,6 +1,6 @@
 # Speed up plain Lua table reads
 
-**Status** Open PR · **Commits** Pending · **Last checked against** c9b4832
+**Status** Merged · **Commits** c95ccf0 (#315) · **Last checked against** c9b4832
 
 World scripts often read a table using a text key. This option reduces the work needed to reach the existing string lookup for ordinary tables. Changes to a table take effect on the next read.
 

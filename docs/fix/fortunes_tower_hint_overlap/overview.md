@@ -1,6 +1,6 @@
 # Fortune's Tower: two table hints drawn on top of each other: overview
 
-**Status:** open (branch `fix/fortunes-tower-hint-overlap`) · **Commits:** — · **Last checked against:** a6ba107
+**Status:** merged · **Commits:** 86c7d0b (#289) · **Last checked against:** a6ba107
 
 ## What players saw
 
