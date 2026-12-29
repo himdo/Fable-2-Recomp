@@ -574,6 +574,20 @@ try
         "keybind build roundtrip failed");
     Require(string.IsNullOrEmpty(Fable2ConfigFile.BuildKeybinds(Fable2ConfigFile.ParseKeybinds(""))),
         "empty map should build to empty");
+    // Native pose packing is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativePosePackPath = Path.Combine(testDirectory, "native_pose_pack.toml");
+    Require(!Fable2ConfigFile.Read(nativePosePackPath).NativePosePack, "native_pose_pack must default to off");
+    File.WriteAllText(nativePosePackPath, "[perf]\nnative_pose_pack = true\nother_option = 42\n");
+    var nativePosePackValues = Fable2ConfigFile.Read(nativePosePackPath);
+    Require(nativePosePackValues.NativePosePack, "native_pose_pack was not loaded");
+    nativePosePackValues.NativePosePack = false;
+    Fable2ConfigFile.Write(nativePosePackPath, nativePosePackValues);
+    Require(!Fable2ConfigFile.Read(nativePosePackPath).NativePosePack, "native_pose_pack stayed enabled");
+    Require(File.ReadAllText(nativePosePackPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativePosePackValues.NativePosePack = true;
+    Fable2ConfigFile.Write(nativePosePackPath, nativePosePackValues);
+    Require(Fable2ConfigFile.Read(nativePosePackPath).NativePosePack, "native_pose_pack was not saved");
+
     // Second write: update a value and preserve unknown sections/keys.
     File.AppendAllText(advPath, "\n[custom_section]\nsome_key = \"keep me\"\n");
     advanced.MouseLookScale = 1024;

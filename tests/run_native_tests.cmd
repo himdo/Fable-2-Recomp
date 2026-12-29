@@ -55,6 +55,8 @@ rem loaded at run time, so it needs no library here.
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
 "%OUT%\meter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_pose_pack.cpp" %CATCH_MAIN% -o "%OUT%\native-pose-pack.exe" || exit /b 1
+"%OUT%\native-pose-pack.exe" %RUN% || exit /b 1
 rem Lua string lookup (synthetic word loads with the real PPC context).
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
 "%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1

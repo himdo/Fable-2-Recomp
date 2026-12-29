@@ -2351,6 +2351,8 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchGuiEveryHfTick", "gui_every_hf_tick",
             "Launcher_DescriptionPatchGuiEveryHfTick",
             _advanced.GuiEveryHfTick);
+        AddPatchRow("Launcher_PatchNativePosePack", "native_pose_pack",
+            "Launcher_DescriptionPatchNativePosePack", _advanced.NativePosePack, experimental: true);
         AddPatchRow("Launcher_PatchInterpolation", "interpolation",
             "Launcher_DescriptionPatchInterpolation",
             _advanced.Interpolation);
@@ -2387,6 +2389,7 @@ public partial class MainWindow : Window
                 case "native_refcount": _advanced.NativeRefcount = value; break;
                 case "native_overlapping_copy": _advanced.NativeOverlappingCopy = value; break;
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
+                case "native_pose_pack": _advanced.NativePosePack = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
                 case "disable_msaa": _advanced.DisableMsaa = value; break;
