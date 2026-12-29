@@ -39,7 +39,7 @@
 
 #include "fable_2_pch.h"
 
-extern "C" void ProcessAndProcessAndProcess1124_822641F0(PPCContext& ctx, uint8_t* base);
+extern "C" void IntMap_Find_822641F0(PPCContext& ctx, uint8_t* base);
 
 namespace {
 
@@ -109,7 +109,7 @@ extern "C" void ResolveSubsystemReference_821F8760(PPCContext& __restrict ctx, u
     ctx.r4.s64 = 2;
     ctx.r3.u64 = ctx.r5.u64;
     ctx.lr = 0x821F87C4;
-    ProcessAndProcessAndProcess1124_822641F0(ctx, base);
+    IntMap_Find_822641F0(ctx, base);
     ctx.cr6.compare<u32>(ctx.r3.u32, 0, ctx.xer);   // cmplwi cr6,r3,0
     if (ctx.cr6.eq == false) {
       // 0x821f87cc: lwz r3,4(r3) -> epilogue.
@@ -124,7 +124,7 @@ extern "C" void ResolveSubsystemReference_821F8760(PPCContext& __restrict ctx, u
     ctx.r4.s64 = 1;
     ctx.r3.u64 = ctx.r5.u64;
     ctx.lr = 0x821F87EC;
-    ProcessAndProcessAndProcess1124_822641F0(ctx, base);
+    IntMap_Find_822641F0(ctx, base);
     ctx.cr6.compare<u32>(ctx.r3.u32, 0, ctx.xer);   // cmplwi cr6,r3,0
     if (ctx.cr6.eq == false) {
       // bne -> 0x821f87cc: lwz r3,4(r3).

@@ -67,6 +67,10 @@ public class Fable2ConfigValues
     // Direct aim: sideways reticle movement per mouse count (up/down follows
     // the screen shape). The other mouse_aim_* keys aren't managed.
     public double MouseAimSens { get; set; } = 0.0007;
+    // Which stick directions are flipped for the camera and for ranged aiming (player 1):
+    // one of InvertModes. "game" follows the hero's own Invert Aim.
+    public string InvertCamera { get; set; } = "game";
+    public string InvertAim { get; set; } = "game";
 
     // [patches]
     public bool UnlockWebsite { get; set; } = true;
@@ -85,9 +89,13 @@ public class Fable2ConfigValues
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
+    public bool MenuLayoutCache { get; set; } = false;  // experimental
     public bool SessionLog { get; set; } = true;  // the performance session log
     public int SessionKeep { get; set; } = 50;
     public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
+    // Experimental (docs/feature/native_memory_refcount/).
+    public bool NativeRefcount { get; set; } = false;
+    public bool NativeOverlappingCopy { get; set; } = false;
     // Experimental (docs/feature/native_matrix/).
     public bool NativeMatrix { get; set; } = false;
 
@@ -165,6 +173,16 @@ public static class Fable2ConfigFile
 
     /// <summary>The mouse_aim_mode values, in the order the launcher lists them.</summary>
     public static readonly string[] MouseAimModes = { "both", "rmb", "detect", "off" };
+
+    public static readonly string[] InvertModes = { "game", "off", "vertical", "horizontal", "both" };
+
+    /// <summary>invert_camera and invert_aim are one of InvertModes, in any case, like the game
+    /// reads them; anything else means "game", like an unknown value in the game.</summary>
+    public static string NormalizeInvertMode(string? mode)
+    {
+        string lower = (mode ?? "").ToLowerInvariant();
+        return InvertModes.Contains(lower) ? lower : "game";
+    }
 
     /// <summary>mouse_aim_mode is one of MouseAimModes, in any case, like the game reads it;
     /// anything else is "both".</summary>
@@ -266,6 +284,8 @@ public static class Fable2ConfigFile
                     else if (key == "mouse_look_scale") values.MouseLookScale = ParseInt(rawValue, values.MouseLookScale);
                     else if (key == "mouse_look_mode") values.MouseLookMode = NormalizeMouseLookMode(Unquote(rawValue));
                     else if (key == "mouse_aim_mode") values.MouseAimMode = NormalizeMouseAimMode(Unquote(rawValue));
+                    else if (key == "invert_camera") values.InvertCamera = NormalizeInvertMode(Unquote(rawValue));
+                    else if (key == "invert_aim") values.InvertAim = NormalizeInvertMode(Unquote(rawValue));
                     else if (key == "mouse_aim_sens") values.MouseAimSens = ParseDouble(rawValue, values.MouseAimSens);
                     break;
                 case "patches":
@@ -285,9 +305,12 @@ public static class Fable2ConfigFile
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    else if (key == "menu_layout_cache") values.MenuLayoutCache = ParseBool(rawValue, values.MenuLayoutCache);
                     else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
                     else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
                     else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
+                    else if (key == "native_refcount") values.NativeRefcount = ParseBool(rawValue, values.NativeRefcount);
+                    else if (key == "native_overlapping_copy") values.NativeOverlappingCopy = ParseBool(rawValue, values.NativeOverlappingCopy);
                     else if (key == "native_matrix") values.NativeMatrix = ParseBool(rawValue, values.NativeMatrix);
                     break;
                 case "audio":
@@ -347,6 +370,8 @@ public static class Fable2ConfigFile
             ("input", "mouse_look_mode", Quote(NormalizeMouseLookMode(values.MouseLookMode))),
             ("input", "mouse_aim_mode", Quote(NormalizeMouseAimMode(values.MouseAimMode))),
             ("input", "mouse_aim_sens", FormatDouble(values.MouseAimSens)),
+            ("input", "invert_camera", Quote(NormalizeInvertMode(values.InvertCamera))),
+            ("input", "invert_aim", Quote(NormalizeInvertMode(values.InvertAim))),
             ("patches", "unlock_website", values.UnlockWebsite ? "true" : "false"),
             ("patches", "unlock_ce", values.UnlockCe ? "true" : "false"),
             ("patches", "skip_intro_videos", values.SkipIntroVideos ? "true" : "false"),
@@ -361,9 +386,12 @@ public static class Fable2ConfigFile
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("perf", "menu_layout_cache", values.MenuLayoutCache ? "true" : "false"),
             ("perf", "session_log", values.SessionLog ? "true" : "false"),
             ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
             ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
+            ("perf", "native_refcount", values.NativeRefcount ? "true" : "false"),
+            ("perf", "native_overlapping_copy", values.NativeOverlappingCopy ? "true" : "false"),
             ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),

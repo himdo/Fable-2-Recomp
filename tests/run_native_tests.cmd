@@ -75,6 +75,12 @@ rem Mouse-look helpers (stick mapping, inject plan, diagnostics summary).
 rem Direct mouse camera (accumulator, route, Lua return values) and inject profiles.
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\input" "%~dp0native\test_mouse_direct.cpp" %CATCH_MAIN% -o "%OUT%\mouse-direct.exe" || exit /b 1
 "%OUT%\mouse-direct.exe" %RUN% || exit /b 1
+rem Invert Camera / Invert Aim (names, what to flip, what Accept stores).
+%CXX% -I"%ROOT%" "%~dp0native\test_look_invert.cpp" %CATCH_MAIN% -o "%OUT%\look-invert.exe" || exit /b 1
+"%OUT%\look-invert.exe" %RUN% || exit /b 1
+rem GUI Lua chunks posted by features (the queue, not the Lua).
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" "%~dp0native\test_gui_auto_chunk.cpp" %CATCH_MAIN% -o "%OUT%\gui-auto-chunk.exe" || exit /b 1
+"%OUT%\gui-auto-chunk.exe" %RUN% || exit /b 1
 rem Aim stick swap (mode signal, aim detection timeout, inverse aim curve).
 rem Not Catch2 yet: it has its own main and CHECK, so no Catch2 objects or %RUN%.
 %CXX% -I"%ROOT%" "%~dp0native\test_mouse_aim.cpp" -o "%OUT%\mouse-aim.exe" || exit /b 1
@@ -100,6 +106,14 @@ rem The performance session log's maths: lows, stutters, pacing, retention.
 rem The in-game benchmark's results: laps, verdicts, and finding the previous run.
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_metrics.cpp" %CATCH_MAIN% -o "%OUT%\bench-metrics.exe" || exit /b 1
 "%OUT%\bench-metrics.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_path.cpp" %CATCH_MAIN% -o "%OUT%\bench-path.exe" || exit /b 1
+"%OUT%\bench-path.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_route.cpp" %CATCH_MAIN% -o "%OUT%\bench-route.exe" || exit /b 1
+"%OUT%\bench-route.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_run.cpp" %CATCH_MAIN% -o "%OUT%\bench-run.exe" || exit /b 1
+"%OUT%\bench-run.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_menu.cpp" %CATCH_MAIN% -o "%OUT%\bench-menu.exe" || exit /b 1
+"%OUT%\bench-menu.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1
@@ -120,6 +134,10 @@ rem it gets the SDK includes like the other header tests.
 rem The pub games' movie patcher (keycaps, cursor script, 16:9 fit) and cursor state.
 %CXX% -I"%ROOT%\src" -I"%ROOT%\src\gui" -I"%ROOT%\src\input" "%~dp0native\test_swf_patch.cpp" %CATCH_MAIN% -o "%OUT%\swf-patch.exe" || exit /b 1
 "%OUT%\swf-patch.exe" %RUN% || exit /b 1
+rem Guest memory views: which ranges the native memcpy/memmove/memset touch as
+rem one host block, and when two views name the same bytes.
+%CXX% -I"%ROOT%\src\core\hotfunc\memory" "%~dp0native\test_guest_memory_views.cpp" %CATCH_MAIN% -o "%OUT%\guest-memory-views.exe" || exit /b 1
+"%OUT%\guest-memory-views.exe" %RUN% || exit /b 1
 rem The version check, once per build profile. It has its own main (--xex).
 for %%P in (goty-compatible goty-us-eu goty-german) do (
   %CXX% -DFABLE2_BUILD_PROFILE=\"%%P\" "%~dp0native\test_xex_verify.cpp" %CATCH_OBJS% -o "%OUT%\xex-%%P.exe" || exit /b 1

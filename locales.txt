@@ -168,6 +168,9 @@
   en = Higher internal scales improve geometry edges and render targets. They use substantially more GPU memory.
   pt-br = Resoluções internas maiores melhoram as bordas da geometria e os alvos de renderização. Usam bem mais memória de GPU. (credit: Matheus Lima)
 
+[Launcher_DescriptionInvert]
+  en = Which stick directions are flipped for player 1. First-person view follows Invert Aim. Options > Controls in the game changes them too.
+
 [Launcher_DescriptionMaxDistance]
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
   pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
@@ -192,6 +195,12 @@
   en = New Game: the Hardcore card starts with saving locked (save on quit only, no reloading). Y on the card changes it.
   pt-br = Novo jogo: a carta Hardcore começa com o salvamento travado (salva só ao sair, sem recarregar). Y na carta muda isso. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeOverlappingCopy]
+  en = Copy overlapping blocks of memory in one step using native code. Watch for crashes, freezes and broken graphics or sound.
+
+[Launcher_DescriptionPatchNativeRefcount]
+  en = Lock once instead of twice when the game counts how many things use an object. Watch for crashes and freezes, also when travelling and loading saves.
+
 [Launcher_DescriptionPatchHeroDogTextureReadback]
   en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
   pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real. (credit: Matheus Lima)
@@ -207,6 +216,9 @@
 [Launcher_DescriptionPatchInterpolation]
   en = Keep cloth (capes, coats) in step with the drawn body.
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchMenuLayoutCache]
+  en = On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Check the main menu, pause menu, shops and inventory books for parts in the wrong place, also after resizing the window. Also turns off the UI layout log.
 
 [Launcher_DescriptionPatchRealtimeTextureMorphing]
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
@@ -350,6 +362,12 @@
   en = INTERNAL RENDER SCALE
   pt-br = RESOLUÇÃO INTERNA DE RENDERIZAÇÃO (credit: Matheus Lima)
 
+[Launcher_FieldInvertAim]
+  en = INVERT AIM (CONTROLLER)
+
+[Launcher_FieldInvertCamera]
+  en = INVERT CAMERA (CONTROLLER)
+
 [Launcher_FieldMouseSensitivity]
   en = MOUSE SENSITIVITY
   pt-br = SENSIBILIDADE DO MOUSE (credit: Matheus Lima)
@@ -418,6 +436,21 @@
   en = Both players share the keyboard, so their maps must not use the same key.
   pt-br = Os dois jogadores dividem o teclado, então os mapas não podem usar a mesma tecla. (credit: Matheus Lima)
 
+[Launcher_InvertBoth]
+  en = Both
+
+[Launcher_InvertGame]
+  en = The hero's own Invert Aim option
+
+[Launcher_InvertHorizontal]
+  en = Horizontal
+
+[Launcher_InvertOff]
+  en = Off
+
+[Launcher_InvertVertical]
+  en = Vertical
+  
 [Launcher_HwChecking]
   en = Checking your PC…
 
@@ -587,6 +620,12 @@
   en = Hardcore Saving
   pt-br = Salvamento hardcore (credit: Matheus Lima)
 
+[Launcher_PatchNativeOverlappingCopy]
+  en = Native overlapping copy
+
+[Launcher_PatchNativeRefcount]
+  en = Native reference counting
+
 [Launcher_PatchHeroDogTextureReadback]
   en = Hero/Dog Texture Readback
   pt-br = Leitura das texturas do herói/cão (credit: Matheus Lima)
@@ -602,6 +641,9 @@
 [Launcher_PatchInterpolation]
   en = Interpolation
   pt-br = Interpolação (credit: Matheus Lima)
+
+[Launcher_PatchMenuLayoutCache]
+  en = Menu layout cache
 
 [Launcher_PatchRealtimeTextureMorphing]
   en = Realtime Texture Morphing
@@ -1108,8 +1150,301 @@
 [Game_PhotoMode_Toast_ShortcutSet]
   en = Shortcut set to {0}
 
+[Game_F3_Title]
+  en = Frame metrics
+  de-de = Bildzeiten
+
+[Game_F3_Waiting]
+  en = Waiting for the session log
+  de-de = Warte auf das Sitzungsprotokoll
+
+[Game_F3_Off]
+  en = Needs session_log and frame_recorder
+  de-de = Benötigt session_log und frame_recorder
+
+[Game_F3_Gameplay]
+  en = Gameplay
+  de-de = Spiel
+
+[Game_F3_Other]
+  en = Loading / front end
+  de-de = Laden / Hauptmenü
+
+[Game_F3_Menu]
+  en = Menu / dialogue
+  de-de = Menü / Dialog
+
+[Game_F3_Photo]
+  en = Photo mode
+  de-de = Fotomodus
+
+[Game_F3_Stutters]
+  en = Stutters this session
+  de-de = Ruckler dieser Sitzung
+
+[Game_F3_Frames]
+  en = Gameplay frames
+  de-de = Spielbilder
+
+[Game_F3_Average]
+  en = Average
+  de-de = Mittel
+
+[Game_F3_Second]
+  en = Latest interval
+  de-de = Letztes Intervall
+
+[Game_F3_Cpu]
+  en = CPU per frame
+  de-de = CPU pro Bild
+
+[Game_F3_Waits]
+  en = Waits per frame
+  de-de = Wartezeit pro Bild
+
+[Game_F3_Idle]
+  en = Commands
+  de-de = Befehle
+
+[Game_F3_Fence]
+  en = Fence
+  de-de = GPU-Fence
+
+[Game_F3_Pipeline]
+  en = Pipeline
+  de-de = Pipeline
+
+[Game_F3_Submit]
+  en = End submission
+  de-de = Übermittlung abschließen
+
+[Game_F3_Shaders]
+  en = Shader translations
+  de-de = Shader übersetzt
+
+[Game_F3_Pipelines]
+  en = New pipelines
+  de-de = Neue Pipelines
+
+[Game_F3_NoFrames]
+  en = No swaps in this interval
+  de-de = Keine Bildwechsel im Intervall
+
+[Game_F3_ThreadGame]
+  en = Game
+  de-de = Spiel
+
+[Game_F3_Thread3D]
+  en = 3D engine
+  de-de = 3D-Engine
+
+[Game_F3_ThreadGpu]
+  en = GPU commands
+  de-de = GPU-Befehle
+
 [Game_PhotoMode_Toast_ShortcutUnchanged]
   en = Shortcut unchanged
+
+[Game_OptionsMenuItem]
+  en = Options
+
+[Game_BenchmarkMenuItem]
+  en = Benchmark
+
+[Game_Benchmark_Title]
+  en = Benchmark: {0}
+
+[Game_Benchmark_Scene_Market]
+  en = Bowerstone Market
+
+[Game_Benchmark_Scene_Market_About]
+  en = A flight through the empty town. About 2 minutes.
+
+[Game_Benchmark_Scene_Crowd]
+  en = A crowd in Memory Lane
+
+[Game_Benchmark_Scene_Crowd_About]
+  en = What do up to 20 guards cost? About 6 minutes.
+
+[Game_Benchmark_Menu_Title]
+  en = Which benchmark?
+
+[Game_Benchmark_Menu_Note]
+  en = Load a save after this, and it plays by itself. It ends at the title screen and saves nothing.
+
+[Game_Benchmark_Prompt_Choose]
+  en = Choose
+
+[Game_Benchmark_Prompt_Back]
+  en = Back
+
+[Game_Benchmark_Prompt_Close]
+  en = Close
+
+[Game_Benchmark_Waiting]
+  en = Load a save, and it starts by itself
+
+[Game_Benchmark_Waiting_Hint]
+  en = To cancel, choose Benchmark again and go back.
+
+[Game_Benchmark_Step_Settling]
+  en = The save is loaded: it starts in a moment
+
+[Game_Benchmark_Step_Loading]
+  en = Loading the area
+
+[Game_Benchmark_Step_Clearing]
+  en = Clearing the area
+
+[Game_Benchmark_Step_WarmUp]
+  en = Warm-up: nothing is measured yet
+
+[Game_Benchmark_Step_Lap]
+  en = Measuring: lap {0} of {1}
+
+[Game_Benchmark_Step_Placing]
+  en = Bringing in more guards, up to {0}
+
+[Game_Benchmark_Step_Frozen]
+  en = Step {0} of {1}: {2} guards, the world stands still
+
+[Game_Benchmark_Step_Living]
+  en = Step {0} of {1}: {2} guards, the world moves
+
+[Game_Benchmark_Step_Interrupted]
+  en = Interrupted: this step starts again when you're back
+
+[Game_Benchmark_Step_Leaving]
+  en = Returning to the title screen. Nothing is saved.
+
+[Game_Benchmark_StopHint]
+  en = Escape or Start stops the benchmark. The other controls are off.
+
+[Game_Benchmark_Column_Current]
+  en = Current
+
+[Game_Benchmark_Column_Previous]
+  en = Previous
+
+[Game_Benchmark_Column_Difference]
+  en = Difference
+
+[Game_Benchmark_Page_Frozen]
+  en = The world stands still
+
+[Game_Benchmark_Page_Living]
+  en = The world moves
+
+[Game_Benchmark_Row_Average]
+  en = Average FPS
+
+[Game_Benchmark_Row_Low1]
+  en = 1% low FPS
+
+[Game_Benchmark_Row_Slowest]
+  en = Slowest frame
+
+[Game_Benchmark_Row_Stutters]
+  en = Stutters
+
+[Game_Benchmark_Row_Limit]
+  en = Held back by
+
+[Game_Benchmark_Row_Cost]
+  en = What the guards cost per frame
+
+[Game_Benchmark_Row_Guards]
+  en = {0} guards
+
+[Game_Benchmark_Milliseconds]
+  en = {0} ms
+
+[Game_Benchmark_Limit_cap]
+  en = Frame limit
+
+[Game_Benchmark_Limit_gpu]
+  en = Graphics card
+
+[Game_Benchmark_Limit_game]
+  en = Processor
+
+[Game_Benchmark_Limit_shaders]
+  en = Loading shaders
+
+[Game_Benchmark_Limit_mixed]
+  en = Nothing in particular
+
+[Game_Benchmark_Verdict_Noise]
+  en = about the same
+
+[Game_Benchmark_Verdict_Again]
+  en = run again
+
+[Game_Benchmark_Verdict_Better]
+  en = better
+
+[Game_Benchmark_Verdict_Worse]
+  en = worse
+
+[Game_Benchmark_Change]
+  en = {0}: {1}, now {2}
+
+[Game_Benchmark_Change_Build]
+  en = build
+
+[Game_Benchmark_Change_Renderer]
+  en = renderer
+
+[Game_Benchmark_Note_First]
+  en = This is the first run of this benchmark. Change a setting and run it again to compare.
+
+[Game_Benchmark_Note_Same]
+  en = The same build and settings as the previous run.
+
+[Game_Benchmark_Note_Changed]
+  en = Changed since the previous run: {0}
+
+[Game_Benchmark_Note_More]
+  en = and {0} more
+
+[Game_Benchmark_Note_Again]
+  en = "Run again" can be chance. Restart the game and run it once more to be sure.
+
+[Game_Benchmark_Note_Frozen]
+  en = For small differences, trust the page where the world stands still.
+
+[Game_Benchmark_Stopped]
+  en = Stopped
+
+[Game_Benchmark_Resized]
+  en = The window changed size, so this run doesn't count. Please run it again.
+
+[Game_Benchmark_Failed]
+  en = The benchmark couldn't finish. The log says why.
+
+[Game_Benchmark_Route_Marked]
+  en = Point {0} of {1} marked
+
+[Game_Benchmark_Route_AlreadyThere]
+  en = Point {0} is already here
+
+[Game_Benchmark_Route_Unmarked]
+  en = Point {0} removed, {1} left
+
+[Game_Benchmark_Route_NothingToUnmark]
+  en = No earlier point to remove
+
+[Game_Benchmark_Route_NeedsPoints]
+  en = Mark at least two points first
+
+[Game_Benchmark_Route_PreviewStarted]
+  en = Preview started: P stops it
+
+[Game_Benchmark_Route_PreviewDone]
+  en = Preview finished
+
+[Game_Benchmark_Route_PreviewStopped]
+  en = Stopped after point {0}. The next mark goes here.
 
 [Game_ErrorDialog_HashMismatch]
   en = default.xex hash mismatch\n\nThis build only supports verified original GOTY executables.\nThe XEX in the selected game folder is not supported.\n\nFile:     {0}\nActual:   {1}\nExpected: {2}\n\nYou can check the hash yourself in a Windows terminal:\n  certutil -hashfile "{3}" SHA256\n(PowerShell: Get-FileHash "{4}" -Algorithm SHA256)\n\nSelect a complete matching GOTY dump and start again.\nDo not mix an XEX from another version with these game files.
@@ -1514,6 +1849,16 @@
   en = Single
 [Game_PhotoMode_Title]
   en = Photo Mode
+
+# Options > Controls: the Invert Aim and Invert Camera rows.
+[Game_Controls_InvertBoth]
+  en = Both
+[Game_Controls_InvertCamera]
+  en = Invert Camera
+[Game_Controls_InvertHorizontal]
+  en = Horizontal
+[Game_Controls_InvertVertical]
+  en = Vertical
 
 # Difficulty settings: the cards, the Options > Game row and the save slot label.
 [Game_Difficulty_Title]

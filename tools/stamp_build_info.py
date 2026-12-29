@@ -37,7 +37,9 @@ def commit(root):
         if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != Path(root).resolve():
             return None
         name = git(root, "rev-parse", "--short=10", "HEAD")
-        changed = git(root, "status", "--porcelain", "--untracked-files=no")
+        # Not git status: it lists a file whose line endings alone changed, and
+        # codegen rewrites two tracked files that way on every build.
+        changed = git(root, "diff", "--numstat", "HEAD")
     except (OSError, subprocess.CalledProcessError):
         return None
     return name + ("-dirty" if changed else "")

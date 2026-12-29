@@ -96,6 +96,13 @@ TEST_CASE("Sync (recomp Lua scripts)", "[scripts]") {
     CHECK(Read(folders.loaded / "console_run.lua") == "return 41, [==[help]==]");
   }
 
+  SECTION("keeps the benchmark's bench_run.lua, which the game rewrites") {
+    Write(folders.shipped / "bench_run.lua", "-- placeholder");
+    Write(folders.loaded / "bench_run.lua", "return 3, \"market\", \"clear\"");
+    CHECK(Sync(folders.exe, folders.game).copied == 0);
+    CHECK(Read(folders.loaded / "bench_run.lua") == "return 3, \"market\", \"clear\"");
+  }
+
   SECTION("copies console_run.lua when the game folder has none") {
     Write(folders.shipped / "console_run.lua", "return 0, [==[]==]");
     const SyncResult result = Sync(folders.exe, folders.game);
