@@ -1,6 +1,6 @@
 # Fix: the autumn Bowerstone Cemetery never loads after the Spire
 
-**Status:** no commit yet (branch fix/cemetery-autumn-scenario) · **Commits:** — · **Last checked against:** 5162170
+**Status:** open PR #296 · **Commits:** — · **Last checked against:** dbdd03b
 
 **Date:** 2026-12-19
 **Symptom:** A player asked why the Bowerstone Cemetery's "season change" after the Spire never happens. The disc holds a second, autumn version of the cemetery that no one has seen in play, on the console or in the recomp. The Cutting Room Floor lists it as cut for time.

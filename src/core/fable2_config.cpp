@@ -14,6 +14,7 @@
 #include "game_locales.h"
 
 #include "../input/device_routing.h"  // ApplyDeviceOverrides (player1/2_device)
+#include "../input/look_invert.h"     // the invert_camera / invert_aim values
 
 #include <algorithm>
 #include <array>
@@ -217,6 +218,17 @@ mouse_aim_invert_y = false
 # left stick (1..4096; 256 = 1x, the same units as mouse_look_scale).
 # Default: 256
 mouse_aim_scale = 256
+
+# Which way the camera and the ranged aim reticle go when the stick is pushed, for
+# player 1. The game has one option for both, Invert Aim, and it flips up/down
+# only. "game": follow that option as the hero's save has it. "off", "vertical",
+# "horizontal" or "both": flip exactly that. Options > Controls in the game changes
+# these two as well. Left/right isn't flipped while locked on to a target, where
+# it picks the next one. First-person view follows invert_aim. The direct mouse
+# modes have their own settings (mouse_look_invert_y, mouse_aim_invert_y).
+# Default: "game"
+invert_camera = "game"
+invert_aim = "game"
 
 # Enable co-op: player 1 and player 2 each get exactly the device
 # device_assignment picked for them, instead of every controller driving
@@ -583,6 +595,19 @@ prefer_performance_cores = false
 # Default: false
 preload_game_data = false
 
+# Menu Layout Cache: on a window that is not 16:9, the menus (main menu, pause
+# menu, shops, inventory books) are moved to the window's edges by a small
+# script that runs in every menu screen on every update. With this on, that
+# script remembers which parts it moves instead of searching each screen's
+# element tree again on every update, and at 16:9, where nothing needs to
+# move, it stops after the first update. It also stops the UI layout log (the
+# [ui-layout] lines in the game log), which is otherwise always on:
+# fit_window_ui_log (the console's `ws log on`) still turns that log on, and
+# the cache is skipped while the log is on.
+# Experimental.
+# false = search every update (original behaviour). Default: false
+menu_layout_cache = false
+
 # Session Log (docs/feature/performance_settings/): while you play, write how
 # the game ran to perf/sessions/<date-time>/ in the data folder: every frame's
 # time, what it waited for, and the settings used, so the launcher can show
@@ -596,6 +621,22 @@ session_log = true
 # log folder passes 500 MB). A session the launcher pinned is always kept.
 # Default: 50
 session_keep = 50
+
+# Native Refcount (experimental): two of the hottest reference-count functions,
+# DestructRefCounted_82214F08 and CopyAssign_RefCounted_821F0108, take the
+# game's global lock once per update instead of twice. Same result; it only
+# saves a lock round trip. Not yet tested in game, so it is off by default
+# (docs/feature/native_memory_refcount/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_refcount = false
+
+# Native Overlapping Copy (experimental): a memcpy whose source and destination
+# overlap, with the destination below the source, is done as one host memmove
+# instead of the recompiled byte and word loops. Not yet checked against the
+# recompiled copy loop or tested in game, so it is off by default
+# (docs/feature/native_memory_refcount/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_overlapping_copy = false
 
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
@@ -813,6 +854,16 @@ bool Load(const std::filesystem::path& path) {
                                            values.mouse_aim_invert_y);
     values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
         input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    {
+      std::string axes = Read<std::string>(input_table, "input", "invert_camera", "string",
+                                           values.invert_camera);
+      if (const auto parsed = lookinvert::Parse(axes)) values.invert_camera = lookinvert::Name(*parsed);
+    }
+    {
+      std::string axes = Read<std::string>(input_table, "input", "invert_aim", "string",
+                                           values.invert_aim);
+      if (const auto parsed = lookinvert::Parse(axes)) values.invert_aim = lookinvert::Name(*parsed);
+    }
     values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
                                     values.enable_coop);
     values.coop_join_in_game_only =
@@ -981,12 +1032,21 @@ bool Load(const std::filesystem::path& path) {
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
+    values.menu_layout_cache = Read<bool>(
+        perf_table, "perf", "menu_layout_cache", "boolean",
+        values.menu_layout_cache);
     values.session_log = Read<bool>(
         perf_table, "perf", "session_log", "boolean",
         values.session_log);
     values.session_keep = static_cast<int32_t>(std::clamp<int64_t>(Read<int64_t>(
         perf_table, "perf", "session_keep", "integer",
         values.session_keep), 1, 1000));
+    values.native_refcount = Read<bool>(
+        perf_table, "perf", "native_refcount", "boolean",
+        values.native_refcount);
+    values.native_overlapping_copy = Read<bool>(
+        perf_table, "perf", "native_overlapping_copy", "boolean",
+        values.native_overlapping_copy);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];
@@ -1110,6 +1170,18 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
 bool SaveDisableMsaa(bool disable) {
   g_values.disable_msaa = disable;
   return SaveSetting("patches", "disable_msaa", disable ? "true" : "false");
+}
+
+bool SaveInvertCamera(const std::string& axes) {
+  if (g_values.invert_camera == axes) return true;
+  g_values.invert_camera = axes;
+  return SaveSetting("input", "invert_camera", "\"" + axes + "\"");
+}
+
+bool SaveInvertAim(const std::string& axes) {
+  if (g_values.invert_aim == axes) return true;
+  g_values.invert_aim = axes;
+  return SaveSetting("input", "invert_aim", "\"" + axes + "\"");
 }
 
 const char* DefaultTemplate() { return kTemplate; }

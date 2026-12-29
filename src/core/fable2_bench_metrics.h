@@ -1,8 +1,9 @@
 // fable2_bench_metrics.h - the results of the in-game benchmark, and how two
 // runs compare (docs/feature/benchmark/technical.md).
 //
-// A run plays one scene. The scene has one or more parts ("frozen", "living"),
-// and each part is flown in a few laps. This header:
+// A run plays one scene. The scene has one or more parts ("frozen", or
+// "frozen-10" and "living-10" with ten people), and each part is flown in one or
+// more laps. This header:
 //
 //   - collects a part's frames lap by lap, and drops a lap that was disturbed
 //     (PartRecorder);
@@ -40,18 +41,19 @@ inline constexpr const char* kResultFile = "result.json";
 
 // How large a difference between two runs has to be before it means something,
 // as a share of the previous value. Measured over restarts of the same scene
-// (technical.md, "What the table should call noise"): the average FPS stayed
-// within 2.8%, but one launch in 13 ran about 6% faster by itself, so a
-// difference between the two limits needs a second run. The 1% low moved up to
-// 6.4%.
+// (technical.md, "What the table should call noise"). Most launches agree within
+// the first limit. Now and then one is faster from start to end by itself, by up
+// to 7.8% (1% low: 12.6%), so a difference between the two limits needs a second
+// run.
 inline constexpr double kAvgNoise = 0.03;
-inline constexpr double kAvgSmall = 0.06;
-inline constexpr double kLow1Noise = 0.07;
+inline constexpr double kAvgSmall = 0.08;
+inline constexpr double kLow1Noise = 0.09;
+inline constexpr double kLow1Small = 0.13;
 
 // --- Results ------------------------------------------------------------------
 
 struct PartResult {
-  std::string id;  // "frozen", "living"
+  std::string id;  // "frozen", or PartId()
   int laps = 0;
   perf::FrameStats stats;
   double draws_per_frame = -1.0;
@@ -69,6 +71,28 @@ struct RunResult {
   std::vector<std::pair<std::string, std::string>> settings;  // cvar name, value
   std::vector<PartResult> parts;
 };
+
+// The name of a part of a scene with people: "frozen-10", "living-10".
+inline std::string PartId(bool living, int people) {
+  return (living ? "living-" : "frozen-") + std::to_string(people);
+}
+
+// What the people in a part cost, against the same part with nobody there.
+struct CrowdCost {
+  double fps = 0.0;  // of the FPS with nobody there: -0.10 is 10% less
+  double ms = 0.0;   // more per frame
+};
+// Nothing for a part without people, or when there is nothing to compare with.
+inline std::optional<CrowdCost> CostOfCrowd(const RunResult& run, const PartResult& part) {
+  const std::string empty = part.id.substr(0, part.id.find('-')) + "-0";
+  if (part.id == empty || !(part.stats.avg_fps > 0.0)) return std::nullopt;
+  for (const PartResult& other : run.parts) {
+    if (other.id != empty || !(other.stats.avg_fps > 0.0)) continue;
+    return CrowdCost{part.stats.avg_fps / other.stats.avg_fps - 1.0,
+                     1000.0 / part.stats.avg_fps - 1000.0 / other.stats.avg_fps};
+  }
+  return std::nullopt;
+}
 
 // Collects one part's frames. Frames count only once their lap has ended
 // undisturbed, so a lap interrupted by alt-tab or a menu leaves nothing behind.
@@ -163,8 +187,8 @@ struct Delta {
 };
 
 // Compares two FPS values (more is better). Below `noise` the difference means
-// nothing, from there to `small` it needs a second run.
-inline Delta CompareFps(double current, double previous, double noise, double small) {
+// nothing, from there to `small_change` it needs a second run.
+inline Delta CompareFps(double current, double previous, double noise, double small_change) {
   Delta out;
   if (!(current > 0.0) || !(previous > 0.0)) return out;
   out.change = (current - previous) / previous;
@@ -172,7 +196,7 @@ inline Delta CompareFps(double current, double previous, double noise, double sm
   const bool better = out.change > 0.0;
   if (size < noise) {
     out.verdict = Verdict::kNoise;
-  } else if (size < small) {
+  } else if (size < small_change) {
     out.verdict = better ? Verdict::kSmallBetter : Verdict::kSmallWorse;
   } else {
     out.verdict = better ? Verdict::kBetter : Verdict::kWorse;
@@ -210,7 +234,7 @@ inline Comparison CompareRuns(const RunResult& current, const std::optional<RunR
         if (old.id != part.id) continue;
         c.previous = old;
         c.avg = CompareFps(part.stats.avg_fps, old.stats.avg_fps, kAvgNoise, kAvgSmall);
-        c.low1 = CompareFps(part.stats.low1_fps, old.stats.low1_fps, kLow1Noise, kLow1Noise);
+        c.low1 = CompareFps(part.stats.low1_fps, old.stats.low1_fps, kLow1Noise, kLow1Small);
         break;
       }
     }

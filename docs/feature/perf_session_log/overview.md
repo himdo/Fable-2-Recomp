@@ -24,8 +24,16 @@ Menus and loading screens are left out of the gameplay numbers, and so are the f
 
 ## What's different now
 
-- **Nothing changes in the game itself.** The launcher's Performance screen shows these sessions and compares them ([perf_history_screen](../perf_history_screen/overview.md)). The files are also there for anyone curious, and for bug reports.
+- The launcher's Performance screen shows these sessions and compares them ([perf_history_screen](../perf_history_screen/overview.md)). The files are also there for anyone curious, and for bug reports.
 - **The last 50 sessions are kept.** Older ones are deleted automatically, and the folder never grows past 500 MB.
+
+## Checking performance with F3
+
+On Windows, press F3 to open the debug overlay. Its extra window uses the session log, which is on by default. Press F3 again to hide both. If the log or the SDK frame recorder is off, the window tells you what it needs and leaves your settings alone.
+
+- The top shows average FPS, lows, P99 and the longest frame in the latest 4,096 accepted gameplay frames. The 0.1% low needs 3,000 frames. A counter shows how many you have. The first ten seconds of play after loading are skipped and the latest 2.5 seconds are provisional.
+- The middle counts gameplay stutters and likely loading or front-end stutters separately for the session. A return to the title screen can count here too. This is an estimate based on game state.
+- The bottom shows the latest roughly one-second interval across all states. CPU time sums work across cores, so it can exceed the time between pictures. The 3D figure covers the entire 3D thread. Named threads appear after two matching samples. Waits are elapsed time, and shader and pipeline counts are totals for that interval.
 
 ## What you need to do
 

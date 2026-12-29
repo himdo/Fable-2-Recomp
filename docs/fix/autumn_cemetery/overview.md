@@ -1,6 +1,6 @@
 # The autumn cemetery after the Spire: overview
 
-**Status:** no commit yet (branch fix/cemetery-autumn-scenario) · **Commits:** — · **Last checked against:** 5162170
+**Status:** open PR #296 · **Commits:** — · **Last checked against:** dbdd03b
 
 ## What players saw
 
