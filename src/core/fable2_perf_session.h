@@ -62,6 +62,9 @@
 
 #include "fable2_perf_metrics.h"
 #include "fable2_perf_state.h"
+#ifdef _WIN32
+#include "fable2_thread_times.h"
+#endif
 #include "game_branding.h"
 
 namespace fable2::perfsession {
@@ -408,6 +411,14 @@ class Writer {
     z.idle_ms = ms(FrameZone::kIdle);
     z.pipeline_wait_ms = ms(FrameZone::kPipelineWait);
     totals_.gameplay.Add(state, t_ms / 1000.0, z, stutter);
+#ifdef _WIN32
+    interval_.idle_us += row.zone_us[Zone(FrameZone::kIdle)];
+    interval_.fence_us += row.zone_us[Zone(FrameZone::kFenceWait)];
+    interval_.pipeline_us += row.zone_us[Zone(FrameZone::kPipelineWait)];
+    interval_.submit_us += row.zone_us[Zone(FrameZone::kEndSubmission)];
+    interval_.shaders += row.events.shader_translations;
+    interval_.pipelines += row.events.pipelines_created;
+#endif
     second_ms_.push_back(frame_ms);
     if (stutter) ++second_stutters_;
   }
@@ -430,6 +441,28 @@ class Writer {
       cpu_pct = 100.0 * (process.cpu_seconds - last_process_.cpu_seconds) /
                 (elapsed * pc_.logical_cores);
     }
+#ifdef _WIN32
+    if (liveperf::Panel().Requested()) {
+      liveperf::Snapshot snapshot;
+      snapshot.sampled = now;
+      snapshot.state = state;
+      snapshot.interval = interval_;
+      snapshot.frames = second_ms_.size();
+      snapshot.lows = liveperf::Recent(totals_.gameplay.frame_ms());
+      snapshot.gameplay_stutters = totals_.gameplay.stutters();
+      snapshot.load_stutters = totals_.gameplay.transition_stutters();
+      snapshot.process_ms = liveperf::CpuPerFrame(last_process_.cpu_seconds, process.cpu_seconds,
+                                                   snapshot.frames);
+      const auto threads = liveperf::SampleThreads(last_threads_);
+      for (size_t i = 0; i < threads.size(); ++i)
+        snapshot.thread_ms[i] = liveperf::ThreadPerFrame(last_threads_[i], threads[i], snapshot.frames);
+      last_threads_ = threads;
+      liveperf::Panel().Publish(snapshot);
+    } else {
+      last_threads_ = {};
+    }
+    interval_ = {};
+#endif
     last_process_ = process;
     const perf::FrameStats s = perf::ComputeStats(second_ms_, second_stutters_, 0.0, 0.0);
     char line[256];
@@ -554,6 +587,10 @@ class Writer {
   std::chrono::steady_clock::time_point second_start_{};
   uint64_t last_presents_ = 0;
   ProcessSample last_process_;
+#ifdef _WIN32
+  liveperf::Interval interval_;
+  liveperf::Threads last_threads_{};
+#endif
 };
 
 inline std::atomic<bool>& Running() {
@@ -570,6 +607,9 @@ inline std::thread& Worker() {
 // Starts the writer thread (a no-op when it already runs).
 inline void Start(Options options) {
   if (detail::Running().exchange(true)) return;
+#ifdef _WIN32
+  liveperf::Panel().Publish({});
+#endif
   perfstate::Reset();
   perfstate::SetWanted(true);
   detail::Worker() = std::thread([options = std::move(options)]() mutable {

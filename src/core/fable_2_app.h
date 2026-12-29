@@ -75,6 +75,9 @@ void record_a_press(std::int64_t ms);
 #endif  // FABLE2_REMOTE_CONTROL
 #include "xex_verify.h"
 #include "game_branding.h"
+#ifdef _WIN32
+#include "fable2_perf_panel.h"
+#endif
 #include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
 #include "fable2_perf_session.h"  // [perf] session_log (OnPostSetup)
 
@@ -549,7 +552,12 @@ class Fable2App : public rex::ReXApp {
       }
     }).detach();
 
+    // The pinned SDK calls the provider inside the F3 window on the ImGui
+    // thread. Draw a sibling window so the original counters still fit.
     SetGuestFrameStats([]() {
+#ifdef _WIN32
+      fable2::liveperf::DrawPanel();
+#endif
       rex::ui::FrameStats stats;
       auto ft_us =
           rex::perf::GetSnapshotCounter(rex::perf::CounterId::kFrameTimeUs);
