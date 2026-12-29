@@ -57,7 +57,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [entity_visibility](feature/entity_visibility/overview.md) | open PR | — | Check actor visibility and distance in native code while preserving the original refresh schedule |
 | [fit_window](feature/fit_window/overview.md) | merged | 4f0afe5 (#127) | Render at the window's aspect ratio, with the HUD and menus following |
 | [function_mapping](feature/function_mapping/overview.md) | no commit yet (research only) | — | Proposed evidence levels E0–E5, session template, metrics and mapping priorities |
-| [function_naming](feature/function_naming/overview.md) | merged | f451b72 (#238) | Manifest names for the 22 functions recent PRs relied on |
+| [function_naming](feature/function_naming/overview.md) | first round merged; second round in an open PR | f451b72 (#238) | Manifest names for the 22 functions recent PRs relied on, and 25 more for the job meter, render objects and the shooting range (from #335 and #337) |
 | [german_goty_support](feature/german_goty_support/overview.md) | merged | bfcc5d6, 77059af | Accept the German GOTY XEX alongside USA/Europe |
 | [gpu_constant_packets](feature/gpu_constant_packets/overview.md) | open PR | — | Batch constant packet writes to the GPU command ring |
 | [guest_patches](feature/guest_patches/overview.md) | merged | cab738b, #208, #210, #226, #228 | Xenia-style guest patches, mid-asm hook patches and their `[patches]` switches |
