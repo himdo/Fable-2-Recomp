@@ -352,6 +352,11 @@ struct Values {
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] menu_layout_cache: the menu layout script in each Gameface menu
+  // (src/core/fable2_fit_window_ui.h) replays the moves it recorded instead
+  // of searching the element tree on every update, and stops after the first
+  // update at 16:9. Also lets fit_window_ui_log alone decide the layout log.
+  bool menu_layout_cache = false;
   // [perf] session_log: write the performance session log
   // (src/core/fable2_perf_session.h) and turn on the frame recorder for it.
   bool session_log = true;

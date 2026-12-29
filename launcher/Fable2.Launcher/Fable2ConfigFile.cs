@@ -89,6 +89,7 @@ public class Fable2ConfigValues
     // [perf]
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool PreloadGameData { get; set; } = false;
+    public bool MenuLayoutCache { get; set; } = false;  // experimental
     public bool SessionLog { get; set; } = true;  // the performance session log
     public int SessionKeep { get; set; } = 50;
     public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
@@ -302,6 +303,7 @@ public static class Fable2ConfigFile
                 case "perf":
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
+                    else if (key == "menu_layout_cache") values.MenuLayoutCache = ParseBool(rawValue, values.MenuLayoutCache);
                     else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
                     else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
                     else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
@@ -381,6 +383,7 @@ public static class Fable2ConfigFile
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
+            ("perf", "menu_layout_cache", values.MenuLayoutCache ? "true" : "false"),
             ("perf", "session_log", values.SessionLog ? "true" : "false"),
             ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
             ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),

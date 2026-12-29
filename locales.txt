@@ -217,6 +217,9 @@
   en = Keep cloth (capes, coats) in step with the drawn body.
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchMenuLayoutCache]
+  en = On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Check the main menu, pause menu, shops and inventory books for parts in the wrong place, also after resizing the window. Also turns off the UI layout log.
+
 [Launcher_DescriptionPatchRealtimeTextureMorphing]
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
   pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto). (credit: Matheus Lima)
@@ -635,6 +638,9 @@
 [Launcher_PatchInterpolation]
   en = Interpolation
   pt-br = Interpolação (credit: Matheus Lima)
+
+[Launcher_PatchMenuLayoutCache]
+  en = Menu layout cache
 
 [Launcher_PatchRealtimeTextureMorphing]
   en = Realtime Texture Morphing

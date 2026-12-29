@@ -545,6 +545,19 @@ prefer_performance_cores = false
 # Default: false
 preload_game_data = false
 
+# Menu Layout Cache: on a window that is not 16:9, the menus (main menu, pause
+# menu, shops, inventory books) are moved to the window's edges by a small
+# script that runs in every menu screen on every update. With this on, that
+# script remembers which parts it moves instead of searching each screen's
+# element tree again on every update, and at 16:9, where nothing needs to
+# move, it stops after the first update. It also stops the UI layout log (the
+# [ui-layout] lines in the game log), which is otherwise always on:
+# fit_window_ui_log (the console's `ws log on`) still turns that log on, and
+# the cache is skipped while the log is on.
+# Experimental.
+# false = search every update (original behaviour). Default: false
+menu_layout_cache = false
+
 # Session Log (docs/feature/performance_settings/): while you play, write how
 # the game ran to perf/sessions/<date-time>/ in the data folder: every frame's
 # time, what it waited for, and the settings used, so the launcher can show

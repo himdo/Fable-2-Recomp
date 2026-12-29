@@ -2334,6 +2334,8 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchUnlockCe", _advanced.UnlockCe);
         AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
             "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
+        AddPatchRow("Launcher_PatchMenuLayoutCache", "menu_layout_cache",
+            "Launcher_DescriptionPatchMenuLayoutCache", _advanced.MenuLayoutCache, experimental: true);
         AddPatchRow("Launcher_PatchHighTickRate", "high_tick_rate",
             "Launcher_DescriptionPatchHighTickRate",
             _advanced.HighTickRate, unstable: true,
@@ -2377,6 +2379,7 @@ public partial class MainWindow : Window
                 case "unlock_website": _advanced.UnlockWebsite = value; break;
                 case "unlock_ce": _advanced.UnlockCe = value; break;
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
+                case "menu_layout_cache": _advanced.MenuLayoutCache = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
                 case "native_refcount": _advanced.NativeRefcount = value; break;
