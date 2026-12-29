@@ -88,6 +88,9 @@ public class Fable2ConfigValues
     public bool SessionLog { get; set; } = true;  // the performance session log
     public int SessionKeep { get; set; } = 50;
     public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
+    // Experimental (docs/feature/native_memory_refcount/).
+    public bool NativeRefcount { get; set; } = false;
+    public bool NativeOverlappingCopy { get; set; } = false;
 
     // [audio]
     // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
@@ -286,6 +289,8 @@ public static class Fable2ConfigFile
                     else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
                     else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
                     else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
+                    else if (key == "native_refcount") values.NativeRefcount = ParseBool(rawValue, values.NativeRefcount);
+                    else if (key == "native_overlapping_copy") values.NativeOverlappingCopy = ParseBool(rawValue, values.NativeOverlappingCopy);
                     break;
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
@@ -361,6 +366,8 @@ public static class Fable2ConfigFile
             ("perf", "session_log", values.SessionLog ? "true" : "false"),
             ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
             ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
+            ("perf", "native_refcount", values.NativeRefcount ? "true" : "false"),
+            ("perf", "native_overlapping_copy", values.NativeOverlappingCopy ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),

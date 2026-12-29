@@ -450,6 +450,8 @@ try
         PreloadGameData = true,
         SessionLog = false,
         SessionKeep = 12,
+        NativeRefcount = true,
+        NativeOverlappingCopy = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -486,6 +488,10 @@ try
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(!readBack.SessionLog, "session_log roundtrip failed");
     Require(readBack.SessionKeep == 12, "session_keep roundtrip failed");
+    Require(readBack.NativeRefcount, "native_refcount roundtrip failed");
+    Require(readBack.NativeOverlappingCopy, "native_overlapping_copy roundtrip failed");
+    Require(!new Fable2ConfigValues().NativeRefcount && !new Fable2ConfigValues().NativeOverlappingCopy,
+        "the experimental [perf] native_* settings must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
@@ -510,6 +516,32 @@ try
     Require(Fable2ConfigFile.Read(legacyPath).PhotoModeGamepadToggle == "Guide", "legacy gamepad_toggle = true");
     File.WriteAllText(legacyPath, "[photo_mode]\ngamepad_toggle = false\n");
     Require(Fable2ConfigFile.Read(legacyPath).PhotoModeGamepadToggle == "Off", "legacy gamepad_toggle = false");
+    // Native reference counting is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeRefcountPath = Path.Combine(testDirectory, "native_refcount.toml");
+    Require(!Fable2ConfigFile.Read(nativeRefcountPath).NativeRefcount, "native_refcount must default to off");
+    File.WriteAllText(nativeRefcountPath, "[perf]\nnative_refcount = true\nother_option = 42\n");
+    var nativeRefcountValues = Fable2ConfigFile.Read(nativeRefcountPath);
+    Require(nativeRefcountValues.NativeRefcount, "native_refcount was not loaded");
+    nativeRefcountValues.NativeRefcount = false;
+    Fable2ConfigFile.Write(nativeRefcountPath, nativeRefcountValues);
+    Require(!Fable2ConfigFile.Read(nativeRefcountPath).NativeRefcount, "native_refcount stayed enabled");
+    Require(File.ReadAllText(nativeRefcountPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeRefcountValues.NativeRefcount = true;
+    Fable2ConfigFile.Write(nativeRefcountPath, nativeRefcountValues);
+    Require(Fable2ConfigFile.Read(nativeRefcountPath).NativeRefcount, "native_refcount was not saved");
+    // Native overlapping copy is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeOverlappingCopyPath = Path.Combine(testDirectory, "native_overlapping_copy.toml");
+    Require(!Fable2ConfigFile.Read(nativeOverlappingCopyPath).NativeOverlappingCopy, "native_overlapping_copy must default to off");
+    File.WriteAllText(nativeOverlappingCopyPath, "[perf]\nnative_overlapping_copy = true\nother_option = 42\n");
+    var nativeOverlappingCopyValues = Fable2ConfigFile.Read(nativeOverlappingCopyPath);
+    Require(nativeOverlappingCopyValues.NativeOverlappingCopy, "native_overlapping_copy was not loaded");
+    nativeOverlappingCopyValues.NativeOverlappingCopy = false;
+    Fable2ConfigFile.Write(nativeOverlappingCopyPath, nativeOverlappingCopyValues);
+    Require(!Fable2ConfigFile.Read(nativeOverlappingCopyPath).NativeOverlappingCopy, "native_overlapping_copy stayed enabled");
+    Require(File.ReadAllText(nativeOverlappingCopyPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeOverlappingCopyValues.NativeOverlappingCopy = true;
+    Fable2ConfigFile.Write(nativeOverlappingCopyPath, nativeOverlappingCopyValues);
+    Require(Fable2ConfigFile.Read(nativeOverlappingCopyPath).NativeOverlappingCopy, "native_overlapping_copy was not saved");
     List<KeybindEntry> parsed = Fable2ConfigFile.ParseKeybinds(readBack.KeyboardGamepadMap);
     Require(parsed.Count == 4, "keybind parse count failed");
     Require(parsed[0].Key == "LMB" && parsed[0].Button == "X" && parsed[3].Key == "E" && parsed[3].Button == "A",
