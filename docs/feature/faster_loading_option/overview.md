@@ -1,6 +1,6 @@
 # Faster loading option: overview
 
-**Status:** open PR · **Commits:** — · **Last checked against:** dbdd03b (SDK bd4654f)
+**Status:** open PR #356 · **Commits:** d674d24 · **Last checked against:** dbdd03b (SDK bd4654f)
 
 ## What it does
 
