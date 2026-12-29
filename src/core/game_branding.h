@@ -11,8 +11,12 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include <rex/filesystem.h>
-#include <rex/ui/window.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_surface.h>
+#include <SDL3/SDL_video.h>
+#include <rex/platform/file.h>
+#include <rex/settings_registry.h>
+#include <rex/ui/ui_system.h>
 #include "game_locales.h"
 #include "guest_language.h"
 
@@ -20,7 +24,7 @@ namespace fable2::branding {
 
 // Set once by the app at startup (OnPostSetup). The guest-thread menu rebuild
 // calls OnGuestLocaleSeen with the freshly detected game locale; the app
-// marshals the actual SetTitle onto the UI thread. Empty until the app
+// marshals the actual title change onto the UI thread. Empty until the app
 // registers one — the menu then leaves the window title alone.
 inline std::function<void(const std::string&)>& TitleRefreshCallback() {
   static std::function<void(const std::string&)> callback;
@@ -79,16 +83,19 @@ inline std::string ComposeTitle(const std::string& locale_code) {
 // Applies the localized window title (name + renderer + live fps meter, see
 // ComposeTitle). The game may still be mid-boot, so callers usually pass "en"
 // at startup; the menu rebuild (post-boot) swaps it to the live locale.
-inline void ApplyTitle(rex::ui::Window* window, const std::string& locale_code) {
-  if (!window) return;
+// ui.title is set at the title layer, so it is never saved and a title the
+// player sets wins.
+inline void ApplyTitle(const std::string& locale_code) {
   const std::string title = ComposeTitle(locale_code);
-  if (!title.empty()) window->SetTitle(title);
+  if (!title.empty()) (void)REX_SETTINGS().SetText(rex::SettingLayer::kTitle, "ui.title", title);
 }
 
-inline void Apply(rex::ui::Window* window) {
-  if (!window) return;
-  ApplyTitle(window, "en");
-  std::ifstream file(rex::filesystem::GetExecutableFolder() / "app-icon.png",
+// Call on the UI thread, with the window open.
+inline void Apply(rex::ui::IUISystem& ui) {
+  ApplyTitle("en");
+  const auto window = ui.GetNativeWindow();
+  if (!window || !window->sdl) return;
+  std::ifstream file(rex::platform::GetExecutableFolder() / "app-icon.png",
                      std::ios::binary | std::ios::ate);
   if (!file) return;
   auto size = file.tellg();
@@ -97,6 +104,11 @@ inline void Apply(rex::ui::Window* window) {
   file.seekg(0);
   if (!file.read(reinterpret_cast<char*>(png.data()), png.size())) return;
   constexpr unsigned char signature[] = {137, 80, 78, 71, 13, 10, 26, 10};
-  if (std::memcmp(png.data(), signature, 8) == 0) window->SetIcon(png.data(), png.size());
+  if (std::memcmp(png.data(), signature, 8) != 0) return;
+  // The SDK has no call for the icon, so set it on its SDL window.
+  SDL_Surface* icon = SDL_LoadPNG_IO(SDL_IOFromConstMem(png.data(), png.size()), true);
+  if (!icon) return;
+  SDL_SetWindowIcon(static_cast<SDL_Window*>(window->sdl), icon);
+  SDL_DestroySurface(icon);
 }
 }  // namespace fable2::branding

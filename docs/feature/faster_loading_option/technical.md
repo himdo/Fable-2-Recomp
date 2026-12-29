@@ -10,7 +10,7 @@ The SDK has had an experimental `faster_loading` cvar since [rexglue-sdk#8](http
 
 ## What the SDK cvar does
 
-All in `thirdparty/rexglue-sdk/src/kernel/xboxkrnl/xboxkrnl_load_profile.cpp` (**Verified** by reading):
+On SDK 0.10, all in `thirdparty/rexglue-sdk/src/kernel/xboxkrnl/xboxkrnl_load_profile.cpp` (**Verified** by reading). Since 0.15 it is in `src/kernel/load_boost.cpp`, where the thread wakes as soon as the setting changes:
 
 - A load is a stretch of heavy disk reading: `load_timer_start_mb` (20) MB in one second starts it, `load_timer_quiet_s` (5) seconds without reads ends it.
 - While a load runs, the guest clock runs faster for short moments, so the game's own timed waits end sooner:
@@ -23,15 +23,15 @@ All in `thirdparty/rexglue-sdk/src/kernel/xboxkrnl/xboxkrnl_load_profile.cpp` (*
 
 ## Design
 
-- `[perf] faster_loading` (default `false`) seeds the SDK cvar of the same name at startup in `Fable2App::OnPostSetup`, next to `audio_output_channels`. Like the other SDK cvars set there, it is only set while the cvar is still at its compiled default, so `faster_loading` in `fable_2.toml`, a `REX_*` variable and `--faster_loading` on the command line still win. If the SDK has no such cvar, a `[fable2-config] faster_loading cvar missing` warning is logged.
-- The SDK writes any cvar that differs from its default into `fable_2.toml`, which outranks `fable2_config.toml` on the next start. So the first run with the option on would pin `faster_loading = true` there, and turning the option off in the launcher would do nothing. `faster_loading` is therefore added to `Fable2ConfigFile.SeededCvarKeys`: on every Advanced Options save the launcher removes it from `fable_2.toml`, as it already does for the seeded `[input]` cvars.
+- `[perf] faster_loading` (default `false`) sets the SDK setting `runtime.faster_loading` at startup, in `ConfigureEngine` (`src/core/fable2_engine_settings.h`). Like the other SDK settings set there, it goes in at the title layer, so `faster_loading` in `fable_2.toml`, a `REX_*` variable and `--faster_loading` on the command line still win.
+- The F4 menu's save writes a setting changed there into `fable_2.toml`, which outranks `fable2_config.toml` on the next start. On SDK 0.10 every setting that differed from its default was written, so the first run with the option on would pin `faster_loading = true` there, and turning the option off in the launcher would do nothing. `faster_loading` is therefore added to `Fable2ConfigFile.SeededCvarKeys`: on every Advanced Options save the launcher removes it from `fable_2.toml`, as it already does for the seeded `[input]` cvars.
 - The launcher row is in Advanced Options → Patches → Experimental (`experimental: true`), in red like `menu_layout_cache`, `native_refcount` and `native_overlapping_copy`.
 - It is not in `recomplauncher.json`, like the other experimental `[perf]` keys.
 
 ## What changed
 
 - `config/fable2_config.toml` and `kTemplate`, `Values` and `Load()` in `src/core/fable2_config.{h,cpp}`: the key and its comment.
-- `src/core/fable_2_app.h`: the cvar seeding.
+- `src/core/fable2_engine_settings.h` (`src/core/fable_2_app.h` up to SDK 0.10): the cvar seeding.
 - `launcher/Fable2.Launcher/Fable2ConfigFile.cs`: `FasterLoading`, its read and write, and `faster_loading` in `SeededCvarKeys`.
 - `launcher/Fable2.Launcher/MainWindow.axaml.cs`: the Experimental row and its save.
 - `locales.txt`: `Launcher_PatchFasterLoading` and `Launcher_DescriptionPatchFasterLoading` (English only).

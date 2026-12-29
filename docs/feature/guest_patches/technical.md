@@ -12,10 +12,10 @@ of Xenia's game-patches (`patch.toml`) format.
   `[[patch.be32]] address/value` shape from Xenia's patch files.
 - **No patch file.** The table is built in code; each patch's `enabled` comes
   from a `[patches]` key in `fable2_config.toml` (loaded in
-  `OnPostInitLogging`, before the patches are applied). The old
+  `OnConfigure`, before the patches are applied). The old
   `fable2_patches.toml` is no longer read and can be deleted.
-- `Fable2App::OnPostLoadXexImage()` (src/core/fable_2_app.h) calls
-  `fable2::patches::ApplyAll(runtime()->memory(), PPCImageConfig)` — the SDK
+- `Fable2App::OnTitleLaunch()` (src/core/fable_2_app.h) calls
+  `fable2::patches::ApplyAll(title, kPPCImageConfig)` — the SDK
   hook that runs after `default.xex` is decrypted/expanded into the guest
   arena and before the guest module launches (the SDK documents this hook as
   the place for data patches).
@@ -146,7 +146,7 @@ consults `fable2::config::Get()` on every call — a `[patches]` key in
 
 `tools/apply_recomp_patches.py` mirrors a patch into codegen's emitted C++
 by anchored text replacement; wired into CMakeLists.txt as a step **between
-codegen and compiling fable_2_recomp** (keyed on
+codegen and compiling fable_2_recompiled** (keyed on
 generated/default/codegen.build.stamp). Idempotent via a unique
 `// [recomp-patch: <name>]` marker; missing anchor = build failure.
 `FABLE2_RECOMP_PATCHES=0` skips all (A/B runs). Use only for patches that

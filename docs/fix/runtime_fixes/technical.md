@@ -6,8 +6,8 @@ The source SDK is `himdo/rexglue-sdk`, pinned through the `thirdparty/rexglue-sd
 submodule. The audio, frame-pacing, Release FPS-counter and Windows export
 changes are part of that fork, as are the performance-counter and cvar exports
 needed by Debug's GPU plugin, shutdown path and debug control server.
-The fork also removes the hardcoded `LIBRARY rexruntime` name from the export table:
-the linker must use its actual output name, so Debug imports `rexruntimed.dll`
+Up to SDK 0.10 the fork also removed the hardcoded `LIBRARY rexruntime` name from the export table:
+the linker had to use its actual output name, so that Debug imported `rexruntimed.dll`
 rather than accidentally loading a leftover Release `rexruntime.dll`.
 No binary download of a patched runtime, game files or saves are
 required from this contribution. Original GOTY game files are still required
@@ -25,15 +25,15 @@ tests\run_native_tests.cmd
 dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release
 ```
 
-Both Debug and Release builds prepare the pinned SDK, build the whole SDK with the
-D3D12 backend, and install matched headers, integration sources, import libraries
+Both Debug and Release builds prepare the pinned SDK, build the whole SDK with
+both renderers, and install matched headers, integration sources, import libraries
 and DLLs. The host is rebuilt against that staged SDK. The `rexglue` codegen tool is
 built from the same source and links the same runtime.
 `build.cmd fable_2` builds the Debug host and a Debug SDK;
 `build.cmd -release fable_2` builds the Release pair. Debug SDK build/staging directories
 are `out/build/runtime-sdk-debug` and `out/tooling/runtime-sdk-debug/win-amd64`;
 Release keeps `out/build/runtime-sdk` and `out/tooling/runtime-sdk/win-amd64`.
-Debug stages `rexruntimed.dll` and `rexgpu-xenosd.dll`, and uses the codegen tool from
+Debug stages the DLLs whose names end in `d` (`rexbased.dll`), and uses the codegen tool from
 the Release SDK, so a first Debug build builds both SDK configurations.
 After updating an existing checkout, rerun `build.cmd` rather than only building
 an old CMake cache. Keep the EXE and DLLs together in the resulting build folder.
@@ -46,8 +46,7 @@ materializes that revision's symlink blobs after validating their targets.
 
 `thirdparty/rexglue-sdk` is the pinned source SDK and the only SDK the build uses.
 The staged SDK lives under `out/tooling`, so nothing is written over the submodule's
-source. The tool's symbols are listed in `src/system/rexruntime.def` in the fork, so a
-fork change that makes the tool import something new needs a line there as well.
+source.
 Put the published launcher beside the Release game EXE, `fable2_build.json`,
 `app-icon.png` and its matched DLLs. The previous experimental Vulkan build
 path is not the default for these fixes; do not replace this pair with DLLs
@@ -56,12 +55,14 @@ been validated for this contribution; full Debug gameplay remains unverified.
 
 ## Behavior
 
-When SDL cannot initialize or open an audio device, each affected audio client
-gets a silent, clocked consumer at 256 samples / 48 kHz. It returns frame
-permits at approximately 5.33 ms intervals, performs no guest-memory reads,
-does not produce idle permits or catch-up bursts, and joins before shutdown.
+When SDL cannot initialize or open an audio device, SDK 0.15 mixes the sound on a
+clock of its own, one period of 256 samples at 48 kHz at a time, and tries to
+open the device again now and then. On SDK 0.10 each affected audio client got a
+silent, clocked consumer at 256 samples / 48 kHz instead. It returned frame
+permits at approximately 5.33 ms intervals, performed no guest-memory reads,
+did not produce idle permits or catch-up bursts, and joined before shutdown.
 Working SDL devices continue using the existing audio path. This is a startup
-fallback, not hot-plug recovery or a general sound-quality fix.
+fallback, not a general sound-quality fix.
 `StartWithoutAudio.cmd` forces an invalid SDL3 backend in the launched process
 only. It does not change Windows device settings. Start a fresh game/launcher
 process for this test, then load a save and exercise gameplay. Relaunch
@@ -96,8 +97,9 @@ corruption, mostly when new effects or areas first appear. The fix is made in
 rexglue-sdk itself (himdo/rexglue-sdk, not a patch here): draws wait for their
 pipeline instead, with the waiting thread helping to create queued pipelines.
 Async compilation stays on; only the first use of a pipeline can stall.
-`async_pipeline_wait = false` in the SDK config restores the old skipping, and
-`async_pipeline_wait_timeout_ms` (default 5000) bounds a single wait.
+`gpu.xenos.async_pipeline_wait = false` in the SDK config restores the old
+skipping, and `gpu.xenos.async_pipeline_wait_timeout_ms` (default 5000) bounds a
+single wait.
 
 The dog's fur flickers because of depth ties. The fix is made in rexglue-sdk
 itself (himdo/rexglue-sdk, not a patch here): the SDK cvars
@@ -113,7 +115,7 @@ internal resolutions. A bias of 16 units (about two 24-bit depth steps) turns
 the near-ties back into passes; in testing it removed the dog's flickering at
 1x, 1440p and 4K, and 64 looked the same as 16. `[patches] dog_fur_depth_bias` in
 `fable2_config.toml` (default `true`) seeds the cvars in the app; an explicit
-`depth_bias_shader` in the SDK config takes precedence. The SDK's
+`gpu.xenos.depth_bias_shader` in the SDK config takes precedence. The SDK's
 general exact-24-bit mode (`depth_float24_convert_in_pixel_shader`) also
 addresses this but breaks other rendering in this game. The bias applies to
 the host render-target path only, not ROV.

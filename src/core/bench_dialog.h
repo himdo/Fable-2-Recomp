@@ -15,11 +15,8 @@
 #include <vector>
 
 #include <imgui.h>
-#include <rex/input/input_system.h>
-#include <rex/logging/macros.h>
-#include <rex/runtime.h>
-#include <rex/ui/imgui_dialog.h>
-#include <rex/ui/imgui_drawer.h>
+#include <rex/logging/log_category.h>
+#include <rex/ui/ui_system.h>
 
 #include "device_routing.h"  // PromptPlayerIndex: whose device the prompts follow
 #include "fable2_bench.h"
@@ -36,13 +33,19 @@
 
 namespace fable2::bench {
 
-class BenchDialog final : public rex::ui::ImGuiDialog {
+class BenchDialog final : public rex::ui::DialogBase {
  public:
-  BenchDialog(rex::ui::ImGuiDrawer* drawer, std::filesystem::path game_root)
-      : rex::ui::ImGuiDialog(drawer), game_root_(std::move(game_root)) {}
+  explicit BenchDialog(std::filesystem::path game_root) : game_root_(std::move(game_root)) {}
 
  protected:
-  void OnDraw(ImGuiIO& io) override {
+  // Only while one of its screens or a benchmark's text shows, so that it does not keep the window
+  // repainting.
+  bool NeedsContinuousPaint() const override {
+    return Running() || menu().screen() != Screen::kNone || !run_state().text().line.empty();
+  }
+
+  // Always true: false would remove the dialog for good.
+  bool Draw(ImGuiIO& io) override {
     uint32_t width = 0, height = 0;
     if (fable2::fitwindow::WindowSize(width, height)) run_state().NoteWindow(width, height);
     dl_ = ImGui::GetForegroundDrawList();
@@ -57,12 +60,13 @@ class BenchDialog final : public rex::ui::ImGuiDialog {
       selected_ = 0;
     }
     switch (screen) {
-      case Screen::kPick: Pick(); return;
-      case Screen::kResults: Results(); return;
+      case Screen::kPick: Pick(); return true;
+      case Screen::kResults: Results(); return true;
       case Screen::kWaiting: WaitForSave(); break;
       case Screen::kNone: break;
     }
     RunText();
+    return true;
   }
 
  private:
@@ -225,7 +229,7 @@ class BenchDialog final : public rex::ui::ImGuiDialog {
   // --- Drawing ---
   float Width(const std::string& text, float size, float scale = 1.0f) const {
     if (gamefont::AnyReady()) return gamefont::Measure(text.c_str(), X(size) * scale, size);
-    return 7.0f * float(text.size());  // the runtime doesn't export CalcTextSize
+    return 6.0f * float(text.size());  // 6 px a letter in ImGui's own font
   }
   void Text(ImVec2 at, float size, ImU32 colour, const std::string& text, float scale = 1.0f) {
     if (gamefont::AnyReady()) {
@@ -249,10 +253,8 @@ class BenchDialog final : public rex::ui::ImGuiDialog {
   // the key it is bound to on a keyboard.
   void Prompt(float& x, const char* button, const std::string& text) {
     const float h = X(30.0f), y = height_ - X(56.0f);
-    auto* runtime = rex::Runtime::instance();
-    auto* input = runtime ? static_cast<rex::input::InputSystem*>(runtime->input_system()) : nullptr;
     std::string key;
-    if (input && input->ActiveDeviceIsSynthetic(PromptPlayerIndex())) {
+    if (ActiveDeviceIsKeyboard(PromptPlayerIndex())) {
       const auto labels = gui::ResolveLabels(config::Get().keyboard_gamepad_map, "");
       if (const auto it = labels.find(gui::Ci(button)); it != labels.end()) key = it->second;
     }

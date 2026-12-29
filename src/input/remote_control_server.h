@@ -93,11 +93,12 @@ inline void CloseSock(sock_t s) {
 #include <utility>
 #include <vector>
 
-#include <rex/cvar.h>
-#include <rex/input/input.h>
-#include <rex/logging/macros.h>
+#include <rex/hid/pad.h>
+#include <rex/logging/log_category.h>
+#include <rex/settings_registry.h>
 
 #include "remote_input_state.h"
+#include "fable2_settings.h"
 #include "fable2_frame_capture.h"
 #include "fable2_console_replies.h"
 
@@ -387,22 +388,21 @@ enum class Slot : uint8_t {
 };
 
 inline uint16_t SlotButtonMask(Slot s) {
-  using B = rex::input::X_INPUT_GAMEPAD_BUTTON;
   switch (s) {
-    case Slot::kBtnA: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_A);
-    case Slot::kBtnB: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_B);
-    case Slot::kBtnX: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_X);
-    case Slot::kBtnY: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_Y);
-    case Slot::kBtnLB: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_LEFT_SHOULDER);
-    case Slot::kBtnRB: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_RIGHT_SHOULDER);
-    case Slot::kBtnUp: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_DPAD_UP);
-    case Slot::kBtnDown: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_DPAD_DOWN);
-    case Slot::kBtnLeft: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_DPAD_LEFT);
-    case Slot::kBtnRight: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_DPAD_RIGHT);
-    case Slot::kBtnStart: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_START);
-    case Slot::kBtnBack: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_BACK);
-    case Slot::kBtnL3: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_LEFT_THUMB);
-    case Slot::kBtnR3: return static_cast<uint16_t>(B::X_INPUT_GAMEPAD_RIGHT_THUMB);
+    case Slot::kBtnA: return rex::hid::kPadA;
+    case Slot::kBtnB: return rex::hid::kPadB;
+    case Slot::kBtnX: return rex::hid::kPadX;
+    case Slot::kBtnY: return rex::hid::kPadY;
+    case Slot::kBtnLB: return rex::hid::kPadLeftShoulder;
+    case Slot::kBtnRB: return rex::hid::kPadRightShoulder;
+    case Slot::kBtnUp: return rex::hid::kPadDPadUp;
+    case Slot::kBtnDown: return rex::hid::kPadDPadDown;
+    case Slot::kBtnLeft: return rex::hid::kPadDPadLeft;
+    case Slot::kBtnRight: return rex::hid::kPadDPadRight;
+    case Slot::kBtnStart: return rex::hid::kPadStart;
+    case Slot::kBtnBack: return rex::hid::kPadBack;
+    case Slot::kBtnL3: return rex::hid::kPadLeftThumb;
+    case Slot::kBtnR3: return rex::hid::kPadRightThumb;
     default: return 0;
   }
 }
@@ -687,14 +687,6 @@ class ControlServer {
   bool Running() const { return running_.load(); }
   int32_t BoundPort() const { return port_; }
 
-  // The renderer presenter (rex::ui::Presenter), queried at command time (so
-  // this can be set before the window/presenter exists). nullptr = unavailable.
-  // Backs the "screenshot" command, which reads the guest output frame back
-  // from the GPU via Presenter::CaptureGuestOutput().
-  void SetPresenterProvider(std::function<rex::ui::Presenter*()> provider) {
-    presenter_provider_ = std::move(provider);
-  }
-
   // Runs f2 console lines and collects their replies. Backs the "console"
   // command; without it the command answers "not available".
   void SetConsoleRunner(ConsoleRunner runner) { console_runner_ = std::move(runner); }
@@ -778,9 +770,7 @@ class ControlServer {
   }
 
   bool FindRegisteredCvar(std::string_view name) {
-    for (const auto& entry : rex::cvar::GetRegistry())
-      if (entry.name == name) return true;
-    return false;
+    return REX_SETTINGS().Find(fable2::detail::FullSettingName(name)).has_value();
   }
 
   //--- Threads --------------------------------------------------------------
@@ -1198,10 +1188,8 @@ class ControlServer {
     // Read the game's rendered frame straight from the renderer's GPU output
     // (isolated from other windows, backend-agnostic, reliable on headless
     // displays - see fable2_frame_capture.h).
-    rex::ui::Presenter* presenter =
-        presenter_provider_ ? presenter_provider_() : nullptr;
     const fable2::framecapture::Result r =
-        fable2::framecapture::CaptureGuestOutputToPng(presenter, *path);
+        fable2::framecapture::CaptureGuestOutputToPng(*path);
     if (!r.ok) {
       REXSYS_WARN("[remote] screenshot failed: {}", r.error);
       return Err(r.error);
@@ -1220,13 +1208,13 @@ class ControlServer {
       return Err(std::format("unknown cvar '{}'", *name));
     const std::string* want = v.FindStr("value");
     if (want) {
-      if (!rex::cvar::SetFlagByName(*name, *want))
+      if (!fable2::SetSetting(*name, *want))
         return Err(std::format("cvar '{}' rejected value '{}'", *name, *want));
       return Ok(std::string(",\"name\":\"") + json_min::JEsc(*name) +
                 std::string("\",\"value\":\"") + json_min::JEsc(*want) +
                 std::string("\"") + IdEcho(v));
     }
-    const std::string current = rex::cvar::GetFlagByName(*name);
+    const std::string current = fable2::SettingText(*name);
     return std::format(R"({{"ok":true,"name":"{}","value":"{}"{}}})",
                        json_min::JEsc(*name), json_min::JEsc(current), IdEcho(v));
   }
@@ -1272,7 +1260,6 @@ class ControlServer {
   InputStateStore* state_;
   std::atomic<bool>* pad_enabled_;
   Config cfg_{};
-  std::function<rex::ui::Presenter*()> presenter_provider_;  // renderer presenter
   ConsoleRunner console_runner_;                             // the f2 console
 
   std::atomic<bool> running_{false};

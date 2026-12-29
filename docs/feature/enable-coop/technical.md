@@ -34,27 +34,23 @@ Five `[input]` keys in `fable2_config.toml` (`src/core/fable2_config.h`/`.cpp`,
   which is the button player 2 presses to join.
 
 `enable_coop` and `coop_join_in_game_only` deliberately have **no cvar**:
-`enable_coop` is read in `OnPreSetup`, before the console exists, and a knob
+`enable_coop` is read from the config, before the console exists, and a knob
 that looks live but is not would be worse than none. `Fable2App::LogCoopState()`
 logs the resolved state instead (see "Diagnosability").
 
 ### Device routing (`src/input/device_routing.h`)
 
-The ReXGlue SDK's input system (`rex::input::InputSystem`) assigns physical
-and synthetic devices to guest users through a `rex::input::DeviceAssignment`
-policy. The SDK ships one, `SlotAssignment`: every synthetic device (keyboard,
-NOP) feeds guest user 0, and physical pad ordinal *N* feeds guest user *N*.
-That's the right default for single-player (keyboard and the first pad both
-drive the one player), but it can't split the keyboard across two players or
-let a player use a pad other than the one matching their user index.
+The game has one input driver (`src/input/input_driver.h`), which decides which
+physical and synthetic devices feed a guest user. Without co-op every device
+feeds guest user 0. That's right for single-player, but it can't split the
+keyboard across two players or give each player a pad.
 
-`fable2::CoopDeviceAssignment` is a second policy, implementing the same
-interface, that instead routes strictly by the `device_assignment` cvar:
+`fable2::CoopDeviceAssignment` instead routes strictly by the
+`device_assignment` setting:
 `DevicesForUser(user_index, ...)` returns either the matching synthetic
 keyboard device id or the physical device whose ordinal matches `gamepadN`'s
-0-based index — exactly one device per player, so nothing needs merging. It's
-installed in place of `SlotAssignment` only when `enable_coop` is true
-(`Fable2App::OnPreSetup`, `fable_2_app.h`).
+0-based index — exactly one device per player, so nothing needs merging. The
+driver asks it only when `enable_coop` is true (`InputDriver::DevicesForUser`).
 
 `"P1:keyboard,P2:keyboard"` is a supported setup, not a clash: the two players
 get different synthetic ids (`kKeyboardDeviceIdP1`/`P2`) driven by different
@@ -77,10 +73,10 @@ console can rewrite from another thread.
 ### The gameplay gate (`src/input/coop_gate.h`) — what fixes the black menu
 
 The black main menu is Fable 2's front end being driven by a non-primary guest
-user. The SDK's primary-slot remap (`FABLE2_PRIMARY_SLOT_REMAP`,
-`thirdparty/rexglue-sdk/src/kernel/xam/xam_input.cpp`) prevents that by
+user. The primary-slot remap of SDK 0.10 (`FABLE2_PRIMARY_SLOT_REMAP`,
+`src/kernel/xam/xam_input.cpp`) prevented that by
 swapping whichever pad just pressed a button into guest user 0 — which is
-exactly what per-player routing must not do, so co-op switches it off. That
+exactly what per-player routing must not do, so co-op switched it off. That
 left the black menu as a documented hazard with a "don't press anything yet"
 warning.
 
@@ -140,7 +136,7 @@ profile row froze the game. Why, end to end:
    `Xam_GetSigninState_82CBC150` — the game's `XamUserGetSigninState` thunk.
 2. The runtime hosts exactly one Xbox profile, so that answers 0 ("not signed
    in") for guest user 1, always
-   (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`). The only thing the
+   (`thirdparty/rexglue-sdk/src/xam/xam_user.cpp`). The only thing the
    screen can then offer player 2 is an Xbox sign-in.
 3. So it calls `Xam_EnsureUserSignedIn_828867C0`, which calls
    `XamShowSigninUI` and then busy-waits on the guest thread:
@@ -152,7 +148,7 @@ profile row froze the game. Why, end to end:
    notifications. The runtime's `XamShowSigninUI` opens nothing and broadcasts
    `XN_SYS_SIGNINCHANGED` and then `XN_SYS_UI(off)` — never `on`. The first
    loop therefore never ends. (The SDK's own dialog dispatcher,
-   `xeXamDispatchDialog`, does broadcast `on` before `off`; `XamShowSigninUI`
+   `XAMDispatchPrompt`, does broadcast `on` before `off`; `XamShowSigninUI`
    is the one that doesn't.)
 
 The fix is to answer the question the screen actually asks. Three wrapper
@@ -194,8 +190,8 @@ debug-console toggle (F4), the photo-mode hotkeys (`PollPhotoModeKeys`) and
 the in-game difficulty cards (F8,
 `difficulty::RequestInGameDialog`) all lived in the player-1 branch.
 
-`InputSystem::GetState` only calls `GetDeviceState` for the ids the assignment
-returned (`src/input/input_system.cpp`), so with co-op on and **both players on
+On SDK 0.10 `InputSystem::GetState` only called `GetDeviceState` for the ids the
+assignment returned, as `src/input/input_driver.h` does now, so with co-op on and **both players on
 gamepads** — the most ordinary co-op setup — nothing was ever routed to the
 keyboard pad, that function was never called, and F4, F5, photo mode, the
 difficulty cards and the keycap swap silently stopped working.
@@ -439,11 +435,11 @@ menu did not take Down".
 
 Guest user 0 now also gets every synthetic device that is not one of the two
 keyboard pads -- the console's pad (`1 << 62`, registered in
-`Fable2App::OnPreSetup`) and, in debug builds, the remote-control pad
+`Fable2App::OnRegisterModules`) and, in debug builds, the remote-control pad
 (`1 << 61`). Matching on "synthetic and not a keyboard pad" rather than on an
 id keeps that true if another is added. They report nothing unless a command
 is injecting, so they cannot fight the player's own device, and
-`InputSystem::GetState` merges them into player 1 the same way the keyboard
+`InputDriver::GetDeviceState` merges them into player 1 the same way the keyboard
 and a pad merge in single-player.
 
 ### Localization
@@ -520,12 +516,10 @@ the game's own SDL3 build — out of scope here.
 
 ### A setting changed in the launcher can get silently stuck (`fable_2.toml`)
 
-The ReXGlue SDK persists any cvar whose value differs from its compiled default
-into `fable_2.toml` (`rex::cvar::SaveConfig`,
-`thirdparty/rexglue-sdk/src/core/cvar.cpp`), and reloads that file (setting the
-cvar's *source* to `kConfig`) before `Fable2App::OnPostInitLogging` seeds the
-same cvars from `fable2_config.toml` — but that seeding only happens while the
-cvar is still at its compiled-default *source*. So once any of the `[input]`
+The F4 menu's "Save to config" writes every setting changed there into
+`fable_2.toml` (`SettingsRegistry::Save` in the ReXGlue SDK; up to SDK 0.10 every
+value that differed from its default), and that file wins over what
+`Fable2App::OnConfigure` seeds from `fable2_config.toml`. So once any of the `[input]`
 keys the launcher manages is ever set away from its default, it gets pinned into
 `fable_2.toml` and permanently outranks `fable2_config.toml` from then on. This
 is how an earlier test session reproduced "player 1 is set to keyboard but only
@@ -547,7 +541,7 @@ took effect, whether the gate is on, and whether player 2's map is empty. The
 feature has four moving parts spread across a config file the launcher writes
 and a cvar file the engine writes, and a bug report is unreadable without it.
 
-### SDK dependency — needs a submodule pin bump
+### SDK dependency — needed a submodule pin bump up to SDK 0.10
 
 `InputSystem::SetDeviceAssignment` existed in the `rexglue-sdk` source but was
 never added to the hand-maintained export list `src/system/rexruntime.def`, so
@@ -577,8 +571,8 @@ is what the verification below covers.
 | --- | --- |
 | `src/core/fable2_config.h` / `.cpp` | `enable_coop`, `coop_join_in_game_only`, `device_assignment`, `keyboard_gamepad_map_p2` members, defaults and `Load()` reads |
 | `config/fable2_config.toml` | Documented the five keys, defaults matching `Values` |
-| `src/main.cpp` | `device_assignment` / `keyboard_gamepad_map_p2` cvars, seeded from config at startup |
-| `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop` (now `#ifdef _WIN32` + `setenv`, so Linux still builds); installs `CoopDeviceAssignment`; `LogCoopState()` |
+| `src/core/fable2_settings.h` | `device_assignment` / `keyboard_gamepad_map_p2` cvars, seeded from config at startup |
+| `src/core/fable_2_app.h` | `FABLE2_PRIMARY_SLOT_REMAP=0` when `enable_coop` (up to SDK 0.10; 0.15 has no remap); `LogCoopState()`. `CoopDeviceAssignment` is used by `src/input/input_driver.h` |
 | `src/input/coop_gate.h` (new) | `NoteWorldSample()`/`NoteLeftGameplay()`/`GameplayActive()`: the latched "a game is running" gate |
 | `src/core/coop_signin.h` (new) | `Player2SignedIn()` and the one-shot sign-in-overlay pulse |
 | `src/core/hotfunc/coop/CoopSignIn.cpp` (new) | Four wrapper overrides: player 2's sign-in state, the overlay wait that can now finish, and player 2's gamertag |
@@ -723,8 +717,7 @@ profile" side (see "Known issues" in `overview.md`):
 - **What else the game asks about player 2.** It may also ask for that user's
   XUID or profile settings, which still answer `X_E_NO_SUCH_USER` for user 1.
   Nothing seen so far waits on those. To check: run with `FABLE2_XAM_TRACE=1`
-  (see `thirdparty/rexglue-sdk/src/kernel/xam/xam_diag.h`) and read
-  `fable2_xam_trace.log` for the `XamUser*` calls with `user=1`. The same
+  and read the game's log for the `XamUser*` lines with `user=1`. The same
   thunk-override pattern can answer any of them from player 1's profile
   (`sub_82CBD0D0` is the sign-in-info wrapper).
 - **That the latch closes on every route back to the front end.** The opening
@@ -745,13 +738,9 @@ profile" side (see "Known issues" in `overview.md`):
   `SetDeviceAssignment` export (himdo/rexglue-sdk#50, merged as `b8ed2b9`) in
   its own change, as its own review of the eight unrelated SDK commits that
   come with it. Until then co-op cannot be built from a clean checkout.
-- Replace the `FABLE2_PRIMARY_SLOT_REMAP` environment variable with a proper
-  SDK entry point (`rex::input::SetPrimarySlotRemapEnabled(bool)`). An env var
-  read through a `static const bool` in another DLL is a fragile way to pass a
-  flag inside one process; the SDK is being patched for this feature anyway.
 - **SDK: `XamShowSigninUI` should broadcast `XN_SYS_UI(on)` before
-  `XN_SYS_UI(off)`** (`thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp`),
-  the way `xeXamDispatchDialog` already does for every other overlay
+  `XN_SYS_UI(off)`** (`thirdparty/rexglue-sdk/src/xam/xam_user.cpp`),
+  the way `XAMDispatchPrompt` already does for every other overlay
   (`xam_ui.cpp`). Any title that waits for the overlay to open before waiting
   for it to close hangs on the current stub — Fable II's co-op join is one, and
   the host-side pulse in `CoopSignIn.cpp` is a workaround for a runtime bug

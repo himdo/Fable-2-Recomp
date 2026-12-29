@@ -108,7 +108,7 @@ bool SavingLocked();
 
 // The app's way to close the window (UI thread), set once at startup.
 void SetCloseWindow(std::function<void()> close);
-// UI thread, from the app's OnWindowCloseRequested: false holds the close while the game
+// UI thread, from the app's OnCloseRequested: false holds the close while the game
 // saves and quits (a second close after 15 s closes anyway).
 bool OnWindowCloseRequested();
 // True while a held close is saving and quitting (for the dialog's notice).

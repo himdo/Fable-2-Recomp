@@ -6,7 +6,7 @@ Goal: run the recompiled Fable 2 uncapped / at 60 fps instead of the native 30 f
 
 ## ✅ RESOLVED — uncapped (20–100 fps observed)
 
-**Fix:** run with the SDK `vsync` cvar disabled (73d89b0) → env var **`REX_VSYNC=0`**.
+**Fix:** run with the SDK `vsync` cvar disabled (73d89b0) → env var **`REX_GPU_VSYNC=0`**.
 
 With `vsync=false` the ReXGlue vblank worker fires at ~1000 Hz instead of 60 Hz
 (`graphics_system.cpp` vblank worker: `vsync ? vsync_interval : guest_tick/1000`),
@@ -19,8 +19,8 @@ jumps ~60/s → ~1000–2500/s, and the game runs uncapped (user-verified 20–1
 via F3, no timing breakage).
 
 **Permanent launcher:** `tools/fable2-uncapped.cmd` (staged next to the exe by
-CMake). It sets `REX_VSYNC=0` and calls `fable2.cmd`. To run capped (native
-30 fps), use `fable2.cmd` directly (leaves `REX_VSYNC` unset → default true).
+CMake). It sets `REX_GPU_VSYNC=0` and calls `fable2.cmd`. To run capped (native
+30 fps), use `fable2.cmd` directly (leaves `REX_GPU_VSYNC` unset → default true).
 
 ### Why not the other candidates
 - CPU frame limiter (`FrameLimiterWait_82242628`) — no-op'ing it made the main loop free-spin
@@ -177,7 +177,7 @@ Instrumentation added (temporary): logs every memory `WAIT_REG_MEM` with
   the surgical option is a source patch making the vblank worker run at exactly
   2× (120 Hz) so the guest's "+2 units" = 16.6 ms; that needs a plugin/runtime
   rebuild from `rexglue-sdk-src`.
-- `REX_VSYNC=0` is the shipped solution (fully uncapped).
+- `REX_GPU_VSYNC=0` is the shipped solution (fully uncapped).
 - `FrameLimiterWait_82242628` has a hand-tuned hot-function override at
   `src/core/hotfunc/vblank/FrameLimiterWait_82242628.cpp` (see
   docs/reference/hotfunc_overrides.md) — a behavior-identical goto-free rewrite; it no
@@ -187,7 +187,7 @@ Instrumentation added (temporary): logs every memory `WAIT_REG_MEM` with
 
 ## Vsync on -> host runs at (monitor refresh + 30) fps — root cause + fix
 
-**Symptom:** with the `vsync` cvar enabled (the default; `REX_VSYNC` unset), the
+**Symptom:** with the `vsync` cvar enabled (the default; `REX_GPU_VSYNC` unset), the
 window's host present rate was monitor-refresh + 30 fps (60 Hz -> ~90 fps,
 144 Hz -> ~174 fps), i.e. consistently 30 fps over the refresh rate.
 
@@ -222,7 +222,7 @@ on the next vblank. A rate-limited log line reports suppressions per second.
 
 Result: vsync on caps the host present rate at the monitor refresh rate
 (exactly R while any UI drawer is active; the guest's own rate when only guest
-output is painted). Vsync off (`REX_VSYNC=0`) is unchanged (uncapped).
+output is painted). Vsync off (`REX_GPU_VSYNC=0`) is unchanged (uncapped).
 
 The fix requires a source SDK rebuild (`tools\build_sdk_vulkan.cmd`) and is
 staged next to the exe for Release builds by CMake (the source dual-backend

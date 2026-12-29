@@ -52,9 +52,8 @@
 #include <string>
 #include <thread>
 
-#include <rex/logging/macros.h>
-#include <rex/ui/color_grade.h>
-#include <rex/ui/presenter.h>
+#include <rex/gpu/graphics_system.h>
+#include <rex/logging/log_category.h>
 
 #include "fable2_bench_route.h"  // marking and previewing a benchmark route
 #include "fable2_bench_menu.h"   // the benchmark's own screens read the pad here
@@ -457,7 +456,7 @@ inline void restore_theme(uint8_t* base) {
 // Same maths as the prototype the presets were tuned with: saturation and
 // toning as a colour matrix, white balance, exposure; then contrast around a
 // 0.4 pivot, gamma, split toning and faded blacks in the shader.
-inline rex::ui::SwapColorGrade build_grade(const Settings& s) {
+inline rex::gpu::SwapColorGrade build_grade(const Settings& s) {
   const ColorFilter& f = kFilterPresets[std::clamp(s.filter, 0, kFilterPresetCount - 1)];
   const float k = std::clamp(s.filter_strength, 0.0f, 1.0f);
   auto mix = [k](float a, float b) { return a + (b - a) * k; };
@@ -468,7 +467,7 @@ inline rex::ui::SwapColorGrade build_grade(const Settings& s) {
   constexpr float L[3] = {0.2126f, 0.7152f, 0.0722f};
   const float wb[3] = {1.0f + 0.10f * warm + 0.03f * tint, 1.0f - 0.06f * tint,
                        1.0f - 0.10f * warm + 0.03f * tint};
-  rex::ui::SwapColorGrade g;
+  rex::gpu::SwapColorGrade g;
   float* rows[3] = {g.row_r, g.row_g, g.row_b};
   for (int i = 0; i < 3; ++i) {
     for (int j = 0; j < 3; ++j) {
@@ -505,9 +504,13 @@ inline std::filesystem::path exe_dir() {
   return std::filesystem::current_path();
 }
 
+// Screenshots being taken. JoinScreenshots waits for them.
+inline std::atomic<int>& screenshots_running() {
+  static std::atomic<int> v{0};
+  return v;
+}
+
 inline void take_screenshot() {
-  auto provider = presenter_provider();
-  rex::ui::Presenter* presenter = provider ? provider() : nullptr;
   std::filesystem::path dir = config::Get().photo_mode_screenshot_folder;
   if (dir.empty()) dir = "screenshots";
   if (dir.is_relative()) dir = exe_dir() / dir;
@@ -524,8 +527,9 @@ inline void take_screenshot() {
   for (int i = 2; std::filesystem::exists(file) && i < 100; ++i)
     file = dir / (std::string(name) + "_" + std::to_string(i) + ".png");
   // The capture waits for a GPU readback, so keep it off the game thread.
-  std::thread([presenter, file]() {
-    const auto r = framecapture::CaptureGuestOutputToPng(presenter, file.string());
+  screenshots_running().fetch_add(1);
+  std::thread([file]() {
+    const auto r = framecapture::CaptureGuestOutputToPng(file.string());
     if (r.ok) {
       set_status(fable2::menu::ResolveGameTextNarrow(
           "Game_PhotoMode_Toast_Saved", fable2::menu::LastGuestLocale()));
@@ -536,6 +540,8 @@ inline void take_screenshot() {
           "Game_PhotoMode_Toast_Failed", fable2::menu::LastGuestLocale(), {r.error}));
       log_line("screenshot failed: " + r.error);
     }
+    screenshots_running().fetch_sub(1);
+    screenshots_running().notify_all();
   }).detach();
 }
 
@@ -844,7 +850,7 @@ inline void leave(PPCContext& ctx, uint8_t* base) {
   for (auto& t : g.theme) t.valid = false;
   for (int i = 0; i < g.cam_count; ++i) g.cams[i].restore_pending = true;
   g.restore_updates_left = 30;
-  rex_set_swap_color_grade(nullptr);  // filters off
+  if (auto* graphics = REX_GRAPHICS()) graphics->SetColorGrade({});  // filters off
   g.phase = Phase::kOff;
   g.suppress_pad = true;  // Esc / B may still be held: keep it from the game
   active_flag().store(false, std::memory_order_release);
@@ -853,6 +859,13 @@ inline void leave(PPCContext& ctx, uint8_t* base) {
 }
 
 }  // namespace detail
+
+// Waits for the screenshots still being taken. Call from Fable2App::OnShutdown:
+// they use the graphics system, which goes away after it.
+inline void JoinScreenshots() {
+  auto& running = detail::screenshots_running();
+  for (int n = running.load(); n > 0; n = running.load()) running.wait(n);
+}
 
 // --- Per-camera hook (guest thread) -------------------------------------------------------
 inline void on_camera_update(PPCContext& ctx, uint8_t* base) {
@@ -1160,8 +1173,8 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
   }
   apply_theme(base);
   {
-    const rex::ui::SwapColorGrade grade = build_grade(g.s);
-    rex_set_swap_color_grade(&grade);
+    const rex::gpu::SwapColorGrade grade = build_grade(g.s);
+    if (auto* graphics = REX_GRAPHICS()) graphics->SetColorGrade(grade);
   }
 
   if (now_ms() - g.diag_last_ms >= 1000) {
@@ -1177,7 +1190,7 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
                   p.ry, p.lt, p.rt, window_focused().load() ? 1 : 0,
                   ui_wants_keyboard().load() ? 1 : 0, g.pos.x, g.pos.y, g.pos.z, g.yaw / kDeg,
                   g.pitch / kDeg, kFilterPresets[std::clamp(g.s.filter, 0, kFilterPresetCount - 1)].name,
-                  g.s.filter_strength * 100.0f, rex_get_swap_color_grade(nullptr) ? 1 : 0);
+                  g.s.filter_strength * 100.0f, (REX_GRAPHICS() && REX_GRAPHICS()->GetColorGrade()) ? 1 : 0);
     log_line(buf);
     g.diag_world = g.diag_frozen = g.diag_cam_calls = g.diag_cam_writes = 0;
   }

@@ -17,7 +17,7 @@
 //       2026-11-14 it has a ~30% deadzone, a top speed that cut 92% of fast
 //       hand movement, and 15 Hz steps, so it "feels like a stick".
 //
-// When to swap (cvar mouse_aim_mode, `f2 mouse aim <mode>`):
+// When to swap (setting mouse_aim_mode, `f2 mouse aim <mode>`):
 //   off     never
 //   rmb     while the aim button (any key bound to pad Y) is held
 //   detect  while the game is aiming: AimCursorUpdate_827B80B0, which only
@@ -70,7 +70,7 @@ inline const char* AimSwapModeName(AimSwapMode m) {
   return "off";
 }
 
-// An unknown cvar value falls back to the default.
+// An unknown setting value falls back to the default.
 inline AimSwapMode ModeOrDefault(std::string_view name) {
   AimSwapMode m = AimSwapMode::kBoth;
   ParseAimSwapMode(name, m);
@@ -108,7 +108,7 @@ inline int64_t AimTimeoutUs(int64_t tick_us) {
   return std::max<int64_t>(tick_us * 5, 250000);
 }
 
-// How the mouse moves the reticle while the swap is on (cvar mouse_aim_input,
+// How the mouse moves the reticle while the swap is on (setting mouse_aim_input,
 // `f2 mouse aiminput`):
 //   direct  the movement is added straight to the game's aim cursor, before
 //           its own update, by the cursor-function hook (AimDirect below):
@@ -218,7 +218,7 @@ inline AimDirect& Direct() {
 }
 
 // The cursor-function hook's settings, published by the input poll (which
-// reads the cvars) so the hook reads only atomics. Bit-cast doubles.
+// reads the settings) so the hook reads only atomics. Bit-cast doubles.
 class AimDirectSettings {
  public:
   void Publish(const AimSens& s) {
@@ -319,7 +319,7 @@ struct TargetPos {
   int32_t front = kTargetNotComputed;
 };
 
-// Letting go of a highlight with the mouse (cvar mouse_aim_release, PR #183
+// Letting go of a highlight with the mouse (setting mouse_aim_release, PR #183
 // review). While a target is highlighted, the targeting update
 // (AimTargetingUpdate_827B6228) re-projects the target into the cursor every
 // tick, so the direct mouse add never builds up, and only the left stick's
@@ -359,7 +359,7 @@ inline PickMode& PickHere() {
   return mode;
 }
 
-// Bigger rest zone (cvar mouse_aim_assist, `f2 mouse aimassist <x>`): only
+// Bigger rest zone (setting mouse_aim_assist, `f2 mouse aimassist <x>`): only
 // for someone aiming with the mouse (it moved during this aim), never on a
 // wheel hop (the game's own hop reach), and 1 for anything not a positive
 // finite number.
@@ -388,7 +388,7 @@ inline bool NewAimSession(int64_t prev_tick_us, int64_t now_us) {
 // add up). Up to kHopPendingMax notches wait, one hop per cursor update; all
 // of them are dropped when nothing was scrolled for kWheelFreshUs, and when a
 // new aim begins (Clear), so scrolling while not aiming never hops later.
-constexpr int32_t kScrollPerDetent = 120;  // rex::ui::MouseEvent, = WHEEL_DELTA
+constexpr int32_t kScrollPerDetent = 120;  // = WHEEL_DELTA
 constexpr int32_t kHopPendingMax = 3;
 constexpr int64_t kWheelFreshUs = 1000000;
 class WheelHop {
@@ -447,7 +447,7 @@ inline bool HopReady(int64_t now_us, int64_t last_hop_us, int32_t interval_ms) {
 // its flick gate (+160 > gate, the gate being max(1, a few ticks)).
 constexpr uint32_t kHopAge = 0x10000u;
 
-// Stickiness (cvar mouse_aim_stickiness, `f2 mouse aimsticky <x>`): while a
+// Stickiness (setting mouse_aim_stickiness, `f2 mouse aimsticky <x>`): while a
 // target is highlighted, mouse movement (in cursor units) adds up as a pull,
 // and the reticle stays on the target. Once the pull is longer than the
 // stickiness, the lock breaks and the reticle moves on by the part beyond
@@ -496,7 +496,7 @@ inline LockPull& Pull() {
   return p;
 }
 
-// Slow-movement magnetism (cvar mouse_aim_magnet_speed, `f2 mouse aimmagnet
+// Slow-movement magnetism (setting mouse_aim_magnet_speed, `f2 mouse aimmagnet
 // <x>`): while nothing is highlighted and the mouse moves the reticle slower
 // than this (aim cursor units per second), the game's own moving-stick pick
 // runs, as on the pad: the hook hands the update a tiny stick in the mouse's

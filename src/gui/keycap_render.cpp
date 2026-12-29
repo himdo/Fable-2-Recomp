@@ -16,7 +16,7 @@
 
 #include "keycap_render.h"
 #include "xenos_tiling.h"
-#include <rex/filesystem.h>
+#include <rex/platform/file.h>
 
 #include <algorithm>
 #include <cmath>
@@ -63,7 +63,7 @@ KeycapFont& LoadFont() {
   // best-effort fallback only (e.g. dev runs without the staged assets) -- the
   // C:/Windows paths simply never open on non-Windows hosts, so the bundled
   // font is the sole source there.
-  const std::filesystem::path exe_dir = rex::filesystem::GetExecutableFolder();
+  const std::filesystem::path exe_dir = rex::platform::GetExecutableFolder();
   const std::vector<std::filesystem::path> candidates = {
       exe_dir / "assets/fonts/Google Sans/GoogleSans-VariableFont_GRAD,opsz,wght.ttf",
   };

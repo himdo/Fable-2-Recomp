@@ -36,9 +36,9 @@ Numbers are copied from the source named; "—" means nothing has been measured.
 | --- | --- | --- | --- | --- | --- |
 | `[patches] disable_msaa` | false | 28.0 → 32.1 FPS (+14.5%), 1x, uncapped, Radeon 880M, Bowerstone (5f5f55f, #226) | Jaggier edges; start-up only | Yes | tier |
 | `[patches] disable_motion_blur` | false | — | Cosmetic | Yes | tier (preference) |
-| `[patches] terrain_tess_cpu` | true | 28.7 → 61.3 and 27.3 → 49.7 FPS at 2x with SDK #25 (`docs/fix/rendering_and_performance/technical.md`) | D3D12 only | No | never (keep on) |
-| `[patches] skinning_cpu` | true | Same change as above | D3D12 only | No | never (keep on) |
-| `[patches] faster_render_targets` | true | 33 → about 57 FPS at 2x in a busy town (config comment) | D3D12 only | No | never (keep on) |
+| `[patches] terrain_tess_cpu` | true | 28.7 → 61.3 and 27.3 → 49.7 FPS at 2x with SDK #25 (`docs/fix/rendering_and_performance/technical.md`) | — | No | never (keep on) |
+| `[patches] skinning_cpu` | true | Same change as above | — | No | never (keep on) |
+| `[patches] faster_render_targets` | true | 33 → about 57 FPS at 2x in a busy town (config comment) | — | No | never (keep on) |
 | `[patches] gpu_frame_sync` | true | "Costs a few FPS where the GPU is the limit" (no number) | Off brings back blue trees and dog/sun flicker | No | never |
 | `[perf] refresh_gpu_memory_each_frame` | false | 34 → 38 FPS indoors at 2x with it off (#151) | On is a safety net | No | never |
 | `[perf] hotfunc_yield_every` | 1 | The work-loop yield was ~13.7% of total CPU in the 475 render chain (`src/core/hotfunc/hotfunc_yield.h`); no FPS figure for other values | 0 = never yield (untested) | Yes (slider) | expert only, until measured |
@@ -63,7 +63,7 @@ The launcher writes these through `GraphicsSettings.ManagedKeys`.
 | `frame_limit` | **0 = "Unlimited — experimental"** | `guest_vblank_pacing` is written true only when this is 30 (`GraphicsSettings.cs`) | rule (30 or 60 from the refresh rate; never Unlimited) |
 | `host_frame_limit` | 0 | Display-side cap | rule |
 | `fullscreen`, `fullscreen_exclusive` | borderless | — | never (preference) |
-| `gpu_plugin` | `xenos` (D3D12 on Windows, Vulkan on Linux) | `terrain_tess_cpu`, `skinning_cpu`, `faster_render_targets` and `gpu_frame_sync` are D3D12-only, so Vulkan on Windows loses them. There are no D3D12 vs Vulkan FPS numbers | rule (Vulkan on Windows only for a known vendor or driver reason) |
+| `gpu_plugin` | `xenos` (D3D12 on Windows, Vulkan on Linux) | Since SDK 0.15 `terrain_tess_cpu`, `skinning_cpu`, `faster_render_targets` and `gpu_frame_sync` work with both | rule (Vulkan on Windows only for a known vendor or driver reason) |
 
 ### SDK cvars the launcher doesn't expose
 
@@ -82,7 +82,7 @@ These are settable from the `~` console or `fable_2.toml`.
 | `log_guest_fps` | false | hot | — | Diagnostics, see below |
 | `frame_recorder` (0–2) | 0 | hot | "Nothing measurable standing still, about 1 to 2% while moving" (SDK #39) | The tracker's data source |
 
-The game seeds its SDK cvars from `fable2_config.toml` in `Fable2App::OnPreSetup` (`src/core/fable_2_app.h`). A seed is only applied while the cvar is still at its default source.
+The game seeds its SDK settings from `fable2_config.toml` in `ConfigureEngine` (`src/core/fable2_engine_settings.h`). A value the player set wins over a seed. The names above are those of SDK 0.10; `docs/feature/engine_0_15/technical.md` maps them.
 
 ### What the current Quick Presets do
 
@@ -137,8 +137,8 @@ The settings that are new in 1.7 are hot-reloadable, so the comparison below can
 | Source | What | How to turn on |
 | --- | --- | --- |
 | Title bar | `FPS/Host: real/guest` once a second (`src/core/fable2_title_bar.h`) | Always on |
-| F3 overlay | Guest FPS and ms (`SetGuestFrameStats`, `src/core/fable_2_app.h`) | F3 |
-| `log_guest_fps` (SDK `src/graphics/command_processor.cpp`) | `[guest-fps]` lines every 5 s in the log: average fps; the slowest frame with its texture loads, upload KB, shaders and pipelines; frames over 33 ms; present rate; GPU waits by kind. GPU ms/frame only on Vulkan | `~` → `log_guest_fps true` |
+| F3 overlay | Guest FPS and ms (the SDK's `GetFrameStats`) | F3 |
+| `log_guest_fps` (SDK `src/gpu/xenos/command_processor.cpp`) | `[guest-fps]` lines every 5 s in the log: average fps; the slowest frame with its texture loads, upload KB, shaders and pipelines; frames over 33 ms; present rate; GPU waits by kind. GPU ms/frame only on Vulkan | `~` → `log_guest_fps true` |
 | `FABLE2_FPS_METER=1` (`src/diagnostics/fps_meter.h`) | `fps_meter.log` every 5 s: main-loop rate, 1% low, worst frame, hitches > 50 ms | Environment variable |
 | SDK frame recorder (`include/rex/perf/frame_recorder.h`) | Last 4096 frames with time per section (idle, register wait, limiter, swap, draw, copy, fence wait, pipeline wait, present); `rex_frame_recorder_summary()` / `_dump()` | `frame_recorder 1`. The recomp never reads it today |
 | Logs | `<data root>/logs`. The `[fable2-config] seeded …` lines show which settings were active | Always on |

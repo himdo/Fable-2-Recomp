@@ -35,10 +35,11 @@
 #include "fable2_config.h"  // [perf] menu_layout_cache
 #include "fable2_ui_events.h"
 #include "pubgame_cursor.h"  // the pub game tables' letterbox (TickVideo; src/input/)
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "fable2_settings.h"
+#include <rex/kernel/title_runtime.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/xmemory.h>
+#include <rex/ppc/hook.h>
 
 #include <algorithm>
 #include <atomic>
@@ -51,23 +52,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-REXCVAR_DEFINE_BOOL(fit_window_hud_to_edges, true, "Display",
-                    "With fit_game_to_window: move the HUD's edge elements to "
-                    "the edges of a wide window");
-REXCVAR_DEFINE_BOOL(fit_window_native_16x9, true, "Display",
-                    "With fit_game_to_window: keep the game's own 2D screens "
-                    "(loading screens, the saving banner) at 16:9 in the "
-                    "middle of a wide window instead of stretching them");
-REXCVAR_DEFINE_DOUBLE(fit_window_quad_power, 1.0, "Display",
-                      "With fit_window_native_16x9: the game's own 2D quads are "
-                      "squeezed by ((16/9)/aspect)^this (clip space)");
-REXCVAR_DEFINE_DOUBLE(fit_window_text_power, 1.0, "Display",
-                      "With fit_window_native_16x9: the game's own 2D text x "
-                      "moves toward the centre by ((16/9)/aspect)^this");
-REXCVAR_DEFINE_BOOL(fit_window_ui_log, false, "Display",
-                    "Log [ui-layout] lines: the element tree of each menu "
-                    "and HUD screen as it loads, plus Gameface script messages");
 
 namespace fable2::fitwindow {
 inline float CurrentAspect();
@@ -84,18 +68,18 @@ namespace detail {
 inline bool MenuLayoutCache() { return fable2::config::Get().menu_layout_cache; }
 
 // Test builds log the layout whatever fit_window_ui_log says, because L's
-// config file does not reach this cvar. Bump kBuild with each test zip.
+// config file does not reach this setting. Bump kBuild with each test zip.
 // The menu layout cache turns that off: it only replays while the tree log
 // is off (logTree in kScript), so with the cache on, fit_window_ui_log
 // alone decides.
 inline constexpr bool kAlwaysLogLayout = true;
 inline constexpr int kBuild = 56;
 inline bool LogLayout() {
-  if (MenuLayoutCache()) return REXCVAR_GET(fit_window_ui_log);
-  return kAlwaysLogLayout || REXCVAR_GET(fit_window_ui_log);
+  if (MenuLayoutCache()) return fable2::Settings().fit_window_ui_log.Get();
+  return kAlwaysLogLayout || fable2::Settings().fit_window_ui_log.Get();
 }
 
-inline std::atomic<rex::memory::Memory*> g_memory{nullptr};
+inline std::atomic<rex::kernel::GuestMemory*> g_memory{nullptr};
 inline uint32_t g_script_buffer = 0;  // guest address, kScriptBufferSize bytes
 inline constexpr uint32_t kScriptBufferSize = 32 * 1024;  // build 24 script was 16.1 KB and silently never ran
 inline std::atomic<uint32_t> g_presentations{0};
@@ -123,21 +107,12 @@ inline void Log(const char* format, ...) {
 // Copies a NUL-terminated guest string, or returns false if it is not in
 // readable guest memory.
 inline bool ReadGuestString(uint32_t address, std::string& out) {
-  rex::memory::Memory* memory = g_memory.load();
+  rex::kernel::GuestMemory* memory = g_memory.load();
   if (!memory || address < 0x10000) return false;
-  auto* heap = memory->LookupHeap(address);
-  if (!heap) return false;
   constexpr uint32_t kMax = 1000;
-  // Stay inside the page the string starts on plus the next one.
-  const uint32_t page = heap->page_size();
-  const uint32_t limit = (address & ~(page - 1)) + 2 * page - address;
-  const uint32_t length = std::min(kMax, limit);
-  if (heap->QueryRangeAccess(address, address + length - 1) ==
-      rex::memory::PageAccess::kNoAccess) {
-    return false;
-  }
-  const char* text = memory->TranslateVirtual<const char*>(address);
-  out.assign(text, strnlen(text, length));
+  auto text = memory->ReadString(address, kMax);
+  if (!text) return false;
+  out = std::move(*text);
   return true;
 }
 
@@ -841,13 +816,13 @@ inline std::string BuildScript(float aspect, bool move_hud, bool log_tree) {
 }  // namespace detail
 
 // Called from fitwindow::Install once the aspect hook is live.
-inline void Install(rex::memory::Memory* memory) {
+inline void Install(rex::kernel::GuestMemory* memory) {
   if (!memory) return;
   detail::g_memory.store(memory);
   REXSYS_INFO("[fit-window] HUD edge script ready, test build {} "
               "(fit_window_hud_to_edges = {}, layout log = {}, "
               "menu layout cache = {})",
-              detail::kBuild, REXCVAR_GET(fit_window_hud_to_edges),
+              detail::kBuild, fable2::Settings().fit_window_hud_to_edges.Get(),
               detail::LogLayout(), detail::MenuLayoutCache());
 }
 
@@ -855,9 +830,9 @@ inline void Install(rex::memory::Memory* memory) {
 // state right after the game's own GuiPresentation_RunLoadScripts_823FE988.
 inline void OnPresentationLoaded(PPCContext& ctx, uint8_t* base,
                                  uint32_t presentation) {
-  rex::memory::Memory* memory = detail::g_memory.load();
+  rex::kernel::GuestMemory* memory = detail::g_memory.load();
   if (!memory || !presentation) return;
-  const bool move_hud = REXCVAR_GET(fit_window_hud_to_edges);
+  const bool move_hud = fable2::Settings().fit_window_hud_to_edges.Get();
   const bool log_tree = detail::LogLayout();
   // 0 = the fit is off right now (`f2 ws off`): load the script at 16:9 so
   // the screen still follows a later `ws on` or `ws aspect`.
@@ -892,13 +867,12 @@ inline void OnPresentationLoaded(PPCContext& ctx, uint8_t* base,
       return;
     }
   }
-  std::memcpy(memory->TranslateVirtual<char*>(detail::g_script_buffer),
+  std::memcpy(REX_RAW_ADDR(detail::g_script_buffer),
               script.c_str(), script.size() + 1);
   const uint32_t frame = uint32_t(saved.r1.u64) - 256;
   const uint32_t string_object = frame + 96;
-  *memory->TranslateVirtual<uint32_t*>(frame) =
-      __builtin_bswap32(uint32_t(saved.r1.u64));  // back chain
-  *memory->TranslateVirtual<uint32_t*>(string_object) = 0;
+  REX_STORE_U32(frame, uint32_t(saved.r1.u64));  // back chain
+  REX_STORE_U32(string_object, 0);
   ctx.r1.u64 = frame;
 
   ctx.r3.u64 = string_object;
@@ -993,21 +967,15 @@ inline void StoreBEFloat(uint8_t* p, float f) {
 // which can be garbage in a loading screen drawn with a stale state (observed:
 // verts = 0x21 at a menu re-entry after a save load). Validate before reading.
 inline bool QuadReadable(uint32_t address, uint32_t bytes) {
-  rex::memory::Memory* memory = g_memory.load();
+  rex::kernel::GuestMemory* memory = g_memory.load();
   if (!memory || address < 0x10000) return false;
-  auto* heap = memory->LookupHeap(address);
-  if (!heap) return false;
-  return heap->QueryRangeAccess(address, address + bytes - 1) != rex::memory::PageAccess::kNoAccess;
+  return memory->GetReadOnlySpan(address, bytes).has_value();
 }
 
 inline bool QuadWritable(uint32_t address, uint32_t bytes) {
-  rex::memory::Memory* memory = g_memory.load();
+  rex::kernel::GuestMemory* memory = g_memory.load();
   if (!memory || address < 0x10000) return false;
-  auto* heap = memory->LookupHeap(address);
-  if (!heap) return false;
-  const auto access = heap->QueryRangeAccess(address, address + bytes - 1);
-  return access == rex::memory::PageAccess::kReadWrite ||
-         access == rex::memory::PageAccess::kExecuteReadWrite;
+  return memory->GetWritableSpan(address, bytes).has_value();
 }
 
 inline void SqueezeQuad(uint8_t* base, uint32_t rect, uint32_t verts,
@@ -1026,9 +994,9 @@ inline void SqueezeQuad(uint8_t* base, uint32_t rect, uint32_t verts,
   // text inside (build 36, 32:9 screenshots). Build 15's square made the
   // banners too small and the text spilled out. fit_window_quad_power
   // changes the exponent live.
-  const bool squeeze = QuadWritable(verts, 4 * 64) && REXCVAR_GET(fit_window_native_16x9) && aspect > kWide + 0.01f;
+  const bool squeeze = QuadWritable(verts, 4 * 64) && fable2::Settings().fit_window_native_16x9.Get() && aspect > kWide + 0.01f;
   if (squeeze) {
-    const float s = float(std::pow(double(kWide / aspect), REXCVAR_GET(fit_window_quad_power)));
+    const float s = float(std::pow(double(kWide / aspect), fable2::Settings().fit_window_quad_power.Get()));
     for (int i = 0; i < 4; ++i) StoreBEFloat(v + i * 64, x[i] * s);
   }
   float r[4] = {0, 0, 0, 0};
@@ -1056,11 +1024,11 @@ inline void SqueezeQuad(uint8_t* base, uint32_t rect, uint32_t verts,
 }
 }  // namespace fable2::fitwindow::ui::detail
 
-DECLARE_REX_FUNC(Draw2D_BuildQuad_8235B110);
-DECLARE_REX_FUNC(Draw2D_QueueQuad_8235B570);
-DECLARE_REX_FUNC(Draw2D_QueueQuadUv_8235B708);
-DECLARE_REX_FUNC(Draw2D_BuildQuadUv_8235B350);
-DECLARE_REX_FUNC(Draw2D_QueueText_8235CF68);
+REX_EXTERN(Draw2D_BuildQuad_8235B110);
+REX_EXTERN(Draw2D_QueueQuad_8235B570);
+REX_EXTERN(Draw2D_QueueQuadUv_8235B708);
+REX_EXTERN(Draw2D_BuildQuadUv_8235B350);
+REX_EXTERN(Draw2D_QueueText_8235CF68);
 
 // The game's 2D text (Draw2D_QueueText_8235CF68, x in f1 on the 1280 canvas)
 // already draws its letters at the right shape, but build 19-20 showed the text
@@ -1069,9 +1037,9 @@ DECLARE_REX_FUNC(Draw2D_QueueText_8235CF68);
 extern "C" void Draw2D_QueueText_8235CF68(PPCContext& ctx, uint8_t* base) {
   const float a = fable2::fitwindow::CurrentAspect();
   const float wide = 16.0f / 9.0f;
-  if (REXCVAR_GET(fit_window_native_16x9) && a > wide + 0.01f) {
+  if (fable2::Settings().fit_window_native_16x9.Get() && a > wide + 0.01f) {
     ctx.f1.f64 = 640.0 + (ctx.f1.f64 - 640.0) *
-                             std::pow(double(wide / a), REXCVAR_GET(fit_window_text_power));
+                             std::pow(double(wide / a), fable2::Settings().fit_window_text_power.Get());
   }
   __imp__Draw2D_QueueText_8235CF68(ctx, base);
 }
@@ -1122,7 +1090,7 @@ extern "C" void Draw2D_BuildQuad_8235B110(PPCContext& ctx, uint8_t* base) {
 
 
 // Videos (Bink, art\videos\*.bik) are drawn full-screen by the game, so with
-// the frame stretched to the window (present_letterbox = false) they came out
+// the frame stretched to the window (gpu.xenos.present_letterbox = false) they came out
 // stretched. While one plays, the presenter goes back to letterboxing, which
 // keeps the game's 16:9 video-mode shape with bars at the sides, and returns
 // to filling the window when it ends. "Playing" = one of the ten Bink entry
@@ -1162,11 +1130,16 @@ inline void TickVideo() {
   const bool video_changed = now_playing != playing;
   playing = now_playing;
   pub_bars = now_pub_bars;
-  if (rex::cvar::GetFlagByName("fit_game_to_window") != "true") return;
+  if (fable2::SettingText("fit_game_to_window") != "true") return;
   const bool letterbox = playing || pub_bars;
+  // The title layer, as in SetPresenterSetting (fable2_fit_window.h).
   if (letterbox != was_letterboxed)
-    rex::cvar::SetFlagByName("present_letterbox", letterbox ? "true" : "false");
+    (void)REX_SETTINGS().SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_letterbox",
+                                 letterbox ? "true" : "false");
   if (video_changed) {
+    // The video mode has the window's shape when the config sets a window size.
+    (void)REX_SETTINGS().SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_aspect",
+                                 playing ? "16:9" : "");
     std::string counts;
     for (int i = 0; i < detail::kBinkEntries; ++i)
       counts += " " + std::to_string(detail::g_bink_calls[i].load(std::memory_order_relaxed));
@@ -1180,61 +1153,61 @@ inline void TickVideo() {
 }
 }  // namespace fable2::fitwindow::ui
 
-DECLARE_REX_FUNC(Bink_GetFrameBuffersInfo_832B3DE0);
+REX_EXTERN(Bink_GetFrameBuffersInfo_832B3DE0);
 extern "C" void Bink_GetFrameBuffersInfo_832B3DE0(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(0);
   __imp__Bink_GetFrameBuffersInfo_832B3DE0(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_Open_832B3EB8);
+REX_EXTERN(Bink_Open_832B3EB8);
 extern "C" void Bink_Open_832B3EB8(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(1);
   __imp__Bink_Open_832B3EB8(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_ShouldSkip_832B4F98);
+REX_EXTERN(Bink_ShouldSkip_832B4F98);
 extern "C" void Bink_ShouldSkip_832B4F98(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(2);
   __imp__Bink_ShouldSkip_832B4F98(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_DoFrame_832B5530);
+REX_EXTERN(Bink_DoFrame_832B5530);
 extern "C" void Bink_DoFrame_832B5530(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(3);
   __imp__Bink_DoFrame_832B5530(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_DoFramePlane_832B57E8);
+REX_EXTERN(Bink_DoFramePlane_832B57E8);
 extern "C" void Bink_DoFramePlane_832B57E8(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(4);
   __imp__Bink_DoFramePlane_832B57E8(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_NextFrame_832B5A18);
+REX_EXTERN(Bink_NextFrame_832B5A18);
 extern "C" void Bink_NextFrame_832B5A18(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(5);
   __imp__Bink_NextFrame_832B5A18(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_Goto_832B5C18);
+REX_EXTERN(Bink_Goto_832B5C18);
 extern "C" void Bink_Goto_832B5C18(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(6);
   __imp__Bink_Goto_832B5C18(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_Close_832B5E40);
+REX_EXTERN(Bink_Close_832B5E40);
 extern "C" void Bink_Close_832B5E40(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(7);
   __imp__Bink_Close_832B5E40(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_Wait_832B6110);
+REX_EXTERN(Bink_Wait_832B6110);
 extern "C" void Bink_Wait_832B6110(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(8);
   __imp__Bink_Wait_832B6110(ctx, base);
 }
 
-DECLARE_REX_FUNC(Bink_SetVolume_832B6440);
+REX_EXTERN(Bink_SetVolume_832B6440);
 extern "C" void Bink_SetVolume_832B6440(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(9);
   __imp__Bink_SetVolume_832B6440(ctx, base);

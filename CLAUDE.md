@@ -6,7 +6,7 @@ Guidance for Claude Code (and anyone else) working in this repository.
 
 A static recompilation of Fable II (Xbox 360) on the ReXGlue SDK. `rexglue codegen` turns the guest PowerPC code in `default.xex` into C++ under `generated/default/`, driven by `fable_2_manifest.toml`. This repo adds the host app, hooks, patches, input, diagnostics, an Avalonia launcher (Windows and Linux) and tooling.
 
-Game content (`default.xex`, `data/`) is supplied by the user and never committed. `generated/` (except `generated/rexglue.cmake`) and `out/` are build output.
+Game content (`default.xex`, `data/`) is supplied by the user and never committed. `generated/` and `out/` are build output.
 
 **The long-term goal is a readable decompilation that supports modding.** Every function, global and structure field someone works out is progress towards that, but only if it is written down. So the rule is: **name what you discover** (see Workflow step 3). Thousands of functions still have generic names (`sub_XXXXXXXX`, `ProcessAndProcessAndProcessN_XXXXXXXX`), so most PRs will touch at least one.
 
@@ -14,7 +14,8 @@ Game content (`default.xex`, `data/`) is supplied by the user and never committe
 
 | Path | What |
 | --- | --- |
-| `src/main.cpp`, `src/core/fable_2_app.h` | Host entry point, cvars, SDK lifecycle hooks |
+| `src/main.cpp`, `src/core/fable_2_app.h` | Host entry point, SDK lifecycle hooks |
+| `src/core/fable2_settings.h`, `src/core/fable2_engine_settings.h` | Cvars; what the game sets in the SDK and the cvar names of earlier versions |
 | `src/core/fable2_hooks.cpp` | Mid-asm hook bodies (declared in the manifest) |
 | `src/core/hotfunc/<category>/` | Strong overrides of recompiled functions |
 | `src/core/fable2_config.{h,cpp}`, `config/fable2_config.toml` | User config (`[patches]`, `[input]`, `[perf]`, ...) |
@@ -66,7 +67,7 @@ Commit subjects are sentence case and imperative, e.g. "Add a Disable MSAA optio
 3. **Data patch** in `src/core/fable2_patches.cpp`, gated on the same kind of key.
 4. **Never hand-edit `generated/`**; codegen overwrites it.
 
-**Adding a setting.** A new key goes in four places that must agree: `config/fable2_config.toml`, the `kTemplate` string in `src/core/fable2_config.cpp` (plus its `Values` member and `Load()` read), `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, and the cvar default in `src/main.cpp`. `tests/config/test_config_template.py` checks they match.
+**Adding a setting.** A new key goes in four places that must agree: `config/fable2_config.toml`, the `kTemplate` string in `src/core/fable2_config.cpp` (plus its `Values` member and `Load()` read), `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, and the cvar default in `src/core/fable2_settings.h`. `tests/config/test_config_template.py` checks they match.
 
 **Strings are localized.** Every user-visible string this project adds — menu labels and descriptions, dialog titles and bodies, toasts, button and prompt labels, key hints, the window title, status and error text — lives in `locales.txt` (repo root; the build stages it next to both `fable_2.exe` and the launcher exe), never in an inline literal. Both projects read that one file; the key prefix picks the surface:
 
@@ -88,7 +89,7 @@ Rules:
 - **Entry:** a comment block (what it does, its arguments such as `r3 = the timer`, who calls it, and whether that was read in the generated code or inferred), then `[entrypoint.functions."0xADDRESS"]` and `name = "..."`. If the address already has an entry, rename it in place: TOML keys must stay unique.
 - **After renaming,** update every use of the old name (`git grep` in `src/`, `tools/`, `docs/` and the manifest's own comments). The next build reruns codegen.
 - **Check the rules:** `python tools/check_manifest_names.py --base origin/master` checks that each entry the branch adds or renames has a real name in this format, a comment above it, an address suffix that matches and a unique name. CI runs it on every PR.
-- **No clashes with the runtime:** a name must not equal an XAPI export of the runtime, or it silently shadows the kernel import (such functions get a `_Guest` suffix). Check with `python tools/check_manifest_collisions.py fable_2_manifest.toml out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll`. Pass the DLL path: the default search folders are out of date.
+- **No clashes with the runtime:** a name must not equal an XAPI export of the runtime, or it silently shadows the kernel import (such functions get a `_Guest` suffix). Check with `python tools/check_manifest_collisions.py fable_2_manifest.toml out/tooling/runtime-sdk/win-amd64/bin/rexkernel.dll`. Pass the DLL path: the default search folders are out of date.
 
 **Game versions.** After editing `constants/game_versions.json`, run `python tools/generate_game_versions.py` and commit the regenerated files in the same commit.
 

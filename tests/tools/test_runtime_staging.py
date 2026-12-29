@@ -15,11 +15,12 @@ staging = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(staging)
 
 SHARED_FILES = ["include/rex/version.h", "lib/cmake/rexglue/rexglueConfig.cmake"]
-RELEASE_FILES = SHARED_FILES + ["bin/rexglue.exe", "bin/rexruntime.dll", "bin/rexgpu-xenos.dll",
-                                "lib/rexruntime.lib", "lib/rexgpu-xenos.lib"]
+LINKED, DRIVERS = ["rexbase", "rexkernel"], ["rexgpu-xenos-d3d12", "rexgpu-xenos-vulkan"]
+RELEASE_FILES = SHARED_FILES + ["bin/rexglue.exe", *(f"bin/{name}.dll" for name in LINKED + DRIVERS),
+                                *(f"lib/{name}.lib" for name in LINKED)]
 # Only Release installs the codegen tool (rexglue.exe).
-DEBUG_FILES = SHARED_FILES + ["bin/rexruntimed.dll", "bin/rexgpu-xenosd.dll",
-                              "lib/rexruntimed.lib", "lib/rexgpu-xenosd.lib"]
+DEBUG_FILES = SHARED_FILES + [*(f"bin/{name}d.dll" for name in LINKED + DRIVERS),
+                              *(f"lib/{name}d.lib" for name in LINKED)]
 
 
 def make_install(output, names):
@@ -54,8 +55,8 @@ def make_build(base, configuration, missing=None):
     """
     source, output = base / "source", base / "output"
     suffix = "d" if configuration == "Debug" else ""
-    names = [f"{stem}{suffix}.{extension}" for stem in ("rexruntime", "rexgpu-xenos")
-             for extension in ("dll", "lib", "pdb")]
+    names = [f"{stem}{suffix}.{extension}" for stem in LINKED for extension in ("dll", "lib", "pdb")]
+    names += [f"{stem}{suffix}.{extension}" for stem in DRIVERS for extension in ("dll", "pdb")]
     if configuration == "Release":
         names.append("rexglue.exe")
     files = {
@@ -79,23 +80,23 @@ def make_build(base, configuration, missing=None):
 def describe_main():
     # --- Happy flow -------------------------------------------------------
 
-    def test_should_stage_the_debug_pair_without_the_codegen_tool(tmp_path):
+    def test_should_stage_the_debug_build_without_the_codegen_tool(tmp_path):
         source, output = make_build(tmp_path, "Debug")
 
         record = run_staging(source, output, "--configuration", "Debug")
 
-        assert (output / "bin/rexruntimed.pdb").read_text() == "symbols-rexruntimed.pdb"
-        assert (output / "bin/rexgpu-xenosd.pdb").read_text() == "symbols-rexgpu-xenosd.pdb"
+        for name in LINKED + DRIVERS:
+            assert (output / f"bin/{name}d.pdb").read_text() == f"symbols-{name}d.pdb"
         assert record["configuration"] == "Debug"
         assert record["sdk_commit"] == "synthetic-revision"
 
-    def test_should_stage_the_release_pair(tmp_path):
+    def test_should_stage_the_release_build(tmp_path):
         source, output = make_build(tmp_path, "Release")
 
         record = run_staging(source, output, "--configuration", "Release")
 
-        assert (output / "bin/rexruntime.pdb").read_text() == "symbols-rexruntime.pdb"
-        assert (output / "bin/rexgpu-xenos.pdb").read_text() == "symbols-rexgpu-xenos.pdb"
+        for name in LINKED + DRIVERS:
+            assert (output / f"bin/{name}.pdb").read_text() == f"symbols-{name}.pdb"
         assert record["configuration"] == "Release"
         assert record["sdk_commit"] == "synthetic-revision"
 
@@ -109,16 +110,16 @@ def describe_main():
 
         assert not (output / "renderer-sdk-provenance.json").exists()
 
-    def test_should_fail_without_the_debug_runtime(tmp_path):
-        source, output = make_build(tmp_path, "Debug", missing="rexruntimed.dll")
+    def test_should_fail_without_a_debug_driver(tmp_path):
+        source, output = make_build(tmp_path, "Debug", missing="rexgpu-xenos-vulkand.dll")
 
         with pytest.raises(SystemExit, match="Missing build input"):
             run_staging(source, output, "--configuration", "Debug")
 
         assert not (output / "renderer-sdk-provenance.json").exists()
 
-    def test_should_fail_without_the_debug_plugin_library(tmp_path):
-        source, output = make_build(tmp_path, "Debug", missing="rexgpu-xenosd.lib")
+    def test_should_fail_without_a_debug_import_library(tmp_path):
+        source, output = make_build(tmp_path, "Debug", missing="rexkerneld.lib")
 
         with pytest.raises(SystemExit, match="Missing build input"):
             run_staging(source, output, "--configuration", "Debug")
@@ -145,8 +146,8 @@ def describe_provenance_record():
 
         record = run_staging(source, output)
 
-        assert record["runtime_sha256"] == sha256_of(output / "bin/rexruntime.dll")
-        assert record["plugin_sha256"] == sha256_of(output / "bin/rexgpu-xenos.dll")
+        assert record["library_sha256"] == {f"{name}.dll": sha256_of(output / f"bin/{name}.dll")
+                                            for name in LINKED + DRIVERS}
         assert record["codegen_tool_sha256"] == sha256_of(output / "bin/rexglue.exe")
 
     def test_should_hash_the_debug_files_for_a_debug_build(tmp_path):
@@ -155,8 +156,8 @@ def describe_provenance_record():
 
         record = run_staging(source, output, "--configuration", "Debug")
 
-        assert record["runtime_sha256"] == sha256_of(output / "bin/rexruntimed.dll")
-        assert record["plugin_sha256"] == sha256_of(output / "bin/rexgpu-xenosd.dll")
+        assert record["library_sha256"] == {f"{name}d.dll": sha256_of(output / f"bin/{name}d.dll")
+                                            for name in LINKED + DRIVERS}
 
     def test_should_leave_out_the_tool_hash_for_a_debug_build(tmp_path):
         source, output = tmp_path / "source", tmp_path / "output"

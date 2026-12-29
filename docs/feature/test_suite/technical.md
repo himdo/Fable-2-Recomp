@@ -80,7 +80,7 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 
 ## Quirks
 
-- **`tests/config/test_config_template.py` parses C++ and C# with regexes.** A code-style change can break it without any behaviour change. Two guards make that fail loudly: the read-call count and the launcher property-set comparison. It checks that four places agree on every setting: `config/fable2_config.toml`, the `kTemplate` in `src/core/fable2_config.cpp`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` and the cvar defaults in `src/main.cpp`.
+- **`tests/config/test_config_template.py` parses C++ and C# with regexes.** A code-style change can break it without any behaviour change. Two guards make that fail loudly: the read-call count and the launcher property-set comparison. It checks that four places agree on every setting: `config/fable2_config.toml`, the `kTemplate` in `src/core/fable2_config.cpp`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` and the cvar defaults in `src/core/fable2_settings.h`.
 - **`test_should_match_the_committed_generated_files`** fails if the game-version catalogue is edited without regenerating. That's intended.
 - **`make_hotfunc_overrides` tests patch `ROOT`**, because `os.path.relpath` fails across drives on Windows.
 - **One `prepare_renderer_mspack` test is skipped on Windows** (it needs symlinks).

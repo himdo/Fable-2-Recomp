@@ -2,7 +2,7 @@
 
 First and for most this project was made to test the capabilities of local and open source AI. This project was made using Qwen3.8 27b. After about an hour it got the game running. Then after a large amount of human trial and error I was able to get enough of the functions mapped to be able to complete the game. I currently do not consider this to be fully complete as I have yet to 100% the game. The sha256 of the iso that started this project is: "685a0d3bea9718812f17bcd155907a5359a548b6d3d8342dd2a6c944f45e35ff" and its the Fable 2 GOTY for USA and Europe.
 
-Recompilation of Fable 2 (Xbox 360, title ID 4D5307F1) using the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.10.0, with the SDK built from [the project's fork](https://github.com/himdo/rexglue-sdk). Guest PPC code is statically recompiled to C++ at build time by `rexglue codegen`, driven by `fable_2_manifest.toml`.
+Recompilation of Fable 2 (Xbox 360, title ID 4D5307F1) using the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0, with the SDK built from [the project's fork](https://github.com/himdo/rexglue-sdk). Guest PPC code is statically recompiled to C++ at build time by `rexglue codegen`, driven by `fable_2_manifest.toml`.
 
 # Important Note:
 **This project does not condone Piracy, any mentions or links will result in removal and an instant ban from this repo!**
@@ -129,7 +129,12 @@ Optional command-line overrides (all normal `--cvar value` args):
 | `--update_data_root <path>` | Optional update content root |
 | `--window_width` / `--window_height` / `--fullscreen` | Presentation options |
 | `--keyboard_gamepad_map <map>` | Host keyboard -> guest gamepad button map (see below) |
-| `--skipHash` | Skip the `default.xex` SHA-256 integrity check. The hash is still written to the log, but a mismatch no longer blocks launch (useful for a modified or non-catalogue XEX) |
+| `--skipHash` | Skip the `default.xex` SHA-256 integrity check. The hash is still written to the log, but a mismatch no longer blocks launch (useful for a modified or non-catalogue XEX). The SDK still refuses a XEX with different code from the one the build was made from |
+
+The SDK groups its settings by scope (`gpu.vsync`, `gpu.xenos.guest_frame_limit`), and the game's
+own are under `fable2.`. The short names above still work on the command line and in `fable_2.toml`
+(there `update_data_root` is `title.update_root`), but a `REX_*` environment variable needs the full name (`REX_GPU_VSYNC`, `REX_FABLE2_MOUSE_LOOK`); see
+[the settings map](docs/feature/engine_0_15/technical.md#settings-map).
 
 ## User config (fable2_config.toml)
 
@@ -137,7 +142,7 @@ The recomp has its own human-readable user config, `fable2_config.toml`, next
 to the exe — separate from `fable_2.toml`, which is the ReXGlue SDK's cvar
 config. It is staged by the build (once; user edits survive rebuilds) and the
 game recreates it with defaults on launch if it is ever missing. Loaded in
-`Fable2App::OnPostInitLogging()`; code in `src/core/fable2_config.{h,cpp}`.
+`Fable2App::OnConfigure()`; code in `src/core/fable2_config.{h,cpp}`.
 
 - Missing keys -> built-in defaults; wrong types / unknown sections -> logged
   warnings, defaults used; a syntax error -> dialog + defaults (never blocks
@@ -177,14 +182,14 @@ game recreates it with defaults on launch if it is ever missing. Loaded in
 
 The game normally reads a gamepad via the Xbox 360 `XamInputGetState` API. A
 synthetic "keyboard gamepad" input driver (`src/input/keyboard_gamepad.h`) is added
-on top of the default SDL driver, so host keyboard keys can drive the guest on
+on top of the SDK's SDL driver, so host keyboard keys can drive the guest on
 top of (OR-merged with) whatever a real gamepad reports. The physical pad
 keeps working; the keyboard just adds buttons. It is wired up in
-`Fable2App::OnPreSetup` via `config.input_factory`.
+`src/input/input_driver.h` (`hid.drivers`).
 
 The mapping is the `keyboard_gamepad_map` cvar, format `Key:Button,Key:Button,...`. Its default is no longer hardcoded in the binary: it comes from `[input] keyboard_gamepad_map` in `fable2_config.toml` (see User config above), which you can edit to remap permanently. The command line and the F3 console still override it per-launch / live.
 
-- **Key** — a host key name understood by `rex::ui::ParseVirtualKey`
+- **Key** — a host key name understood by `rex::ParseVirtualKey`
   (`E`, `Space`, `LeftShift`, `F1`, ...), or a mouse button: `LMB` (left),
   `RMB` (right), `MMB` (middle), and `XMB1`/`XMB2` (side buttons). Mouse
   button names are case-insensitive; a held mouse button behaves exactly like
@@ -269,8 +274,8 @@ aimsens|aiminvert|aimscale` change them live.
 
 | Argument | Effect |
 |---|---|
-| `--invert_camera <game\|off\|vertical\|horizontal\|both>` | Which stick directions are flipped for the camera (default `game`: the hero's own Invert Aim, up/down) |
-| `--invert_aim <game\|off\|vertical\|horizontal\|both>` | The same while aiming a ranged weapon and in first-person view (default `game`) |
+| `--fable2.invert_camera <game\|off\|vertical\|horizontal\|both>` | Which stick directions are flipped for the camera (default `game`: the hero's own Invert Aim, up/down) |
+| `--fable2.invert_aim <game\|off\|vertical\|horizontal\|both>` | The same while aiming a ranged weapon and in first-person view (default `game`) |
 
 These also come from `[input]` in `fable2_config.toml`, and both can be set in
 the game's Options > Controls. The direct mouse modes keep their own
@@ -318,7 +323,7 @@ string-build + `RunScript` call in `src/core/fable2_f5_lua.h`.\
 ## Guest-image patches
 
 Data patches for the loaded `default.xex` guest image (Xenia game-patches
-ops), applied before the guest module launches: `Fable2App::OnPostLoadXexImage()`
+ops), applied before the guest module launches: `Fable2App::OnTitleLaunch()`
 → `fable2::patches::ApplyAll()` (code in `src/core/fable2_patches.{h,cpp}`).
 There is no patch file: each patch is switched on by a `[patches]` key in
 `fable2_config.toml` (currently `high_tick_rate` and `higher_hf_tick_rate`).
@@ -530,8 +535,8 @@ created automatically. The frame is read **in-process from the renderer's guest
 output texture** — the exact frame the game just rendered, in GPU memory at the
 guest's native resolution (1280x720 for Fable 2) — not from the desktop. So the
 picture is the complete game frame even while other windows cover it or the game
-is unfocused, and occluding windows never appear in it. Works with both the D3D12
-and Vulkan GPU plugins (each implements `CaptureGuestOutput`). Each capture
+is unfocused, and occluding windows never appear in it. Works with both
+drivers (`IGraphicsSystem::CaptureFrame`). Each capture
 blocks the connection for a few hundred milliseconds. Implementation:
 `src/diagnostics/fable2_frame_capture.h`.
 
@@ -567,22 +572,6 @@ build also builds the Release SDK because only that one ships the codegen tool; 
 [runtime build requirements](docs/fix/runtime_fixes/technical.md). Game content is required
 for code generation but is never published with this repository.
 
-Manual/advanced setup (normally not needed):
-
-```
-tools\setup_sdk_src.cmd  # fetch the SDK SOURCE for the Vulkan plugin: clones
-                         # rexglue/rexglue-sdk at the pinned commit
-                         # (f5337cdc), pins its submodules to the SHAs in
-                         # thirdparty/rexglue-sdk-submodule-pins.txt, and
-                         # applies thirdparty/rexglue-sdk-local.patch. LONG
-                         # (several GB).
-git                     # only needed for setup_sdk_src.cmd
-```
-
-The build also accepts explicit overrides if you keep the SDK elsewhere:
-`cmake -DREXGLUE_SDK_ROOT=<staged SDK root> -DREXGLUE_SDK_SOURCE=<SDK source>`
-(`build.cmd` sets `REXGLUE_SDK_ROOT`/`REXGLUE_SDK_SOURCE` itself).
-
 - Toolchain: the `win-amd64-debug` preset (Ninja + clang) by default. The SDK's public headers use clang builtins (`__builtin_bswap32`, `__VA_OPT__`), so plain MSVC `cl` cannot compile the generated code — a `win-msvc-debug` preset exists but only works for targets that don't compile `generated/`.
 - **Release builds:** `build.cmd` defaults to the `win-amd64-debug` preset (`-O0`, `out\build\win-amd64-debug`). Pass the `-release` flag (short form: `-r`) to select the `win-amd64-release` preset (`-O3`, `out\build\win-amd64-release`):
 
@@ -590,7 +579,7 @@ The build also accepts explicit overrides if you keep the SDK elsewhere:
   build.cmd -release fable_2
   ```
 
-  Both configurations build the patched source SDK, with separate SDK build/staging trees. Release stages `rexruntime.dll` and `rexgpu-xenos.dll`; Debug stages `rexruntimed.dll` and `rexgpu-xenosd.dll`. **Debug builds are drastically slower at runtime** — the recompiled guest code, the runtime, and the Xenos GPU emulator all run at `-O0` with assertions enabled — so use Release for any performance-sensitive run. Omit the flag to build Debug again; the two build trees are independent and can coexist. After updating, rerun `build.cmd` to refresh the SDK selection in an existing CMake cache.
+  Both configurations build the patched source SDK, with separate SDK build/staging trees. Release stages the SDK's libraries and GPU drivers (`rexbase.dll`, `rexgpu-xenos-d3d12.dll`, ...); Debug stages the same files with a `d` at the end of the name (`rexbased.dll`). **Debug builds are drastically slower at runtime** — the runtime and the Xenos GPU emulator run at `-O0` with assertions enabled, the recompiled guest code at `-O1` — so use Release for any performance-sensitive run. Omit the flag to build Debug again; the two build trees are independent and can coexist. After updating, rerun `build.cmd` to refresh the SDK selection in an existing CMake cache.
 - Codegen runs as part of the build and re-runs automatically when `fable_2_manifest.toml` or `default.xex` change (tracked via the generated DEPFILE).
 - A full clean build recompiles ~291 generated translation units (60,462 guest functions).
 
@@ -620,78 +609,20 @@ RecompLauncher installs from; see `Linux.md`, "Package a release".
 
 ## Vulkan renderer
 
-The goal is a Vulkan rendering path for the game (the SDK's Windows GPU plugin only ships a
-D3D12 Xenos backend; the SDK's own Vulkan backend lives in `rexglue-sdk-src/src/graphics/vulkan/`
-but is not compiled into the shipped plugin). Per the project constraint, all Vulkan work lives in
-this repo. The SDK source itself is built from [the project's fork](https://github.com/himdo/rexglue-sdk)
-**plus this project's tracked local patch** (`thirdparty/rexglue-sdk-local.patch` —
-see below).
-
-**Stage 1 — foundation (DONE, verified).** A self-contained Vulkan pipeline that creates a window,
-inits Vulkan, and presents a clear color, proving the whole stack on a real GPU:
-
-```
-build.cmd -release fable_2_vulkan_smoke
-out\build\win-amd64-release\fable_2_vulkan_smoke.exe   # -> stable blue window
-```
-
-Pipeline: dynamic `vulkan-1.dll` loader (no import lib needed) → `VkInstance` → Win32 surface →
-device (graphics+present queue) → swapchain (3 images) → render pass → per-image framebuffers +
-command buffers (clear-color subpass) → semaphores/fences → present loop. Logs to
-`vulkan_smoke.log` next to the exe.
-
-Key implementation notes (hard-won):
-- **Window via the SDK's UI framework, not raw Win32/SDL.** The window is created with
-  `rex::ui::SDLWindowedAppContext` + `rex::ui::Window` from the *shared* `rexruntime.dll` — the
-  same mechanism the game uses. Raw `CreateWindowExW` and the *static* SDL build both fail to
-  create/init a window here; only the shared-SDL path (the `rex::ui::*` exports) works. The target
-  links the `rexruntime.lib` import lib and stages `rexruntime.dll` next to the exe.
-- `#define NOMINMAX` before `<windows.h>` is required (the SDK's `math.h` uses `std::min` /
-  `std::numeric_limits::max`, which the Windows `min`/`max` macros would break).
-- Image views backing the swapchain **must outlive the framebuffers** (destroying them early makes
-  the driver fault in `vkCmdBeginRenderPass`).
-- Vendored Khronos headers live in `thirdparty/vulkan` + `thirdparty/vk_video` (Vulkan 1.3.282).
-
-**Stage 2 — render the game via Vulkan (in progress).** The SDK's Vulkan backend is a complete,
-~1.4 MB renderer compiled into `rexgpu-xenos` only when `REXGLUE_USE_VULKAN=ON` (OFF by default on
-Windows). Rather than re-implementing it, we build the SDK source **plus the
-project's local patch** (`thirdparty/rexglue-sdk-local.patch`) into a Vulkan GPU
-plugin and load it via the `gpu_plugin` mechanism, so the renderer can be **swapped at launch, no
-rebuild of the game**:
-
-```
-tools\build_sdk_vulkan.cmd     # builds the SDK source with REXGLUE_USE_VULKAN=ON
-                               # (auto-fetches it first via tools\setup_sdk_src.cmd:
-                               # clone at the pinned commit + submodule pins +
-                               # thirdparty\rexglue-sdk-local.patch, into
-                               # thirdparty\rexglue-sdk-src) -> the plugin lands
-                               # in <SDK source>\out\win-amd64\Release\rexgpu-xenos.dll
-```
-
-The SDK source is the stock `rexglue/rexglue-sdk` repo **plus this project's
-local modifications** (`thirdparty/rexglue-sdk-local.patch`: the main-menu
-crash fix in `exception_handler_win.cpp` + `xmemory.cpp`, and the Vulkan/
-FPS instrumentation — see `docs/fix/main_menu_crash/technical.md` and the patch
-header). `tools/setup_sdk_src.cmd` reproduces that exact tree from the
-tracked patch + submodule pins, so the source never has to live outside
-this repo.
-
-Two plugins are staged next to the exe, selected by the `gpu_plugin` argument:
+The SDK has a D3D12 and a Vulkan Xenos backend. Each one is a driver of its own next to the exe, and a
+Windows build always has both, so the renderer can be **swapped at launch, no rebuild of the game**.
+It is selected by the `gpu_plugin` argument (the launcher's Renderer dropdown writes the same setting):
 
 ```
 out\build\win-amd64-release\fable_2.exe --gpu_plugin=xenos           # D3D12 (default)
-out\build\win-amd64-release\fable_2.exe --gpu_plugin=xenos-vulkan    # Vulkan (source-built plugin)
+out\build\win-amd64-release\fable_2.exe --gpu_plugin=xenos-vulkan    # Vulkan
 ```
 
-- `rexgpu-xenos.dll` is the D3D12 plugin, built from the patched SDK source.
-- `rexgpu-xenos-vulkan.dll` is the source-built plugin (staged by CMake from the SDK build tree,
-  Release-only). `Fable2App::OnPreSetup` loads it with `LoadGpuPlugin("xenos-vulkan", "vulkan")`,
-  forcing the Vulkan backend (the plugin is compiled with both; the default `"any"` would pick D3D12).
-- The source plugin must match the game's runtime: the Release source plugin imports `rexruntime.dll`,
-  so it is staged for the Release game only (the Debug game links `rexruntimed.dll`).
-- The SDK source location is resolved relative to this repo (`thirdparty/rexglue-sdk-src`,
-  or a sibling `..\rexglue-sdk-src` for pre-existing setups) and can be overridden with
-  `-DREXGLUE_SDK_SOURCE=<path>`.
+- `rexgpu-xenos-d3d12.dll` is the D3D12 driver, Windows only.
+- `rexgpu-xenos-vulkan.dll` is the Vulkan driver (`librexgpu-xenos-vulkan.so` on Linux, where it is the
+  only one and `xenos` picks it).
+- Most of this project's picture fixes and speed-ups are in both drivers; see
+  [docs/feature/engine_0_15](docs/feature/engine_0_15/technical.md#windows-only-and-still-open).
 
 ## Manifest highlights (fable_2_manifest.toml)
 
@@ -701,7 +632,7 @@ Migrated from the XenonRecomp config (`XenonRecomp/fable2.toml`):
 - 13 "gap seed" function entries (no size — the scanner sizes them) for branch targets the auto-discovery never registered: a chain of 8-byte thunks at `0x82C000F0`–`0x82C00128` plus stragglers (`0x82BEA25C`, `0x82CD7948`, `0x82C14D58`, `0x82F279D8`, `0x82E7E4F8`, ...).
 - `setjmp_address = 0x83000200`, `longjmp_address = 0x82CA9260`, and two `[[invalid_instructions]]` data-table skips, carried over verbatim.
 - The XenonRecomp register save/restore helper addresses (`restgprlr_14` etc.) have no ReXGlue equivalent and are preserved only as comments.
-- Known runtime risk: codegen logs a handful of non-fatal "Unresolved conditional branch" warnings (e.g. `0x82C8D408`, `0x82C99E74`, `0x82C9A0BC`); those paths emit `REX_FATAL` if hit.
+- Known runtime risk: codegen logs a handful of non-fatal "Unresolved conditional branch" warnings (e.g. `0x82C8D408`, `0x82C99E74`, `0x82C9A0BC`); those paths emit `REXCPU_FATAL` if hit.
 
 ## Function naming rule (important)
 
@@ -715,7 +646,7 @@ details, and Claude Code users can run `/name-functions`.
 
 A manifest `name` becomes a C symbol: codegen emits the function body as
 `__imp__<name>` (extern "C"). A name must therefore NOT equal an XAPI export
-of `rexruntimed.dll` (the DLL exports `__imp__<XAPI name>` for every
+of `rexkerneld.dll` (the DLL exports `__imp__<XAPI name>` for every
 xboxkrnl/xam hook). If it does, the local definition silently shadows the
 DLL import at link time (no linker error), and the generated import-thunk
 registration (`fable_2_register.cpp`) routes XAPI calls into the guest

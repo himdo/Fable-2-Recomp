@@ -207,7 +207,7 @@
   en = Copy overlapping blocks of memory in one step using native code. Watch for crashes, freezes and broken graphics or sound.
 
 [Launcher_DescriptionPatchNativeRefcount]
-  en = Lock once instead of twice when the game counts how many things use an object. Watch for crashes and freezes, also when travelling and loading saves.
+  en = Leave out the interrupt switching when the game counts how many things use an object. Watch for crashes and freezes, also when travelling and loading saves.
 
 [Launcher_DescriptionPatchFasterLoading]
   en = Shorten loads by briefly speeding up the game's clock while it waits. Game time jumps ahead a few seconds during a load. Watch for loads that hang and for anything timed going wrong right after a load.

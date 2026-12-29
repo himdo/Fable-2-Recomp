@@ -31,10 +31,10 @@ inline void ReadString(PPCContext& ctx, Load load, Store store, Store64 store64)
   // The nil branch also loads the metatable pointer into r3 and compares it.
   const uint32_t node = ctx.r3.u32;
   const uint32_t tag = load(node + 4);
-  ctx.cr6.compare<int32_t>(static_cast<int32_t>(tag), 0, ctx.xer);
+  ctx.cr6.Compare<int32_t>(static_cast<int32_t>(tag), 0, ctx.xer);
   if (!tag) {
     ctx.r3.u64 = load(table + 12);
-    ctx.cr6.compare<uint32_t>(ctx.r3.u32, 0, ctx.xer);
+    ctx.cr6.Compare<uint32_t>(ctx.r3.u32, 0, ctx.xer);
   }
   // The destination may alias a source word. Keep the two loads separated.
   ctx.r11.u64 = load(node);

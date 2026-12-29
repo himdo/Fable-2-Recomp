@@ -32,7 +32,7 @@ TEST_CASE("Lua string lookup visits one bucket chain once", "[lua]") {
     CHECK(ctx.r8.u64 == 3);
     CHECK(ctx.r9.u64 == 12);
     CHECK(ctx.r10.u64 == buckets);
-    CHECK(ctx.cr6.raw() == 3);  // equal with XER.SO set
+    CHECK(ctx.cr6.GetRaw() == 3);  // equal with XER.SO set
   };
 
   SECTION("a head hit never reads the next link") {

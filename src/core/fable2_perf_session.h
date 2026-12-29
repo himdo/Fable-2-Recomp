@@ -21,7 +21,8 @@
 // the sessions sit next to the saves and the logs.
 //
 // The frames come from the SDK's frame recorder (rex/perf/frame_recorder.h),
-// which Fable2App switches to level 1 while this log is on. The thread takes
+// which ConfigureEngine (fable2_engine_settings.h) sets to level 1 while this
+// log is on. The thread takes
 // the new rows every kPollMs with rex_frame_recorder_read and writes the files
 // once a second, so nothing here runs on the frame path. Fable2App starts it
 // in OnPostSetup and stops it in OnShutdown, next to the title-bar meter.
@@ -29,10 +30,9 @@
 // The maths is in fable2_perf_metrics.h, where the native tests cover it.
 #pragma once
 
-#include <rex/cvar.h>
-#include <rex/logging/macros.h>
+#include <rex/gpu/graphics_system.h>
+#include <rex/logging/log_category.h>
 #include <rex/perf/frame_recorder.h>
-#include <rex/ui/presenter.h>
 
 #include <algorithm>
 #include <atomic>
@@ -43,13 +43,14 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <iterator>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -62,6 +63,7 @@
 
 #include "fable2_perf_metrics.h"
 #include "fable2_perf_state.h"
+#include "fable2_settings.h"
 #ifdef _WIN32
 #include "fable2_thread_times.h"
 #endif
@@ -79,7 +81,6 @@ struct Options {
   std::filesystem::path data_root;  // the one data folder
   std::filesystem::path exe_dir;    // for fable2_build.json
   int keep = 50;                    // sessions kept, this one included
-  std::function<rex::ui::Presenter*()> presenter_provider;
 };
 
 namespace detail {
@@ -290,11 +291,34 @@ inline void PruneSessions(const std::filesystem::path& sessions_dir, int keep) {
   }
 }
 
-// The settings the launcher shows.
-inline constexpr const char* kSettings[] = {
-    "gpu_plugin", "resolution_scale", "window_width",         "window_height",
-    "fullscreen", "vsync",            "frame_limit",          "host_frame_limit",
-    "swap_post_effect", "anisotropic_override", "frame_recorder"};
+// The settings the launcher shows, by the launcher's names, and the SDK's
+// settings that hold them (GraphicsSettings.EngineNames in the launcher).
+inline constexpr std::pair<const char*, const char*> kSettings[] = {
+    {"gpu_plugin", "gpu.driver"},
+    {"resolution_scale", "gpu.resolution_scale_x"},
+    {"window_width", "ui.window_width"},
+    {"window_height", "ui.window_height"},
+    {"fullscreen", "ui.fullscreen"},
+    {"vsync", "gpu.vsync"},
+    {"frame_limit", "gpu.xenos.guest_frame_limit"},
+    {"host_frame_limit", "gpu.frame_limit"},
+    {"swap_post_effect", "gpu.xenos.swap_post_effect"},
+    {"anisotropic_override", "gpu.anisotropic_override"},
+    {"frame_recorder", "gpu.xenos.frame_recorder"}};
+
+// The setting's value now, as the launcher writes it.
+inline std::string LauncherText(std::string_view name) {
+  const auto setting = std::ranges::find(kSettings, name, [](const auto& s) { return s.first; });
+  if (setting == std::end(kSettings)) return {};
+  const std::string text = SettingText(setting->second);
+  if (name == "gpu_plugin") return text == "vulkan" ? "xenos-vulkan" : "xenos";
+  return text;
+}
+
+inline uint64_t PresentCount() {
+  const rex::gpu::IGraphicsSystem* graphics = REX_GRAPHICS();
+  return graphics ? graphics->GetFrameStats().present_count : 0;
+}
 
 // Running totals over the session, for the summary.
 struct Totals {
@@ -335,9 +359,9 @@ class Writer {
     pc_ = ReadPcInfo();
     settings_fable2_ = ReadText(options_.data_root / "fable2_config.toml");
     settings_sdk_ = ReadText(options_.data_root / "fable_2.toml");
-    for (const char* name : kSettings)
-      settings_.push_back({name, rex::cvar::GetFlagByName(name), ""});
-    const std::string limit = rex::cvar::GetFlagByName("frame_limit");
+    for (const auto& [name, engine_name] : kSettings)
+      settings_.push_back({name, LauncherText(name), ""});
+    const std::string limit = LauncherText("frame_limit");
     target_ms_ = 0.0;
     try {
       const int fps = std::stoi(limit);
@@ -347,9 +371,7 @@ class Writer {
     WriteSessionJson(false);
     last_process_ = ReadProcessSample();
     second_start_ = std::chrono::steady_clock::now();
-    if (rex::ui::Presenter* presenter = options_.presenter_provider ? options_.presenter_provider()
-                                                                    : nullptr)
-      last_presents_ = presenter->present_count();
+    last_presents_ = PresentCount();
     REXSYS_INFO("[perf] session_log: writing {}", folder_.string());
     return true;
   }
@@ -428,13 +450,9 @@ class Writer {
     if (elapsed <= 0.0) return;
     second_start_ = now;
     seconds_elapsed_ += elapsed;
-    uint64_t presents = 0;
-    if (rex::ui::Presenter* presenter = options_.presenter_provider ? options_.presenter_provider()
-                                                                    : nullptr) {
-      const uint64_t count = presenter->present_count();
-      presents = count - last_presents_;
-      last_presents_ = count;
-    }
+    const uint64_t count = PresentCount();
+    const uint64_t presents = count > last_presents_ ? count - last_presents_ : 0;
+    last_presents_ = count;
     const ProcessSample process = ReadProcessSample();
     double cpu_pct = -1.0;
     if (process.cpu_seconds >= 0.0 && last_process_.cpu_seconds >= 0.0 && pc_.logical_cores) {
@@ -487,7 +505,7 @@ class Writer {
   void NoteSettings() {
     bool news = false;
     for (perf::TrackedSetting& setting : settings_) {
-      if (!setting.Note(rex::cvar::GetFlagByName(setting.name))) continue;
+      if (!setting.Note(LauncherText(setting.name))) continue;
       news = true;
       // No single rhythm to measure pacing against any more.
       if (setting.name == "frame_limit") target_ms_ = 0.0;

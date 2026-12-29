@@ -213,7 +213,9 @@ def run_once(program: Path, root: Path, data: Path, game_args: list[str], text: 
     (data / "fps_meter.log").unlink(missing_ok=True)
     env = os.environ | {"FABLE2_FPS_METER": "1", "RECOMPLAUNCHER_DATA": str(data)}
     with (data / "game.log").open("wb") as log:
-        game = subprocess.Popen([str(program), f"--game_data_root={root}", *game_args], cwd=data, env=env,
+        # Folders set in the player's fable_2.toml would win over RECOMPLAUNCHER_DATA.
+        game = subprocess.Popen([str(program), f"--game_data_root={root}", *game_args,
+                                 f"--user_data_root={data / 'saves'}", f"--cache_root={data / 'cache'}"], cwd=data, env=env,
                                 stdout=log, stderr=subprocess.STDOUT)
         try:
             return play(game, root / "console", data / "fps_meter.log", text)

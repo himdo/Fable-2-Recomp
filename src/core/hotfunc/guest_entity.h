@@ -15,7 +15,7 @@ namespace fable2::guest {
 // --- Guest memory (big-endian) ------------------------------------------------------
 
 inline uint8_t* Mem(uint32_t a) {
-  return fable2::patches::GuestBase() + a + (a >= 0xE0000000u ? 0x1000u : 0u);
+  return fable2::patches::GuestBase() + a + REX_PHYS_HOST_OFFSET(a);
 }
 inline uint32_t U32(uint32_t a) {
   uint32_t v;

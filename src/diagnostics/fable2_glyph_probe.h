@@ -78,7 +78,7 @@ inline void log_line(const char* fmt, ...) {
 }
 
 inline uint64_t host_addr(const uint8_t* base, uint32_t a) {
-  return (uint64_t)(base + (a >= 0xE0000000u ? a + 0x1000u : a));
+  return (uint64_t)(base + a + REX_PHYS_HOST_OFFSET(a));
 }
 
 inline bool wr(uint64_t h, size_t n) {
@@ -105,7 +105,7 @@ inline bool wr(uint64_t h, size_t n) {
 }
 
 inline void rd(const uint8_t* base, uint32_t a, void* d, size_t n) {
-  std::memcpy(d, base + (a >= 0xE0000000u ? a + 0x1000u : a), n);
+  std::memcpy(d, base + a + REX_PHYS_HOST_OFFSET(a), n);
 }
 
 // Guest u32 at a (big-endian load, like the guest's lwz).
@@ -118,7 +118,7 @@ inline uint32_t load_be(const uint8_t* base, uint32_t a) {
 // Big-endian store (like the guest's stw) at guest address a.
 inline void store_be(uint8_t* base, uint32_t a, uint32_t v) {
   uint32_t w = __builtin_bswap32(v);
-  std::memcpy(base + (a >= 0xE0000000u ? a + 0x1000u : a), &w, 4);
+  std::memcpy(base + a + REX_PHYS_HOST_OFFSET(a), &w, 4);
 }
 
 // Shift the per-glyph x_offsets in the glyph run at draw_obj+0xE4, moving the

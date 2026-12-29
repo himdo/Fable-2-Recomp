@@ -1,6 +1,6 @@
 // fable2_func_trace.h - guest function-call tracing.
 //
-// How it hooks in: CMakeLists.txt appends this header to the fable_2_recomp
+// How it hooks in: CMakeLists.txt appends this header to the fable_2_recompiled
 // target's precompile-header list AFTER the generated pch, so when this
 // header is processed, the generated fable_2_pch.h (which defines
 // REX_FUNC_PROLOGUE()) is already loaded, and the section at the bottom of

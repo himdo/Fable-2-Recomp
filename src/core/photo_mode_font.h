@@ -176,15 +176,13 @@ inline bool Load(const std::filesystem::path& path, int which = kLarge) {
 }
 
 // Put the decoded glyph rows into ImGui's atlas. Call from the app's
-// OnConfigureFonts (before the SDK uploads the font texture).
+// OnInit (before the SDK uploads the font texture).
 // Put every loaded size into ImGui's atlas. Call from the app's
-// OnConfigureFonts (before the SDK uploads the font texture). All rectangles
+// OnInit (before the SDK uploads the font texture). All rectangles
 // are reserved first and filled after, so a texture that grows while packing
 // cannot lose pixels already written.
 inline int AddAllToAtlas(ImFontAtlas* atlas) {
   if (!atlas) return 0;
-  // Settle the default fonts first; the rects then pack into that texture.
-  if (!atlas->TexIsBuilt) atlas->Build();
   for (int i = 0; i < kSizeCount; ++i) {
     Font& f = font(i);
     if (!f.loaded) continue;

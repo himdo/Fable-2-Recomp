@@ -163,6 +163,17 @@ def describe_libmspack_setup():
         assert code == 1
         assert prepare.MSPACK_PIN in libmspack_index_entry(tmp_path)
 
+    def test_should_remove_the_old_marker_when_libmspack_is_a_submodule(tmp_path):
+        # A checkout built while libmspack was plain files still has the empty marker folder,
+        # and git refuses to fetch the submodule into it.
+        make_gitlink_checkout(tmp_path)
+        marker = tmp_path / "thirdparty/libmspack/.git"
+        marker.mkdir(parents=True)
+
+        run_prepare(str(tmp_path))
+
+        assert not marker.exists()
+
     # --- Bad flow ---------------------------------------------------------
 
     def test_should_fail_when_libmspack_is_missing(tmp_path):

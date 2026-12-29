@@ -2,6 +2,8 @@
 
 **Status:** merged, not measured in game · **Commits:** SDK 5d952bc (rexglue-sdk#68), d338560 (rexglue-sdk#69), pin in e6f81a1 (#350) · **Last checked against:** 819fd85 (SDK main dadba2b)
 
+The text describes SDK 0.10. The names in SDK 0.15, and the settings it doesn't have, are in the [settings map](../engine_0_15/technical.md#settings-map).
+
 Ported from NSA88's original #301 ("N7"), whose SDK part was a `.patch` file. Its descriptor set cache is darokk's SDK commit [d67a9a6](https://github.com/darokk/rexglue-sdk/commit/d67a9a662b82b72633dff985ce11b285f4652fed) ("Allocation-free texture descriptor set cache"), taken unchanged. NSA88 agreed that anyone may use the work. The constant-update part of #301 (darokk's [853644b](https://github.com/darokk/rexglue-sdk/commit/853644bda28992543247320754177fb3ca2da55b)) belongs to another piece and isn't in these branches.
 
 ## Goal

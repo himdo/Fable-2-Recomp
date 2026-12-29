@@ -8,7 +8,7 @@ public static class LauncherConfigFile
 {
     public static Dictionary<string, string> ReadLauncherValues(string directory)
     {
-        var values = ReadValues(Path.Combine(directory, "fable_2.toml"));
+        var values = ReadGameValues(Path.Combine(directory, "fable_2.toml"));
         foreach ((string key, string value) in ReadValues(Path.Combine(directory, "launcher-settings.toml")))
             if (GraphicsSettings.ManagedKeys.Contains(key)) values[key] = value;
         return values;
@@ -29,7 +29,7 @@ public static class LauncherConfigFile
 
         foreach (string line in File.ReadLines(path))
         {
-            // ReXGlue cvars are root keys. Do not mistake an unrelated table's
+            // The launcher writes root keys. Do not mistake an unrelated table's
             // setting for a global option with the same name.
             if (line.TrimStart().StartsWith('[')) break;
             Match match = ValuePattern.Match(line);
@@ -42,10 +42,36 @@ public static class LauncherConfigFile
     }
 
     /// <summary>
+    /// Reads fable_2.toml as the launcher's settings. The game's F4 menu saves the
+    /// SDK's own settings under their scoped names, in tables ([gpu] vsync), and
+    /// removes the root keys the launcher wrote for them. A root key that is still
+    /// there wins, as it does in the game.
+    /// </summary>
+    public static Dictionary<string, string> ReadGameValues(string path)
+    {
+        Dictionary<string, string> values = ReadValues(path);
+        if (!File.Exists(path)) return values;
+
+        string table = string.Empty;
+        foreach (string line in File.ReadLines(path))
+        {
+            if (line.TrimStart().StartsWith('['))
+            {
+                table = line.Split('#')[0].Trim().Trim('[', ']') + ".";
+                continue;
+            }
+            Match match = ValuePattern.Match(line);
+            if (match.Success && GraphicsSettings.EngineNames.TryGetValue(table + match.Groups[1].Value, out string? key))
+                values.TryAdd(key, GraphicsSettings.FromEngine(key, match.Groups[2].Value.Trim()));
+        }
+        return values;
+    }
+
+    /// <summary>
     /// Removes the given root-level keys from fable_2.toml (the ReXGlue SDK's own
-    /// auto-generated cvar file), if present. The engine persists any cvar whose
-    /// value differs from its compiled default into this file, and reloads it on
-    /// every launch before fable2_config.toml is seeded into those same cvars --
+    /// auto-generated cvar file), if present. The engine persists any cvar changed
+    /// in the F4 menu into this file, and on every launch a value in it outranks
+    /// the default that fable2_config.toml is seeded into for those same cvars --
     /// so once one of them is ever written here, it permanently outranks whatever
     /// fable2_config.toml / the launcher say afterwards. Call this right after
     /// saving fable2_config.toml for any key the launcher manages, so the choice

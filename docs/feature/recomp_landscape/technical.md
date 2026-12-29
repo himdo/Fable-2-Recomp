@@ -43,7 +43,7 @@ All **Verified** in the repo at 7863041 unless marked.
 
 | Other projects have | Fable 2 Recomp has | Gap |
 |---|---|---|
-| Native DirectX 12 or Vulkan renderer that replaces the emulated GPU (Deadly Premonition, GTA V)\[7\]\[10\] | The SDK's emulated Xenos GPU backend in a D3D12 plugin (`rexgpu-xenos.dll`, the default). A Vulkan plugin (`rexgpu-xenos-vulkan.dll`, `--gpu_plugin=xenos-vulkan`) is built from the SDK source with the project's local patch; on Windows it is "stage 2, in progress" (README, "Vulkan renderer"). | No native renderer. That's the open ReGPU issue (#187).\[4\] |
+| Native DirectX 12 or Vulkan renderer that replaces the emulated GPU (Deadly Premonition, GTA V)\[7\]\[10\] | The SDK's emulated Xenos GPU backend as a D3D12 driver (`rexgpu-xenos-d3d12.dll`, the default) and a Vulkan driver (`rexgpu-xenos-vulkan.dll`, `--gpu_plugin=xenos-vulkan`). Since SDK 0.15 every Windows build has both (README, "Vulkan renderer"). | No native renderer. That's the open ReGPU issue (#187).\[4\] |
 | Linux builds (GTA V on PC, Mac and phones)\[10\] | A native x86-64 Linux build that renders with Vulkan (`build.sh`, `Linux.md`), tested on Nobara 44 with an RTX 3060 Ti and earlier on Linux Mint with Mesa RADV. No launcher on Linux, and a controller is needed (`Linux.md`). | Linux isn't built by CI. The README's feature checklist still shows "Vulkan support" and "Linux Builds" unchecked. |
 | Android builds (33 of the 50 listed 360 recomps)\[5\] | None in this repo. `.gitignore` reserves `thirdparty/android-ndk/`. | **Inference:** Android work happens elsewhere (FableDroid). |
 | 60 FPS by changing the time base (Deadly Premonition, Astral Chain)\[7\] | Frame limits of 30/60/120/144/165/240/unlimited for the game and separately for presenting (launcher; `frame_limit`, `host_frame_limit`), the 30 FPS lock fix ([fps_cap](../../fix/fps_cap/technical.md)), frame interpolation (`[patches] interpolation`), and the High Tick Rate (LF 15 → 30 Hz) and Higher HF Tick Rate (HF 30 → 60 Hz) patches. | Tick-counted systems still run fast at higher tick rates ([high_tick_rate_side_effects](../../fix/high_tick_rate_side_effects/technical.md)). |
@@ -57,7 +57,7 @@ All **Verified** in the repo at 7863041 unless marked.
 
 ### SDK fork state
 
-- The build uses the `himdo/rexglue-sdk` fork as the submodule `thirdparty/rexglue-sdk`. Master pins it at **22ef700** ("Linux/Vulkan: build fix, and Fable II's CPU terrain/skinning memexport on Vulkan (#33)", 17 Nov 2026). The SDK's `CMakeLists.txt` declares **version 0.10.0**.
+- The build uses the `himdo/rexglue-sdk` fork as the submodule `thirdparty/rexglue-sdk`. At 7863041 master pinned it at **22ef700** ("Linux/Vulkan: build fix, and Fable II's CPU terrain/skinning memexport on Vulkan (#33)", 17 Nov 2026). That SDK's `CMakeLists.txt` declares **version 0.10.0**. Now it is 0.15.0 ([engine_0_15](../engine_0_15/technical.md)).
 - `thirdparty/rexglue-sdk-submodule-pins.txt` records the SDK's own submodule commits (FFmpeg, SDL3, imgui, spdlog, tracy, MoltenVK and others) for reproducible builds.
 - `thirdparty/rexglue-sdk-local.patch` holds the project's local changes to the SDK source (11 files, mostly the Vulkan command processor and texture cache), applied when `tools/setup_sdk_src.cmd` fetches the source into `thirdparty/rexglue-sdk-src/` for the Vulkan plugin.
 - **Inference:** with upstream quiet since October,\[2\] the fork is where this project's renderer fixes land (for example the AMD hang fix, rexglue-sdk#29, see [amd_gpu_hang](../../fix/amd_gpu_hang/technical.md)).

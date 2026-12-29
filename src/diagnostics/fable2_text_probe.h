@@ -80,14 +80,11 @@ inline FILE*& logf() {
   return f;
 }
 
-// Guest memory read via the recompiled image base. REX_PHYS_HOST_OFFSET:
-// MMIO (>=0xE0000000) sits behind a 0x1000 gap on Win32 host mappings.
+// Guest memory read via the recompiled image base.
 inline void guest_read(const uint8_t* base, uint32_t addr, void* dst,
                        size_t n) {
   uint8_t* out = static_cast<uint8_t*>(dst);
-  const uint64_t off =
-      (addr >= 0xE0000000u) ? (static_cast<uint64_t>(addr) + 0x1000u)
-                            : static_cast<uint64_t>(addr);
+  const uint64_t off = static_cast<uint64_t>(addr) + REX_PHYS_HOST_OFFSET(addr);
   std::memcpy(out, base + off, n);
 }
 

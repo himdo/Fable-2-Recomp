@@ -4,10 +4,10 @@
 // cores), restrict the process to the logical processors of the highest
 // efficiency class, which are the performance cores. Windows 10 has no Thread
 // Director, so without this the game's busiest threads can be scheduled on an
-// efficiency core. Called from Fable2App::OnPreSetup, before the runtime starts
+// efficiency core. Called from Fable2App::OnConfigure, before the runtime starts
 // its threads, so every thread inherits the mask.
 
-#include <rex/logging/macros.h>  // REXSYS_* logging
+#include <rex/logging/log_category.h>  // REXSYS_* logging
 
 #include <algorithm>
 #include <cstdint>

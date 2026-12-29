@@ -553,7 +553,7 @@ delta4o chose this topic and then asked for it to be **optional**: nobody knows 
 | --- | --- | --- |
 | Save and Continue, Quit without saving (pause Save box) | The builder `PauseMenu_Populate_82842860` adds the three buttons through `GuiMenu_AddButton_82408338` (r7 = index; return addresses 0x828429C0, 0x82842A00, 0x82842A40). The override skips the calls for 0 and 2, so only Save and Quit is added. | `GuiMenu_AddButton_82408338` |
 | The leave-area reload box (`LoadFailQuestSave`) | `gameflow` `RegionExitChecking:Update` shows the box near a locked region exit only while `IsHeroPlayerPlayingWithSaveGame()` is true. That's the function's **only** script use (`FABLE2_LUA_API.md`: 1 call, 1 file). Its native, bound in `sub_824EC750` at 0x824ECAA8 as the closure {save manager, 0x824EC0A0}, returns 0 for the hero. So the box never appears; the player has to finish the quest. | `LuaSaveManager_IsHeroPlayerPlayingWithSaveGame_824EC0A0` |
-| Closing the window | The app's `OnWindowCloseRequested` (SDK `rex_app.h`: false = veto) holds the close and asks for a Save and Quit. See 23.3. | `fable2::difficulty::OnWindowCloseRequested` |
+| Closing the window | The app's `OnCloseRequested` (SDK `rex/app/app.h`: false = veto) holds the close and asks for a Save and Quit. See 23.3. | `fable2::difficulty::OnWindowCloseRequested` |
 | The recomp's Quit | Main menu only: no game is running, so there's nothing to roll back. Not changed. | |
 | `f2 quitmenu confirm` | A console command: left as is. | |
 

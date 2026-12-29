@@ -16,6 +16,14 @@ packager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(packager)
 
 
+# "Runtime Files" in the SDK's reference/cmake.md, written out here on purpose: a
+# library that drops out of the packaging list must fail a test.
+LINUX_LIBRARIES = ["rexbase", "rexppc", "rexkernel", "rexapp", "rexfilesystem", "rexhid", "rexapu", "rexui",
+                   "rexgpu", "rexxam", "rexxbdm", "rexgpu-xenos-null", "rexgpu-xenos-vulkan", "rexapu-sdl3",
+                   "rexhid-sdl3", "rexui-sdl3"]
+WINDOWS_LIBRARIES = [*LINUX_LIBRARIES, "rexgpu-xenos-d3d12", "rexhid-xinput"]
+
+
 def write_repo(root):
     """The files packaging reads from the repo, which are the same on both systems."""
     for path, text in {
@@ -65,11 +73,9 @@ def inputs(tmp_path):
         folders.launcher: "launcher",
         folders.build / "fable_2.exe": "game",
         folders.build / "fable_2.pdb": "symbols",
-        folders.build / "rexruntime.dll": "runtime",
-        folders.build / "rexruntime.pdb": "symbols",
-        folders.build / "rexgpu-xenos.dll": "plugin",
-        folders.build / "rexgpu-xenos-vulkan.dll": "plugin",
-        folders.build / "rexgpu-xenos.pdb": "symbols",
+        folders.build / "SDL3.dll": "sdl",
+        **{folders.build / f"{name}.dll": "library" for name in WINDOWS_LIBRARIES},
+        **{folders.build / f"{name}.pdb": "symbols" for name in WINDOWS_LIBRARIES},
     }.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -87,8 +93,11 @@ def linux_inputs(tmp_path):
     for path, text in {
         folders.launcher: "launcher",
         folders.build / "fable_2": "game",
-        folders.build / "librexruntime.so": "runtime",
-        folders.build / "librexgpu-xenos.so": "plugin",
+        folders.build / "libSDL3.so.0": "sdl",
+        # The SDK's own build leaves these copies of SDL3 beside its soname.
+        folders.build / "libSDL3.so": "sdl",
+        folders.build / "libSDL3.so.0.4.14": "sdl",
+        **{folders.build / f"lib{name}.so": "library" for name in LINUX_LIBRARIES},
     }.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -150,7 +159,7 @@ def describe_package():
             launcher_file = json.loads(archive.read("Fable 2 1.6.0/recomplauncher.json"))
 
         assert names == {f"Fable 2 1.6.0/{name}" for name in (
-            "fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll", "rexgpu-xenos-vulkan.dll",
+            "fable_2.exe", *(f"{name}.dll" for name in WINDOWS_LIBRARIES), "SDL3.dll",
             "fable2_build.json", "Fable2Launcher.exe",
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
@@ -202,8 +211,7 @@ def describe_package():
         with zipfile.ZipFile(symbols) as archive:
             names = archive.namelist()
 
-        assert len(names) == 3
-        assert all(name.endswith(".pdb") for name in names)
+        assert set(names) == {f"Fable 2 1.6.0 symbols/{name}.pdb" for name in ("fable_2", *WINDOWS_LIBRARIES)}
 
     def test_should_write_checksums_that_match_the_zips(inputs):
         archives = package(inputs)
@@ -214,9 +222,9 @@ def describe_package():
     # --- Bad flow ---------------------------------------------------------
 
     def test_should_stop_when_a_file_is_missing(inputs):
-        (inputs.build / "rexruntime.dll").unlink()
+        (inputs.build / "rexbase.dll").unlink()
 
-        with pytest.raises(SystemExit, match="rexruntime.dll"):
+        with pytest.raises(SystemExit, match="rexbase.dll"):
             package(inputs)
 
         assert not inputs.dist.exists()
@@ -330,7 +338,8 @@ def describe_package():
             game = archive.extractfile("Fable 2 1.6.0/fable_2").read()
 
         assert set(members) == {f"Fable 2 1.6.0/{name}" for name in (
-            "fable_2", "librexruntime.so", "librexgpu-xenos.so", "fable2_build.json", "Fable2Launcher",
+            "fable_2", *(f"lib{name}.so" for name in LINUX_LIBRARIES), "libSDL3.so.0",
+            "fable2_build.json", "Fable2Launcher",
             "README.md", "licenses/XenosTiling-LICENSE.txt", "licenses/rexglue-sdk-LICENSE.txt",
             "licenses/tomlplusplus-LICENSE.txt", "fable2_config.toml", "locales.txt",
             "recomplauncher.json", "data/scripts/recomp/F5.lua",
@@ -341,6 +350,15 @@ def describe_package():
         for name, source in (("fable_2", linux_inputs.build / "fable_2"),
                              ("Fable2Launcher", linux_inputs.launcher)):
             assert members[f"Fable 2 1.6.0/{name}"].mode == source.stat().st_mode & 0o777
+
+    def test_should_ship_tracy_when_the_sdk_was_built_with_it(linux_inputs):
+        # The SDK's libraries then don't load without it.
+        (linux_inputs.build / "libTracyClient.so").write_text("tracy")
+
+        release, = package_linux(linux_inputs)
+
+        with tarfile.open(release) as archive:
+            assert "Fable 2 1.6.0/libTracyClient.so" in archive.getnames()
 
     def test_should_skip_the_symbols_on_linux(linux_inputs):
         # CMakeLists.txt adds -g for Windows Release only, so there is nothing to ship.

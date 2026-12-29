@@ -86,7 +86,7 @@ Start a new game; the scene is a few minutes into the prologue, at the LT prompt
   - `[audio]` is added to the known sections.
   - The value is read case-insensitively; an unknown value logs a warning and keeps `auto`.
   - It's stored in `Values::output_channels` (`src/core/fable2_config.h`).
-- **`src/core/fable_2_app.h` (`OnPostSetup`):** seeds the SDK cvar with `SetFlagByName` unless it was set on the command line or in `fable_2.toml`, next to `gpu_sync_at_frame_start`.
+- **`src/core/fable2_engine_settings.h` (`ConfigureEngine`):** sets the SDK's `apu.force_stereo` for `stereo` and `apu.sdl.force_surround` for `surround` (`audio_output_channels` before SDK 0.15), unless they are set on the command line or in `fable_2.toml`.
   - The driver reads it when the guest registers its render client, which is later.
 - **Launcher:** an Audio panel under Performance with an Output combo box (`launcher/Fable2.Launcher/MainWindow.xaml`, `MainWindow.xaml.cs`), backed by `Fable2ConfigValues.OutputChannels` and `NormalizeOutputChannels` in `Fable2ConfigFile.cs`.
   - The strings are six new `Launcher_*` keys in `locales.txt` (`en` only).

@@ -28,26 +28,21 @@
 //
 // Whenever the hook cannot be sure (no guest heap there, a non-virtual heap,
 // a query failure), it stops skipping and lets the game's own call decide.
-//
-// Needs rex::memory::BaseHeap::QueryRegionInfo exported from rexruntime.dll
-// (SDK change: one line in src/system/rexruntime.def).
-
-#include "fable2_address_scan.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <format>
 #include <string>
 
-#include <fmt/format.h>
-#include <rex/logging/macros.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/xmemory.h>
 
 namespace fable2::addressscan {
 namespace {
 
-std::atomic<rex::memory::Memory*> g_memory{nullptr};
 std::atomic<uint32_t> g_logged{0};
 constexpr uint32_t kMaxLogged = 8;
 
@@ -55,13 +50,13 @@ uint64_t RoundUp(uint64_t value, uint64_t step) { return (value + step - 1) / st
 
 // Returns the end of the first taken page run inside [addr, addr + size), or 0
 // when the whole range is free. Sets *unsure when it cannot tell.
-uint64_t FirstConflictEnd(rex::memory::BaseHeap* heap, uint32_t addr, uint32_t size,
+uint64_t FirstConflictEnd(rex::kernel::BaseHeap* heap, uint32_t addr, uint32_t size,
                           bool* unsure) {
-  const uint32_t page = heap->page_size();
+  const uint32_t page = heap->GetPageSize();
   const uint64_t end = uint64_t(addr) + size;
   uint64_t pos = addr;
   while (pos < end) {
-    rex::memory::HeapAllocationInfo info{};
+    rex::kernel::HeapAllocation info{};
     if (!heap->QueryRegionInfo(static_cast<uint32_t>(pos), &info)) {
       *unsure = true;
       return 0;
@@ -76,9 +71,6 @@ uint64_t FirstConflictEnd(rex::memory::BaseHeap* heap, uint32_t addr, uint32_t s
 }
 
 }  // namespace
-
-void SetMemory(rex::memory::Memory* memory) { g_memory.store(memory); }
-
 }  // namespace fable2::addressscan
 
 // Mid-asm hook at 0x82B4DE50 (loop head of sub_82B4DDD8), before the
@@ -90,7 +82,8 @@ void SetMemory(rex::memory::Memory* memory) { g_memory.store(memory); }
 bool fable2_hook_address_scan_skip(PPCRegister& r26, PPCRegister& r27, PPCRegister& r28,
                                    PPCRegister& r31) {
   using namespace fable2::addressscan;
-  rex::memory::Memory* memory = g_memory.load();
+  const rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  rex::kernel::GuestAddressSpace* memory = thread ? thread->GetAddressSpace() : nullptr;
   const uint32_t size = r26.u32;
   const uint64_t limit = r27.u32;
   const uint64_t step = r28.u32;
@@ -106,13 +99,13 @@ bool fable2_hook_address_scan_skip(PPCRegister& r26, PPCRegister& r27, PPCRegist
       exhausted = true;
       break;
     }
-    rex::memory::BaseHeap* heap = memory->LookupHeap(static_cast<uint32_t>(addr));
-    if (!heap || heap->heap_type() != rex::memory::HeapType::kGuestVirtual) {
+    rex::kernel::BaseHeap* heap = memory->LookupHeap(static_cast<uint32_t>(addr));
+    if (!heap || heap->GetHeapType() != rex::kernel::HeapType::kGuestVirtual) {
       break;  // the kernel rejects these quietly; let the game's call decide
     }
-    const uint64_t page = heap->page_size();
+    const uint64_t page = heap->GetPageSize();
     const uint64_t span = RoundUp(size, page);
-    const uint64_t heap_end = uint64_t(heap->heap_base()) + heap->heap_size();
+    const uint64_t heap_end = uint64_t(heap->GetHeapBase()) + heap->GetHeapSize();
     if (addr + span > heap_end) {
       // Does not fit before the end of this heap: every candidate up to the
       // heap end fails, so continue at the first one past it.
@@ -133,7 +126,7 @@ bool fable2_hook_address_scan_skip(PPCRegister& r26, PPCRegister& r27, PPCRegist
     REXSYS_INFO("[address-scan] size 0x{:X}, step 0x{:X}: skipped {} taken candidate(s), "
                 "0x{:08X} -> {}{}",
                 size, step, (std::min<uint64_t>(addr, limit) - start) / step, start,
-                exhausted ? std::string("none left") : fmt::format("0x{:08X}", addr),
+                exhausted ? std::string("none left") : std::format("0x{:08X}", addr),
                 n == kMaxLogged ? " (further skips not logged)" : "");
   }
 

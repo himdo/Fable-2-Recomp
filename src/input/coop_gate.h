@@ -3,9 +3,8 @@
 // In co-op player 2's device is routed to guest user 1
 // (src/input/device_routing.h). Fable 2's front end cannot cope with a
 // non-primary guest user driving it: a press arriving as user 1 at the main
-// menu is exactly what the SDK's primary-slot remap
-// (FABLE2_PRIMARY_SLOT_REMAP, thirdparty/rexglue-sdk/src/kernel/xam/xam_input.cpp)
-// was added to prevent, and that remap has to be switched off in co-op
+// menu turns it black. Outside co-op every device feeds user 0
+// (src/input/input_driver.h), which prevents it, but that is off in co-op
 // because it fights the per-player routing. Rather than let player 2 exist
 // everywhere and warn the player about the black main menu, player 2's device
 // reports not connected until a game is running.

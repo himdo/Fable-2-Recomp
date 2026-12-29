@@ -8,7 +8,7 @@
 //   - fable2_hook_pubgame_movie_path (src/core/fable2_hooks.cpp), which picks the
 //     patched movie when a table opens and records its stage size (SetMovie).
 //   - KeyboardGamepadDriver (src/input/keyboard_gamepad.h): while Active() and the
-//     pubgame_mouse_cursor cvar is on, it leaves the cursor free (no mouse look),
+//     pubgame_mouse_cursor setting is on, it leaves the cursor free (no mouse look),
 //     hides the Windows cursor over a patched movie (the movie draws its own
 //     pointer), publishes where it is (Publish), reads the keys through the
 //     table key map (TableKeyMap), and turns wheel notches into short

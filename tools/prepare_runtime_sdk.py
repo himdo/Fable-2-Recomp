@@ -67,6 +67,10 @@ def main():
         elif mode != "040000":
             fail("thirdparty/libmspack is missing from the SDK tree at HEAD "
                  "(expected a submodule gitlink or vendored files).")
+        marker = source / "thirdparty" / "libmspack" / ".git"
+        if mode == "160000" and marker.is_dir() and not any(marker.iterdir()):
+            # Left by a build with the vendored files (below); git refuses it.
+            marker.rmdir()
         result = subprocess.run(["git", "-C", str(source), "submodule", "update",
                                  "--init", "--recursive"])
         if result.returncode != 0:
