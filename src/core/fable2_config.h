@@ -92,6 +92,10 @@ struct Values {
   double mouse_aim_y_ratio = 1.0;          // range 0.1..10 (cvar constraint)
   bool mouse_aim_invert_y = false;
   int32_t mouse_aim_scale = 256;  // stick aim; range 1..4096 (cvar constraint)
+  // Invert Camera and Invert Aim for player 1 (src/input/look_invert.h): "game" (the hero's own
+  // saved Invert Aim), "off", "vertical", "horizontal" or "both".
+  std::string invert_camera = "game";
+  std::string invert_aim = "game";
   // Enable co-op: when true, player 1 and player 2 each get exactly the device
   // device_assignment picked for them (src/input/device_routing.h), instead of
   // every controller driving player 1. false = the original single-player
@@ -323,9 +327,13 @@ struct Values {
   // original (yield every call), 0 = never yield. Larger = fewer context
   // switches, less frequent CPU rotation to other guest threads.
   int32_t hotfunc_yield_every = 1;
+  // Inline world Lua string dispatch on table reads.
+  bool native_string_dispatch = false;
   // [perf] refresh_gpu_memory_each_frame: false seeds the SDK cvar
   // clear_memory_page_state off (see the config file).
   bool refresh_gpu_memory_each_frame = false;
+  // Batch constant packet writes to the GPU command ring.
+  bool native_constant_packets = false;
   // [photo_mode] (src/core/fable2_photo_mode.h): free camera + settings panel.
   bool photo_mode_enabled = true;
   std::string photo_mode_toggle_key = "F6";
@@ -347,10 +355,33 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // Pack animation transforms four components at a time.
+  bool native_pose_pack = false;
   // [perf] preload_game_data: read the data folder into the OS file cache at
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
   bool preload_game_data = false;
+  // [perf] menu_layout_cache: the menu layout script in each Gameface menu
+  // (src/core/fable2_fit_window_ui.h) replays the moves it recorded instead
+  // of searching the element tree on every update, and stops after the first
+  // update at 16:9. Also lets fit_window_ui_log alone decide the layout log.
+  bool menu_layout_cache = false;
+  // [perf] session_log: write the performance session log
+  // (src/core/fable2_perf_session.h) and turn on the frame recorder for it.
+  bool session_log = true;
+  // [perf] session_keep: sessions kept in perf/sessions, the newest first.
+  int32_t session_keep = 50;
+  // [perf] native_refcount: DestructRefCounted_82214F08 and
+  // CopyAssign_RefCounted_821F0108 take the global lock once per update
+  // (src/core/hotfunc/refcount/NativeRefcount.cpp). Experimental.
+  bool native_refcount = false;
+  // [perf] native_overlapping_copy: an overlapping memcpy with dst below src
+  // becomes a host memmove (src/core/hotfunc/memory/NativeMemory.cpp).
+  // Experimental.
+  bool native_overlapping_copy = false;
+  // [perf] native_matrix: Matrix_Multiply4x4_8221ACC0 runs as host SSE
+  // (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp). Experimental.
+  bool native_matrix = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".
@@ -378,6 +409,10 @@ bool SaveSetting(std::string_view section, std::string_view key, std::string_vie
 bool SavePhotoModeGamepadToggle(const std::string& combo);
 // [patches] disable_msaa, written back when the F4 settings menu changes it.
 bool SaveDisableMsaa(bool disable);
+// [input] invert_camera / invert_aim, written back when Options > Controls or the F4 settings
+// menu changes them. Nothing is written for the value the file already has.
+bool SaveInvertCamera(const std::string& axes);
+bool SaveInvertAim(const std::string& axes);
 
 // The default template written when the file is missing. Must match
 // config/fable2_config.toml in the repo (staged next to the exe by the build).

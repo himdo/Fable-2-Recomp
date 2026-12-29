@@ -222,5 +222,6 @@ if not st.registered then
   menutab.__index = _G
   menutab._G = _G
   menutab.Update = update
+  st.script = menutab -- console_pump.lua must not end the live menu
   GeneralScriptManager.AddScript(menutab)
 end

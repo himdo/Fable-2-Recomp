@@ -553,9 +553,23 @@ def describe_run():
 
         assert response == expected
 
-    # --- Known issues -----------------------------------------------------
+    def test_should_report_invalid_utf8_as_json():
+        server = FakeSocket(b"\xff\n")
+        code, reply = run_against(server)
 
-    @pytest.mark.xfail(strict=True, reason="run() only catches OSError, so a reply that isn't JSON ends in a JSONDecodeError traceback")
+        assert code == 1
+        assert reply["ok"] is False
+        assert "JSON" in reply["error"]
+
+    def test_should_stop_before_sending_a_command_after_a_non_object_auth_reply():
+        server = FakeSocket(b"[]\n")
+        code, reply = run_against(server, token="secret")
+
+        assert code == 1
+        assert reply["ok"] is False
+        assert "object" in reply["error"]
+        assert server.sent == [{"cmd": "auth", "token": "secret"}]
+
     def test_should_report_a_reply_that_is_not_json():
         # The tool's docstring promises JSON output either way, so shell loops can always parse it.
         server = FakeSocket(b"not json\n")
