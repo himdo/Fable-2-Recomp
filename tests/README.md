@@ -65,6 +65,7 @@ that don't follow the rules yet. See
 | File | What it checks |
 |---|---|
 | `config/test_config_template.py` | The template in `src/core/fable2_config.cpp`, the launcher's default settings, and the game's own config reader and defaults all match `config/fable2_config.toml`. Each staged value is the kind the game accepts, and each setting is stored under its own name. Each cvar the game seeds from the config is seeded from the setting of the same name, and its default in `src/main.cpp` matches the staged value |
+| `core/test_fit_window_ui.py` | The menu layout cache (`[perf] menu_layout_cache`, `src/core/fable2_fit_window_ui.h`). Host side: with the cache off the layout log stays forced on, with it on only `fit_window_ui_log` decides, the setting reaches the script, there is no environment switch, menu video and UI events are handled before the logging gate, and the script fits its guest buffer. Script side: runs the real Lua chunk with [lupa](https://pypi.org/project/lupa/) on a small stand-in for a main menu or book screen. With the cache off it walks and searches the tree on every update as before. With it on, a menu at 16:9 stops after one pass but still reports itself and calls the game's own update; at other aspects it replays the recorded moves without searching, follows resizes, slide resets and live tuning like the uncached script, leaves an animated page alone until it settles, picks up swapped pages and new map tokens, and leaves the title screen alone. Skipped without lupa |
 | `core/test_recomp_scripts_startup.py` | The recomp Lua scripts are copied into a separate game folder (`--game_data_root`) from `OnPostInitLogging` and nowhere later. The SDK lists the game folder once, when it mounts it right after that hook, so a script copied later can't be opened by the game until the next start. Reads the C++ source |
 | `config/test_manifest_codegen_flags.py` | Codegen can see the eight register flags in `fable_2_manifest.toml`: they are keys of `[entrypoint]`, written above the first `[[entrypoint.midasm_hook]]`. Below a hook header they become keys of that hook and read as false without a warning. No hook or invalid-instruction entry carries a key codegen does not read |
 | `core/test_world_thread_runscript.py` | Every host RunScript (`f5lua::run_external`) is reached only from `console::service_world_thread`, which runs at the start of a world update on the world's own thread. That function is wired only to photo mode's world-update hook, inside the scope the runtime gate checks, and the MainRenderLoop hook `console::poll` starts no script. RunScript from any other thread corrupts the game's script engine (the 1.6 alt-tab crash, #189). Reads the C++ source and prints the call chain that breaks the rule |
@@ -93,6 +94,7 @@ that don't follow the rules yet. See
 | `tools/test_prepare_renderer_mspack.py` | The libmspack fallback replaces symlinks that Windows checked out as text files with their targets' contents, and reports how many it replaced. It leaves ordinary files and real symlinks alone, and also works on a second run, a deleted file or a trailing newline. It stops when the checkout isn't at the public pin, a target is missing or outside the checkout, or a file has local edits. Uses small throwaway git repos |
 | `tools/test_prepare_runtime_sdk.py` | The SDK prepare step rejects a missing or non-git folder and a checkout without libmspack, skips setup with `--skip-dependencies`, marks libmspack stored as plain files as set up (also on a second run), repins libmspack stored as a submodule, and says a failed submodule update needs network access. Uses small throwaway git repos. Two known issues are marked as expected failures |
 | `tools/test_run_scenario.py` | The scenario runner, against a fake game: it sends the scenario with an end marker through `console\in.txt` (written to a temporary file and renamed, none left behind), waits for an earlier `in.txt` to be taken, counts only the `out.txt` replies after it started (from the start if the file got shorter, with Windows line endings and bytes that aren't UTF-8), ignores an earlier run's marker or one only half written, drops a byte order mark from the scenario, and reports PASS, or FAIL with the `ERR`, Lua error, unknown-command and failed-call lines (`… failed`, `… not available`, `… not found`, `no hero`, `usage:`; not values that only contain those words, nor replies that just mention ERR), listing any screenshots. It fails at once when a `waitui` timeout drops the rest of the console's queue, end marker included. The scenarios in `tools/scenarios` use only command names found in `fable2_console.h` and `console_cmds.lua`, keep comments on their own lines (raw `lua` lines may use `#`), give `expect`/`poke`/`freeze` values `strtoll(..., 0)` can read (hex with `0x`), keep `;` out of `gui` lines, and have a header comment and no byte order mark. Only `smoke.txt` boots, and `settings.txt` lists exactly the `seed_cvar` names in `src/core/fable_2_app.h`. It exits 2 without a console folder or scenario, when `in.txt` isn't taken (taking back its own, leaving anyone else's), when the scenario doesn't finish in time (showing the replies so far), and for a timeout that isn't positive |
+| `tools/test_stamp_build_info.py` | The commit in a build's `fable2_build.json`: the short id, `-dirty` with uncommitted changes to tracked files (untracked files and changed line endings don't count), and no key without git or outside a checkout, so the build never fails over it. The other keys stay, an earlier build's commit doesn't, and CMake configures the file apart from the exe's copy, so a reconfigure can't drop the commit |
 | `tools/test_runtime_staging.py` | Debug and Release builds stage the SDK files, and staging fails before copying if an input is missing |
 
 To run one file:
@@ -192,12 +194,29 @@ and the one-axis area-average shrink to it; see
 parses to, and how one player's own line — `player1_device` or
 `player2_device`, which is how RecompLauncher shows it — replaces that player's
 half of the string while a file without the line keeps it; see
-`src/input/device_routing.h`), and the version catalogue in each build profile.
-Test executables go under `out/tests`.
+`src/input/device_routing.h`), the guest memory views the native memcpy,
+memmove and memset check (which ranges are one contiguous host block, and when
+two views name the same bytes; see `src/core/hotfunc/memory/guest_memory_views.h`),
+the native 4x4 matrix product behind `[perf] native_matrix` (bit for bit against
+the DPPS the recompiled code runs, under each rounding and flush mode, the
+registers it leaves behind, when it hands over to the recompiled code, and the
+address check; see `src/core/hotfunc/render/matrix_multiply.h`), and the version
+catalogue in each build profile. Test executables go under `out/tests`.
+
+`test_look_invert.cpp` covers Invert Camera and Invert Aim
+(`src/input/look_invert.h`): the setting names, which directions each one flips
+with the hero's own option on and off (also after the game's own flip),
+left/right left alone while locked on, and what the Options > Controls rows
+show and Accept stores.
+
+`test_gui_auto_chunk.cpp` covers the queue of GUI Lua chunks that features post
+(`src/core/gui_auto_chunk.h`): two features waiting at once both get their turn,
+and one whose screen isn't up doesn't hold up the other.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
 separate game folder (`src/core/recomp_scripts.h`), including the console's
-`console_run.lua`, which is only copied when the game folder has none.
+`console_run.lua` and the benchmark's `bench_run.lua`, which are only copied when
+the game folder has none.
 
 They use [Catch2](https://github.com/catchorg/Catch2) v3, from the SDK's own
 `thirdparty/catch2`, and read like the Python specs:
@@ -299,11 +318,13 @@ start-up screens, so only `smoke.txt` uses it):
 | `audio.txt` | game running | the SDK has the `audio_output_channels` cvar that `[audio] output_channels` sets |
 | `smoke.txt` | start-up screens | `boot slot 1` gets into the save and Lua answers |
 | `gold.txt` | a loaded save | `gold 100` and `gold -100` change the hero's gold by exactly 100 (`lua assert`) |
+| `invert.txt` | a loaded save, outdoors | each `invert_camera` value turns the camera the right way on both axes (`lua assert`; leaves the setting on `game`) |
 | `lua_round_trips.txt` | a loaded save | 100 Lua commands in a row each answer in time (the world-thread script path of #189) |
 | `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
 | `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
+| `benchmark_stage.txt` | a loaded save with everything saved; run it last | the benchmark's scene sets up the same way: Memory Lane loads, 20 guards appear and stay put, frozen and running (`lua assert`). It blocks saving and ends by quitting to the title without saving |
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable

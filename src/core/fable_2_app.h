@@ -9,6 +9,7 @@
 
 #include <rex/perf/counter.h>
 #include <rex/rex_app.h>
+#include <rex/ui/keybinds.h>
 #include <rex/system.h>
 #include <rex/system/gpu_plugin.h>
 
@@ -50,12 +51,14 @@
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
 #include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
+#include "look_invert.h"  // invert_camera / invert_aim
 #include "menu_items.h"
 #include "game_locales.h"
 #include "mouse_wheel_listener.h"
 // The console pad (f2 pad) uses the remote-pad driver in every build.
 #include "remote_gamepad_driver.h"
 #include "fable2_crash_log.h"  // host crash report (fable2_crash.log)
+#include "bench_dialog.h"  // what a running benchmark is doing (ImGui)
 #include "photo_mode_dialog.h"  // photo mode settings panel (ImGui)
 #include "difficulty_dialog.h"  // the difficulty cards (New Game, F8)
 #ifdef FABLE2_REMOTE_CONTROL
@@ -73,7 +76,11 @@ void record_a_press(std::int64_t ms);
 #endif  // FABLE2_REMOTE_CONTROL
 #include "xex_verify.h"
 #include "game_branding.h"
+#ifdef _WIN32
+#include "fable2_perf_panel.h"
+#endif
 #include "fable2_title_bar.h"  // the live title-bar fps meter (OnPostSetup)
+#include "fable2_perf_session.h"  // [perf] session_log (OnPostSetup)
 
 namespace {
 // The `screenshot` command reads the game's rendered frame from the renderer's
@@ -154,6 +161,7 @@ class Fable2App : public rex::ReXApp {
   std::unique_ptr<fable2::photomode::PhotoModeDialog> photo_dialog_;
   // The difficulty cards (src/core/difficulty_dialog.h), same lifetime.
   std::unique_ptr<fable2::difficulty::DifficultyDialog> difficulty_dialog_;
+  std::unique_ptr<fable2::bench::BenchDialog> bench_dialog_;
 
   // Emulate the Xbox 360 Xenos GPU. Both plugin files staged next to the exe
   // are the same dual-backend build (tools/build_runtime_sdk.cmd):
@@ -288,6 +296,26 @@ class Fable2App : public rex::ReXApp {
           });
         },
         [this] { return GetWindowPresenter(window()); });
+    // The performance session log ([perf] session_log,
+    // docs/feature/performance_settings/): it reads the SDK's frame recorder,
+    // a GPU-plugin cvar, so the recorder is switched on here, after the plugin
+    // is loaded. A frame_recorder the player set themselves is kept. Stop() in
+    // OnShutdown finishes the session's files.
+    if (fable2::config::Get().session_log) {
+      if (rex::cvar::GetFlagSource("frame_recorder") == rex::cvar::Source::kDefault &&
+          rex::cvar::GetFlagByName("frame_recorder") == "0") {
+        if (rex::cvar::SetFlagByName("frame_recorder", "1")) {
+          REXSYS_INFO("[fable2-config] seeded frame_recorder=1 for the session log "
+                      "(session_log=true)");
+        }
+      }
+      fable2::perfsession::Options options;
+      options.exe_dir = rex::filesystem::GetExecutableFolder();
+      options.data_root = fable2::dataroot::Resolve(options.exe_dir);
+      options.keep = fable2::config::Get().session_keep;
+      options.presenter_provider = [this] { return GetWindowPresenter(window()); };
+      fable2::perfsession::Start(std::move(options));
+    }
     fable2::menu::SetQuitHandler([this] {
       app_context().CallInUIThread([this] {
         if (window()) window()->RequestClose();
@@ -525,7 +553,12 @@ class Fable2App : public rex::ReXApp {
       }
     }).detach();
 
+    // The pinned SDK calls the provider inside the F3 window on the ImGui
+    // thread. Draw a sibling window so the original counters still fit.
     SetGuestFrameStats([]() {
+#ifdef _WIN32
+      fable2::liveperf::DrawPanel();
+#endif
       rex::ui::FrameStats stats;
       auto ft_us =
           rex::perf::GetSnapshotCounter(rex::perf::CounterId::kFrameTimeUs);
@@ -654,6 +687,36 @@ class Fable2App : public rex::ReXApp {
     seed_cvar("mouse_aim_y_ratio", std::to_string(cfg.mouse_aim_y_ratio));
     seed_cvar("mouse_aim_invert_y", cfg.mouse_aim_invert_y ? "true" : "false");
     seed_cvar("mouse_aim_scale", std::to_string(cfg.mouse_aim_scale));
+    // invert_camera / invert_aim also live in fable2_config.toml and change in the game
+    // (Options > Controls), so they work like disable_msaa above.
+    {
+      namespace li = fable2::lookinvert;
+      const auto link = [this](const char* cvar, const std::string& value,
+                               std::atomic<li::Axes>& live, bool (*save)(const std::string&)) {
+        const auto source = rex::cvar::GetFlagSource(cvar);
+        if (source != rex::cvar::Source::kCommandLine && source != rex::cvar::Source::kEnvironment) {
+          rex::cvar::SetFlagByName(cvar, value);
+        }
+        live.store(li::Parse(rex::cvar::GetFlagByName(cvar)).value_or(li::Axes::kGame));
+        // The console changes cvars on a game thread, so the file is always written from the UI
+        // thread.
+        rex::cvar::RegisterChangeCallback(cvar, [this, &live, save](std::string_view, std::string_view text) {
+          const auto axes = li::Parse(text);
+          if (!axes) return;
+          live.store(*axes);
+          app_context().CallInUIThread([save, axes] { save(li::Name(*axes)); });
+        });
+      };
+      link("invert_camera", cfg.invert_camera, li::Camera(), &fable2::config::SaveInvertCamera);
+      link("invert_aim", cfg.invert_aim, li::Aim(), &fable2::config::SaveInvertAim);
+      // Accept on Options > Controls runs on a game thread; the file is written from here.
+      li::SetSaver([this](li::Settings chosen) {
+        app_context().CallInUIThread([chosen] {
+          rex::cvar::SetFlagByName("invert_camera", li::Name(chosen.camera));
+          rex::cvar::SetFlagByName("invert_aim", li::Name(chosen.aim));
+        });
+      });
+    }
     // NOTE: the hero/dog readback fix (readback_resolve_force_addresses) is a
     // GPU-PLUGIN cvar, so it is seeded in OnPostSetup() (after the plugin is
     // loaded) rather than here - see plans/hero-dog-texture-readback.md.
@@ -724,14 +787,23 @@ class Fable2App : public rex::ReXApp {
     }
   }
 
+  // The SDK's shortcuts (its overlays) stay shut while a benchmark runs.
+  void OnKeyDown(rex::ui::KeyEvent& e) override {
+    if (!fable2::bench::Running()) rex::ui::ProcessKeyEvent(e);
+  }
+
   void OnShutdown() override {
     // Stop the title-bar fps sampler first: its refresh only posts to the UI
     // thread (fire-and-forget), so the join cannot deadlock against it.
     fable2::titlebar::Stop();
+    // Finish the performance session's files (summary, "complete": true), when
+    // the game ends some other way than closing the window (a no-op after that).
+    fable2::perfsession::Stop();
     // The panel unregisters itself from the ImGui drawer, which the SDK
     // destroys right after this hook.
     photo_dialog_.reset();
     difficulty_dialog_.reset();
+    bench_dialog_.reset();
 #ifdef FABLE2_REMOTE_CONTROL
     // Stop the state classifier thread, then the remote control server
     // threads, before anything else tears down.
@@ -742,7 +814,14 @@ class Fable2App : public rex::ReXApp {
 
   // Hardcore saving: on a hero with saving locked, the close waits for a Save and Quit
   // (src/core/hotfunc/difficulty/Difficulty.cpp, technical.md 23).
-  bool OnWindowCloseRequested() override { return fable2::difficulty::OnWindowCloseRequested(); }
+  bool OnWindowCloseRequested() override {
+    const bool close = fable2::difficulty::OnWindowCloseRequested();
+    // Closing the window ends the process at once (ReXApp::OnClosing hard-exits
+    // without OnShutdown), so the performance session's files are finished
+    // here, once the close is going ahead.
+    if (close) fable2::perfsession::Stop();
+    return close;
+  }
 
   // Apply the game patches (see src/core/fable2_patches.h) once the SDK has
   // decrypted default.xex into the guest arena, before the module launches.
@@ -1040,6 +1119,7 @@ class Fable2App : public rex::ReXApp {
     // fable2::deadbeef_overlay::register_overlay(drawer);
     photo_dialog_ = std::make_unique<fable2::photomode::PhotoModeDialog>(drawer);
     difficulty_dialog_ = std::make_unique<fable2::difficulty::DifficultyDialog>(drawer);
+    bench_dialog_ = std::make_unique<fable2::bench::BenchDialog>(drawer, game_data_root());
 #ifdef _WIN32
     fable2::crashlog::Install();  // again, after the SDK set up its own handlers
 #endif

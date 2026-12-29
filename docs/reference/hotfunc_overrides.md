@@ -42,6 +42,8 @@ are hand-written readable C++ rewrites (see
 | `refcount/Release_RefCounted_821C67D8.cpp` | **hand-tuned** (was nv (10) + mfmsr (1) + glock (1)) |
 | `refcount/ConstructRefCounted_8222CF18.cpp` | **hand-tuned** (was nv (11) + mfmsr (1) + glock (1)) |
 | `refcount/ProcessGrowBitArray_821EC668.cpp` | **hand-tuned** (was nv (14) + mfmsr (1) + glock (1)) |
+| `refcount/NativeRefcount.cpp` (`DestructRefCounted_82214F08`, `CopyAssign_RefCounted_821F0108`) | **hand-tuned**, behind `[perf] native_refcount` (default off): one global-lock cycle per update instead of two; MSR writes, fences and r9 kept (`docs/feature/native_memory_refcount/`). Not in the generator's table. |
+| `memory/NativeMemory.cpp` (`MemCpy_SdkRuntime_82CA2C60`, `MemCpy_Aligned_82CA30E8`, `MemMove_SdkRuntime_82CAA2E0`, `MemSet_SdkRuntime_82CA3190`) | **native**, not a copy: one host memcpy/memmove/memset when the ranges are flat and unaliased (`memory/guest_memory_views.h`), else the original; overlapping memcpy behind `[perf] native_overlapping_copy`. Not in the generator's table. |
 | `subsystems/LazyInitSubsystemA_8217FD08.cpp` | **hand-tuned** (was nv (9)) |
 | `subsystems/LazyInitSubsystemB_822C6C60.cpp` | **hand-tuned** (was nv (9)) |
 | `subsystems/ResolveSubsystemReference_821F8760.cpp` | **hand-tuned** (was nv (10); goto-free rewrite) |
@@ -54,6 +56,7 @@ are hand-written readable C++ rewrites (see
 | `yield/Yield_82CBD098.cpp` | nv (3) + batched yield |
 | `vblank/FrameLimiterWait_82242628.cpp` | **hand-tuned** (goto-free rewrite, volatile guest access; see below) |
 | `camera/AimCursorUpdate_827B80B0.cpp` | **wrapper**, not a copy: records "aiming now" for the mouse aim stick swap (`src/input/mouse_aim.h`), then calls `__imp__AimCursorUpdate_827B80B0`. Not in the generator's table. |
+| `render/Matrix_Multiply4x4_8221ACC0.cpp` | **hand-tuned**, behind `[perf] native_matrix` (default off): the 4x4 matrix product as SSE MULPS/ADDPS in DPPS's order instead of sixteen DPPS, same registers left behind; infinite or NaN results and unusual mappings go to the original (`render/matrix_multiply.h`, `docs/feature/native_matrix/`). Not in the generator's table. |
 
 Transforms:
 - **nv** — non-volatile `GV*/SV*` guest-RAM access (rules below).
@@ -102,7 +105,9 @@ decompiled guest-logic sketch in the header). Currently:
 - `frame/RegisterFrameCallback_821DCF10.cpp`
 - `entity/ProcessGameStateUpdate_821C9008.cpp`
 - `refcount/Release_RefCounted_821C67D8.cpp`
+- `refcount/NativeRefcount.cpp` (two functions in one file)
 - `vblank/FrameLimiterWait_82242628.cpp`
+- `render/Matrix_Multiply4x4_8221ACC0.cpp`
 
 **Mechanism (survives regeneration):**
 - The first line of the file is `// Hand-tuned override ...`. The generator's

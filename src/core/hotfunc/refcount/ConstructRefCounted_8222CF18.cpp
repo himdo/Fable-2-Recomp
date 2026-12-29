@@ -25,10 +25,11 @@
 //      provided.
 //   2. The lwarx/stwcx retry loop around the global live-object counter is
 //      reduced to a plain read-modify-write inside the lock. The counter is
-//      written only by this function (increment) and
-//      DestructRefCounted_82214F08 (decrement), and both take the same global
-//      critical-region lock, so the CAS can never fail and the locked
-//      compare-exchange is unnecessary; the lock already serializes the RMW.
+//      written by this function and CopyAssign_RefCounted_821F0108
+//      (increment) and DestructRefCounted_82214F08 (decrement), and all three
+//      take the same global critical-region lock, so the CAS can never fail
+//      and the locked compare-exchange is unnecessary; the lock already
+//      serializes the RMW.
 //      (The counter is a live-object telemetry count, not a correctness
 //      refcount, so this is safe even in the unlikely case a writer skipped
 //      the lock.)
@@ -102,9 +103,10 @@ inline std::recursive_mutex& hotfunc_gcr_mutex() {
 }
 
 // Global live-object count (guest word at 0x83496EB8; lis r9,-31927 =
-// 0x83490000, addi r8,r9,28344 = 0x83496EB8). Incremented here (construct),
-// decremented by DestructRefCounted_82214F08. Both writers take the same
-// global critical-region lock. (A live-object telemetry count, not the
+// 0x83490000, addi r8,r9,28344 = 0x83496EB8). Incremented here (construct)
+// and by CopyAssign_RefCounted_821F0108, decremented by
+// DestructRefCounted_82214F08. All writers take the same global
+// critical-region lock. (A live-object telemetry count, not the
 // per-object refcount that Release_RefCounted manages.)
 constexpr u32 kLiveObjectCountAddr = 0x83496EB8;
 

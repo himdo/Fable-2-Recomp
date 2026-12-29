@@ -172,6 +172,18 @@ REXCVAR_DEFINE_DOUBLE(mouse_aim_y_ratio, 1.0, "Input",
     .range(0.1, 10.0);
 REXCVAR_DEFINE_BOOL(mouse_aim_invert_y, false, "Input",
                     "Direct aim: true = moving the mouse up moves the reticle down.");
+// Invert Camera / Invert Aim for player 1 (src/input/look_invert.h). Set from
+// fable2_config.toml, Options > Controls and the F4 settings menu.
+REXCVAR_DEFINE_STRING(invert_camera, "game", "Input",
+                      "Which stick directions are flipped for the camera: \"game\" (the hero's "
+                      "own Invert Aim: up/down), \"off\", \"vertical\", \"horizontal\" or \"both\".")
+    .allowed({"game", "off", "vertical", "horizontal", "both"});
+REXCVAR_DEFINE_STRING(invert_aim, "game", "Input",
+                      "Which stick directions are flipped while aiming a ranged weapon and in "
+                      "first-person view: \"game\" "
+                      "(the hero's own Invert Aim: up/down), \"off\", \"vertical\", "
+                      "\"horizontal\" or \"both\".")
+    .allowed({"game", "off", "vertical", "horizontal", "both"});
 // Console only (`f2 mouse aimrelease on|off`), not in fable2_config.toml.
 REXCVAR_DEFINE_BOOL(mouse_aim_release, true, "Input",
                     "Direct aim: moving the mouse lets go of a highlighted target, and the "
