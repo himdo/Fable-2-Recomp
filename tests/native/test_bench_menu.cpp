@@ -135,6 +135,25 @@ TEST_CASE("The results of a tour", "[bench-menu]") {
     CHECK(stutters.verdict == Verdict::kNone);
   }
 
+  SECTION("have the seconds of the load, without a verdict") {
+    RunResult now = TourRun(50.0, 40.0), before = TourRun(50.0, 40.0);
+    now.load_seconds = 3.5;
+    CHECK(Find(BuildResults(scene, now, before, Tr).pages[0], "Row_Load").previous == "-");
+    before.load_seconds = 4.0;
+    const ResultsView view = BuildResults(scene, now, before, Tr);
+    const Row& load = Find(view.pages[0], "Row_Load");
+    CHECK(load.current == "Seconds(3.5)");
+    CHECK(load.previous == "Seconds(4.0)");
+    CHECK(load.difference == "Seconds(-0.5)");
+    CHECK(load.verdict == Verdict::kNone);
+  }
+
+  SECTION("say when the world was living") {
+    Scene living = scene;
+    living.living = true;
+    CHECK(BuildResults(living, TourRun(50.0, 40.0), std::nullopt, Tr).notes.back() == "Note_Living");
+  }
+
   SECTION("stand alone the first time") {
     const ResultsView view = BuildResults(scene, TourRun(55.0, 48.0), std::nullopt, Tr);
     for (const Row& row : view.pages[0].rows) {

@@ -98,12 +98,17 @@ class BenchDialog final : public rex::ui::ImGuiDialog {
     }
 
     constexpr float kRowH = 92.0f, kGap = 16.0f, kRowW = 640.0f;
+    constexpr int kShown = 4;  // more don't fit: the list scrolls
+    const int shown = std::min(count, kShown);
+    const int first = std::clamp(selected_ - kShown / 2, 0, count - shown);
     const float cx = width_ * 0.5f;
-    float y = height_ * 0.5f - X((kRowH + kGap) * count * 0.5f + 90.0f);
+    float y = height_ * 0.5f - X((kRowH + kGap) * shown * 0.5f + 90.0f);
     dl_->AddRectFilled(ImVec2(0, 0), ImVec2(width_, height_), IM_COL32(0, 0, 0, 180));
-    Centred(cx, y, kLarge, kCream, Tr("Game_Benchmark_Menu_Title"));
+    std::string title = Tr("Game_Benchmark_Menu_Title");
+    if (count > shown) title += "  (" + std::to_string(selected_ + 1) + "/" + std::to_string(count) + ")";
+    Centred(cx, y, kLarge, kCream, title);
     y += X(60.0f);
-    for (int i = 0; i < count; ++i) {
+    for (int i = first; i < first + shown; ++i) {
       const bool on = i == selected_;
       const ImVec2 p0(cx - X(kRowW * 0.5f), y), p1(cx + X(kRowW * 0.5f), y + X(kRowH));
       dl_->AddRectFilled(p0, p1, IM_COL32(28, 22, 14, 235), X(8.0f));

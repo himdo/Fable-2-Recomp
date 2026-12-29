@@ -108,6 +108,16 @@ class ViewBuilder {
     return id.empty() ? kNothing : tr_("Game_Benchmark_Limit_" + id, {});
   }
 
+  Row LoadRow() const {
+    const double now = run_.load_seconds, before = previous_ ? previous_->load_seconds : -1.0;
+    auto seconds = [&](double value, bool sign) {
+      return tr_("Game_Benchmark_Seconds", {Number(value, 1, sign)});
+    };
+    return {tr_("Game_Benchmark_Row_Load", {}), now < 0.0 ? kNothing : seconds(now, false),
+            before < 0.0 ? kNothing : seconds(before, false),
+            now < 0.0 || before < 0.0 ? kNothing : seconds(now - before, true)};
+  }
+
   std::vector<Row> TourRows() const {
     std::vector<Row> rows;
     for (const PartComparison& part : compared_.parts) {
@@ -124,6 +134,7 @@ class ViewBuilder {
       rows.push_back({tr_("Game_Benchmark_Row_Limit", {}), Limit(now.limited_by),
                       before ? Limit(before->limited_by) : kNothing, {}});
     }
+    rows.push_back(LoadRow());
     return rows;
   }
 
@@ -179,6 +190,7 @@ class ViewBuilder {
       for (const Verdict verdict : {part.avg.verdict, part.low1.verdict})
         again |= verdict == Verdict::kSmallBetter || verdict == Verdict::kSmallWorse;
     if (again) notes.push_back(tr_("Game_Benchmark_Note_Again", {}));
+    if (scene_.living) notes.push_back(tr_("Game_Benchmark_Note_Living", {}));
     if (!scene_.crowd.empty()) notes.push_back(tr_("Game_Benchmark_Note_Frozen", {}));
     return notes;
   }

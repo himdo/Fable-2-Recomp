@@ -121,6 +121,24 @@ def wait_until_gone(path: Path, seconds: float) -> bool:
     return True
 
 
+def hand_over(console: Path, text: str) -> int | None:
+    """Give the game `text` as console/in.txt: where its replies start in out.txt, or None if it isn't taken."""
+    in_file, out_file = console / "in.txt", console / "out.txt"
+    if not wait_until_gone(in_file, TAKE_SECONDS):
+        return None
+    offset = out_file.stat().st_size if out_file.is_file() else 0
+    temporary = console / "in.txt.tmp"
+    temporary.write_bytes(text.encode("utf-8"))
+    os.replace(temporary, in_file)
+    taken = False
+    try:
+        taken = wait_until_gone(in_file, TAKE_SECONDS)
+    finally:
+        if not taken:  # Ctrl+C too: don't let the scenario start later, unwatched
+            in_file.unlink(missing_ok=True)
+    return offset if taken else None
+
+
 def new_marker() -> str:
     return f"{time.time_ns()}-{os.getpid()}"
 
@@ -169,18 +187,11 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeDecodeError) as error:
         return stop(str(error))
 
-    in_file, out_file = console / "in.txt", console / "out.txt"
-    not_taken = "the game didn't read console/in.txt (is it running, with console_enabled on?)"
-    if not wait_until_gone(in_file, TAKE_SECONDS):
-        return stop(not_taken)
-    offset = out_file.stat().st_size if out_file.is_file() else 0
+    out_file = console / "out.txt"
     marker = new_marker()
-    temporary = console / "in.txt.tmp"
-    temporary.write_bytes(build_input(text, marker).encode("utf-8"))
-    os.replace(temporary, in_file)
-    if not wait_until_gone(in_file, TAKE_SECONDS):
-        in_file.unlink(missing_ok=True)  # don't let the scenario start later, unwatched
-        return stop(not_taken)
+    offset = hand_over(console, build_input(text, marker))
+    if offset is None:
+        return stop("the game didn't read console/in.txt (is it running, with console_enabled on?)")
 
     deadline = time.monotonic() + args.timeout
     while True:

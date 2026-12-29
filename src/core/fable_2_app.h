@@ -612,6 +612,11 @@ class Fable2App : public rex::ReXApp {
       pm::pad_toggle_saver() = [](const std::string& c) { fable2::config::SavePhotoModeGamepadToggle(c); };
       REXSYS_INFO("[photo-mode] controller shortcut: {}", pm::PadComboName(mask));
     }
+    if (rex::cvar::GetFlagByName("benchmark") == "true") {
+      // Taken back at once, so the F4 menu can't save it.
+      rex::cvar::SetFlagByName("benchmark", "false");
+      fable2::bench::open_at_main_menu = true;
+    }
     // Screenshots read the game's frame from the window's presenter. Query it
     // when a screenshot is taken: the presenter does not exist yet here.
     fable2::photomode::presenter_provider() =
