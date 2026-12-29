@@ -145,6 +145,7 @@ TEST_CASE("A benchmark run", "[bench-run]") {
     CHECK(out.result.parts[0].laps == 2);
     CHECK(out.result.parts[0].stats.avg_fps == Approx(50.0));
     CHECK(out.result.parts[0].draws_per_frame == Approx(3000.0));
+    CHECK(out.result.load_seconds == Approx(10.0).margin(0.2));
   }
 
   SECTION("changes nothing when no game is loaded") {
@@ -254,6 +255,29 @@ TEST_CASE("A benchmark run with a crowd", "[bench-run]") {
     CHECK_FALSE(game.flown_frozen[5]);
     CHECK(game.steps == undisturbed.steps);
     CHECK(out.result.parts[3].stats.avg_fps == Approx(40.0));
+  }
+}
+
+TEST_CASE("A benchmark run in the living world", "[bench-run]") {
+  FakeGame game;
+  Scene town{"town", 1, "", {{0, 0, 2, 0, 0}, {0, 50, 2, 0, 0}}};
+  town.living = true;
+
+  SECTION("sends nobody away and never stands still") {
+    const Outcome out = RunScene(game, town, RunResult{});
+    REQUIRE(out.end == End::kFinished);
+    CHECK(game.steps == std::vector<std::string>{"block", "load", "arrived", "clear", "count", "quit"});
+    CHECK(game.flown_frozen == std::vector<bool>{false, false, false});
+    CHECK(std::count(game.banners.begin(), game.banners.end(), Banner::kClearing) == 0);
+    REQUIRE(out.result.parts.size() == 1);
+    CHECK(out.result.parts[0].id == "living");
+    CheckPutBack(game);
+  }
+
+  SECTION("fails when a fighter is gone after the laps") {
+    game.broken_step = "count";
+    CHECK(RunScene(game, town, RunResult{}).end == End::kFailed);
+    CHECK(game.steps.back() == "quit");
   }
 }
 

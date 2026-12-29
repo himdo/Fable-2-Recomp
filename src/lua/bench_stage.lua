@@ -11,6 +11,8 @@
 -- Per scene: region and start (a marker) for Debug.LoadLevel; hero, dog and
 -- dog_looks, where the two wait out of the camera's view; exits to remove and
 -- doors to open; deserted, when nobody lives there; crowd, who joins and where.
+-- A living scene keeps its people and hides the hero and the dog where they
+-- stand, or at hero. Its fight is a battle: where, and the two sides.
 local SCENES = {
   market = {
     region = "BWSMarket",
@@ -45,6 +47,35 @@ local SCENES = {
       next_in_row = { -0.386, -1.427 },
       next_row = { -2.378, 0.643 },
     },
+  },
+  bowerstone = { region = "BWSMarket", start = "PlayerStart", living = true },
+  oldtown = { region = "BWSSlums", start = "BSStartFromBMkt", living = true },
+  bloodstone = { region = "Bloodstone", start = "BloodstoneStartFromTreasureIsland", living = true },
+  bowerlake = { region = "BowerLake", start = "QC060_PStart", living = true },
+  brightwood = { region = "Brightwood", start = "Chapter3BigFarm", living = true },
+  wraithmarsh = { region = "Wraithmarsh", start = "QC170_TempTeleportMarker", living = true },
+  ["bowerlake-battle"] = {
+    region = "BowerLake", start = "QC060_PStart", living = true, hero = { 200, 60, 30 },
+    fight = { at = { 182, 98, 31 },
+      { "CreatureBalverineSire", "CreatureBalverineSire", "CreatureBalverine", "CreatureBalverine" },
+      { "CreatureHobbeElite", "CreatureHobbeElite", "CreatureHobbe", "CreatureHobbe",
+        "CreatureHobbeCaster", "CreatureHobbeCaster", "CreatureHobbeLeader", "CreatureHobbeLeader" } },
+  },
+  ["brightwood-battle"] = {
+    region = "Brightwood", start = "Chapter3BigFarm", living = true, hero = { 55, 285, 26.4 },
+    fight = { at = { 51, 270, 25.9 },
+      { "CreatureVillagerBandit", "CreatureVillagerBandit", "CreatureVillagerBandit",
+        "CreatureVillagerBandit", "CreatureVillagerBanditElite", "CreatureVillagerBanditElite" },
+      { "CreatureVillagerGuard", "CreatureVillagerGuard", "CreatureVillagerGuard",
+        "CreatureVillagerGuard", "CreatureVillagerGuard" } },
+  },
+  ["wraithmarsh-battle"] = {
+    region = "Wraithmarsh", start = "QC170_TempTeleportMarker", living = true, hero = { 285, 158, 28 },
+    fight = { at = { 276, 176, 20.4 },
+      { "CreatureLuciensSoldier", "CreatureLuciensSoldier", "CreatureLuciensSoldier",
+        "CreatureLuciensSoldier", "CreatureLuciensSoldier" },
+      { "CreatureHollowMan", "CreatureHollowMan", "CreatureHeadlessHollowMan",
+        "CreatureHeadlessHollowMan", "CreatureBanshee", "CreatureBanshee" } },
   },
 }
 
@@ -91,6 +122,39 @@ local function guard(i)
   return e
 end
 
+local function fighter_name(side, i) return "F2BenchFighter" .. side .. "_" .. i end
+-- The two sides stand face to face, 8 m apart, and go for each other with the
+-- game's own AI. They can be hit but not killed, so the battle never thins out.
+local function start_fight(fight)
+  local sides = { {}, {} }
+  for s, kinds in ipairs(fight) do
+    for i, kind in ipairs(kinds) do
+      local place = CVector3(fight.at[1] + (s == 1 and -4 or 4),
+                             fight.at[2] + (i - (#kinds + 1) / 2) * 2, fight.at[3])
+      place:SetZ(Navigation.GetBestHeightFor(place))
+      local e = assert(Debug.CreateEntityAt(kind, fighter_name(s, i), place), kind)
+      Creature.PlaceNear(e, place)
+      Health.SetCantDie(e, true)
+      sides[s][i] = e
+    end
+  end
+  for s, side in ipairs(sides) do
+    local foes = sides[3 - s]
+    for i, e in ipairs(side) do
+      Faction.AddTemporaryEntityRelationship(e, QuestManager.HeroEntity, EFactionStatus.FACTION_STATUS_NEUTRAL)
+      for _, friend in ipairs(side) do
+        if friend ~= e then
+          Faction.AddTemporaryEntityRelationship(e, friend, EFactionStatus.FACTION_STATUS_ALLY)
+        end
+      end
+      for _, foe in ipairs(foes) do
+        Faction.AddTemporaryEntityRelationship(e, foe, EFactionStatus.FACTION_STATUS_ENEMY)
+      end
+      CombatRegister:SetScriptTarget(e, foes[(i - 1) % #foes + 1], true, true)
+    end
+  end
+end
+
 local STEPS = {}
 
 function STEPS.block()
@@ -105,6 +169,10 @@ function STEPS.load()
 end
 
 function STEPS.arrived()
+  -- Not every start marker of these can be found by its name.
+  if scene.living then
+    return tostring(select(2, GetLevelLoaded())):lower() == scene.region:lower() and "yes" or "no"
+  end
   local start = Debug.GetEntityWithName(scene.start)
   if not (start and start:IsAlive()) then return "no" end
   local x, y = position(QuestManager.HeroEntity)
@@ -115,6 +183,17 @@ end
 function STEPS.clear()
   Timing.SetTimeOfDay(12)
   Timing.SetTimeAsStopped(true)
+  if scene.living then
+    local hero = QuestManager.HeroEntity
+    Breadcrumber.SetAsActive(GetBreadcrumbEntity(), false)
+    for _, e in pairs({ hero, GetDog() }) do
+      GraphicAppearance.SetAsDrawable(e, false)
+      Combat.SetCanBeAttacked(e, false)
+    end
+    if scene.hero then Physics.TeleportToPosition(hero, vector(scene.hero)) end
+    if scene.fight then start_fight(scene.fight) end
+    return ""
+  end
   if not scene.deserted then
     -- The first four also stop new ones from coming.
     ScriptFunction.TurnOffTransientsInLevel("Albion", scene.region, true)
@@ -173,8 +252,18 @@ function STEPS.hold()
   return ""
 end
 
--- Everyone there. Guards first to last must still be in their places.
+-- Everyone there. Guards first to last must still be in their places. A living
+-- scene has no number to keep, only its fighters.
 function STEPS.count()
+  if scene.living then
+    for s, kinds in ipairs(scene.fight or {}) do
+      for i in ipairs(kinds) do
+        local e = Debug.GetEntityWithName(fighter_name(s, i))
+        if not (e and e:IsAlive()) then error("fighter " .. s .. "_" .. i .. " is gone") end
+      end
+    end
+    return "0"
+  end
   for i = first, last do
     local x, y = position(guard(i))
     local px, py = guard_place(i)

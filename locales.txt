@@ -76,6 +76,8 @@
 [Launcher_BackToLauncher]
   en = Back to launcher
   pt-br = Voltar ao launcher (credit: Matheus Lima)
+[Launcher_Benchmark]
+  en = Benchmark
 [Launcher_ButtonAddBinding]
   en = + Add binding
   pt-br = + Adicionar tecla (credit: Matheus Lima)
@@ -179,10 +181,16 @@
   en = Turn the camera with the mouse. Disable to keep the cursor free.
   pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchSmoothLightFlicker]
+  en = Ease changes in light intensity and radius over two to three seconds. Flames and sparks keep their original animation.
+  pt-br = Suaviza as mudanças de intensidade e raio da luz ao longo de dois a três segundos. As chamas e faíscas mantêm a animação original. (human: false)
 [Launcher_DescriptionPatchDisableMotionBlur]
   en = Zero the camera's full-screen motion blur amount each frame.
   pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeConstantPackets]
+  en = Build shader constant commands using native code. Watch for incorrect lighting or materials.
+  pt-br = Usa código nativo para gerar comandos de constantes dos shaders. Verifique a iluminação e os materiais. (human: false)
 [Launcher_DescriptionPatchDisableMsaa]
   en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
   pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização. (credit: Matheus Lima)
@@ -201,6 +209,9 @@
 [Launcher_DescriptionPatchNativeRefcount]
   en = Lock once instead of twice when the game counts how many things use an object. Watch for crashes and freezes, also when travelling and loading saves.
 
+[Launcher_DescriptionPatchFasterLoading]
+  en = Shorten loads by briefly speeding up the game's clock while it waits. Game time jumps ahead a few seconds during a load. Watch for loads that hang and for anything timed going wrong right after a load.
+
 [Launcher_DescriptionPatchHeroDogTextureReadback]
   en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
   pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real. (credit: Matheus Lima)
@@ -213,6 +224,9 @@
   en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
   pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativePosePack]
+  en = Pack character poses for the GPU using native code. Check character and clothing movement while running.
+  pt-br = Usa código nativo para preparar poses para a GPU. Observe os personagens e as roupas durante a corrida. (human: false)
 [Launcher_DescriptionPatchInterpolation]
   en = Keep cloth (capes, coats) in step with the drawn body.
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
@@ -224,9 +238,15 @@
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
   pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto). (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeStringDispatch]
+  en = Use native code for simple Lua table reads with string keys. Check scripted interactions and quests.
+  pt-br = Usa código nativo para consultar tabelas Lua simples com chaves de texto. Verifique interações e missões. (human: false)
 [Launcher_DescriptionPatchSkipIntroVideos]
   en = Skip the Microsoft and Lionhead logo videos at boot.
   pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchNativeMatrix]
+  en = Multiply the matrices that place effects and other drawn things using native code. Watch for effects, spells or characters in the wrong place.
 
 [Launcher_DescriptionPatchUnlockCe]
   en = Force-grant the Collectors Edition chest content at save load.
@@ -601,10 +621,16 @@
 [Launcher_OriginalGameFiles]
   en = ORIGINAL GAME FILES
   pt-br = ARQUIVOS ORIGINAIS DO JOGO (credit: Matheus Lima)
+[Launcher_PatchSmoothLightFlicker]
+  en = Smooth light flicker
+  pt-br = Suavizar a oscilação da luz (human: false)
 [Launcher_PatchDisableMotionBlur]
   en = Disable Motion Blur
   pt-br = Desativar desfoque de movimento (credit: Matheus Lima)
 
+[Launcher_PatchNativeConstantPackets]
+  en = Native GPU constant packets
+  pt-br = Pacotes nativos de constantes da GPU (human: false)
 [Launcher_PatchDisableMsaa]
   en = Disable MSAA
   pt-br = Desativar MSAA (credit: Matheus Lima)
@@ -616,6 +642,9 @@
 [Launcher_PatchHardcoreSaving]
   en = Hardcore Saving
   pt-br = Salvamento hardcore (credit: Matheus Lima)
+
+[Launcher_PatchFasterLoading]
+  en = Faster loading
 
 [Launcher_PatchNativeOverlappingCopy]
   en = Native overlapping copy
@@ -635,6 +664,9 @@
   en = Higher HF Tick Rate
   pt-br = Taxa de tick HF mais alta (credit: Matheus Lima)
 
+[Launcher_PatchNativePosePack]
+  en = Native pose packing
+  pt-br = Compactação nativa de poses (human: false)
 [Launcher_PatchInterpolation]
   en = Interpolation
   pt-br = Interpolação (credit: Matheus Lima)
@@ -646,9 +678,15 @@
   en = Realtime Texture Morphing
   pt-br = Morphing de texturas em tempo real (credit: Matheus Lima)
 
+[Launcher_PatchNativeStringDispatch]
+  en = Native Lua string dispatch
+  pt-br = Leitura nativa de chaves de texto em Lua (human: false)
 [Launcher_PatchSkipIntroVideos]
   en = Skip Intro Videos
   pt-br = Pular vídeos de abertura (credit: Matheus Lima)
+
+[Launcher_PatchNativeMatrix]
+  en = Native matrix product
 
 [Launcher_PatchUnlockCe]
   en = Unlock Collectors Edition
@@ -1104,6 +1142,8 @@
   en = RECOMP LAUNCHER
 [Launcher_Title]
   en = Fable 2 Recompiled — Launcher
+[Launcher_TooltipBenchmark]
+  en = Starts the game and opens its benchmark in the main menu: choose a test and load a save. Nothing is saved.
 [Launcher_TooltipClearPlayer2Bindings]
   en = Remove every player 2 binding (turns the keyboard off for player 2)
   pt-br = Remove todas as teclas do jogador 2 (desliga o teclado para ele) (credit: Matheus Lima)
@@ -1260,6 +1300,60 @@
 [Game_Benchmark_Scene_Crowd_About]
   en = What do up to 20 guards cost? About 6 minutes.
 
+[Game_Benchmark_Scene_Bowerstone]
+  en = Bowerstone
+
+[Game_Benchmark_Scene_Bowerstone_About]
+  en = A flight through the town with its people. About 3 minutes.
+
+[Game_Benchmark_Scene_OldTown]
+  en = Bowerstone Old Town
+
+[Game_Benchmark_Scene_OldTown_About]
+  en = A flight through the town with its people. About 3 minutes.
+
+[Game_Benchmark_Scene_Bloodstone]
+  en = Bloodstone
+
+[Game_Benchmark_Scene_Bloodstone_About]
+  en = A flight through the harbour town with its people. About 3 minutes.
+
+[Game_Benchmark_Scene_BowerLake]
+  en = Bower Lake
+
+[Game_Benchmark_Scene_BowerLake_About]
+  en = A flight along the lake and through the wood. About 3 minutes.
+
+[Game_Benchmark_Scene_Brightwood]
+  en = Brightwood
+
+[Game_Benchmark_Scene_Brightwood_About]
+  en = A flight through the wood to the farm. About 3 minutes.
+
+[Game_Benchmark_Scene_Wraithmarsh]
+  en = Wraithmarsh
+
+[Game_Benchmark_Scene_Wraithmarsh_About]
+  en = A flight through the drowned village. About 3 minutes.
+
+[Game_Benchmark_Scene_BowerLakeBattle]
+  en = A battle at Bower Lake
+
+[Game_Benchmark_Scene_BowerLakeBattle_About]
+  en = Balverines against hobbes. About 3 minutes.
+
+[Game_Benchmark_Scene_BrightwoodBattle]
+  en = A battle in Brightwood
+
+[Game_Benchmark_Scene_BrightwoodBattle_About]
+  en = Bandits against guards. About 3 minutes.
+
+[Game_Benchmark_Scene_WraithmarshBattle]
+  en = A battle in Wraithmarsh
+
+[Game_Benchmark_Scene_WraithmarshBattle_About]
+  en = Lucien's soldiers against banshees and hollow men. About 3 minutes.
+
 [Game_Benchmark_Menu_Title]
   en = Which benchmark?
 
@@ -1289,6 +1383,9 @@
 
 [Game_Benchmark_Step_Clearing]
   en = Clearing the area
+
+[Game_Benchmark_Step_Preparing]
+  en = Getting the scene ready
 
 [Game_Benchmark_Step_WarmUp]
   en = Warm-up: nothing is measured yet
@@ -1344,6 +1441,9 @@
 [Game_Benchmark_Row_Limit]
   en = Held back by
 
+[Game_Benchmark_Row_Load]
+  en = Loading the area
+
 [Game_Benchmark_Row_Cost]
   en = What the guards cost per frame
 
@@ -1352,6 +1452,9 @@
 
 [Game_Benchmark_Milliseconds]
   en = {0} ms
+
+[Game_Benchmark_Seconds]
+  en = {0} s
 
 [Game_Benchmark_Limit_cap]
   en = Frame limit
@@ -1406,6 +1509,9 @@
 
 [Game_Benchmark_Note_Frozen]
   en = For small differences, trust the page where the world stands still.
+
+[Game_Benchmark_Note_Living]
+  en = Everyone here moves by themselves, so no two runs are quite the same.
 
 [Game_Benchmark_Stopped]
   en = Stopped

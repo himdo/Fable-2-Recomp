@@ -69,7 +69,7 @@ struct Settings {
   bool freeze_world = true;
   bool hide_hud = true;
   bool hide_world_icons = true;
-  float move_speed = 4.0f;    // metres per second
+  float move_speed = 0.0f;    // metres per second; 0 = take [photo_mode] move_speed on entry
   float look_speed = 1.0f;    // multiplier on mouse/stick/arrow look
   float fov_deg = 60.0f;
   float roll_deg = 0.0f;

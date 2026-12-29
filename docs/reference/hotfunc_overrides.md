@@ -63,9 +63,15 @@ are hand-written readable C++ rewrites (see
 | `coop/CoopSignIn.cpp` (`Xam_GetSigninState_82CBC150`, `Xam_GetUserName_82CBC148`, `Xam_ShowSigninUI_82CBC5F8`, `System_UiIsUp_82378CA0`) | **wrappers**: forward to the original unless co-op is on and the call is about player 2 (`src/core/coop_signin.h`, `docs/feature/enable-coop/`). Not in the generator's table. |
 | `difficulty/Difficulty.cpp` | **wrappers** around the gold, price, damage, enemy health and XP functions, and the front-end card events, that apply the difficulty multipliers (`docs/feature/difficulty_settings/`). Not in the generator's table. |
 | `difficulty/OptionsDifficultyRow.cpp` (`OptionsGame_*_828D7290`–`_828D8E80`, `MenuInput_Translate_82841730`) | **wrappers**: the Difficulty row on the pause menu's Options > Game page (`docs/feature/difficulty_settings/`). Not in the generator's table. |
+| `entity/EntityVisibility.cpp` (`EntityVisibility_Refresh_822142E0`, `EntityVisibility_InRange_82214420`) | **hand-tuned**, native, always on: the entity visibility refresh schedule and its squared-distance range test, calling back into the guest for positions, camera and history; register setups it can't keep go to the generated code (`entity/entity_visibility.h`, `docs/feature/entity_visibility/`). Not in the generator's table. |
 | `lua/LuaTable_FindString_82228570.cpp` | **hand-tuned**, native: walks a world Lua string bucket chain once (`lua/string_lookup.h`, `docs/feature/lua_string_lookup/`). Not in the generator's table. |
+| `lua/LuaTable_GetValue_822286D0.cpp` | **hand-tuned**, behind `[perf] native_string_dispatch` (default off): a plain table read with a string key goes straight to the string lookup; anything else goes to the original (`lua/string_dispatch.h`, `docs/feature/lua_string_dispatch/`). Not in the generator's table. |
 | `pubgame/PubGame_SendPadToMovie_82EEAF60.cpp` | **hand-tuned** wrapper: also drives the patched pub-game movie's mouse cursor (`src/gui/pubgame_swf.h`, `docs/fix/gamble_minigames/`). Not in the generator's table. |
+| `render/Gpu_EmitFetchConstants_8221D2E0.cpp` | **hand-tuned**, behind `[perf] native_constant_packets` (default off): writes runs of fetch constants into the command buffer as one packet; a single constant goes to the original (`render/constant_packets.h`, `docs/feature/gpu_constant_packets/`). Not in the generator's table. |
+| `render/Gpu_EmitFloatConstants_8221DF98.cpp` | **hand-tuned**, behind `[perf] native_constant_packets` (default off): the same for float constants (`render/constant_packets.h`, `docs/feature/gpu_constant_packets/`). Not in the generator's table. |
 | `render/InitRenderSettings_8238DE58.cpp` | **wrapper**: `[patches] disable_msaa` changes the render setup the original stores. Not in the generator's table. |
+| `render/Matrix_Multiply4x4_8221ACC0.cpp` | **hand-tuned**, behind `[perf] native_matrix` (default off): the 4x4 matrix product as SSE MULPS/ADDPS in DPPS's order instead of sixteen DPPS, same registers left behind; infinite or NaN results and unusual mappings go to the original (`render/matrix_multiply.h`, `docs/feature/native_matrix/`). Not in the generator's table. |
+| `render/Pose_UploadTransforms_82207A90.cpp` | **hand-tuned**, behind `[perf] native_pose_pack` (default off): writes animation transforms into the GPU buffer four components at a time (SSE2) (`render/pose_pack.h`, `docs/feature/pose_buffer_packing/`). Not in the generator's table. |
 | `subsystems/Language_FindMatchingRecord_822F5BC8.cpp` | **hand-tuned**: survives a language record chain that was never filled in (the locale change after a return from the save-load menu). |
 | `unsorted/GpuProgressCheck_82B9BF90.cpp` | **hand-tuned** (goto-free rewrite) |
 | `unsorted/InterpolateFloatArray_82C62548.cpp` | **hand-tuned** (goto-free rewrite) |
@@ -123,8 +129,14 @@ decompiled guest-logic sketch in the header). Currently:
 - `vblank/FrameLimiterWait_82242628.cpp`
 - `camera/LookInvert.cpp` (two functions in one file)
 - `camera/OptionsControlsRows.cpp` (five functions in one file)
+- `entity/EntityVisibility.cpp` (two functions in one file)
 - `lua/LuaTable_FindString_82228570.cpp`
+- `lua/LuaTable_GetValue_822286D0.cpp`
 - `pubgame/PubGame_SendPadToMovie_82EEAF60.cpp`
+- `render/Gpu_EmitFetchConstants_8221D2E0.cpp`
+- `render/Gpu_EmitFloatConstants_8221DF98.cpp`
+- `render/Matrix_Multiply4x4_8221ACC0.cpp`
+- `render/Pose_UploadTransforms_82207A90.cpp`
 - `subsystems/Language_FindMatchingRecord_822F5BC8.cpp`
 - `unsorted/GpuProgressCheck_82B9BF90.cpp`
 - `unsorted/InterpolateFloatArray_82C62548.cpp`

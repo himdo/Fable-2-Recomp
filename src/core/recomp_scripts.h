@@ -36,6 +36,9 @@ namespace fable2::recompscripts {
 namespace detail {
 
 inline bool ReadFile(const std::filesystem::path& path, std::string& out) {
+  // A folder opens as a file on Linux, and reading it throws.
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(path, ec)) return false;
   std::ifstream in(path, std::ios::binary);
   if (!in) return false;
   out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());

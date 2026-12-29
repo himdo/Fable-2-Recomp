@@ -94,6 +94,7 @@ that don't follow the rules yet. See
 | `tools/test_playtest_scripts.py` | The playtest scripts in `tools/playtest` still match the repo: each `.cmd` starts its own `.ps1`, the files are ASCII (Windows PowerShell 5.1 reads a `.ps1` without a BOM as ANSI), the winget list covers the README's prerequisites and the LLVM minimum matches it, and what step 2 relies on still exists (`build.cmd package`, the disc reader's `dev` build and `--files`/`-o`, the `*_windows.zip` in `out/dist` with the launcher). On Windows each script also parses in PowerShell |
 | `tools/test_prepare_renderer_mspack.py` | The libmspack fallback replaces symlinks that Windows checked out as text files with their targets' contents, and reports how many it replaced. It leaves ordinary files and real symlinks alone, and also works on a second run, a deleted file or a trailing newline. It stops when the checkout isn't at the public pin, a target is missing or outside the checkout, or a file has local edits. Uses small throwaway git repos |
 | `tools/test_prepare_runtime_sdk.py` | The SDK prepare step rejects a missing or non-git folder and a checkout without libmspack, skips setup with `--skip-dependencies`, marks libmspack stored as plain files as set up (also on a second run), repins libmspack stored as a submodule, and says a failed submodule update needs network access. Uses small throwaway git repos. Two known issues are marked as expected failures |
+| `tools/test_run_benchmark.py` | The arithmetic of `tools/run_benchmark.py`, without the game: which FPS meter windows count for a part, unpaired marks and a part without a window are errors, the averages and the spread in the table, half-written lines, and one save left in the copy, the newest. The scenario plays the same films and battles as the game's benchmark, whose scenes all have a name and a description |
 | `tools/test_run_scenario.py` | The scenario runner, against a fake game: it sends the scenario with an end marker through `console\in.txt` (written to a temporary file and renamed, none left behind), waits for an earlier `in.txt` to be taken, counts only the `out.txt` replies after it started (from the start if the file got shorter, with Windows line endings and bytes that aren't UTF-8), ignores an earlier run's marker or one only half written, drops a byte order mark from the scenario, and reports PASS, or FAIL with the `ERR`, Lua error, unknown-command and failed-call lines (`… failed`, `… not available`, `… not found`, `no hero`, `usage:`; not values that only contain those words, nor replies that just mention ERR), listing any screenshots. It fails at once when a `waitui` timeout drops the rest of the console's queue, end marker included. The scenarios in `tools/scenarios` use only command names found in `fable2_console.h` and `console_cmds.lua`, keep comments on their own lines (raw `lua` lines may use `#`), give `expect`/`poke`/`freeze` values `strtoll(..., 0)` can read (hex with `0x`), keep `;` out of `gui` lines, and have a header comment and no byte order mark. Only `smoke.txt` boots, and `settings.txt` lists exactly the `seed_cvar` names in `src/core/fable_2_app.h`. It exits 2 without a console folder or scenario, when `in.txt` isn't taken (taking back its own, leaving anyone else's), when the scenario doesn't finish in time (showing the replies so far), and for a timeout that isn't positive |
 | `tools/test_stamp_build_info.py` | The commit in a build's `fable2_build.json`: the short id, `-dirty` with uncommitted changes to tracked files (untracked files and changed line endings don't count), and no key without git or outside a checkout, so the build never fails over it. The other keys stay, an earlier build's commit doesn't, and CMake configures the file apart from the exe's copy, so a reconfigure can't drop the commit |
 | `tools/test_runtime_staging.py` | Debug and Release builds stage the SDK files, and staging fails before copying if an input is missing |
@@ -208,8 +209,11 @@ half of the string while a file without the line keeps it; see
 `src/input/device_routing.h`), the guest memory views the native memcpy,
 memmove and memset check (which ranges are one contiguous host block, and when
 two views name the same bytes; see `src/core/hotfunc/memory/guest_memory_views.h`),
-and the version catalogue in each build profile.
-Test executables go under `out/tests`.
+the native 4x4 matrix product behind `[perf] native_matrix` (bit for bit against
+the DPPS the recompiled code runs, under each rounding and flush mode, the
+registers it leaves behind, when it hands over to the recompiled code, and the
+address check; see `src/core/hotfunc/render/matrix_multiply.h`), and the version
+catalogue in each build profile. Test executables go under `out/tests`.
 
 `test_look_invert.cpp` covers Invert Camera and Invert Aim
 (`src/input/look_invert.h`): the setting names, which directions each one flips
@@ -250,6 +254,31 @@ non-string node is skipped, and a miss returns the nil object.
 `src/gui/pubgame_movies.h`): a movie reads and writes back byte for byte, the
 keycaps and the cursor script go in, and a window position maps to the stage,
 with and without the 16:9 fit.
+
+`test_entity_visibility.cpp` covers the native entity visibility checks
+(`src/core/hotfunc/entity/entity_visibility.h`): a check is used up once while
+the refresh timestamp stays, the phase picks exactly one frame in four, and the
+recent and stale render-time limits stay strict.
+
+`test_native_string_dispatch.cpp` covers `[perf] native_string_dispatch`
+(`src/core/hotfunc/lua/string_dispatch.h`): only plain table reads with a
+string key take the short path, nil leaves the null metatable in r3, and a
+result that overlaps sees the word stored before it.
+
+`test_native_constant_packets.cpp` covers `[perf] native_constant_packets`
+(`src/core/hotfunc/render/constant_packets.h`): runs of constants are read from
+the mask high bit first, the full width included, a packet that would need a
+refill, overlap the state or cross a mapping change is refused, and
+overlapping packets read each block before their own stores.
+
+`test_native_pose_pack.cpp` covers `[perf] native_pose_pack`
+(`src/core/hotfunc/render/pose_pack.h`): packing truncates and keeps the sign on
+zeros and overflows, and the packed rows match the one-at-a-time packing across
+exponent and mantissa boundaries.
+
+`test_light_flicker.cpp` covers the smoother light flicker (`src/core/light_flicker.h`):
+both swings around the authored value are halved, and each light's targets
+follow a steady clock and join without jumps.
 
 They use [Catch2](https://github.com/catchorg/Catch2) v3, from the SDK's own
 `thirdparty/catch2`, and read like the Python specs:
@@ -342,7 +371,8 @@ the PR. Two ways to check a result:
 
 The ready-made scenarios. Start the game, leave it on the start-up screens,
 and run them in this order in one session (`boot` only works from the
-start-up screens, so only `smoke.txt` uses it):
+start-up screens, so only `smoke.txt` uses it; `benchmark.txt` is played by its
+own tool, in a session of its own):
 
 | Scenario | Needs | Checks |
 |---|---|---|
@@ -357,6 +387,7 @@ start-up screens, so only `smoke.txt` uses it):
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |
 | `time.txt` | a loaded save | `time 12` sets the time of day to 0.5, and the old time is put back (`lua assert`) |
 | `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
+| `benchmark.txt` | start-up screens, a single save | how fast loads, camera films through six regions and three battles between creatures are, the same each time; `tools/run_benchmark.py` starts the game, plays it and prints the numbers |
 | `benchmark_stage.txt` | a loaded save with everything saved; run it last | the benchmark's scene sets up the same way: Memory Lane loads, 20 guards appear and stay put, frozen and running (`lua assert`). It blocks saving and ends by quitting to the title without saving |
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
