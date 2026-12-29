@@ -302,6 +302,10 @@ struct JsonValue {
   std::vector<JsonValue> items;
   std::vector<std::pair<std::string, JsonValue>> members;
 
+  // clang with libstdc++ needs it declared: the pair above asks for it before
+  // the pair itself is complete.
+  JsonValue() = default;
+
   const JsonValue* Find(std::string_view name) const {
     for (const auto& [key, value] : members) {
       if (key == name) return &value;
