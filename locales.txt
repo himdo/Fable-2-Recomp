@@ -230,6 +230,9 @@
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
   pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto). (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeStringDispatch]
+  en = Use native code for simple Lua table reads with string keys. Check scripted interactions and quests.
+  pt-br = Usa código nativo para consultar tabelas Lua simples com chaves de texto. Verifique interações e missões. (human: false)
 [Launcher_DescriptionPatchSkipIntroVideos]
   en = Skip the Microsoft and Lionhead logo videos at boot.
   pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início. (credit: Matheus Lima)
@@ -661,6 +664,9 @@
   en = Realtime Texture Morphing
   pt-br = Morphing de texturas em tempo real (credit: Matheus Lima)
 
+[Launcher_PatchNativeStringDispatch]
+  en = Native Lua string dispatch
+  pt-br = Leitura nativa de chaves de texto em Lua (human: false)
 [Launcher_PatchSkipIntroVideos]
   en = Skip Intro Videos
   pt-br = Pular vídeos de abertura (credit: Matheus Lima)
