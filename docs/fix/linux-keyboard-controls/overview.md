@@ -1,6 +1,6 @@
 # Linux keyboard and mouse controls: overview
 
-**Status:** branch fix/linux-keyboard-controls, not merged yet · **Last checked against:** d67618c
+**Status:** merged · **Commits:** a6ba107 (#285) · **Last checked against:** d67618c
 
 ## What players saw
 

@@ -1,6 +1,6 @@
 # In-game benchmark: overview
 
-**Status:** in progress; works in the game (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits), 4d62c11 (window size), c6d44b2 (menu) · **Last checked against:** adca002
+**Status:** merged · **Commits:** 4a4fe77 (#329), 8583807 (#330), 03bbac3 (#331), a277c17 (#332), 3a7a80b (#333) · **Last checked against:** adca002
 
 ## What it will do
 

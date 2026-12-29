@@ -1,6 +1,6 @@
 # Title bar FPS read too high with VSync on
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 36d2191
+**Status:** merged · **Commits:** 5162170 (#291) · **Last checked against:** 36d2191
 
 ## What players saw
 

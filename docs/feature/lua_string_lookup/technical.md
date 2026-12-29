@@ -1,6 +1,6 @@
 # World Lua string lookup
 
-**Status** Open PR · **Commits** Pending · **Last checked against** 86c7d0b
+**Status:** merged · **Commits:** 819fd85 (#301) · **Last checked against:** 86c7d0b
 
 ## Why this path does extra work
 

@@ -1,6 +1,6 @@
 # Native memory and refcount: technical notes
 
-**Status:** open PR #311 (branch feature/native-memory-refcount; not built, not tested in game) · **Commits:** a84352a · **Last checked against:** 86c7d0b
+**Status:** merged; himdo played the childhood with both options on, no crashes · **Commits:** a5b2d6d (#311) · **Last checked against:** 86c7d0b
 
 ## Goal
 

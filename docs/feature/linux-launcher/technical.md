@@ -1,6 +1,6 @@
 # The Linux launcher: technical
 
-**Status:** branch fix/linux-keyboard-controls (launcher commits), not merged · **Last checked against:** d67618c
+**Status:** merged · **Commits:** a6ba107 (#285) · **Last checked against:** d67618c
 
 > **Update — combined into one launcher.** The two frontends were merged:
 > the WPF UI was retired and `launcher/Fable2.Launcher` is now a single

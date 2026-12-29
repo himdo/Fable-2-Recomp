@@ -1,6 +1,6 @@
 # Fix: menu re-entry after a save load crashed reading guest state
 
-**Status:** OPEN — guest-side fix in place, not yet confirmed in-game · **Commits:** — · **Last checked against:** this branch
+**Status:** merged, not yet confirmed in game · **Commits:** 57dfcbf (#273) · **Last checked against:** this branch
 
 **Date:** 2026-12-01
 **Symptom:** loading a save, going back to the main menu, then changing the locale crashes the game with:

@@ -1,6 +1,6 @@
 # Performance history screen: overview
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 86979d5, ba9adf1 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 ## What it does
 

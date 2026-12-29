@@ -1,6 +1,6 @@
 # Report malformed control replies as JSON and stop on invalid login responses
 
-**Status** · Prepared for review against 9233b84.
+**Status:** merged · **Commits:** 58bcf8a (#347) · **Last checked against:** 9233b84
 
 ## Implementation
 
