@@ -1117,9 +1117,10 @@ bool Load(const std::filesystem::path& path) {
                     values.photo_mode_gamepad_toggle);
       }
     }
-    values.photo_mode_move_speed = static_cast<float>(
+    // The launcher's range: at 0 the camera stands still, below 0 its controls are reversed.
+    values.photo_mode_move_speed = static_cast<float>(std::clamp<double>(
         Read<double>(photo_table, "photo_mode", "move_speed", "number",
-                     values.photo_mode_move_speed));
+                     values.photo_mode_move_speed), 0.1, 1000.0));
     values.photo_mode_mouse_sensitivity = static_cast<float>(
         Read<double>(photo_table, "photo_mode", "mouse_sensitivity", "number",
                      values.photo_mode_mouse_sensitivity));
