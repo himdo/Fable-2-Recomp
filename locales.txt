@@ -179,10 +179,16 @@
   en = Turn the camera with the mouse. Disable to keep the cursor free.
   pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchSmoothLightFlicker]
+  en = Ease changes in light intensity and radius over two to three seconds. Flames and sparks keep their original animation.
+  pt-br = Suaviza as mudanças de intensidade e raio da luz ao longo de dois a três segundos. As chamas e faíscas mantêm a animação original. (human: false)
 [Launcher_DescriptionPatchDisableMotionBlur]
   en = Zero the camera's full-screen motion blur amount each frame.
   pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeConstantPackets]
+  en = Build shader constant commands using native code. Watch for incorrect lighting or materials.
+  pt-br = Usa código nativo para gerar comandos de constantes dos shaders. Verifique a iluminação e os materiais. (human: false)
 [Launcher_DescriptionPatchDisableMsaa]
   en = Render without the game's 2x MSAA: faster on weaker GPUs, jaggier edges. Applies on the next start.
   pt-br = Renderiza sem o MSAA 2x do jogo: mais rápido em GPUs fracas, bordas mais serrilhadas. Vale na próxima inicialização. (credit: Matheus Lima)
@@ -216,6 +222,9 @@
   en = Double the HF tick from 30 to 60 Hz (Xenia "Higher HF Tick Rate"). Requires High Tick Rate.
   pt-br = Dobra o tick HF de 30 para 60 Hz (o "Higher HF Tick Rate" do Xenia). Exige a taxa de tick alta. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativePosePack]
+  en = Pack character poses for the GPU using native code. Check character and clothing movement while running.
+  pt-br = Usa código nativo para preparar poses para a GPU. Observe os personagens e as roupas durante a corrida. (human: false)
 [Launcher_DescriptionPatchInterpolation]
   en = Keep cloth (capes, coats) in step with the drawn body.
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
@@ -227,9 +236,15 @@
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).
   pt-br = Renderiza na GPU as texturas de pele com morphing do herói/cão (corrige o herói/cão preto). (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchNativeStringDispatch]
+  en = Use native code for simple Lua table reads with string keys. Check scripted interactions and quests.
+  pt-br = Usa código nativo para consultar tabelas Lua simples com chaves de texto. Verifique interações e missões. (human: false)
 [Launcher_DescriptionPatchSkipIntroVideos]
   en = Skip the Microsoft and Lionhead logo videos at boot.
   pt-br = Pula os vídeos de logo da Microsoft e da Lionhead no início. (credit: Matheus Lima)
+
+[Launcher_DescriptionPatchNativeMatrix]
+  en = Multiply the matrices that place effects and other drawn things using native code. Watch for effects, spells or characters in the wrong place.
 
 [Launcher_DescriptionPatchUnlockCe]
   en = Force-grant the Collectors Edition chest content at save load.
@@ -604,10 +619,16 @@
 [Launcher_OriginalGameFiles]
   en = ORIGINAL GAME FILES
   pt-br = ARQUIVOS ORIGINAIS DO JOGO (credit: Matheus Lima)
+[Launcher_PatchSmoothLightFlicker]
+  en = Smooth light flicker
+  pt-br = Suavizar a oscilação da luz (human: false)
 [Launcher_PatchDisableMotionBlur]
   en = Disable Motion Blur
   pt-br = Desativar desfoque de movimento (credit: Matheus Lima)
 
+[Launcher_PatchNativeConstantPackets]
+  en = Native GPU constant packets
+  pt-br = Pacotes nativos de constantes da GPU (human: false)
 [Launcher_PatchDisableMsaa]
   en = Disable MSAA
   pt-br = Desativar MSAA (credit: Matheus Lima)
@@ -641,6 +662,9 @@
   en = Higher HF Tick Rate
   pt-br = Taxa de tick HF mais alta (credit: Matheus Lima)
 
+[Launcher_PatchNativePosePack]
+  en = Native pose packing
+  pt-br = Compactação nativa de poses (human: false)
 [Launcher_PatchInterpolation]
   en = Interpolation
   pt-br = Interpolação (credit: Matheus Lima)
@@ -652,9 +676,15 @@
   en = Realtime Texture Morphing
   pt-br = Morphing de texturas em tempo real (credit: Matheus Lima)
 
+[Launcher_PatchNativeStringDispatch]
+  en = Native Lua string dispatch
+  pt-br = Leitura nativa de chaves de texto em Lua (human: false)
 [Launcher_PatchSkipIntroVideos]
   en = Skip Intro Videos
   pt-br = Pular vídeos de abertura (credit: Matheus Lima)
+
+[Launcher_PatchNativeMatrix]
+  en = Native matrix product
 
 [Launcher_PatchUnlockCe]
   en = Unlock Collectors Edition

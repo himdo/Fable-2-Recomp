@@ -422,6 +422,20 @@ try
 
     await ReleaseUpgradeTests.RunAsync(testDirectory);
 
+    // Native GPU constant packets is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeConstantPacketsPath = Path.Combine(testDirectory, "native_constant_packets.toml");
+    Require(!Fable2ConfigFile.Read(nativeConstantPacketsPath).NativeConstantPackets, "native_constant_packets must default to off");
+    File.WriteAllText(nativeConstantPacketsPath, "[perf]\nnative_constant_packets = true\nother_option = 42\n");
+    var nativeConstantPacketsValues = Fable2ConfigFile.Read(nativeConstantPacketsPath);
+    Require(nativeConstantPacketsValues.NativeConstantPackets, "native_constant_packets was not loaded");
+    nativeConstantPacketsValues.NativeConstantPackets = false;
+    Fable2ConfigFile.Write(nativeConstantPacketsPath, nativeConstantPacketsValues);
+    Require(!Fable2ConfigFile.Read(nativeConstantPacketsPath).NativeConstantPackets, "native_constant_packets stayed enabled");
+    Require(File.ReadAllText(nativeConstantPacketsPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeConstantPacketsValues.NativeConstantPackets = true;
+    Fable2ConfigFile.Write(nativeConstantPacketsPath, nativeConstantPacketsValues);
+    Require(Fable2ConfigFile.Read(nativeConstantPacketsPath).NativeConstantPackets, "native_constant_packets was not saved");
+
     // Fable2ConfigFile (the Advanced Options page config, fable2_config.toml).
     string advPath = Path.Combine(testDirectory, "fable2_config.toml");
     var advanced = new Fable2ConfigValues
@@ -448,7 +462,9 @@ try
         DisableMsaa = true,
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
+        NativeStringDispatch = true,
         HotFuncYieldEvery = 4,
+        NativeConstantPackets = true,
         PreloadGameData = true,
         MenuLayoutCache = true,
         SessionLog = false,
@@ -456,6 +472,7 @@ try
         NativeRefcount = true,
         NativeOverlappingCopy = true,
         FasterLoading = true,
+        NativeMatrix = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
@@ -492,7 +509,9 @@ try
     Require(!readBack.HigherHfTickRate, "higher_hf_tick_rate roundtrip failed");
     Require(!readBack.GuiEveryHfTick, "gui_every_hf_tick roundtrip failed");
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
+    Require(readBack.NativeStringDispatch, "native_string_dispatch roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
+    Require(readBack.NativeConstantPackets, "native_constant_packets roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");
     Require(!readBack.SessionLog, "session_log roundtrip failed");
@@ -503,6 +522,8 @@ try
         "the experimental [perf] native_* settings must default to off");
     Require(readBack.FasterLoading, "faster_loading roundtrip failed");
     Require(!new Fable2ConfigValues().FasterLoading, "the experimental [perf] faster_loading setting must default to off");
+    Require(readBack.NativeMatrix, "native_matrix roundtrip failed");
+    Require(!new Fable2ConfigValues().NativeMatrix, "the experimental [perf] native_matrix setting must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
@@ -521,6 +542,19 @@ try
     Require(readBack.PhotoModeMaxDistance == 25.0, "photo_mode.max_distance roundtrip failed");
     Require(readBack.PhotoModeScreenshotFolder == @"D:\Photos\Fable 2", "photo_mode.screenshot_folder roundtrip failed");
     Require(writtenAdv.Contains("move_speed = 8.0"), "photo_mode.move_speed must stay a TOML float");
+    // The native matrix product is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeMatrixPath = Path.Combine(testDirectory, "native_matrix.toml");
+    Require(!Fable2ConfigFile.Read(nativeMatrixPath).NativeMatrix, "native_matrix must default to off");
+    File.WriteAllText(nativeMatrixPath, "[perf]\nnative_matrix = true\nother_option = 42\n");
+    var nativeMatrixValues = Fable2ConfigFile.Read(nativeMatrixPath);
+    Require(nativeMatrixValues.NativeMatrix, "native_matrix was not loaded");
+    nativeMatrixValues.NativeMatrix = false;
+    Fable2ConfigFile.Write(nativeMatrixPath, nativeMatrixValues);
+    Require(!Fable2ConfigFile.Read(nativeMatrixPath).NativeMatrix, "native_matrix stayed enabled");
+    Require(File.ReadAllText(nativeMatrixPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeMatrixValues.NativeMatrix = true;
+    Fable2ConfigFile.Write(nativeMatrixPath, nativeMatrixValues);
+    Require(Fable2ConfigFile.Read(nativeMatrixPath).NativeMatrix, "native_matrix was not saved");
     // Older files have gamepad_toggle as a boolean (true = Guide, false = off).
     string legacyPath = Path.Combine(testDirectory, "legacy_photo.toml");
     File.WriteAllText(legacyPath, "[photo_mode]\ngamepad_toggle = true\n");
@@ -561,6 +595,20 @@ try
         "keybind build roundtrip failed");
     Require(string.IsNullOrEmpty(Fable2ConfigFile.BuildKeybinds(Fable2ConfigFile.ParseKeybinds(""))),
         "empty map should build to empty");
+    // Native pose packing is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativePosePackPath = Path.Combine(testDirectory, "native_pose_pack.toml");
+    Require(!Fable2ConfigFile.Read(nativePosePackPath).NativePosePack, "native_pose_pack must default to off");
+    File.WriteAllText(nativePosePackPath, "[perf]\nnative_pose_pack = true\nother_option = 42\n");
+    var nativePosePackValues = Fable2ConfigFile.Read(nativePosePackPath);
+    Require(nativePosePackValues.NativePosePack, "native_pose_pack was not loaded");
+    nativePosePackValues.NativePosePack = false;
+    Fable2ConfigFile.Write(nativePosePackPath, nativePosePackValues);
+    Require(!Fable2ConfigFile.Read(nativePosePackPath).NativePosePack, "native_pose_pack stayed enabled");
+    Require(File.ReadAllText(nativePosePackPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativePosePackValues.NativePosePack = true;
+    Fable2ConfigFile.Write(nativePosePackPath, nativePosePackValues);
+    Require(Fable2ConfigFile.Read(nativePosePackPath).NativePosePack, "native_pose_pack was not saved");
+
     // Second write: update a value and preserve unknown sections/keys.
     File.AppendAllText(advPath, "\n[custom_section]\nsome_key = \"keep me\"\n");
     advanced.MouseLookScale = 1024;
@@ -571,6 +619,20 @@ try
         "unknown section/keys not preserved");
     Require(Fable2ConfigFile.Read(advPath).MouseLookScale == 1024, "mouse scale re-read failed");
     Require(File.Exists(advPath + ".launcher-backup"), "fable2_config backup missing");
+    // Native Lua string dispatch is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeStringDispatchPath = Path.Combine(testDirectory, "native_string_dispatch.toml");
+    Require(!Fable2ConfigFile.Read(nativeStringDispatchPath).NativeStringDispatch, "native_string_dispatch must default to off");
+    File.WriteAllText(nativeStringDispatchPath, "[perf]\nnative_string_dispatch = true\nother_option = 42\n");
+    var nativeStringDispatchValues = Fable2ConfigFile.Read(nativeStringDispatchPath);
+    Require(nativeStringDispatchValues.NativeStringDispatch, "native_string_dispatch was not loaded");
+    nativeStringDispatchValues.NativeStringDispatch = false;
+    Fable2ConfigFile.Write(nativeStringDispatchPath, nativeStringDispatchValues);
+    Require(!Fable2ConfigFile.Read(nativeStringDispatchPath).NativeStringDispatch, "native_string_dispatch stayed enabled");
+    Require(File.ReadAllText(nativeStringDispatchPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeStringDispatchValues.NativeStringDispatch = true;
+    Fable2ConfigFile.Write(nativeStringDispatchPath, nativeStringDispatchValues);
+    Require(Fable2ConfigFile.Read(nativeStringDispatchPath).NativeStringDispatch, "native_string_dispatch was not saved");
+
     // mouse_look_mode: unknown values fall back to "direct"; the old
     // direct_mouse_look key isn't managed, so a save leaves its line alone.
     string modePath = Path.Combine(testDirectory, "fable2_config_mode.toml");
@@ -581,6 +643,20 @@ try
     string modeContent = File.ReadAllText(modePath);
     Require(modeContent.Contains("mouse_look_mode = \"direct\""), "mouse_look_mode was not rewritten");
     Require(modeContent.Contains("direct_mouse_look = true"), "the old direct_mouse_look line was changed");
+    // Smooth light flicker is opt-in. Read a manual edit, turn it off and re-enable it.
+    string smoothLightFlickerPath = Path.Combine(testDirectory, "smooth_light_flicker.toml");
+    Require(!Fable2ConfigFile.Read(smoothLightFlickerPath).SmoothLightFlicker, "smooth_light_flicker must default to off");
+    File.WriteAllText(smoothLightFlickerPath, "[patches]\nsmooth_light_flicker = true\nother_option = 42\n");
+    var smoothLightFlickerValues = Fable2ConfigFile.Read(smoothLightFlickerPath);
+    Require(smoothLightFlickerValues.SmoothLightFlicker, "smooth_light_flicker was not loaded");
+    smoothLightFlickerValues.SmoothLightFlicker = false;
+    Fable2ConfigFile.Write(smoothLightFlickerPath, smoothLightFlickerValues);
+    Require(!Fable2ConfigFile.Read(smoothLightFlickerPath).SmoothLightFlicker, "smooth_light_flicker stayed enabled");
+    Require(File.ReadAllText(smoothLightFlickerPath).Contains("other_option = 42"), "unrelated patches setting lost");
+    smoothLightFlickerValues.SmoothLightFlicker = true;
+    Fable2ConfigFile.Write(smoothLightFlickerPath, smoothLightFlickerValues);
+    Require(Fable2ConfigFile.Read(smoothLightFlickerPath).SmoothLightFlicker, "smooth_light_flicker was not saved");
+
     // mouse_aim_mode: read in any case, like the game; unknown values fall back
     // to "both". The aim keys the launcher doesn't show are left alone.
     string aimPath = Path.Combine(testDirectory, "fable2_config_aim.toml");
