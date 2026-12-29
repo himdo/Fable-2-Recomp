@@ -63,7 +63,13 @@ def exchange(sock: socket.socket, request: dict) -> dict:
         if not chunk:
             raise ConnectionError("server closed the connection")
         buf += chunk
-    return json.loads(buf.decode("utf-8").strip())
+    try:
+        reply = json.loads(buf.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ConnectionError("invalid JSON reply from server") from error
+    if not isinstance(reply, dict):
+        raise ConnectionError("expected a JSON object from server")
+    return reply
 
 
 def run(host: str, port: int, token: str, request: dict, timeout: float = 10.0) -> int:
