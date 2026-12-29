@@ -242,6 +242,11 @@ REXCVAR_DEFINE_BOOL(skipHash, false, "Launch",
                     "(useful for a modified or non-catalogue XEX). Pass "
                     "--skipHash on the command line.");
 
+// The launcher's Benchmark button (FrontMenu_Populate in src/menu/main_menu.cpp).
+REXCVAR_DEFINE_BOOL(benchmark, false, "Launch",
+                    "Open Options > Benchmark as soon as the main menu is there. Pass "
+                    "--benchmark=true on the command line.");
+
 #ifdef _WIN32
 // Hybrid-graphics laptops (Intel/AMD iGPU + NVIDIA/AMD dGPU): ask the drivers
 // to run us on the discrete GPU. Without this Windows may hand the game the

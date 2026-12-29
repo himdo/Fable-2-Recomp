@@ -184,6 +184,8 @@ public partial class MainWindow : Window
         LastSessionButton.Content = Localization.GetText("Launcher_PerfOpenHistory");
         SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
         LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
+        BenchmarkButton.Content = Localization.GetText("Launcher_Benchmark");
+        ToolTip.SetTip(BenchmarkButton, Localization.GetText("Launcher_TooltipBenchmark"));
         RendererLabel.Text = Localization.GetText("Launcher_Renderer");
         ToolTip.SetTip(RendererCombo, Localization.GetText("Launcher_TooltipRenderer"));
         SaveAdvancedButton.Content = Localization.GetText("Launcher_SaveAdvancedSettings");
@@ -876,7 +878,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private async void LaunchGame()
+    private async void LaunchGame(bool benchmark = false)
     {
         // The update overlay covers the window, but Enter could still reach this button.
         if (_extracting || _updating || _updated || _preloading) return;
@@ -885,7 +887,7 @@ public partial class MainWindow : Window
         try
         {
             var plan = GameLaunchPlanner.Create(_executableDirectory, _gameDirectory,
-                GameCompatibilityInspector.Inspect(_gameDirectory));
+                GameCompatibilityInspector.Inspect(_gameDirectory)) with { Benchmark = benchmark };
             if (!SaveConfiguration()) return;
             if (Fable2ConfigFile.Read(AdvancedConfigPath()).PreloadGameData)
             {
@@ -1556,6 +1558,8 @@ public partial class MainWindow : Window
 
     private void SaveClicked(object? sender, RoutedEventArgs e) => SaveConfiguration();
     private void LaunchClicked(object? sender, RoutedEventArgs e) => LaunchGame();
+
+    private void BenchmarkClicked(object? sender, RoutedEventArgs e) => LaunchGame(benchmark: true);
 
     // ---- Performance history (PerfWindow, PerfHistory.cs) ----
 
@@ -2332,6 +2336,8 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchUnlockWebsite", _advanced.UnlockWebsite);
         AddPatchRow("Launcher_PatchUnlockCe", "unlock_ce",
             "Launcher_DescriptionPatchUnlockCe", _advanced.UnlockCe);
+        AddPatchRow("Launcher_PatchNativeStringDispatch", "native_string_dispatch",
+            "Launcher_DescriptionPatchNativeStringDispatch", _advanced.NativeStringDispatch, experimental: true);
         AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
             "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
         AddPatchRow("Launcher_PatchMenuLayoutCache", "menu_layout_cache",
@@ -2348,17 +2354,27 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchNativeRefcount", _advanced.NativeRefcount, experimental: true);
         AddPatchRow("Launcher_PatchNativeOverlappingCopy", "native_overlapping_copy",
             "Launcher_DescriptionPatchNativeOverlappingCopy", _advanced.NativeOverlappingCopy, experimental: true);
+        AddPatchRow("Launcher_PatchFasterLoading", "faster_loading",
+            "Launcher_DescriptionPatchFasterLoading", _advanced.FasterLoading, experimental: true);
         AddPatchRow("Launcher_PatchGuiEveryHfTick", "gui_every_hf_tick",
             "Launcher_DescriptionPatchGuiEveryHfTick",
             _advanced.GuiEveryHfTick);
+        AddPatchRow("Launcher_PatchNativePosePack", "native_pose_pack",
+            "Launcher_DescriptionPatchNativePosePack", _advanced.NativePosePack, experimental: true);
         AddPatchRow("Launcher_PatchInterpolation", "interpolation",
             "Launcher_DescriptionPatchInterpolation",
             _advanced.Interpolation);
+        AddPatchRow("Launcher_PatchSmoothLightFlicker", "smooth_light_flicker",
+            "Launcher_DescriptionPatchSmoothLightFlicker", _advanced.SmoothLightFlicker, experimental: true);
         AddPatchRow("Launcher_PatchDisableMotionBlur", "disable_motion_blur",
             "Launcher_DescriptionPatchDisableMotionBlur", _advanced.DisableMotionBlur);
+        AddPatchRow("Launcher_PatchNativeConstantPackets", "native_constant_packets",
+            "Launcher_DescriptionPatchNativeConstantPackets", _advanced.NativeConstantPackets, experimental: true);
         AddPatchRow("Launcher_PatchDisableMsaa", "disable_msaa",
             "Launcher_DescriptionPatchDisableMsaa",
             _advanced.DisableMsaa);
+        AddPatchRow("Launcher_PatchNativeMatrix", "native_matrix",
+            "Launcher_DescriptionPatchNativeMatrix", _advanced.NativeMatrix, experimental: true);
         AddPatchRow("Launcher_PatchRealtimeTextureMorphing", "realtime_texture_morphing",
             "Launcher_DescriptionPatchRealtimeTextureMorphing",
             _advanced.RealtimeTextureMorphing);
@@ -2378,16 +2394,22 @@ public partial class MainWindow : Window
             {
                 case "unlock_website": _advanced.UnlockWebsite = value; break;
                 case "unlock_ce": _advanced.UnlockCe = value; break;
+                case "native_string_dispatch": _advanced.NativeStringDispatch = value; break;
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
                 case "menu_layout_cache": _advanced.MenuLayoutCache = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
                 case "native_refcount": _advanced.NativeRefcount = value; break;
                 case "native_overlapping_copy": _advanced.NativeOverlappingCopy = value; break;
+                case "faster_loading": _advanced.FasterLoading = value; break;
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
+                case "native_pose_pack": _advanced.NativePosePack = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;
+                case "smooth_light_flicker": _advanced.SmoothLightFlicker = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
+                case "native_constant_packets": _advanced.NativeConstantPackets = value; break;
                 case "disable_msaa": _advanced.DisableMsaa = value; break;
+                case "native_matrix": _advanced.NativeMatrix = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
                 case "hardcore_saving": _advanced.HardcoreSaving = value; break;

@@ -33,6 +33,8 @@ struct Scene {
   // How many people stand there, step by step (it only goes up). Each step is
   // measured frozen and then living. Nothing: a tour, frozen, with nobody.
   std::vector<int> crowd;
+  // A tour in the living world: nobody is sent away and nothing is frozen.
+  bool living = false;
 };
 
 // What a run measures one after the other.
@@ -43,6 +45,7 @@ struct Part {
 };
 
 inline std::vector<Part> Parts(const Scene& scene) {
+  if (scene.living) return {{"living", 0, true}};
   if (scene.crowd.empty()) return {{"frozen"}};
   std::vector<Part> parts;
   for (const int people : scene.crowd) {
@@ -57,6 +60,7 @@ enum class Banner {
   kSettling,  // a save was just loaded
   kLoading,
   kClearing,
+  kPreparing,  // a living scene, where nobody is sent away
   kWarmUp,
   kLap,
   kPlacing,  // people
@@ -136,7 +140,7 @@ class SceneRun {
     out.result.scene_version = scene_.version;
     try {
       if (just_loaded_) Settle();
-      Stage();
+      Stage(out.result);
       Measure(out.result);
       out.end = End::kFinished;
       out.result.complete = true;
@@ -203,22 +207,28 @@ class SceneRun {
     }
   }
 
-  void Stage() {
+  void Stage(RunResult& result) {
     host_.Show({Banner::kLoading});
     CheckStop();
     if (host_.Script("block", 10.0) != "blocked") Fail("no game is running: load a save first");
     // From here on the run has to end at the title: that is what makes saving
     // work again, and what throws the changed area away.
     quit_ = true;
+    const double asked = host_.Now();
     Do("load");
     loading_ = true;
     if (!WaitFor([&] { return host_.Loaded(); }, kLoadSeconds)) Fail("the area didn't load");
+    result.load_seconds = host_.Now() - asked;
     loading_ = false;
     Wait(8.0);
     if (Do("arrived") != "yes") Fail("the hero isn't in the area");
 
-    host_.Show({Banner::kClearing});
+    host_.Show({scene_.living ? Banner::kPreparing : Banner::kClearing});
     Do("clear");
+    if (scene_.living) {
+      Wait(12.0);  // for the name of the area to leave the screen, and for the people to come
+      return;
+    }
     int left = -1;
     for (int i = 0; i < 4 && left != 0; ++i) {
       Wait(5.0);
@@ -232,7 +242,8 @@ class SceneRun {
   }
 
   // Everyone but the hero and the dog. The first `placed` are ours, and the
-  // step fails when one of those left its place.
+  // step fails when one of those left its place. In a living scene it is always
+  // 0, and the step fails when a fighter of its battle is gone.
   int Count(int placed) {
     return std::atoi(Do(placed ? "count 1 " + std::to_string(placed) : "count").c_str());
   }
@@ -292,6 +303,7 @@ class SceneRun {
     host_.Show({Banner::kWarmUp});
     host_.LiftLimits();
     TakeCamera();
+    host_.Freeze(!scene_.living);
     const CameraPath path(scene_.route, scene_.lap_seconds);
     FlyLap(path, {Banner::kWarmUp});
     int people = 0;

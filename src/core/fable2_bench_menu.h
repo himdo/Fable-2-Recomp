@@ -102,4 +102,7 @@ inline Menu& menu() {
 // The main menu's item. While it waits for a save, this is how to go back.
 inline void OpenMenu() { menu().Open(Screen::kPick); }
 
+// Set at startup by --benchmark=true: the main menu opens the list, once.
+inline std::atomic<bool> open_at_main_menu{false};
+
 }  // namespace fable2::bench

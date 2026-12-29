@@ -163,6 +163,7 @@ extern "C" void FrontMenu_Populate(PPCContext& ctx, uint8_t* base) {
     fable2::menu::AddItem(ctx, base, menu, item);
   }
   fable2::branding::OnGuestLocaleSeen(base);
+  if (fable2::bench::open_at_main_menu.exchange(false)) fable2::bench::OpenMenu();
   ctx.r3.u64 = result;
 }
 
