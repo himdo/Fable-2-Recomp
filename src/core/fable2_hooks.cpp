@@ -860,6 +860,7 @@ void fable2_hook_light_flicker_radius(PPCRegister& radius) {
 void fable2_hook_light_flicker_brightness(PPCRegister& brightness) {
   if (fable2::config::Get().smooth_light_flicker)
     brightness.f64 = fable2::lighting::HalfModulation(brightness.f64);
+}
 // ---------------------------------------------------------------------------
 // Options > Controls: Down to the Invert Camera row (docs/feature/split_invert_options/).
 //
