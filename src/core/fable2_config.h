@@ -379,6 +379,10 @@ struct Values {
   // becomes a host memmove (src/core/hotfunc/memory/NativeMemory.cpp).
   // Experimental.
   bool native_overlapping_copy = false;
+  // [perf] faster_loading: seeds the SDK cvar of the same name (rexglue-sdk#8),
+  // which speeds up the guest clock for short moments during loads
+  // (src/core/fable_2_app.h). Experimental.
+  bool faster_loading = false;
   // [perf] native_matrix: Matrix_Multiply4x4_8221ACC0 runs as host SSE
   // (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp). Experimental.
   bool native_matrix = false;

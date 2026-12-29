@@ -207,6 +207,9 @@
 [Launcher_DescriptionPatchNativeRefcount]
   en = Lock once instead of twice when the game counts how many things use an object. Watch for crashes and freezes, also when travelling and loading saves.
 
+[Launcher_DescriptionPatchFasterLoading]
+  en = Shorten loads by briefly speeding up the game's clock while it waits. Game time jumps ahead a few seconds during a load. Watch for loads that hang and for anything timed going wrong right after a load.
+
 [Launcher_DescriptionPatchHeroDogTextureReadback]
   en = CPU readback of the hero/dog texture resolve. Superseded by realtime morphing.
   pt-br = Leitura pela CPU do resolve das texturas do herói/cão. Substituído pelo morphing em tempo real. (credit: Matheus Lima)
@@ -637,6 +640,9 @@
 [Launcher_PatchHardcoreSaving]
   en = Hardcore Saving
   pt-br = Salvamento hardcore (credit: Matheus Lima)
+
+[Launcher_PatchFasterLoading]
+  en = Faster loading
 
 [Launcher_PatchNativeOverlappingCopy]
   en = Native overlapping copy

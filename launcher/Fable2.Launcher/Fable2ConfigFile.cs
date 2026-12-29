@@ -100,6 +100,8 @@ public class Fable2ConfigValues
     // Experimental (docs/feature/native_memory_refcount/).
     public bool NativeRefcount { get; set; } = false;
     public bool NativeOverlappingCopy { get; set; } = false;
+    // Experimental: the SDK cvar faster_loading (docs/feature/faster_loading_option/).
+    public bool FasterLoading { get; set; } = false;
     // Experimental (docs/feature/native_matrix/).
     public bool NativeMatrix { get; set; } = false;
 
@@ -134,8 +136,9 @@ public class KeybindEntry
 public static class Fable2ConfigFile
 {
     /// <summary>
-    /// [input] keys this launcher writes to fable2_config.toml that the game also
-    /// seeds into a same-named cvar at startup (Fable2App::OnPostInitLogging,
+    /// Keys this launcher writes to fable2_config.toml that the game also
+    /// seeds into a same-named cvar at startup (the [input] keys in
+    /// Fable2App::OnPostInitLogging, [perf] faster_loading in OnPostSetup,
     /// src/core/fable_2_app.h) -- but only while that cvar is still at its
     /// compiled default. The ReXGlue SDK persists any cvar whose value differs
     /// from default into fable_2.toml and reloads it before that seeding runs, so
@@ -149,6 +152,7 @@ public static class Fable2ConfigFile
         "keyboard_gamepad_map", "keyboard_gamepad_map_p2", "device_assignment",
         "mouse_look", "mouse_look_scale", "mouse_look_mode",
         "mouse_aim_mode", "mouse_aim_sens",
+        "faster_loading",
     };
 
     /// <summary>
@@ -319,6 +323,7 @@ public static class Fable2ConfigFile
                     else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
                     else if (key == "native_refcount") values.NativeRefcount = ParseBool(rawValue, values.NativeRefcount);
                     else if (key == "native_overlapping_copy") values.NativeOverlappingCopy = ParseBool(rawValue, values.NativeOverlappingCopy);
+                    else if (key == "faster_loading") values.FasterLoading = ParseBool(rawValue, values.FasterLoading);
                     else if (key == "native_matrix") values.NativeMatrix = ParseBool(rawValue, values.NativeMatrix);
                     break;
                 case "audio":
@@ -404,6 +409,7 @@ public static class Fable2ConfigFile
             ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),
             ("perf", "native_refcount", values.NativeRefcount ? "true" : "false"),
             ("perf", "native_overlapping_copy", values.NativeOverlappingCopy ? "true" : "false"),
+            ("perf", "faster_loading", values.FasterLoading ? "true" : "false"),
             ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),

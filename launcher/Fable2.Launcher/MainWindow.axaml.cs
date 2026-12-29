@@ -2350,6 +2350,8 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchNativeRefcount", _advanced.NativeRefcount, experimental: true);
         AddPatchRow("Launcher_PatchNativeOverlappingCopy", "native_overlapping_copy",
             "Launcher_DescriptionPatchNativeOverlappingCopy", _advanced.NativeOverlappingCopy, experimental: true);
+        AddPatchRow("Launcher_PatchFasterLoading", "faster_loading",
+            "Launcher_DescriptionPatchFasterLoading", _advanced.FasterLoading, experimental: true);
         AddPatchRow("Launcher_PatchGuiEveryHfTick", "gui_every_hf_tick",
             "Launcher_DescriptionPatchGuiEveryHfTick",
             _advanced.GuiEveryHfTick);
@@ -2395,6 +2397,7 @@ public partial class MainWindow : Window
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
                 case "native_refcount": _advanced.NativeRefcount = value; break;
                 case "native_overlapping_copy": _advanced.NativeOverlappingCopy = value; break;
+                case "faster_loading": _advanced.FasterLoading = value; break;
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
                 case "native_pose_pack": _advanced.NativePosePack = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;

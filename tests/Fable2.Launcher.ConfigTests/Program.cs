@@ -471,6 +471,7 @@ try
         SessionKeep = 12,
         NativeRefcount = true,
         NativeOverlappingCopy = true,
+        FasterLoading = true,
         NativeMatrix = true,
         OutputChannels = "stereo",
         PhotoModeEnabled = false,
@@ -519,6 +520,8 @@ try
     Require(readBack.NativeOverlappingCopy, "native_overlapping_copy roundtrip failed");
     Require(!new Fable2ConfigValues().NativeRefcount && !new Fable2ConfigValues().NativeOverlappingCopy,
         "the experimental [perf] native_* settings must default to off");
+    Require(readBack.FasterLoading, "faster_loading roundtrip failed");
+    Require(!new Fable2ConfigValues().FasterLoading, "the experimental [perf] faster_loading setting must default to off");
     Require(readBack.NativeMatrix, "native_matrix roundtrip failed");
     Require(!new Fable2ConfigValues().NativeMatrix, "the experimental [perf] native_matrix setting must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
@@ -779,6 +782,7 @@ try
         "# Auto-generated cvar configuration\n" +
         "device_assignment = 'P1:gamepad1,P2:keyboard'\n" +
         "mouse_look_scale = 512\n" +
+        "faster_loading = true\n" +  // [perf] faster_loading seeds this SDK cvar
         "resolution_scale = 2\n" +  // not a seeded cvar: must survive
         "[some_table]\n" +
         "device_assignment = \"unrelated, inside a table\"\n");
@@ -787,6 +791,7 @@ try
     string rexRoot = rexContent.Substring(0, rexContent.IndexOf("[some_table]", StringComparison.Ordinal));
     Require(!rexRoot.Contains("device_assignment ="), "seeded cvar device_assignment was not removed");
     Require(!rexRoot.Contains("mouse_look_scale ="), "seeded cvar mouse_look_scale was not removed");
+    Require(!rexRoot.Contains("faster_loading ="), "seeded cvar faster_loading was not removed");
     Require(rexRoot.Contains("resolution_scale = 2"), "an unrelated cvar was removed");
     Require(rexContent.Contains("[some_table]") && rexContent.Contains("unrelated, inside a table"),
         "a same-named key inside a later table was touched");
