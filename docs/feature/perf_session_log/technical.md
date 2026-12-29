@@ -4,6 +4,16 @@
 
 Part of the performance project (`docs/feature/performance_settings/`): Phase 1b. The launcher screen that reads these files is Phase 1c (`docs/feature/perf_history_screen/`).
 
+## F3 panel
+
+The SDK pinned at e85f09f invokes the guest stats provider while its F3 ImGui window is drawing. The game opens and closes one sibling window in that callback, leaving the built-in FPS, graph and recorder display intact. No key handler, SDK change or extra recorder cursor is required.
+
+The UI requests one refresh with a coalescing flag and tries to copy a small snapshot. Only the existing writer computes the tail metrics and samples named threads, at most once per second while requested. The bounded copy of the last 4,096 committed gameplay times uses the session's ComputeStats. Gameplay stutters cover the session. The transition count includes stutters marked O and the held tail discarded on transition to O. Menu and photo frames are excluded. The summary and CSV formats stay unchanged.
+
+The interval uses the writer's process CPU delta, divided by recorded swaps. The extra panel is Windows-only and uses thread descriptions and GetThreadTimes. A missing thread, new ID or changed start time invalidates the delta. These are whole-thread CPU times. GPU Commands CPU and the idle, fence and pipeline wait zones measure different things and must not be added. End submission is host command submission time. Translation and pipeline counts describe host activity, without assigning a particular hitch to a shader.
+
+Run the native performance tests in tests/native/test_perf_metrics.cpp. In game, open F3 during startup, play until the 0.1% low fills, then open a menu and change area. Check that the gameplay count pauses outside play, the transition counter is separate and the panel closes with F3. Compare the last complete interval against frames.csv and seconds.csv. Recheck with session_log off and with an explicit frame_recorder override of zero.
+
 ## Goal
 
 Record how the game ran during every play session, in files the launcher can read after the game closes. The launcher closes when the game starts, so there is no live link to talk to; files also survive a crash and can go with a bug report.

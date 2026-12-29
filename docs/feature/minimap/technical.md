@@ -1,6 +1,6 @@
 # Minimap: technical notes
 
-**Status:** in progress (branch `feature/minimap`, not merged) · **Commits:** none on master yet · **Last checked against:** 9072191
+**Status:** open draft PR #336 · **Commits:** none on master yet · **Last checked against:** dbdd03b
 
 Claims are labelled **Verified** (read in this repo's code, docs or logs), **Tested** (seen working in the game, with where) or **Inference** (reasoned, not tested).
 

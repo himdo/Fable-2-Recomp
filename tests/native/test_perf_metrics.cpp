@@ -7,6 +7,7 @@
 
 #include "catch_amalgamated.hpp"
 #include "fable2_perf_metrics.h"
+#include "fable2_live_perf.h"
 
 namespace {
 
@@ -443,4 +444,76 @@ TEST_CASE("Game state for the session log", "[perf-metrics]") {
   }
 
   ps::Reset();
+}
+
+TEST_CASE("F3 uses the session low averages and a bounded gameplay window", "[perf]") {
+  using namespace fable2::liveperf;
+  std::vector<double> frames;
+  CHECK(Recent(frames).low1_fps < 0);
+  frames.assign(2999, 20.0);
+  CHECK(Recent(frames).low01_fps < 0);
+  frames.insert(frames.end(), 1, 80.0);
+  auto result = Recent(frames);
+  CHECK(result.low01_fps == Catch::Approx(25.0));
+  CHECK(result.low1_fps == Catch::Approx(1000.0 / 22.0));
+  frames.insert(frames.end(), kWindow, 10.0);
+  result = Recent(frames);
+  CHECK(result.frames == kWindow);
+  CHECK(result.low01_fps == Catch::Approx(100.0));
+  CHECK(result.max_ms == 10.0);
+}
+
+TEST_CASE("F3 excludes a transition hitch before a load", "[perf]") {
+  using namespace fable2::perf;
+  GameplayTotals totals;
+  totals.Add(GameState::kGameplay, 1, {.frame_ms = 25}, false);
+  totals.Add(GameState::kGameplay, 12, {.frame_ms = 25}, false);
+  totals.Add(GameState::kGameplay, 16, {.frame_ms = 400}, true);
+  totals.Add(GameState::kOther, 20, {.frame_ms = 3900}, true);
+  totals.Add(GameState::kMenu, 21, {.frame_ms = 75}, true);
+  totals.Add(GameState::kPhotoMode, 22, {.frame_ms = 120}, true);
+  totals.Add(GameState::kGameplay, 23, {.frame_ms = 100}, true);
+  totals.Finish();
+  const auto result = fable2::liveperf::Recent(totals.frame_ms());
+  CHECK(totals.transition_stutters() == 2);
+  CHECK(result.frames == 1);
+  CHECK(result.low1_fps == Catch::Approx(40.0));
+  CHECK(totals.stutters() == 0);
+}
+
+TEST_CASE("F3 CPU time rejects missing samples and recycled thread IDs", "[perf]") {
+  using namespace fable2::liveperf;
+  CHECK(CpuPerFrame(1.0, 3.0, 25) == Catch::Approx(80.0));
+  CHECK(CpuPerFrame(-1.0, 0.0, 25) < 0);
+  CHECK(CpuPerFrame(3.0, 2.0, 25) < 0);
+  CHECK(CpuPerFrame(1.0, 3.0, 0) < 0);
+  CHECK(ThreadPerFrame({7, 123, 1.0}, {7, 123, 1.5}, 25) == Catch::Approx(20.0));
+  CHECK(ThreadPerFrame({7, 123, 1.0}, {8, 123, 1.5}, 25) < 0);
+  CHECK(ThreadPerFrame({7, 123, 1.0}, {7, 456, 1.5}, 25) < 0);
+  CHECK(ThreadPerFrame({}, {}, 25) < 0);
+  CHECK(ThreadSlot("GameThread (F800002C)") == 0);
+  CHECK(ThreadSlot("3D Engine") == 1);
+  CHECK(ThreadSlot("GPU Commands (F") == 2);
+  CHECK(ThreadSlot("GameThreadWorker") == kThreads.size());
+}
+
+TEST_CASE("F3 requests coalesce and stop when the panel closes", "[perf]") {
+  using namespace fable2::liveperf;
+  Channel channel;
+  Snapshot cached;
+  CHECK_FALSE(channel.Requested());
+  channel.Request(cached);
+  channel.Request(cached);
+  CHECK(channel.Requested());
+  CHECK_FALSE(channel.Requested());
+  Snapshot sample;
+  sample.frames = 24;
+  sample.interval.shaders = 7;
+  channel.Publish(sample);
+  channel.Request(cached);
+  CHECK(cached.frames == 24);
+  CHECK(cached.interval.shaders == 7);
+  channel.Publish({});
+  channel.Request(cached);
+  CHECK(cached.frames == 0);
 }

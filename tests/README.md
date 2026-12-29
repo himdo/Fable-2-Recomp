@@ -65,6 +65,7 @@ that don't follow the rules yet. See
 | File | What it checks |
 |---|---|
 | `config/test_config_template.py` | The template in `src/core/fable2_config.cpp`, the launcher's default settings, and the game's own config reader and defaults all match `config/fable2_config.toml`. Each staged value is the kind the game accepts, and each setting is stored under its own name. Each cvar the game seeds from the config is seeded from the setting of the same name, and its default in `src/main.cpp` matches the staged value |
+| `core/test_fit_window_ui.py` | The menu layout cache (`[perf] menu_layout_cache`, `src/core/fable2_fit_window_ui.h`). Host side: with the cache off the layout log stays forced on, with it on only `fit_window_ui_log` decides, the setting reaches the script, there is no environment switch, menu video and UI events are handled before the logging gate, and the script fits its guest buffer. Script side: runs the real Lua chunk with [lupa](https://pypi.org/project/lupa/) on a small stand-in for a main menu or book screen. With the cache off it walks and searches the tree on every update as before. With it on, a menu at 16:9 stops after one pass but still reports itself and calls the game's own update; at other aspects it replays the recorded moves without searching, follows resizes, slide resets and live tuning like the uncached script, leaves an animated page alone until it settles, picks up swapped pages and new map tokens, and leaves the title screen alone. Skipped without lupa |
 | `core/test_recomp_scripts_startup.py` | The recomp Lua scripts are copied into a separate game folder (`--game_data_root`) from `OnPostInitLogging` and nowhere later. The SDK lists the game folder once, when it mounts it right after that hook, so a script copied later can't be opened by the game until the next start. Reads the C++ source |
 | `config/test_manifest_codegen_flags.py` | Codegen can see the eight register flags in `fable_2_manifest.toml`: they are keys of `[entrypoint]`, written above the first `[[entrypoint.midasm_hook]]`. Below a hook header they become keys of that hook and read as false without a warning. No hook or invalid-instruction entry carries a key codegen does not read |
 | `core/test_world_thread_runscript.py` | Every host RunScript (`f5lua::run_external`) is reached only from `console::service_world_thread`, which runs at the start of a world update on the world's own thread. That function is wired only to photo mode's world-update hook, inside the scope the runtime gate checks, and the MainRenderLoop hook `console::poll` starts no script. RunScript from any other thread corrupts the game's script engine (the 1.6 alt-tab crash, #189). Reads the C++ source and prints the call chain that breaks the rule |
@@ -193,12 +194,24 @@ and the one-axis area-average shrink to it; see
 parses to, and how one player's own line — `player1_device` or
 `player2_device`, which is how RecompLauncher shows it — replaces that player's
 half of the string while a file without the line keeps it; see
-`src/input/device_routing.h`), the minimap's arithmetic (where a world position
-and direction land on a level's map picture, and the picture's id; see
-`src/core/minimap_math.h`), its quest trail (which line shows while the game works
-out a new route; see `src/core/minimap_trail.h`), and the version catalogue in
-each build profile.
+`src/input/device_routing.h`), the guest memory views the native memcpy,
+memmove and memset check (which ranges are one contiguous host block, and when
+two views name the same bytes; see `src/core/hotfunc/memory/guest_memory_views.h`),
+the minimap's arithmetic (where a world position and direction land on a level's
+map picture, and the picture's id; see `src/core/minimap_math.h`), its quest trail
+(which line shows while the game works out a new route; see
+`src/core/minimap_trail.h`), and the version catalogue in each build profile.
 Test executables go under `out/tests`.
+
+`test_look_invert.cpp` covers Invert Camera and Invert Aim
+(`src/input/look_invert.h`): the setting names, which directions each one flips
+with the hero's own option on and off (also after the game's own flip),
+left/right left alone while locked on, and what the Options > Controls rows
+show and Accept stores.
+
+`test_gui_auto_chunk.cpp` covers the queue of GUI Lua chunks that features post
+(`src/core/gui_auto_chunk.h`): two features waiting at once both get their turn,
+and one whose screen isn't up doesn't hold up the other.
 
 `test_recomp_scripts.cpp` covers the copy of the recomp Lua scripts into a
 separate game folder (`src/core/recomp_scripts.h`), including the console's
@@ -305,6 +318,7 @@ start-up screens, so only `smoke.txt` uses it):
 | `audio.txt` | game running | the SDK has the `audio_output_channels` cvar that `[audio] output_channels` sets |
 | `smoke.txt` | start-up screens | `boot slot 1` gets into the save and Lua answers |
 | `gold.txt` | a loaded save | `gold 100` and `gold -100` change the hero's gold by exactly 100 (`lua assert`) |
+| `invert.txt` | a loaded save, outdoors | each `invert_camera` value turns the camera the right way on both axes (`lua assert`; leaves the setting on `game`) |
 | `lua_round_trips.txt` | a loaded save | 100 Lua commands in a row each answer in time (the world-thread script path of #189) |
 | `console_bindings.txt` | a loaded save, outdoors | the console's read-only commands and reversible toggles (including hiding and showing the minimap) all reach the game |
 | `warp.txt` | a loaded save, outdoors | `warp rel` lifts the hero and `warp <place>` brings it back (`lua assert`) |

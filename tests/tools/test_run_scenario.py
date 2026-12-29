@@ -391,7 +391,7 @@ def describe_the_scenarios_in_tools_scenarios():
 
     def test_should_ship_the_scenarios_described_in_tests_readme():
         assert [path.name for path in SCENARIOS] == [
-            "audio.txt", "benchmark_stage.txt", "console_bindings.txt", "gold.txt", "lua_round_trips.txt",
+            "audio.txt", "benchmark_stage.txt", "console_bindings.txt", "gold.txt", "invert.txt", "lua_round_trips.txt",
             "minimap_data_probe.txt", "minimap_probe.txt", "settings.txt", "shot.txt", "smoke.txt", "time.txt",
             "warp.txt", "widescreen.txt"]
 

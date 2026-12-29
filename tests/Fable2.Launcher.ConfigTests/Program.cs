@@ -434,6 +434,8 @@ try
         MouseLookMode = "stick",
         MouseAimMode = "detect",
         MouseAimSens = 0.00125,
+        InvertCamera = "Both",
+        InvertAim = "horizontal",
         UnlockWebsite = true,
         UnlockCe = false,
         SkipIntroVideos = true,
@@ -448,8 +450,11 @@ try
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
         PreloadGameData = true,
+        MenuLayoutCache = true,
         SessionLog = false,
         SessionKeep = 12,
+        NativeRefcount = true,
+        NativeOverlappingCopy = true,
         OutputChannels = "stereo",
         ShowMinimap = true,
         PhotoModeEnabled = false,
@@ -474,6 +479,10 @@ try
     Require(writtenAdv.Contains("mouse_aim_mode = \"detect\""), "mouse_aim_mode is not a TOML string");
     Require(readBack.MouseAimSens == 0.00125, "mouse aim sensitivity roundtrip failed");
     Require(writtenAdv.Contains("mouse_aim_sens = 0.00125"), "mouse_aim_sens is not a TOML float");
+    Require(readBack.InvertCamera == "both", "invert camera roundtrip failed");
+    Require(readBack.InvertAim == "horizontal", "invert aim roundtrip failed");
+    Require(writtenAdv.Contains("invert_camera = \"both\""), "invert_camera is not a lower-case TOML string");
+    Require(Fable2ConfigFile.NormalizeInvertMode("sideways") == "game", "an unknown invert mode isn't \"game\"");
     Require(!readBack.UnlockCe, "unlock_ce roundtrip failed");
     Require(readBack.SkipIntroVideos, "skip_intro_videos roundtrip failed");
     Require(readBack.HardcoreSaving, "hardcore_saving roundtrip failed");
@@ -485,8 +494,13 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
+    Require(readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");
     Require(!readBack.SessionLog, "session_log roundtrip failed");
     Require(readBack.SessionKeep == 12, "session_keep roundtrip failed");
+    Require(readBack.NativeRefcount, "native_refcount roundtrip failed");
+    Require(readBack.NativeOverlappingCopy, "native_overlapping_copy roundtrip failed");
+    Require(!new Fable2ConfigValues().NativeRefcount && !new Fable2ConfigValues().NativeOverlappingCopy,
+        "the experimental [perf] native_* settings must default to off");
     Require(!readBack.PubgameMouseCursor, "pubgame_mouse_cursor roundtrip failed");
     Require(readBack.PubgameKeyMap == "Space:A,Backspace:B,XMB1:Y", "pubgame_key_map roundtrip failed");
     Require(new Fable2ConfigValues().PubgameKeyMap == Fable2ConfigValues.DefaultPubgameKeyMap,
@@ -514,6 +528,32 @@ try
     Require(Fable2ConfigFile.Read(legacyPath).PhotoModeGamepadToggle == "Guide", "legacy gamepad_toggle = true");
     File.WriteAllText(legacyPath, "[photo_mode]\ngamepad_toggle = false\n");
     Require(Fable2ConfigFile.Read(legacyPath).PhotoModeGamepadToggle == "Off", "legacy gamepad_toggle = false");
+    // Native reference counting is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeRefcountPath = Path.Combine(testDirectory, "native_refcount.toml");
+    Require(!Fable2ConfigFile.Read(nativeRefcountPath).NativeRefcount, "native_refcount must default to off");
+    File.WriteAllText(nativeRefcountPath, "[perf]\nnative_refcount = true\nother_option = 42\n");
+    var nativeRefcountValues = Fable2ConfigFile.Read(nativeRefcountPath);
+    Require(nativeRefcountValues.NativeRefcount, "native_refcount was not loaded");
+    nativeRefcountValues.NativeRefcount = false;
+    Fable2ConfigFile.Write(nativeRefcountPath, nativeRefcountValues);
+    Require(!Fable2ConfigFile.Read(nativeRefcountPath).NativeRefcount, "native_refcount stayed enabled");
+    Require(File.ReadAllText(nativeRefcountPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeRefcountValues.NativeRefcount = true;
+    Fable2ConfigFile.Write(nativeRefcountPath, nativeRefcountValues);
+    Require(Fable2ConfigFile.Read(nativeRefcountPath).NativeRefcount, "native_refcount was not saved");
+    // Native overlapping copy is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeOverlappingCopyPath = Path.Combine(testDirectory, "native_overlapping_copy.toml");
+    Require(!Fable2ConfigFile.Read(nativeOverlappingCopyPath).NativeOverlappingCopy, "native_overlapping_copy must default to off");
+    File.WriteAllText(nativeOverlappingCopyPath, "[perf]\nnative_overlapping_copy = true\nother_option = 42\n");
+    var nativeOverlappingCopyValues = Fable2ConfigFile.Read(nativeOverlappingCopyPath);
+    Require(nativeOverlappingCopyValues.NativeOverlappingCopy, "native_overlapping_copy was not loaded");
+    nativeOverlappingCopyValues.NativeOverlappingCopy = false;
+    Fable2ConfigFile.Write(nativeOverlappingCopyPath, nativeOverlappingCopyValues);
+    Require(!Fable2ConfigFile.Read(nativeOverlappingCopyPath).NativeOverlappingCopy, "native_overlapping_copy stayed enabled");
+    Require(File.ReadAllText(nativeOverlappingCopyPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeOverlappingCopyValues.NativeOverlappingCopy = true;
+    Fable2ConfigFile.Write(nativeOverlappingCopyPath, nativeOverlappingCopyValues);
+    Require(Fable2ConfigFile.Read(nativeOverlappingCopyPath).NativeOverlappingCopy, "native_overlapping_copy was not saved");
     List<KeybindEntry> parsed = Fable2ConfigFile.ParseKeybinds(readBack.KeyboardGamepadMap);
     Require(parsed.Count == 4, "keybind parse count failed");
     Require(parsed[0].Key == "LMB" && parsed[0].Button == "X" && parsed[3].Key == "E" && parsed[3].Button == "A",
@@ -574,6 +614,19 @@ try
     Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "unknown output_channels did not fall back to auto");
     File.WriteAllText(audioPath, "config_version = 1\n");
     Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "a missing output_channels did not default to auto");
+    // The menu layout cache is opt-in. Read a manual edit, turn it off and re-enable it.
+    string menuLayoutCachePath = Path.Combine(testDirectory, "menu_layout_cache.toml");
+    Require(!Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache must default to off");
+    File.WriteAllText(menuLayoutCachePath, "[perf]\nmenu_layout_cache = true\nother_option = 42\n");
+    var menuLayoutCacheValues = Fable2ConfigFile.Read(menuLayoutCachePath);
+    Require(menuLayoutCacheValues.MenuLayoutCache, "menu_layout_cache was not loaded");
+    menuLayoutCacheValues.MenuLayoutCache = false;
+    Fable2ConfigFile.Write(menuLayoutCachePath, menuLayoutCacheValues);
+    Require(!Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache stayed enabled");
+    Require(File.ReadAllText(menuLayoutCachePath).Contains("other_option = 42"), "unrelated perf setting lost");
+    menuLayoutCacheValues.MenuLayoutCache = true;
+    Fable2ConfigFile.Write(menuLayoutCachePath, menuLayoutCacheValues);
+    Require(Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache was not saved");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
     // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,

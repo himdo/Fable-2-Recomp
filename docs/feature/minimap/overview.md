@@ -1,6 +1,6 @@
 # Minimap: overview
 
-**Status:** in progress (branch `feature/minimap`, not merged) · **Commits:** none on master yet · **Last checked against:** 9072191
+**Status:** open draft PR #336 · **Commits:** none on master yet · **Last checked against:** dbdd03b
 
 ## What this is
 
