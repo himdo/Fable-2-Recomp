@@ -26,6 +26,28 @@ restart. At 16:9 every element is back at its authored place. See
 Checked with screenshots at 4:3 (1440x1080), 16:9, 21:9 (2560x1080), 2.39:1
 (3440x1440) and 32:9 (3440x968).
 
+## Functions hooked for 2D screens and videos
+
+`src/core/fable2_fit_window_ui.h` squeezes the quads and moves the text of the game's own 2D screens, and sees from the Bink calls that a video plays. What each function does was read in the generated code. Bink is linked in without names, so those come from its public API:
+
+| Address | Name | Was | Evidence |
+| --- | --- | --- | --- |
+| `0x8235B110` | `Draw2D_BuildQuad_8235B110` | `sub_8235B110` | Verified |
+| `0x8235B350` | `Draw2D_BuildQuadUv_8235B350` | `sub_8235B350` | Verified |
+| `0x8235B570` | `Draw2D_QueueQuad_8235B570` | `sub_8235B570` | Verified |
+| `0x8235B708` | `Draw2D_QueueQuadUv_8235B708` | `sub_8235B708` | Verified |
+| `0x8235CF68` | `Draw2D_QueueText_8235CF68` | `sub_8235CF68` | Verified |
+| `0x832B3DE0` | `Bink_GetFrameBuffersInfo_832B3DE0` | `sub_832B3DE0` | Verified; API name Inference |
+| `0x832B3EB8` | `Bink_Open_832B3EB8` | `sub_832B3EB8` | Verified; API name Inference |
+| `0x832B4F98` | `Bink_ShouldSkip_832B4F98` | `ProcessAndProcessAndProcess1677_832B4F98` | Verified; API name Inference |
+| `0x832B5530` | `Bink_DoFrame_832B5530` | `ProcessAndProcessAndProcess1675_832B5530` | Verified; API name Inference |
+| `0x832B57E8` | `Bink_DoFramePlane_832B57E8` | `sub_832B57E8` | Verified; API name Inference |
+| `0x832B5A18` | `Bink_NextFrame_832B5A18` | `ProcessAndProcessAndProcess1678_832B5A18` | Verified; API name Inference |
+| `0x832B5C18` | `Bink_Goto_832B5C18` | `sub_832B5C18` | Verified; API name Inference |
+| `0x832B5E40` | `Bink_Close_832B5E40` | `sub_832B5E40` | Verified; API name Inference |
+| `0x832B6110` | `Bink_Wait_832B6110` | `ProcessAndProcessAndProcess499_832B6110` | Verified; API name Inference |
+| `0x832B6440` | `Bink_SetVolume_832B6440` | `sub_832B6440` | Verified; API name Inference |
+
 ## Tuning (live)
 
 | Setting | Default | Meaning |
