@@ -216,8 +216,9 @@ on Linux: start-up can then stall on a white window.
 - **Occasional rendering glitches:** a texture can go wrong for a single
   frame (the same as issue #13 on Windows), and the golden quest trail can
   disappear at some camera angles.
-- **Some developer diagnostics are Windows-only:** the crash logger and the
-  render-stall thread dumper.
+- **Some developer diagnostics are Windows-only:** the crash logger, the
+  render-stall thread dumper and the extra F3 performance panel (thread CPU
+  and frame waits).
 - The `.cmd` helper scripts copied next to the executable are for Windows and
   can be ignored.
 
