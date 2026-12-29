@@ -484,15 +484,18 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  // While a window close waits for the game to save and quit (Hardcore saving).
+  // While a window close waits for the game to save and quit (Hardcore saving, or the pause
+  // Save box's Save and Quit to Desktop).
   void ClosingNotice(ImGuiIO& io) {
     const ImVec2 ds = io.DisplaySize;
     const float w = X(560.0f), h = X(74.0f);
     const ImVec2 p0(ds.x * 0.5f - w * 0.5f, X(40.0f));
     dl_->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + h), IM_COL32(18, 14, 9, 225), X(8.0f));
     dl_->AddRect(p0, ImVec2(p0.x + w, p0.y + h), Alpha(kGold, 0.8f), X(8.0f), 0, std::max(1.0f, X(1.4f)));
-    TextCentred(ds.x * 0.5f, p0.y + X(10.0f), kNormal, kGold,
-                Tr("Game_Difficulty_Closing_Title", "Hardcore: saving before the game closes").c_str());
+    const std::string title = CloseIsQuitToDesktop()
+                                  ? Tr("Game_QuitToDesktop_Closing_Title", "Saving before the game closes")
+                                  : Tr("Game_Difficulty_Closing_Title", "Hardcore: saving before the game closes");
+    TextCentred(ds.x * 0.5f, p0.y + X(10.0f), kNormal, kGold, title.c_str());
     TextCentred(ds.x * 0.5f, p0.y + X(42.0f), kSmall, kCreamDim,
                 Tr("Game_Difficulty_Closing_Hint",
                    "It waits until the game can save. Close again after 15 s to quit without saving.")

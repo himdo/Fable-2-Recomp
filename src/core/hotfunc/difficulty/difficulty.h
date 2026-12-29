@@ -113,6 +113,12 @@ void SetCloseWindow(std::function<void()> close);
 bool OnWindowCloseRequested();
 // True while a held close is saving and quitting (for the dialog's notice).
 bool ClosePending();
+// Guest thread, from the pause Save box's Save and Quit to Desktop button
+// (docs/feature/quit_to_desktop/): asks for a window close that saves and quits first, the
+// same way as a locked Hardcore hero's. No file I/O; the UI thread does the rest.
+void RequestSaveAndClose();
+// True when the held close came from that button (not from Hardcore saving), for the notice.
+bool CloseIsQuitToDesktop();
 // UI thread, every frame: closes the window once the save is written and the front end is up.
 void PollClose();
 

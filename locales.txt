@@ -1135,6 +1135,12 @@
   en = Quit
   pt-br = Sair (credit: lguscouto (github), human)
 
+[Game_SaveAndQuitToDesktop]
+  en = Save and Quit to Desktop
+
+[Game_QuitToDesktop_Closing_Title]
+  en = Saving before the game closes
+
 [Game_PhotoMode_Toast_Saved]
   en = Photo Saved
 
