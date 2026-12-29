@@ -36,7 +36,7 @@ All **Verified** (read in the repo at 7863041).
 | Entry | What it keeps out |
 |---|---|
 | `default.xex`, `/data/`, `/nxeart`, `/$SystemUpdate/`, `/Gamefiles/` | The ripped disc: the executable, the game data and the extra disc folders. `tools/x360extract`'s README names `nxeart` and `$SystemUpdate`; `Gamefiles` came in with the German GOTY support (bfcc5d6), and no tool in the repo writes it. |
-| `out`, `generated` | All build output, including the recompiled C++ (`generated/default/`). Only `generated/rexglue.cmake` is tracked (force-added). |
+| `out`, `generated` | All build output, including the recompiled C++ (`generated/default/`). |
 | `.fable2_image.bin` | The raw decrypted guest image that `tools/xex_image.py` and the Lua API analysis produce. |
 | `/console/`, `fps_probe.log`, `fable2_func_*.log` | Runtime logs and console files that can land in the root. |
 | `/scratch/`, `/*.ps1`, `/*.py`, `/*.sh`, `/*.png` in the root | Local scratch work (with `!build.sh` and `!run.sh` kept). |
@@ -113,7 +113,7 @@ The remote-control server (localhost TCP port 8791, injects gamepad input) is co
   - `thirdparty/rexglue-sdk/LICENSE` (BSD-3-Clause, which asks binary releases to reproduce the notice), for the SDK's `rex*.dll` and the Xenia-derived code in them;
   - `thirdparty/tomlplusplus/LICENSE` (MIT), for the config reader compiled into `fable_2.exe`.
 - **Fixed in #252:** until then, `tools/package_release.py` shipped only the XenosTiling licence. Packaging now stops if any of the three is missing, so an unfetched SDK submodule can't produce a zip without the SDK's notice.
-- **Inference, still open:** the SDK's own `thirdparty/` folder bundles about 25 more libraries with their own licences (for example fmt, spdlog, imgui, SDL3, FFmpeg). Some of them are probably linked into the runtime DLLs. Which ones, and which of their licences the release must carry, hasn't been worked out. `stb`, `vulkan` and `vk_video` in this repo's `thirdparty/` have no licence file of their own.
+- **Inference, still open:** the SDK's own `thirdparty/` folder bundles about 25 more libraries with their own licences (for example fmt, spdlog, imgui, SDL3, FFmpeg). Some of them are probably linked into the runtime DLLs. Which ones, and which of their licences the release must carry, hasn't been worked out. `stb` in this repo's `thirdparty/` has no licence file of its own.
 
 ### Gaps (Inference)
 

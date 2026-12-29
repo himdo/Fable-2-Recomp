@@ -58,8 +58,8 @@ All **Verified** in the repo at 7863041 unless marked.
 ### SDK fork state
 
 - The build uses the `himdo/rexglue-sdk` fork as the submodule `thirdparty/rexglue-sdk`. At 7863041 master pinned it at **22ef700** ("Linux/Vulkan: build fix, and Fable II's CPU terrain/skinning memexport on Vulkan (#33)", 17 Nov 2026). That SDK's `CMakeLists.txt` declares **version 0.10.0**. Now it is 0.15.0 ([engine_0_15](../engine_0_15/technical.md)).
-- `thirdparty/rexglue-sdk-submodule-pins.txt` records the SDK's own submodule commits (FFmpeg, SDL3, imgui, spdlog, tracy, MoltenVK and others) for reproducible builds.
-- `thirdparty/rexglue-sdk-local.patch` holds the project's local changes to the SDK source (11 files, mostly the Vulkan command processor and texture cache), applied when `tools/setup_sdk_src.cmd` fetches the source into `thirdparty/rexglue-sdk-src/` for the Vulkan plugin.
+- Up to SDK 0.10, `thirdparty/rexglue-sdk-submodule-pins.txt` recorded the SDK's own submodule commits (FFmpeg, SDL3, imgui, spdlog, tracy, MoltenVK and others) for reproducible builds.
+- Up to SDK 0.10, `thirdparty/rexglue-sdk-local.patch` held the project's local changes to the SDK source (11 files, mostly the Vulkan command processor and texture cache), applied when `tools/setup_sdk_src.cmd` fetched the source into `thirdparty/rexglue-sdk-src/` for the Vulkan plugin.
 - **Inference:** with upstream quiet since October,\[2\] the fork is where this project's renderer fixes land (for example the AMD hang fix, rexglue-sdk#29, see [amd_gpu_hang](../../fix/amd_gpu_hang/technical.md)).
 
 ### Community knowledge already imported
@@ -86,7 +86,7 @@ Nothing in the code. This is research only.
 
 ## Verification
 
-- **Verified in this repo:** the SDK pin (`git ls-tree HEAD thirdparty/rexglue-sdk`) and its version, `thirdparty/rexglue-sdk-submodule-pins.txt`, `thirdparty/rexglue-sdk-local.patch`, `config/fable2_config.toml`, the launcher's graphics and Patches pages (`launcher/Fable2.Launcher/MainWindow.xaml` and `.xaml.cs`), `Linux.md`, the README, and `tools/check_manifest_collisions.py`.
+- **Verified in this repo:** the SDK pin (`git ls-tree HEAD thirdparty/rexglue-sdk`) and its version, `thirdparty/rexglue-sdk-submodule-pins.txt`, `thirdparty/rexglue-sdk-local.patch` (both gone since SDK 0.15), `config/fable2_config.toml`, the launcher's graphics and Patches pages (`launcher/Fable2.Launcher/MainWindow.xaml` and `.xaml.cs`), `Linux.md`, the README, and `tools/check_manifest_collisions.py`.
 - Everything about other projects comes from their READMEs and news coverage, read in November 2026.
 
 ## Not tested

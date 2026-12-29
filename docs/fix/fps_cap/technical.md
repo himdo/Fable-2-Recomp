@@ -224,11 +224,13 @@ Result: vsync on caps the host present rate at the monitor refresh rate
 (exactly R while any UI drawer is active; the guest's own rate when only guest
 output is painted). Vsync off (`REX_GPU_VSYNC=0`) is unchanged (uncapped).
 
-The fix requires a source SDK rebuild (`tools\build_sdk_vulkan.cmd`) and is
+Up to SDK 0.10 the fix required a source SDK rebuild (`tools\build_sdk_vulkan.cmd`) and was
 staged next to the exe for Release builds by CMake (the source dual-backend
 plugin is dual D3D12+Vulkan, so a plain launch stays D3D12).
 
 ## Files
+
+As of SDK 0.10; `tools/setup_sdk_src.cmd` is gone since 0.15.
 
 - `src/diagnostics/fps_probe.h` — all probes + limiter experiment (temporary)
 - `src/core/fable_2_app.h` — the probe include, commented out (no-limiter define reverted)

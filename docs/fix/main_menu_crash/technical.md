@@ -75,7 +75,7 @@ itself raised a second access violation (reading the unmapped size-table at
 `0x80180040`) while handling the crash, corrupting the crash log.
 **This hardening isn't in the SDK fork master builds with** (22ef700 has no
 `LogUnhostedException`). It exists only in this repo's
-`thirdparty/sdk_mainmenu_crash_fix.patch` and `thirdparty/rexglue-sdk-local.patch`.
+`thirdparty/sdk_mainmenu_crash_fix.patch`.
 
 Rebuilt `rexruntime` (source, dual-backend) and re-staged:
 

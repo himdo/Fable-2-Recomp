@@ -40,9 +40,6 @@ an old CMake cache. Keep the EXE and DLLs together in the resulting build folder
 The startup log records `[native-build] configuration=... linked_sdk=...`.
 This identifies the host's configured SDK, not DLLs manually replaced afterward.
 CMake rejects a new staged SDK whose configuration does not match the host.
-The unavailable upstream libmspack pin is replaced by its earlier public
-`305907723a4e7ab2018e58040059ffb5e77db837` revision. The Windows helper only
-materializes that revision's symlink blobs after validating their targets.
 
 `thirdparty/rexglue-sdk` is the pinned source SDK and the only SDK the build uses.
 The staged SDK lives under `out/tooling`, so nothing is written over the submodule's

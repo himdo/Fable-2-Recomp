@@ -40,7 +40,7 @@ def make_checkout(directory, files):
         git(directory, "commit", "-m", "Test checkout")
 
 
-# Stands in for the SDK's own libmspack pin, which its public remote no longer has.
+# A libmspack commit that no remote has.
 BROKEN_LIBMSPACK_PIN = "1" * 40
 
 
@@ -54,13 +54,6 @@ def make_gitlink_checkout(directory):
     git(directory, "update-index", "--add", "--cacheinfo",
         f"160000,{BROKEN_LIBMSPACK_PIN},thirdparty/libmspack")
     git(directory, "commit", "-m", "Add libmspack as a submodule")
-
-
-def libmspack_index_entry(directory):
-    """Return git's index line for thirdparty/libmspack: mode, commit, stage and path."""
-    result = subprocess.run(["git", "-C", str(directory), "ls-files", "-s", "thirdparty/libmspack"],
-                            check=True, capture_output=True, text=True)
-    return result.stdout
 
 
 def run_prepare(*args):
@@ -151,17 +144,6 @@ def describe_libmspack_setup():
 
         assert code == 0
         assert (tmp_path / "thirdparty/libmspack/.git").is_dir()
-
-    def test_should_repin_libmspack_stored_as_a_submodule(tmp_path):
-        # `git submodule update` reads the index, so the script points the index at a commit
-        # the public remote still has. The run then fails at the update, as there is no
-        # remote here, but the repin has already happened.
-        make_gitlink_checkout(tmp_path)
-
-        code, _ = run_prepare(str(tmp_path))
-
-        assert code == 1
-        assert prepare.MSPACK_PIN in libmspack_index_entry(tmp_path)
 
     def test_should_remove_the_old_marker_when_libmspack_is_a_submodule(tmp_path):
         # A checkout built while libmspack was plain files still has the empty marker folder,

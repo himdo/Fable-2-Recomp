@@ -1,5 +1,5 @@
-"""Prepare the pinned SDK checkout for building: fetch its submodules and fix
-the libmspack pin. The runtime fixes are part of the SDK fork itself.
+"""Prepare the pinned SDK checkout for building: fetch its submodules. The
+runtime fixes are part of the SDK fork itself.
 
 No game content is read.
 Use --skip-dependencies to only validate the checkout without network/dependency setup.
@@ -8,9 +8,6 @@ import argparse
 from pathlib import Path
 import subprocess
 import sys
-
-# Public libmspack commit the SDK's broken pin is repointed at.
-MSPACK_PIN = "305907723a4e7ab2018e58040059ffb5e77db837"
 
 
 def fail(message):
@@ -54,17 +51,9 @@ def main():
         fail(f"{source} has no commits (empty SDK checkout).")
 
     if not args.skip_dependencies:
-        # libmspack is either a submodule gitlink (base pin and older fork
-        # commits) or plain vendored files (newer fork commits). Only the
-        # gitlink form needs the index repin + submodule fetch + Windows
-        # symlink materialization; the original SDK pin for it is unavailable
-        # on its public remote.
+        # libmspack is either a submodule gitlink or plain vendored files.
         mode = libmspack_mode(source)
-        if mode == "160000":
-            # git submodule update reads the index, not the patched worktree gitlink.
-            git(source, "update-index", "--cacheinfo",
-                f"160000,{MSPACK_PIN},thirdparty/libmspack")
-        elif mode != "040000":
+        if mode not in ("160000", "040000"):
             fail("thirdparty/libmspack is missing from the SDK tree at HEAD "
                  "(expected a submodule gitlink or vendored files).")
         marker = source / "thirdparty" / "libmspack" / ".git"
@@ -76,13 +65,7 @@ def main():
         if result.returncode != 0:
             fail("SDK submodule update failed; a fresh clone needs network "
                  "access to fetch the SDK submodules.")
-        if mode == "160000":
-            result = subprocess.run([sys.executable,
-                                     str(Path(__file__).with_name("prepare_renderer_mspack.py")),
-                                     str(source / "thirdparty" / "libmspack")])
-            if result.returncode != 0:
-                fail("prepare_renderer_mspack.py failed.")
-        else:
+        if mode == "040000":
             # The SDK's thirdparty/CMakeLists.txt treats a dependency as
             # initialized when <dep>/.git exists. Vendored libmspack has no
             # .git, so drop an empty marker directory (invisible to git
