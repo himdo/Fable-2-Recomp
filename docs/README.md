@@ -27,6 +27,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [linux-startup-message-boxes](fix/linux-startup-message-boxes/overview.md) | open (branch fix/linux-keyboard-controls; SDK branch linux-message-box) | — | The startup error dialogs (missing default.xex or data/, hash mismatch, incomplete content, broken config) were stderr-only on Linux: ShowSimpleMessageBox now shows a native SDL3 message box, like MessageBoxW on Windows |
 | [loading_quad_save_load_crash](fix/loading_quad_save_load_crash/overview.md) | open PR | — | A language change (after a save load) crashed in the game's language-record search; broken record links are now guarded |
 | [main_menu_crash](fix/main_menu_crash/overview.md) | merged | afebcc5 | Source builds crashed at the main menu; repeated memory reserves must fail |
+| [pe_release_metadata](fix/pe_release_metadata/overview.md) | prepared | — | Match the version translation to the string table and keep debug paths within their original byte slots |
 | [photo_mode_depth](fix/photo_mode_depth/overview.md) | open PR | — | Restore only the depth of field values still owned by photo mode on each camera |
 | [photo_mode_move_speed](fix/photo_mode_move_speed/overview.md) | open PR #342 | 177e78b | The move speed from the settings was never used: photo mode always started at 4 m/s |
 | [player_reports](fix/player_reports/overview.md) | no commit yet (research only) | — | Open reports: i7-3770 crash (master builds without AVX), slow menus, Android textures, AMD driver, notification black screen |

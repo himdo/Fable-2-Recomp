@@ -23,7 +23,7 @@ GUID_OFFSET = RECORD_OFFSET + 4
 PDB_PATH_OFFSET = RECORD_OFFSET + 24
 ZERO_PADDING = b"\0" * 16
 LONG_PDB_PATH = b"D:/builds/fable-2/release/fable_2.pdb"  # long enough to hold the new name
-SHORT_PDB_PATH = b"D:/out/fable_2.pdb"  # too short to hold the new name as UTF-16
+SHORT_PDB_PATH = b"D:/out/fable_2.pdb"
 
 
 def build_pe(stamp=0x11111111, guid=b"\x77" * 16, pdb_path=LONG_PDB_PATH, after_path=ZERO_PADDING):
@@ -126,28 +126,45 @@ def describe_normalize():
         first = normalize(exe, build_pe())
         assert normalize(exe, first) == first
 
-    # --- Known issues -----------------------------------------------------
-
-    # The tool treats the PDB path as UTF-16, but the field is UTF-8 with a single NUL.
-    # strict=True makes a fixed bug fail its test, so the marker gets removed then.
-
-    @pytest.mark.xfail(strict=True, reason="the tool treats the PDB path as UTF-16, but the field is UTF-8 with a single NUL")
     def test_should_keep_the_pdb_path_readable_as_utf8(exe):
         result = normalize(exe, build_pe())
         path = result[PDB_PATH_OFFSET:].split(b"\0")[0]
         assert path == b"fable_2.pdb"
 
-    @pytest.mark.xfail(strict=True, reason="the tool treats the PDB path as UTF-16, but the field is UTF-8 with a single NUL")
     def test_should_leave_the_bytes_after_the_pdb_path_alone(exe):
         after_path = b"\xAA" * 16
         result = normalize(exe, build_pe(after_path=after_path))
         assert result[-len(after_path):] == after_path
 
-    @pytest.mark.xfail(strict=True, reason="the new name doesn't fit a short path, so each run cuts it shorter")
     def test_should_keep_the_same_bytes_on_a_second_run_with_a_short_path(exe):
-        # The new name doesn't fit, so each run cuts it shorter: fable_2. -> fable_2 -> fable_
         first = normalize(exe, build_pe(pdb_path=SHORT_PDB_PATH))
         assert normalize(exe, first) == first
+
+    def test_should_not_split_a_utf8_character_in_a_tiny_slot(exe):
+        exe.write_bytes(build_pe(pdb_path=b"abc", after_path=b"NEXT"))
+        normalizer.normalize(str(exe), normalizer.DEFAULT_STAMP, "ab\u00e9.pdb", quiet=True)
+        result = exe.read_bytes()
+
+        assert result[PDB_PATH_OFFSET:] == b"ab\0\0NEXT"
+        assert not normalizer.normalize(str(exe), normalizer.DEFAULT_STAMP, "ab\u00e9.pdb", quiet=True)
+        assert exe.read_bytes() == result
+
+    def test_should_not_search_for_a_terminator_beyond_the_record(exe):
+        data = bytearray(build_pe(pdb_path=b"abc"))
+        data[PDB_PATH_OFFSET + 3] = ord("x")
+        exe.write_bytes(data)
+
+        with pytest.raises(ValueError, match="unterminated"):
+            normalizer.normalize(str(exe), normalizer.DEFAULT_STAMP, "fable_2.pdb", quiet=True)
+        assert exe.read_bytes() == data
+
+    def test_should_reject_a_truncated_record_without_writing(exe):
+        data = build_pe(after_path=b"")[:-1]
+        exe.write_bytes(data)
+
+        with pytest.raises(ValueError, match="truncated"):
+            normalizer.normalize(str(exe), normalizer.DEFAULT_STAMP, "fable_2.pdb", quiet=True)
+        assert exe.read_bytes() == data
 
 
 def describe_main():
