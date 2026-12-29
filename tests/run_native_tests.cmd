@@ -74,6 +74,9 @@ rem recompiled DPPS. -msse4.1 like the game build, for _mm_dp_ps.
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
+rem Native Lua integer lookup.
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_integer_lookup.cpp" %CATCH_MAIN% -o "%OUT%\integer-lookup.exe" || exit /b 1
+"%OUT%\integer-lookup.exe" %RUN% || exit /b 1
 rem Co-op device routing (device_assignment parsing, CoopDeviceAssignment) and the
 rem gameplay gate that keeps player 2 off the front end.
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_coop_routing.cpp" %CATCH_MAIN% -o "%OUT%\coop.exe" || exit /b 1

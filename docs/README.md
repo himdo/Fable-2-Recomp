@@ -63,6 +63,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [gpu_constant_packets](feature/gpu_constant_packets/overview.md) | open PR | — | Batch constant packet writes to the GPU command ring |
 | [guest_patches](feature/guest_patches/overview.md) | merged | cab738b, #208, #210, #226, #228 | Xenia-style guest patches, mid-asm hook patches and their `[patches]` switches |
 | [hardware_probe](feature/hardware_probe/overview.md) | no PR yet (branch feature/performance-tracking) | 5c65a74 | Launcher "Your PC" panel: GPUs (and which one the game uses), CPU with P/E cores, memory, display, SSD/HDD and Steam Deck, read with DXGI/DXCore and Win32 or sysfs; warns about power-saving GPU settings and built-in graphics only. Groundwork for recommended settings |
+| [integer_lookup](feature/integer_lookup/overview.md) | open PR | — | Test native integer-key reads from Lua tables, including sparse keys. |
 | [legal_and_distribution](feature/legal_and_distribution/overview.md) | research; its proposed test merged | 1a5bc57 (#250) | Late-2026 recomp takedowns, the no-game-data distribution rules, and the test that git tracks no game files |
 | [localization](feature/localization/overview.md) | merged | 57dfcbf (#273) | Key-id based strings in a single `locales.txt`, with an English fallback, per-string credit/human tracking and a launcher top-bar selector |
 | [lua_string_dispatch](feature/lua_string_dispatch/overview.md) | open PR | — | Inline world Lua string dispatch on table reads |

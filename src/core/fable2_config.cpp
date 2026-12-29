@@ -579,6 +579,9 @@ native_constant_packets = false
 # Default: -1
 idle_yield_sleep_us = -1
 
+# Native Lua integer lookup (experimental, off by default).
+native_integer_lookup = false
+
 # Prefer Performance Cores (Windows): on a CPU with performance and efficiency
 # cores (Intel 12th gen and later), run the game only on the performance cores.
 # Windows 10 has no Thread Director, so the game's main or render thread can
@@ -1062,6 +1065,9 @@ bool Load(const std::filesystem::path& path) {
     values.idle_yield_sleep_us = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "idle_yield_sleep_us", "integer",
         values.idle_yield_sleep_us));
+    values.native_integer_lookup = Read<bool>(
+        perf_table, "perf", "native_integer_lookup", "boolean",
+        values.native_integer_lookup);
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);

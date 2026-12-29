@@ -695,6 +695,20 @@ try
     Require(Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache was not saved");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
+    // Native Lua integer lookup is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeIntegerLookupPath = Path.Combine(testDirectory, "native_integer_lookup.toml");
+    Require(!Fable2ConfigFile.Read(nativeIntegerLookupPath).NativeIntegerLookup, "native_integer_lookup must default to off");
+    File.WriteAllText(nativeIntegerLookupPath, "[perf]\nnative_integer_lookup = true\nother_option = 42\n");
+    var nativeIntegerLookupValues = Fable2ConfigFile.Read(nativeIntegerLookupPath);
+    Require(nativeIntegerLookupValues.NativeIntegerLookup, "native_integer_lookup was not loaded");
+    nativeIntegerLookupValues.NativeIntegerLookup = false;
+    Fable2ConfigFile.Write(nativeIntegerLookupPath, nativeIntegerLookupValues);
+    Require(!Fable2ConfigFile.Read(nativeIntegerLookupPath).NativeIntegerLookup, "native_integer_lookup stayed enabled");
+    Require(File.ReadAllText(nativeIntegerLookupPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeIntegerLookupValues.NativeIntegerLookup = true;
+    Fable2ConfigFile.Write(nativeIntegerLookupPath, nativeIntegerLookupValues);
+    Require(Fable2ConfigFile.Read(nativeIntegerLookupPath).NativeIntegerLookup, "native_integer_lookup was not saved");
+
     // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,
     // device_assignment and player 2's own keyboard map all have to survive a read/write
     // round trip, and a file that predates them has to keep the defaults the game itself

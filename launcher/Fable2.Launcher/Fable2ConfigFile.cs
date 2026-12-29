@@ -94,6 +94,7 @@ public class Fable2ConfigValues
     public bool PreloadGameData { get; set; } = false;
     public bool MenuLayoutCache { get; set; } = false;  // experimental
     public bool SessionLog { get; set; } = true;  // the performance session log
+    public bool NativeIntegerLookup { get; set; } = false;
     public int SessionKeep { get; set; } = 50;
     public bool NativeStringDispatch { get; set; } = false;
     public bool PreferPerformanceCores { get; set; } = false;  // hybrid CPUs, Windows only
@@ -318,6 +319,7 @@ public static class Fable2ConfigFile
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     else if (key == "menu_layout_cache") values.MenuLayoutCache = ParseBool(rawValue, values.MenuLayoutCache);
                     else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
+                    else if (key == "native_integer_lookup") values.NativeIntegerLookup = ParseBool(rawValue, values.NativeIntegerLookup);
                     else if (key == "session_keep") values.SessionKeep = ParseInt(rawValue, values.SessionKeep);
                     else if (key == "native_string_dispatch") values.NativeStringDispatch = ParseBool(rawValue, values.NativeStringDispatch);
                     else if (key == "prefer_performance_cores") values.PreferPerformanceCores = ParseBool(rawValue, values.PreferPerformanceCores);
@@ -404,6 +406,7 @@ public static class Fable2ConfigFile
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
             ("perf", "menu_layout_cache", values.MenuLayoutCache ? "true" : "false"),
             ("perf", "session_log", values.SessionLog ? "true" : "false"),
+            ("perf", "native_integer_lookup", values.NativeIntegerLookup ? "true" : "false"),
             ("perf", "session_keep", values.SessionKeep.ToString(CultureInfo.InvariantCulture)),
             ("perf", "native_string_dispatch", values.NativeStringDispatch ? "true" : "false"),
             ("perf", "prefer_performance_cores", values.PreferPerformanceCores ? "true" : "false"),

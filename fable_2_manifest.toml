@@ -30480,16 +30480,11 @@ name = "ProcessAndResolveGlobal_82CA3C68"
 [entrypoint.functions."0x8217DD10"]
 name = "Allocate_Thunk_8217DD10"
 
-# A processor that computes the 8-byte element offset when the index is in range. It takes a collection (a: an element
-# base at a->16, a count at a->32, and auxiliary fields at a->8 / a->20) and an index (b). When the index (b - 1) is
-# below the count (a->32) it computes the element address (a->16 + b * 8 - 8, the 8-byte-stride element) and returns it.
-# When the index is out of range it takes the out-of-bounds path (reading the auxiliary fields and comparing the value
-# against a .data float constant). This is the "compute this 8-byte element offset (when in range)" routine for the
-# 0x82229 element-offset cluster, used by 10 callers (DispatchValueType_822285D8 and the 0x82229/0x827BF/0x82A21/0x82
-# A23/0x82A28/0x82A2F range). Part of the 0x82229 element-offset cluster (sibling of DispatchValueType_822285D8). 104
-# lines, 0 callees. 10 callers.
+# Looks up a Lua integer key. The 1-based array at table+16 has an
+# element count at +32. Out-of-range keys search 20-byte nodes at +20
+# for a numeric tag (3) and matching float, following links at node+16.
 [entrypoint.functions."0x82229260"]
-name = "ProcessAndComputeElementOffset_82229260"
+name = "LuaTable_FindInteger_82229260"
 
 # A counter that counts the non-zero bytes, stopping early on a zero. It takes a byte array (a) and a maximum (b).
 # It walks the bytes up to the maximum (b), counting the non-zero ones: for each byte, when it is zero it stops early
@@ -30933,12 +30928,12 @@ name = "ProcessAndGrowStoreElements_822F52A8"
 # A processor that accesses the 8-byte element, computes the offset, and appends the element to the list. It takes a
 # structure (a: an element buffer at a->0, a list/append pointer at a->8, with the element pair at a->8->0 and a->8->4),
 # an index (b), and a value (c). It accesses the 8-byte element (AccessElement8_82A1E620), computes the element offset
-# (ProcessAndComputeElementOffset_82229260), and then appends the element (an 8-byte pair): it copies the two 32-bit
+# (LuaTable_FindInteger_82229260), and then appends the element (an 8-byte pair): it copies the two 32-bit
 # fields (a->0->0 -> a->8->0, a->0->4 -> a->8->4) and advances the append pointer (a->8 += 8). This is the "access this
 # 8-byte element, compute the offset, and append the element (an 8-byte pair) to the list" routine for the 0x82229
 # element-append cluster, used by 10 callers (the 0x822A2/0x82322/0x8243C/0x824F6/0x82526/0x82637/0x8273C/0x82792/
 # 0x827EF/0x82865 range). Part of the 0x82229 element-append cluster (sibling of AccessElement8_82A1E620 /
-# ProcessAndComputeElementOffset_82229260). 53 lines, 2 callees. 10 callers.
+# LuaTable_FindInteger_82229260). 53 lines, 2 callees. 10 callers.
 [entrypoint.functions."0x82229208"]
 name = "ProcessAndAppendElement_82229208"
 
@@ -34132,7 +34127,7 @@ name = "ProcessAndDecrementAndProcess_8323C0C0"
 
 # A processor that computes and grows the data. It takes a value (a), a structure (b: fields at b->8, b->20, and b->32), a value (c), and a value (d). It reads b->32 (a
 # count); when c is greater than the count it calls sub_82A2F6C0 (with a and b). It then computes the size (ProcessAndComputeSize_82A2F750, with a, b, and d). When c is
-# less than the count it stores c into b->32, computes an element offset (ProcessAndComputeElementOffset_82229260), dispatches by size (ProcessDispatchSize_82A2FBE0) and
+# less than the count it stores c into b->32, computes an element offset (LuaTable_FindInteger_82229260), dispatches by size (ProcessDispatchSize_82A2FBE0) and
 # value (ProcessDispatchValue_82228D98), and performs a virtual call (ProcessVirtual_82227940). It then performs further processing (sub_82A2C520). This is the "compute
 # and grow this data" routine, part of the 0x82A2F compute-grow cluster. 249 lines. 7 callees. 2 callers (including GuildChest_ProcessItems_822DE008).
 [entrypoint.functions."0x82A2F880"]
@@ -34835,7 +34830,7 @@ name = "ProcessAndQueryAndProcess2_82A36390"
 [entrypoint.functions."0x82BC6F70"]
 name = "ProcessAndInsertHash_82BC6F70"
 
-# A processor that computes and converts the data. It takes a value (a), a value (b), and a value (c). It computes an element offset (ProcessAndComputeElementOffset_82229260, with b and c).
+# A processor that computes and converts the data. It takes a value (a), a value (b), and a value (c). It computes an element offset (LuaTable_FindInteger_82229260, with b and c).
 # When the result is a specific .data constant it performs a floating-point conversion (int to float to double to float, storing the result in a local buffer). It then dispatches the size
 # (ProcessDispatchSize_82A2FBE0). This is the "compute and convert this data" routine, part of the 0x8223B process cluster. 77 lines. 2 callees (ProcessAndComputeElementOffset and
 # ProcessDispatchSize). 3 callers (GuildChest_ProcessItems_822DE008, sub_82241898, and sub_82A2B578).

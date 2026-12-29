@@ -2377,6 +2377,8 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchHeroDogTextureReadback", "hero_dog_texture_readback",
             "Launcher_DescriptionPatchHeroDogTextureReadback",
             _advanced.HeroDogTextureReadback);
+        AddPatchRow("Launcher_PatchNativeIntegerLookup", "native_integer_lookup",
+            "Launcher_DescriptionPatchNativeIntegerLookup", _advanced.NativeIntegerLookup, experimental: true);
         AddPatchRow("Launcher_PatchHardcoreSaving", "hardcore_saving",
             "Launcher_DescriptionPatchHardcoreSaving", _advanced.HardcoreSaving);
     }
@@ -2408,6 +2410,7 @@ public partial class MainWindow : Window
                 case "native_matrix": _advanced.NativeMatrix = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
+                case "native_integer_lookup": _advanced.NativeIntegerLookup = value; break;
                 case "hardcore_saving": _advanced.HardcoreSaving = value; break;
             }
         }
