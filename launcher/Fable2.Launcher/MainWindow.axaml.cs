@@ -2358,6 +2358,8 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchInterpolation", "interpolation",
             "Launcher_DescriptionPatchInterpolation",
             _advanced.Interpolation);
+        AddPatchRow("Launcher_PatchSmoothLightFlicker", "smooth_light_flicker",
+            "Launcher_DescriptionPatchSmoothLightFlicker", _advanced.SmoothLightFlicker, experimental: true);
         AddPatchRow("Launcher_PatchDisableMotionBlur", "disable_motion_blur",
             "Launcher_DescriptionPatchDisableMotionBlur", _advanced.DisableMotionBlur);
         AddPatchRow("Launcher_PatchNativeConstantPackets", "native_constant_packets",
@@ -2396,6 +2398,7 @@ public partial class MainWindow : Window
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
                 case "native_pose_pack": _advanced.NativePosePack = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;
+                case "smooth_light_flicker": _advanced.SmoothLightFlicker = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
                 case "native_constant_packets": _advanced.NativeConstantPackets = value; break;
                 case "disable_msaa": _advanced.DisableMsaa = value; break;

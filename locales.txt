@@ -179,6 +179,9 @@
   en = Turn the camera with the mouse. Disable to keep the cursor free.
   pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
 
+[Launcher_DescriptionPatchSmoothLightFlicker]
+  en = Ease changes in light intensity and radius over two to three seconds. Flames and sparks keep their original animation.
+  pt-br = Suaviza as mudanças de intensidade e raio da luz ao longo de dois a três segundos. As chamas e faíscas mantêm a animação original. (human: false)
 [Launcher_DescriptionPatchDisableMotionBlur]
   en = Zero the camera's full-screen motion blur amount each frame.
   pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
@@ -613,6 +616,9 @@
 [Launcher_OriginalGameFiles]
   en = ORIGINAL GAME FILES
   pt-br = ARQUIVOS ORIGINAIS DO JOGO (credit: Matheus Lima)
+[Launcher_PatchSmoothLightFlicker]
+  en = Smooth light flicker
+  pt-br = Suavizar a oscilação da luz (human: false)
 [Launcher_PatchDisableMotionBlur]
   en = Disable Motion Blur
   pt-br = Desativar desfoque de movimento (credit: Matheus Lima)

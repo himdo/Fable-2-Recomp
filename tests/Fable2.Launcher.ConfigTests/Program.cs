@@ -640,6 +640,20 @@ try
     string modeContent = File.ReadAllText(modePath);
     Require(modeContent.Contains("mouse_look_mode = \"direct\""), "mouse_look_mode was not rewritten");
     Require(modeContent.Contains("direct_mouse_look = true"), "the old direct_mouse_look line was changed");
+    // Smooth light flicker is opt-in. Read a manual edit, turn it off and re-enable it.
+    string smoothLightFlickerPath = Path.Combine(testDirectory, "smooth_light_flicker.toml");
+    Require(!Fable2ConfigFile.Read(smoothLightFlickerPath).SmoothLightFlicker, "smooth_light_flicker must default to off");
+    File.WriteAllText(smoothLightFlickerPath, "[patches]\nsmooth_light_flicker = true\nother_option = 42\n");
+    var smoothLightFlickerValues = Fable2ConfigFile.Read(smoothLightFlickerPath);
+    Require(smoothLightFlickerValues.SmoothLightFlicker, "smooth_light_flicker was not loaded");
+    smoothLightFlickerValues.SmoothLightFlicker = false;
+    Fable2ConfigFile.Write(smoothLightFlickerPath, smoothLightFlickerValues);
+    Require(!Fable2ConfigFile.Read(smoothLightFlickerPath).SmoothLightFlicker, "smooth_light_flicker stayed enabled");
+    Require(File.ReadAllText(smoothLightFlickerPath).Contains("other_option = 42"), "unrelated patches setting lost");
+    smoothLightFlickerValues.SmoothLightFlicker = true;
+    Fable2ConfigFile.Write(smoothLightFlickerPath, smoothLightFlickerValues);
+    Require(Fable2ConfigFile.Read(smoothLightFlickerPath).SmoothLightFlicker, "smooth_light_flicker was not saved");
+
     // mouse_aim_mode: read in any case, like the game; unknown values fall back
     // to "both". The aim keys the launcher doesn't show are left alone.
     string aimPath = Path.Combine(testDirectory, "fable2_config_aim.toml");

@@ -99,6 +99,28 @@ name = "fable2_hook_shadow_far_receiver_uv"
 registers = ["r30", "r5"]
 after_instruction = true
 
+# [patches] smooth_light_flicker. The random state at +444 is already
+# stored. Only the copy in f13 feeds the brightness and optional radius.
+[[entrypoint.midasm_hook]]
+address = 0x821F0B10
+name = "fable2_hook_light_flicker_sample"
+registers = ["r31", "f13", "f28", "f27", "f29"]
+after_instruction = true
+
+# Immediately before the variable radius store at +452. Fixed radii skip it.
+[[entrypoint.midasm_hook]]
+address = 0x821F0B50
+name = "fable2_hook_light_flicker_radius"
+registers = ["f13"]
+after_instruction = false
+
+# After the brightness clamp and before the +448 store and distance fade.
+[[entrypoint.midasm_hook]]
+address = 0x821F0B94
+name = "fable2_hook_light_flicker_brightness"
+registers = ["f8"]
+after_instruction = false
+
 # Unlock Website Items (Xenia "Unlock Website Items" by Guy). GuildChest_GetWebsiteItem_8256E368 is
 # the "is a website/Guild-chest item available" check. It is gated by the
 # player's website-registration flags on the chest object (r4): GATE 1 = bit6
@@ -41559,9 +41581,10 @@ name = "ProcessAndProcessAndProcess1026_82278C38"
 [entrypoint.functions."0x821B4B38"]
 name = "ProcessAndProcessAndProcess1027_821B4B38"
 
-# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and twenty-eighth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess604, ProcessAndProcessAndProcess1009) based on the result. Part of the 0x821F0 process cluster. 738 lines. 2 callees. 1 caller (sub_8228DF78).
+# Updates light modulation. Reads time at +432 and seed at +440, stores
+# the clamped random state at +444, then brightness and radius at +448/+452.
 [entrypoint.functions."0x821F0918"]
-name = "ProcessAndProcessAndProcess1028_821F0918"
+name = "Light_UpdateModulation_821F0918"
 
 # Process a large data structure (seven hundred and one hundred and one hundred and one hundred and twenty-ninth form). It takes a structure, checks its state, and drives sub-operations (Matrix_Multiply4x4_8221ACC0, ProcessAndProcessAndProcess930, ProcessAndProcessAndProcess1027, sub_82293DA8) based on the result. Part of the 0x8228D process cluster. 271 lines. 4 callees. 1 caller (sub_8228DF78).
 [entrypoint.functions."0x8228DDC8"]
