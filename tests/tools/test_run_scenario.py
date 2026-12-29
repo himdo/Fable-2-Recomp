@@ -299,6 +299,19 @@ def describe_main():
         assert "didn't read console/in.txt" in capsys.readouterr().err
         assert not (game_root / "console" / "in.txt").exists()
 
+    def test_should_take_back_in_txt_when_it_is_interrupted(game_root, monkeypatch):
+        in_file = game_root / "console" / "in.txt"
+
+        def interrupt(path, seconds):
+            if in_file.exists():  # not while it waits for an earlier one
+                raise KeyboardInterrupt
+            return True
+
+        monkeypatch.setattr(runner, "wait_until_gone", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            run(game_root)
+        assert not in_file.exists()
+
     def test_should_exit_2_when_an_earlier_in_txt_is_never_taken(game_root, capsys):
         (game_root / "console" / "in.txt").write_text("someone else's commands\n", encoding="utf-8")
         assert run(game_root) == 2
@@ -391,8 +404,8 @@ def describe_the_scenarios_in_tools_scenarios():
 
     def test_should_ship_the_scenarios_described_in_tests_readme():
         assert [path.name for path in SCENARIOS] == [
-            "audio.txt", "benchmark_stage.txt", "console_bindings.txt", "gold.txt", "invert.txt", "lua_round_trips.txt",
-            "settings.txt", "shot.txt", "smoke.txt", "time.txt", "warp.txt", "widescreen.txt"]
+            "audio.txt", "benchmark.txt", "benchmark_stage.txt", "console_bindings.txt", "gold.txt", "invert.txt",
+            "lua_round_trips.txt", "settings.txt", "shot.txt", "smoke.txt", "time.txt", "warp.txt", "widescreen.txt"]
 
     def test_should_find_the_console_s_command_names():
         # A guard for the patterns above: if they stop matching, every scenario would fail.

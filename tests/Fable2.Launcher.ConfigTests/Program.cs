@@ -371,6 +371,9 @@ try
     Require(launchPlan.GameRoot == Path.GetFullPath(gameFolder), "launch plan does not point at the game folder");
     Require(launchPlan.Arguments.SequenceEqual(new[] { "--game_data_root=" + Path.GetFullPath(gameFolder) }),
         "launch plan does not tell the game where a separate game folder is");
+    Require((launchPlan with { Benchmark = true }).Arguments.SequenceEqual(
+            new[] { "--game_data_root=" + Path.GetFullPath(gameFolder), "--benchmark=true" }),
+        "launch plan does not start the benchmark");
     Require(GameLaunchPlanner.Create(buildFolder, buildFolder, defaultEdition).Arguments.Count == 0,
         "launch plan passes a game folder although the game files are next to fable_2.exe");
     Require(GameLaunchPlanner.Create(buildFolder, buildFolder + Path.DirectorySeparatorChar, defaultEdition).Arguments.Count == 0,

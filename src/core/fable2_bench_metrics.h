@@ -69,6 +69,7 @@ struct RunResult {
   std::string commit;     // the commit it was built from, "-dirty" with local changes
   std::string renderer;
   std::vector<std::pair<std::string, std::string>> settings;  // cvar name, value
+  double load_seconds = -1.0;  // to load the area; -1 when it isn't known
   std::vector<PartResult> parts;
 };
 
@@ -276,7 +277,8 @@ inline std::string RunJson(const RunResult& run) {
     j += (i ? ", " : "") + JsonString(run.settings[i].first) + ": " +
          JsonString(run.settings[i].second);
   }
-  j += "},\n  \"parts\": [";
+  j += "},\n  \"load_seconds\": " + JsonNumber(run.load_seconds);
+  j += ",\n  \"parts\": [";
   for (size_t i = 0; i < run.parts.size(); ++i) {
     const PartResult& p = run.parts[i];
     j += (i ? ",\n    " : "\n    ");
@@ -467,6 +469,7 @@ inline std::optional<RunResult> ParseRun(std::string_view text) {
   if (const JsonValue* settings = root->Find("settings")) {
     for (const auto& [name, value] : settings->members) run.settings.emplace_back(name, value.text);
   }
+  run.load_seconds = detail::Num(*root, "load_seconds");
   const JsonValue* parts = root->Find("parts");
   if (!parts) return std::nullopt;
   for (const JsonValue& in : parts->items) {

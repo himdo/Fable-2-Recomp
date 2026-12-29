@@ -184,6 +184,8 @@ public partial class MainWindow : Window
         LastSessionButton.Content = Localization.GetText("Launcher_PerfOpenHistory");
         SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
         LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
+        BenchmarkButton.Content = Localization.GetText("Launcher_Benchmark");
+        ToolTip.SetTip(BenchmarkButton, Localization.GetText("Launcher_TooltipBenchmark"));
         RendererLabel.Text = Localization.GetText("Launcher_Renderer");
         ToolTip.SetTip(RendererCombo, Localization.GetText("Launcher_TooltipRenderer"));
         SaveAdvancedButton.Content = Localization.GetText("Launcher_SaveAdvancedSettings");
@@ -876,7 +878,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private async void LaunchGame()
+    private async void LaunchGame(bool benchmark = false)
     {
         // The update overlay covers the window, but Enter could still reach this button.
         if (_extracting || _updating || _updated || _preloading) return;
@@ -885,7 +887,7 @@ public partial class MainWindow : Window
         try
         {
             var plan = GameLaunchPlanner.Create(_executableDirectory, _gameDirectory,
-                GameCompatibilityInspector.Inspect(_gameDirectory));
+                GameCompatibilityInspector.Inspect(_gameDirectory)) with { Benchmark = benchmark };
             if (!SaveConfiguration()) return;
             if (Fable2ConfigFile.Read(AdvancedConfigPath()).PreloadGameData)
             {
@@ -1556,6 +1558,8 @@ public partial class MainWindow : Window
 
     private void SaveClicked(object? sender, RoutedEventArgs e) => SaveConfiguration();
     private void LaunchClicked(object? sender, RoutedEventArgs e) => LaunchGame();
+
+    private void BenchmarkClicked(object? sender, RoutedEventArgs e) => LaunchGame(benchmark: true);
 
     // ---- Performance history (PerfWindow, PerfHistory.cs) ----
 

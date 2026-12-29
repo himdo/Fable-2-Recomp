@@ -710,6 +710,8 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="12" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="StatusText" Text="Select the original game folder containing default.xex and data."
                      Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -724,7 +726,9 @@
           </StackPanel>
           <Button Grid.Column="3" x:Name="SaveButton" Content="Save settings" Click="SaveClicked"
                   Classes="secondary" MinWidth="125" />
-          <Button Grid.Column="5" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
+          <Button Grid.Column="5" x:Name="BenchmarkButton" Content="Benchmark" Click="BenchmarkClicked"
+                  IsEnabled="{Binding #LaunchButton.IsEnabled}" Classes="secondary" />
+          <Button Grid.Column="7" x:Name="LaunchButton" Content="Play Fable II" Click="LaunchClicked"
                   Classes="primary" MinWidth="175" />
         </Grid>
         <Grid x:Name="AdvancedFooter" IsVisible="False">

@@ -169,6 +169,7 @@ class GameHost final : public Host {
       case Banner::kSettling: line = Tr("Game_Benchmark_Step_Settling"); break;
       case Banner::kLoading: line = Tr("Game_Benchmark_Step_Loading"); break;
       case Banner::kClearing: line = Tr("Game_Benchmark_Step_Clearing"); break;
+      case Banner::kPreparing: line = Tr("Game_Benchmark_Step_Preparing"); break;
       case Banner::kWarmUp: line = Tr("Game_Benchmark_Step_WarmUp"); break;
       case Banner::kLap:
         line = Tr("Game_Benchmark_Step_Lap",

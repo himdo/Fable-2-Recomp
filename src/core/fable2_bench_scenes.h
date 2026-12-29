@@ -5,8 +5,12 @@
 // Standard library only.
 #pragma once
 
+#include <cmath>
+#include <numbers>
+#include <utility>
 #include <vector>
 
+#include "fable2_bench_films.h"
 #include "fable2_bench_run.h"
 
 namespace fable2::bench {
@@ -38,6 +42,44 @@ inline Scene CrowdTest() {
   return scene;
 }
 
-inline std::vector<Scene> Scenes() { return {MarketTour(), CrowdTest()}; }
+// A flight along the roads of a region, with its own people in it.
+inline Scene Film(std::string id, const char* name_key, const std::vector<CameraPoint>& route) {
+  Scene scene{std::move(id), 1, name_key, route};
+  scene.lap_seconds = static_cast<double>(route.size() - 1);
+  scene.living = true;
+  return scene;
+}
+
+// Two sides of creatures that fight around (x, y), with the ground at `ground`.
+// The camera circles them once a lap, 5 m up, and looks at the middle. The game's
+// own rays found nothing in the way at these radii.
+inline Scene Battle(std::string id, const char* name_key, double x, double y, double ground,
+                    double radius) {
+  constexpr double kHeight = 5.0, kLookAt = 1.0;
+  constexpr int kPoints = 16;
+  const double pitch = std::atan2(kLookAt - kHeight, radius) * 180.0 / std::numbers::pi;
+  Scene scene{std::move(id), 1, name_key, {}};
+  for (int i = 0; i <= kPoints; ++i) {
+    const double angle = 2.0 * std::numbers::pi * i / kPoints;
+    scene.route.push_back({x + radius * std::cos(angle), y + radius * std::sin(angle),
+                           ground + kHeight, 90.0 + 360.0 * i / kPoints, pitch});
+  }
+  scene.living = true;
+  return scene;
+}
+
+inline std::vector<Scene> Scenes() {
+  return {MarketTour(),
+          CrowdTest(),
+          Film("bowerstone", "Game_Benchmark_Scene_Bowerstone", films::kBowerstone),
+          Film("oldtown", "Game_Benchmark_Scene_OldTown", films::kOldTown),
+          Film("bloodstone", "Game_Benchmark_Scene_Bloodstone", films::kBloodstone),
+          Film("bowerlake", "Game_Benchmark_Scene_BowerLake", films::kBowerLake),
+          Film("brightwood", "Game_Benchmark_Scene_Brightwood", films::kBrightwood),
+          Film("wraithmarsh", "Game_Benchmark_Scene_Wraithmarsh", films::kWraithmarsh),
+          Battle("bowerlake-battle", "Game_Benchmark_Scene_BowerLakeBattle", 182.0, 98.0, 31.0, 11.0),
+          Battle("brightwood-battle", "Game_Benchmark_Scene_BrightwoodBattle", 51.0, 270.0, 25.9, 8.0),
+          Battle("wraithmarsh-battle", "Game_Benchmark_Scene_WraithmarshBattle", 276.0, 176.0, 20.4, 11.0)};
+}
 
 }  // namespace fable2::bench
