@@ -2358,6 +2358,8 @@ public partial class MainWindow : Window
             _advanced.Interpolation);
         AddPatchRow("Launcher_PatchDisableMotionBlur", "disable_motion_blur",
             "Launcher_DescriptionPatchDisableMotionBlur", _advanced.DisableMotionBlur);
+        AddPatchRow("Launcher_PatchNativeConstantPackets", "native_constant_packets",
+            "Launcher_DescriptionPatchNativeConstantPackets", _advanced.NativeConstantPackets, experimental: true);
         AddPatchRow("Launcher_PatchDisableMsaa", "disable_msaa",
             "Launcher_DescriptionPatchDisableMsaa",
             _advanced.DisableMsaa);
@@ -2392,6 +2394,7 @@ public partial class MainWindow : Window
                 case "native_pose_pack": _advanced.NativePosePack = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
+                case "native_constant_packets": _advanced.NativeConstantPackets = value; break;
                 case "disable_msaa": _advanced.DisableMsaa = value; break;
                 case "native_matrix": _advanced.NativeMatrix = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;

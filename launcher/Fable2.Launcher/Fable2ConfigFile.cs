@@ -89,6 +89,7 @@ public class Fable2ConfigValues
     // [perf]
     public bool NativePosePack { get; set; } = false;
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
+    public bool NativeConstantPackets { get; set; } = false;
     public bool PreloadGameData { get; set; } = false;
     public bool MenuLayoutCache { get; set; } = false;  // experimental
     public bool SessionLog { get; set; } = true;  // the performance session log
@@ -306,6 +307,7 @@ public static class Fable2ConfigFile
                 case "perf":
                     if (key == "native_pose_pack") values.NativePosePack = ParseBool(rawValue, values.NativePosePack);
                     if (key == "hotfunc_yield_every") values.HotFuncYieldEvery = ParseInt(rawValue, values.HotFuncYieldEvery);
+                    else if (key == "native_constant_packets") values.NativeConstantPackets = ParseBool(rawValue, values.NativeConstantPackets);
                     else if (key == "preload_game_data") values.PreloadGameData = ParseBool(rawValue, values.PreloadGameData);
                     else if (key == "menu_layout_cache") values.MenuLayoutCache = ParseBool(rawValue, values.MenuLayoutCache);
                     else if (key == "session_log") values.SessionLog = ParseBool(rawValue, values.SessionLog);
@@ -388,6 +390,7 @@ public static class Fable2ConfigFile
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
             ("perf", "native_pose_pack", values.NativePosePack ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
+            ("perf", "native_constant_packets", values.NativeConstantPackets ? "true" : "false"),
             ("perf", "preload_game_data", values.PreloadGameData ? "true" : "false"),
             ("perf", "menu_layout_cache", values.MenuLayoutCache ? "true" : "false"),
             ("perf", "session_log", values.SessionLog ? "true" : "false"),

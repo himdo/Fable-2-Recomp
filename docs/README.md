@@ -58,6 +58,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [function_mapping](feature/function_mapping/overview.md) | no commit yet (research only) | — | Proposed evidence levels E0–E5, session template, metrics and mapping priorities |
 | [function_naming](feature/function_naming/overview.md) | merged | f451b72 (#238) | Manifest names for the 22 functions recent PRs relied on |
 | [german_goty_support](feature/german_goty_support/overview.md) | merged | bfcc5d6, 77059af | Accept the German GOTY XEX alongside USA/Europe |
+| [gpu_constant_packets](feature/gpu_constant_packets/overview.md) | open PR | — | Batch constant packet writes to the GPU command ring |
 | [guest_patches](feature/guest_patches/overview.md) | merged | cab738b, #208, #210, #226, #228 | Xenia-style guest patches, mid-asm hook patches and their `[patches]` switches |
 | [hardware_probe](feature/hardware_probe/overview.md) | no PR yet (branch feature/performance-tracking) | 5c65a74 | Launcher "Your PC" panel: GPUs (and which one the game uses), CPU with P/E cores, memory, display, SSD/HDD and Steam Deck, read with DXGI/DXCore and Win32 or sysfs; warns about power-saving GPU settings and built-in graphics only. Groundwork for recommended settings |
 | [legal_and_distribution](feature/legal_and_distribution/overview.md) | research; its proposed test merged | 1a5bc57 (#250) | Late-2026 recomp takedowns, the no-game-data distribution rules, and the test that git tracks no game files |

@@ -422,6 +422,20 @@ try
 
     await ReleaseUpgradeTests.RunAsync(testDirectory);
 
+    // Native GPU constant packets is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeConstantPacketsPath = Path.Combine(testDirectory, "native_constant_packets.toml");
+    Require(!Fable2ConfigFile.Read(nativeConstantPacketsPath).NativeConstantPackets, "native_constant_packets must default to off");
+    File.WriteAllText(nativeConstantPacketsPath, "[perf]\nnative_constant_packets = true\nother_option = 42\n");
+    var nativeConstantPacketsValues = Fable2ConfigFile.Read(nativeConstantPacketsPath);
+    Require(nativeConstantPacketsValues.NativeConstantPackets, "native_constant_packets was not loaded");
+    nativeConstantPacketsValues.NativeConstantPackets = false;
+    Fable2ConfigFile.Write(nativeConstantPacketsPath, nativeConstantPacketsValues);
+    Require(!Fable2ConfigFile.Read(nativeConstantPacketsPath).NativeConstantPackets, "native_constant_packets stayed enabled");
+    Require(File.ReadAllText(nativeConstantPacketsPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeConstantPacketsValues.NativeConstantPackets = true;
+    Fable2ConfigFile.Write(nativeConstantPacketsPath, nativeConstantPacketsValues);
+    Require(Fable2ConfigFile.Read(nativeConstantPacketsPath).NativeConstantPackets, "native_constant_packets was not saved");
+
     // Fable2ConfigFile (the Advanced Options page config, fable2_config.toml).
     string advPath = Path.Combine(testDirectory, "fable2_config.toml");
     var advanced = new Fable2ConfigValues
@@ -449,6 +463,7 @@ try
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
         HotFuncYieldEvery = 4,
+        NativeConstantPackets = true,
         PreloadGameData = true,
         MenuLayoutCache = true,
         SessionLog = false,
@@ -493,6 +508,7 @@ try
     Require(!readBack.GuiEveryHfTick, "gui_every_hf_tick roundtrip failed");
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
+    Require(readBack.NativeConstantPackets, "native_constant_packets roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");
     Require(!readBack.SessionLog, "session_log roundtrip failed");
