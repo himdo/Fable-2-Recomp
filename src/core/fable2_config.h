@@ -370,6 +370,10 @@ struct Values {
   // becomes a host memmove (src/core/hotfunc/memory/NativeMemory.cpp).
   // Experimental.
   bool native_overlapping_copy = false;
+  // [perf] faster_loading: seeds the SDK cvar of the same name (rexglue-sdk#8),
+  // which speeds up the guest clock for short moments during loads
+  // (src/core/fable_2_app.h). Experimental.
+  bool faster_loading = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".

@@ -629,6 +629,17 @@ native_refcount = false
 # false = the recompiled code (original behaviour). Default: false
 native_overlapping_copy = false
 
+# Faster Loading (experimental; SDK cvar faster_loading, rexglue-sdk#8): while a
+# load is running, the guest clock runs faster for short moments (while the
+# game only waits on its own timers, or while no frame is presented), so the
+# game's timed waits end sooner. The SDK measured about 4-6 s saved on a 22 s
+# Continue load. Game time jumps forward a few seconds in total during a load,
+# so anything timed in game time can briefly run fast. Off by default
+# (docs/feature/faster_loading_option/). Read at start-up; a faster_loading
+# line in fable_2.toml or --faster_loading on the command line wins.
+# false = normal loads. Default: false
+faster_loading = false
+
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
 # surround. "auto" folds it to stereo when the sound device reports 2 channels
@@ -1035,6 +1046,9 @@ bool Load(const std::filesystem::path& path) {
     values.native_overlapping_copy = Read<bool>(
         perf_table, "perf", "native_overlapping_copy", "boolean",
         values.native_overlapping_copy);
+    values.faster_loading = Read<bool>(
+        perf_table, "perf", "faster_loading", "boolean",
+        values.faster_loading);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];

@@ -438,6 +438,14 @@ class Fable2App : public rex::ReXApp {
                                   fable2::config::Get().output_channels)) {
       REXSYS_WARN("[fable2-config] audio_output_channels cvar missing (SDK without it?)");
     }
+    // [perf] faster_loading (docs/feature/faster_loading_option/): the SDK's load
+    // monitor reads the cvar about once a second, so setting it here is in time
+    // for the first load.
+    if (rex::cvar::GetFlagSource("faster_loading") == rex::cvar::Source::kDefault &&
+        !rex::cvar::SetFlagByName("faster_loading",
+                                  fable2::config::Get().faster_loading ? "true" : "false")) {
+      REXSYS_WARN("[fable2-config] faster_loading cvar missing (SDK without it?)");
+    }
     // The fast memexport readback hands the guest the previous draw's output, so
     // moving geometry uses stale data and flickers. With both shaders on the CPU
     // nothing is left to read back in testing, so the exact path costs nothing.
