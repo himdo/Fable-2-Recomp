@@ -22,5 +22,4 @@ Nothing. If you set environment variables yourself, use the new names: `REX_VSYN
 
 ## Known issues
 
-- **On Windows the game has only had short, scripted runs**, with both renderers. Long play has not been tried. What was checked is in [technical.md](technical.md#windows-only-and-still-open).
-- On Linux, long play and co-op still need checking.
+- **On Windows the game has only been played by scripts**, for an hour at a time with each renderer. What was checked is in [technical.md](technical.md#windows-only-and-still-open).

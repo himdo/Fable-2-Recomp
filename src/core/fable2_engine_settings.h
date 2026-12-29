@@ -148,6 +148,8 @@ inline void AddOldNames() {
     // A value of these in fable_2.toml would hide the one in fable2_config.toml.
     const bool config_only = old == "disable_msaa" || old == "invert_camera" || old == "invert_aim";
     settings.AddAlias(old, config_only ? "" : name);
+    // The launcher of 1.7.0 clears the input settings of this file by their old names.
+    settings.SaveUnderAlias(old);
   }
   constexpr std::pair<const char*, const char*> kMoved[] = {
       {"game_data_root", "title.game_root"},
@@ -174,6 +176,8 @@ inline void AddOldNames() {
       {"stall_boost", "runtime.stall_boost"},
   };
   for (const auto& [old_name, new_name] : kMoved) settings.AddAlias(old_name, new_name);
+  // The launcher removes this one from fable_2.toml by its old name, so that its own option counts.
+  settings.SaveUnderAlias("faster_loading");
 }
 
 // Passes on the old settings that map to none or to several of the SDK. Keep the guards while the

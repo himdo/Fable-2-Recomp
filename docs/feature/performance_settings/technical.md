@@ -63,7 +63,7 @@ The launcher writes these through `GraphicsSettings.ManagedKeys`.
 | `frame_limit` | **0 = "Unlimited — experimental"** | `guest_vblank_pacing` is written true only when this is 30 (`GraphicsSettings.cs`) | rule (30 or 60 from the refresh rate; never Unlimited) |
 | `host_frame_limit` | 0 | Display-side cap | rule |
 | `fullscreen`, `fullscreen_exclusive` | borderless | — | never (preference) |
-| `gpu_plugin` | `xenos` (D3D12 on Windows, Vulkan on Linux) | Since SDK 0.15 `terrain_tess_cpu`, `skinning_cpu`, `faster_render_targets` and `gpu_frame_sync` work with both | rule (Vulkan on Windows only for a known vendor or driver reason) |
+| `gpu_plugin` | `xenos` (D3D12 on Windows, Vulkan on Linux) | Since SDK 0.15 `terrain_tess_cpu`, `skinning_cpu`, `faster_render_targets` and `gpu_frame_sync` work with both. FPS with D3D12 and with Vulkan: [engine_0_15](../engine_0_15/technical.md#verification) | rule (Vulkan on Windows only for a known vendor or driver reason) |
 
 ### SDK cvars the launcher doesn't expose
 

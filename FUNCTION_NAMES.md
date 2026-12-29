@@ -2,7 +2,7 @@
 
 Every `[entrypoint.functions]` entry in `fable_2_manifest.toml` now carries a `name` field. This document explains each one: what it does, its name, and how it is triggered.
 
-**Total functions named: 520** (no entrypoint was removed).
+**Total functions named: 502**.
 
 ## How these were determined
 
@@ -495,7 +495,7 @@ _The custom heap allocator / free / manager. Identified by NtAllocateVirtualMemo
 
 _Critical-section and thread primitives and kernel bug-check paths (RtlEnter/Leave/InitializeCriticalSection, ExTerminateThread, KeBugCheck), plus the 0x832B end-of-.text object family._
 
-**28 functions.**
+**26 functions.**
 
 ### `CriticalSection_EnterOrTry_82200688`
 
@@ -628,34 +628,6 @@ _Critical-section and thread primitives and kernel bug-check paths (RtlEnter/Lea
 - **Imports:** `__imp__RtlEnterCriticalSection`, `__imp__RtlLeaveCriticalSection`
 
 - **Calls:** `sub_82CAAE18`, `sub_82CAFF48`, `sub_82CB5B78`, `sub_82CB8CF8`, `sub_82CB8F00`, `sub_82CB9018`, `sub_82CB9030`, `sub_82CB9054`
-
-### `Sync_82CB8ECC`
-
-- **Address:** `0x82CB8ECC` · **Size:** 50 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Sync routine (50 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 50 insns, no prologue (mid-function target or leaf). Calls imports: __imp__RtlEnterCriticalSection, __imp__RtlLeaveCriticalSection. Calls: sub_82CB5B78, sub_82CB8F00, sub_82CB9018, sub_82CB9054. First: `lwz r11,8(r30)`; last: `b 0x82cb8e74`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Imports:** `__imp__RtlEnterCriticalSection`, `__imp__RtlLeaveCriticalSection`
-
-- **Calls:** `sub_82CB5B78`, `sub_82CB8F00`, `sub_82CB9018`, `sub_82CB9054`
-
-### `Sync_82CB8F00`
-
-- **Address:** `0x82CB8F00` · **Size:** 37 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Sync routine (37 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 37 insns, no prologue (mid-function target or leaf). Calls imports: __imp__RtlEnterCriticalSection, __imp__RtlLeaveCriticalSection. Calls: sub_82CB9018, sub_82CB9054. First: `mr r8,r8`; last: `b 0x82cb8e74`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Imports:** `__imp__RtlEnterCriticalSection`, `__imp__RtlLeaveCriticalSection`
-
-- **Calls:** `sub_82CB9018`, `sub_82CB9054`
 
 ### `Thread_82CCA428`
 
@@ -2191,7 +2163,7 @@ _Index a jump table by an integer argument (rlwinm/lwzx/mtctr/bctr) and tail-cal
 
 _Small helpers that return a constant / global / adjusted pointer or tail-call another function._
 
-**98 functions.**
+**93 functions.**
 
 ### `TailCall_82238FCC`
 
@@ -2403,26 +2375,6 @@ _Small helpers that return a constant / global / adjusted pointer or tail-call a
 
 - **Calls:** `sub_82CA36DC`
 
-### `TailCall_82CA4DFC`
-
-- **Address:** `0x82CA4DFC` · **Size:** 5 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
-
-- **Does:** [SDK runtime] Small trampoline (5 insns) that sets up a value and tail-calls 0x82CA4DD0.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CA4E30`
-
-### `TailCall_82CA5064`
-
-- **Address:** `0x82CA5064` · **Size:** 6 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
-
-- **Does:** [SDK runtime] Small trampoline (6 insns) that sets up a value and tail-calls 0x82CA4FC0.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CA50F4`
-
 ### `TailCall_82CA53D0`
 
 - **Address:** `0x82CA53D0` · **Size:** 6 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
@@ -2505,16 +2457,6 @@ _Small helpers that return a constant / global / adjusted pointer or tail-call a
 
 - **Calls:** `sub_82CA9220`
 
-### `TailCall_82CAB2D4`
-
-- **Address:** `0x82CAB2D4` · **Size:** 5 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
-
-- **Does:** [SDK runtime] Small trampoline (5 insns) that sets up a value and tail-calls 0x82CAB2A4.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CAB308`
-
 ### `TailCall_82CAF40C`
 
 - **Address:** `0x82CAF40C` · **Size:** 6 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
@@ -2574,14 +2516,6 @@ _Small helpers that return a constant / global / adjusted pointer or tail-call a
 - **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 - **Calls:** `sub_82CB01BC`
-
-### `TailCall_82CB49B0`
-
-- **Address:** `0x82CB49B0` · **Size:** 6 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
-
-- **Does:** [SDK runtime] Small trampoline (6 insns) that sets up a value and tail-calls 0x82CB4934.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 ### `TailCall_82CB4EAC`
 
@@ -2967,16 +2901,6 @@ _Small helpers that return a constant / global / adjusted pointer or tail-call a
 
 - **Calls:** `sub_83002F2C`
 
-### `TailCall_83003414`
-
-- **Address:** `0x83003414` · **Size:** 6 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
-
-- **Does:** [SDK runtime] Small trampoline (6 insns) that sets up a value and tail-calls 0x8300339C.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_83003494`
-
 ### `TailCall_8300342C`
 
 - **Address:** `0x8300342C` · **Size:** 6 insns · **Category:** tailcall · **Region:** SDK · **Confidence:** medium
@@ -3134,7 +3058,7 @@ _Small helpers that return a constant / global / adjusted pointer or tail-call a
 
 _Functions with real code but no resolved import or strong signature (many are mid-function pointer targets). Named by address; description states only what the assembly shows. Lowest confidence._
 
-**207 functions.**
+**196 functions.**
 
 ### `RemoveAndFreeNode_826A4978`
 
@@ -4048,18 +3972,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 
 - **Calls:** `sub_82CA4AB8`
 
-### `Func_82CA4DE4`
-
-- **Address:** `0x82CA4DE4` · **Size:** 11 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (11 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 11 insns, no prologue (mid-function target or leaf). Calls: sub_82CA4AF0, sub_82CA4E30. First: `mr r6,r30`; last: `b 0x82ca4dd0`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CA4AF0`, `sub_82CA4E30`
-
 ### `Func_82CA4FB0`
 
 - **Address:** `0x82CA4FB0` · **Size:** 51 insns · **Category:** body · **Region:** SDK · **Confidence:** low
@@ -4071,18 +3983,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 - **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 - **Calls:** `sub_82CA4F00`, `sub_82CA5064`, `sub_82CA507C`, `sub_82CA50F4`, `sub_82CA88E0`
-
-### `Func_82CA5004`
-
-- **Address:** `0x82CA5004` · **Size:** 30 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (30 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 30 insns, no prologue (mid-function target or leaf). Calls: sub_82CA4F00, sub_82CA5064, sub_82CA50F4. First: `lwz r11,0(r29)`; last: `b 0x82ca4fc0`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CA4F00`, `sub_82CA5064`, `sub_82CA50F4`
 
 ### `Func_82CA507C`
 
@@ -4192,18 +4092,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 
 - **Calls:** `sub_82CA8060`
 
-### `Func_82CA8128`
-
-- **Address:** `0x82CA8128` · **Size:** 16 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (16 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 16 insns, no prologue (mid-function target or leaf). Calls: sub_82CA81A0. First: `addic. r28,r28,-1`; last: `b 0x82ca2c34`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CA81A0`
-
 ### `Func_82CA8248`
 
 - **Address:** `0x82CA8248` · **Size:** 18 insns · **Category:** body · **Region:** SDK · **Confidence:** low
@@ -4251,18 +4139,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 - **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 - **Calls:** `sub_82CA91E8`, `sub_82CA9220`, `sub_82CAB630`, `sub_82CAB770`, `sub_82CAF6C8`, `sub_82CB5958`
-
-### `Func_82CAB2B8`
-
-- **Address:** `0x82CAB2B8` · **Size:** 12 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (12 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 12 insns, no prologue (mid-function target or leaf). Calls: sub_82CAAF88, sub_82CAB308. First: `mr r7,r30`; last: `b 0x82cab2a4`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CAAF88`, `sub_82CAB308`
 
 ### `Func_82CAF620`
 
@@ -4371,40 +4247,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 - **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 - **Calls:** `sub_82CB1410`
-
-### `Func_82CB4938`
-
-- **Address:** `0x82CB4938` · **Size:** 36 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (36 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 36 insns, no prologue (mid-function target or leaf). Calls: sub_82CB4748, sub_82CB49B0, sub_82CB49DC, sub_82CB5800, sub_82CBA3E0. First: `cmpw cr6,r28,r27`; last: `b 0x82cb4934`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CB4748`, `sub_82CB49B0`, `sub_82CB49DC`, `sub_82CB5800`, `sub_82CBA3E0`
-
-### `Func_82CB4974`
-
-- **Address:** `0x82CB4974` · **Size:** 21 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (21 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 21 insns, no prologue (mid-function target or leaf). Calls: sub_82CB4748, sub_82CB49B0, sub_82CBA3E0. First: `lwz r11,4(r11)`; last: `b 0x82cb4934`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CB4748`, `sub_82CB49B0`, `sub_82CBA3E0`
-
-### `Func_82CB49C0`
-
-- **Address:** `0x82CB49C0` · **Size:** 7 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (7 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 7 insns, no prologue (mid-function target or leaf). First: `lwz r27,204(r31)`; last: `b 0x82cb4934`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 ### `Func_82CB49DC`
 
@@ -5054,18 +4896,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 
 - **Calls:** `sub_82CA4920`, `sub_82CA88E0`, `sub_83003414`, `sub_8300342C`, `sub_83003494`
 
-### `Func_830033E0`
-
-- **Address:** `0x830033E0` · **Size:** 19 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (19 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 19 insns, no prologue (mid-function target or leaf). Calls: sub_82CA4920, sub_83003414, sub_83003494. First: `lwz r11,0(r30)`; last: `b 0x8300339c`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82CA4920`, `sub_83003414`, `sub_83003494`
-
 ### `Func_830046B4`
 
 - **Address:** `0x830046B4` · **Size:** 13 insns · **Category:** body · **Region:** SDK · **Confidence:** low
@@ -5089,42 +4919,6 @@ _Functions with real code but no resolved import or strong signature (many are m
 - **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
 
 - **Calls:** `sub_83004708`
-
-### `Func_83040FEC`
-
-- **Address:** `0x83040FEC` · **Size:** 224 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (224 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 224 insns, no prologue (mid-function target or leaf). Calls: sub_82B56750, sub_82C43198, sub_8301DE30, sub_83026048, sub_8302D8A8. First: `lwz r3,8(r30)`; last: `b 0x83040db8`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82B56750`, `sub_82C43198`, `sub_8301DE30`, `sub_83026048`, `sub_8302D8A8`
-
-### `Func_8304100C`
-
-- **Address:** `0x8304100C` · **Size:** 216 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (216 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 216 insns, no prologue (mid-function target or leaf). Calls: sub_82B56750, sub_82C43198, sub_8301DE30, sub_83026048, sub_8302D8A8. First: `mr r8,r8`; last: `b 0x83040db8`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82B56750`, `sub_82C43198`, `sub_8301DE30`, `sub_83026048`, `sub_8302D8A8`
-
-### `Func_8304101C`
-
-- **Address:** `0x8304101C` · **Size:** 227 insns · **Category:** body · **Region:** SDK · **Confidence:** low
-
-- **Role:** Func routine (227 insns, SDK)
-
-- **Does:** [SDK runtime] Body function, 227 insns, no prologue (mid-function target or leaf). Calls: sub_82B56750, sub_82C43198, sub_8301DE30, sub_83026048, sub_8302D8A8. First: `lwz r30,676(r31)`; last: `b 0x83040db8`.
-
-- **Trigger:** Internal call — reached as part of normal engine/SDK operation, no direct player action.
-
-- **Calls:** `sub_82B56750`, `sub_82C43198`, `sub_8301DE30`, `sub_83026048`, `sub_8302D8A8`
 
 ### `Func_830ACB28`
 
