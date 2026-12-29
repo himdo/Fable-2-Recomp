@@ -963,16 +963,17 @@ extern "C" void NoOp_Stub_829CE870(PPCContext& ctx, uint8_t* base) {
 }
 
 // The game's own 2D screens (loading screens, the "Saving content" banner)
-// are not Gameface. sub_8235B570 queues one textured quad for them and
-// sub_8235B110 (its only caller's helper) writes the quad's 4 vertices: 64
-// bytes each, position first, laid out on the 1280x720 render target. That
-// target is stretched to the window, so these screens come out stretched,
-// while the game's 2D text already corrects for the aspect (sub_8235CF68
-// scales x by (1280/720)/A around the centre). Squeezing the quads the same
-// way keeps them 16:9 in the middle, with the rest of the window black.
+// are not Gameface. Draw2D_QueueQuad_8235B570 queues one textured quad for them
+// and Draw2D_BuildQuad_8235B110 (its only caller's helper) writes the quad's 4
+// vertices: 64 bytes each, position first, laid out on the 1280x720 render
+// target. That target is stretched to the window, so these screens come out
+// stretched, while the game's 2D text already corrects for the aspect
+// (Draw2D_QueueText_8235CF68 scales the text width it centres with by
+// (1280/720)/A). Squeezing the quads the same way keeps them 16:9 in the
+// middle, with the rest of the window black.
 namespace fable2::fitwindow::ui::detail {
 inline std::atomic<uint32_t> g_quad_logs{0};
-inline thread_local uint32_t g_quad_caller = 0;  // who called sub_8235B570
+inline thread_local uint32_t g_quad_caller = 0;  // who called Draw2D_QueueQuad_8235B570
 inline float LoadBEFloat(const uint8_t* p) {
   uint32_t v;
   std::memcpy(&v, p, 4);
@@ -1055,35 +1056,36 @@ inline void SqueezeQuad(uint8_t* base, uint32_t rect, uint32_t verts,
 }
 }  // namespace fable2::fitwindow::ui::detail
 
-DECLARE_REX_FUNC(sub_8235B110);
-DECLARE_REX_FUNC(sub_8235B570);
-DECLARE_REX_FUNC(sub_8235B708);
-DECLARE_REX_FUNC(sub_8235B350);
-DECLARE_REX_FUNC(sub_8235CF68);
+DECLARE_REX_FUNC(Draw2D_BuildQuad_8235B110);
+DECLARE_REX_FUNC(Draw2D_QueueQuad_8235B570);
+DECLARE_REX_FUNC(Draw2D_QueueQuadUv_8235B708);
+DECLARE_REX_FUNC(Draw2D_BuildQuadUv_8235B350);
+DECLARE_REX_FUNC(Draw2D_QueueText_8235CF68);
 
-// The game's 2D text (sub_8235CF68, x in f1 on the 1280 canvas) already
-// draws its letters at the right shape, but build 19-20 showed the text
+// The game's 2D text (Draw2D_QueueText_8235CF68, x in f1 on the 1280 canvas)
+// already draws its letters at the right shape, but build 19-20 showed the text
 // staying where it was while the banner behind it shrank to 16:9. So the x
 // it is given moves toward the centre by (16/9)/A, matching the banner.
-extern "C" void sub_8235CF68(PPCContext& ctx, uint8_t* base) {
+extern "C" void Draw2D_QueueText_8235CF68(PPCContext& ctx, uint8_t* base) {
   const float a = fable2::fitwindow::CurrentAspect();
   const float wide = 16.0f / 9.0f;
   if (REXCVAR_GET(fit_window_native_16x9) && a > wide + 0.01f) {
     ctx.f1.f64 = 640.0 + (ctx.f1.f64 - 640.0) *
                              std::pow(double(wide / a), REXCVAR_GET(fit_window_text_power));
   }
-  __imp__sub_8235CF68(ctx, base);
+  __imp__Draw2D_QueueText_8235CF68(ctx, base);
 }
 
-// Build 16 log: sub_8235B570 only drew four corner pieces on a loading
-// screen. Its sibling sub_8235B708 (two rects) builds its quad with
-// sub_8235B350, vertices in r6, the same layout.
-extern "C" void sub_8235B708(PPCContext& ctx, uint8_t* base) {
+// Build 16 log: Draw2D_QueueQuad_8235B570 only drew four corner pieces on a
+// loading screen. Its sibling Draw2D_QueueQuadUv_8235B708 (a rect and 4 pairs of
+// texture coordinates) builds its quad with Draw2D_BuildQuadUv_8235B350,
+// vertices in r6, the same layout.
+extern "C" void Draw2D_QueueQuadUv_8235B708(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::g_quad_caller = uint32_t(ctx.lr) | 1;
-  __imp__sub_8235B708(ctx, base);
+  __imp__Draw2D_QueueQuadUv_8235B708(ctx, base);
 }
 
-extern "C" void sub_8235B350(PPCContext& ctx, uint8_t* base) {
+extern "C" void Draw2D_BuildQuadUv_8235B350(PPCContext& ctx, uint8_t* base) {
   const uint32_t rect = ctx.r4.u32;
   const uint32_t verts = ctx.r6.u32;
   const uint32_t caller = fable2::fitwindow::ui::detail::g_quad_caller;
@@ -1095,25 +1097,26 @@ extern "C" void sub_8235B350(PPCContext& ctx, uint8_t* base) {
       !fable2::fitwindow::ui::detail::QuadReadable(verts, 4 * 64)) {
     return;
   }
-  __imp__sub_8235B350(ctx, base);
+  __imp__Draw2D_BuildQuadUv_8235B350(ctx, base);
   fable2::fitwindow::ui::detail::SqueezeQuad(base, rect, verts, caller);
 }
 
-extern "C" void sub_8235B570(PPCContext& ctx, uint8_t* base) {
+extern "C" void Draw2D_QueueQuad_8235B570(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::g_quad_caller = uint32_t(ctx.lr);
-  __imp__sub_8235B570(ctx, base);
+  __imp__Draw2D_QueueQuad_8235B570(ctx, base);
 }
 
-extern "C" void sub_8235B110(PPCContext& ctx, uint8_t* base) {
+extern "C" void Draw2D_BuildQuad_8235B110(PPCContext& ctx, uint8_t* base) {
   const uint32_t rect = ctx.r4.u32;
   const uint32_t verts = ctx.r5.u32;
   const uint32_t caller = fable2::fitwindow::ui::detail::g_quad_caller;
-  // See sub_8235B350: skip the whole quad on an unreadable rect/verts.
+  // See Draw2D_BuildQuadUv_8235B350: skip the whole quad on an unreadable
+  // rect/verts.
   if (!fable2::fitwindow::ui::detail::QuadReadable(rect, 16) ||
       !fable2::fitwindow::ui::detail::QuadReadable(verts, 4 * 64)) {
     return;
   }
-  __imp__sub_8235B110(ctx, base);
+  __imp__Draw2D_BuildQuad_8235B110(ctx, base);
   fable2::fitwindow::ui::detail::SqueezeQuad(base, rect, verts, caller);
 }
 
@@ -1177,62 +1180,62 @@ inline void TickVideo() {
 }
 }  // namespace fable2::fitwindow::ui
 
-DECLARE_REX_FUNC(sub_832B3DE0);
-extern "C" void sub_832B3DE0(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_GetFrameBuffersInfo_832B3DE0);
+extern "C" void Bink_GetFrameBuffersInfo_832B3DE0(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(0);
-  __imp__sub_832B3DE0(ctx, base);
+  __imp__Bink_GetFrameBuffersInfo_832B3DE0(ctx, base);
 }
 
-DECLARE_REX_FUNC(sub_832B3EB8);
-extern "C" void sub_832B3EB8(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_Open_832B3EB8);
+extern "C" void Bink_Open_832B3EB8(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(1);
-  __imp__sub_832B3EB8(ctx, base);
+  __imp__Bink_Open_832B3EB8(ctx, base);
 }
 
-DECLARE_REX_FUNC(ProcessAndProcessAndProcess1677_832B4F98);
-extern "C" void ProcessAndProcessAndProcess1677_832B4F98(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_ShouldSkip_832B4F98);
+extern "C" void Bink_ShouldSkip_832B4F98(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(2);
-  __imp__ProcessAndProcessAndProcess1677_832B4F98(ctx, base);
+  __imp__Bink_ShouldSkip_832B4F98(ctx, base);
 }
 
-DECLARE_REX_FUNC(ProcessAndProcessAndProcess1675_832B5530);
-extern "C" void ProcessAndProcessAndProcess1675_832B5530(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_DoFrame_832B5530);
+extern "C" void Bink_DoFrame_832B5530(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(3);
-  __imp__ProcessAndProcessAndProcess1675_832B5530(ctx, base);
+  __imp__Bink_DoFrame_832B5530(ctx, base);
 }
 
-DECLARE_REX_FUNC(sub_832B57E8);
-extern "C" void sub_832B57E8(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_DoFramePlane_832B57E8);
+extern "C" void Bink_DoFramePlane_832B57E8(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(4);
-  __imp__sub_832B57E8(ctx, base);
+  __imp__Bink_DoFramePlane_832B57E8(ctx, base);
 }
 
-DECLARE_REX_FUNC(ProcessAndProcessAndProcess1678_832B5A18);
-extern "C" void ProcessAndProcessAndProcess1678_832B5A18(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_NextFrame_832B5A18);
+extern "C" void Bink_NextFrame_832B5A18(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(5);
-  __imp__ProcessAndProcessAndProcess1678_832B5A18(ctx, base);
+  __imp__Bink_NextFrame_832B5A18(ctx, base);
 }
 
-DECLARE_REX_FUNC(sub_832B5C18);
-extern "C" void sub_832B5C18(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_Goto_832B5C18);
+extern "C" void Bink_Goto_832B5C18(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(6);
-  __imp__sub_832B5C18(ctx, base);
+  __imp__Bink_Goto_832B5C18(ctx, base);
 }
 
-DECLARE_REX_FUNC(sub_832B5E40);
-extern "C" void sub_832B5E40(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_Close_832B5E40);
+extern "C" void Bink_Close_832B5E40(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(7);
-  __imp__sub_832B5E40(ctx, base);
+  __imp__Bink_Close_832B5E40(ctx, base);
 }
 
-DECLARE_REX_FUNC(ProcessAndProcessAndProcess499_832B6110);
-extern "C" void ProcessAndProcessAndProcess499_832B6110(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_Wait_832B6110);
+extern "C" void Bink_Wait_832B6110(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(8);
-  __imp__ProcessAndProcessAndProcess499_832B6110(ctx, base);
+  __imp__Bink_Wait_832B6110(ctx, base);
 }
 
-DECLARE_REX_FUNC(sub_832B6440);
-extern "C" void sub_832B6440(PPCContext& ctx, uint8_t* base) {
+DECLARE_REX_FUNC(Bink_SetVolume_832B6440);
+extern "C" void Bink_SetVolume_832B6440(PPCContext& ctx, uint8_t* base) {
   fable2::fitwindow::ui::detail::NoteBink(9);
-  __imp__sub_832B6440(ctx, base);
+  __imp__Bink_SetVolume_832B6440(ctx, base);
 }

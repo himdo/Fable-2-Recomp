@@ -608,7 +608,7 @@ name = "GetCurrentTimeMs"
 # 0x81FFBE00: if (delta - B) > 0xC0000000 unsigned the update is skipped and
 # B is returned instead (X wrapped or reset). 24 call sites, all in the
 # 0x832B end-of-.text region, all passing the result into tick/update
-# methods (e.g. sub_832B5530 -> sub_832B50C0(obj, now)).
+# methods (e.g. Bink_DoFrame_832B5530 -> sub_832B50C0(obj, now)).
 [entrypoint.functions."0x832B9398"]
 name = "GetElapsedMsSinceStart"
 
@@ -25025,7 +25025,7 @@ name = "ProcessParse_828152D0"
 # particular state / a
 # particular result))" routine (a construct routine, part of the 0x82A3B cluster, a sibling of
 # Construct9_82A3B1E8 and Construct8_82814A38, a caller of ProcessVector_82A3B1E8). 426
-# lines, 1 callee (ProcessVector_82A3B1E8). 9 callers: sub_82A608F8, Construct8_82814A38, sub_8235B570, sub_8235B708,
+# lines, 1 callee (ProcessVector_82A3B1E8). 9 callers: sub_82A608F8, Construct8_82814A38, Draw2D_QueueQuad_8235B570, Draw2D_QueueQuadUv_8235B708,
 # sub_823FF000, sub_82900B28, sub_82900688, sub_82410D98, sub_82817748 (processes, which
 # call this to construct the object, a
 # particular size / a
@@ -39192,9 +39192,13 @@ name = "ComputeTimeDifferenceAsInteger_82C60140"
 [entrypoint.functions."0x82C62548"]
 name = "InterpolateFloatArray_82C62548"
 
-# Process an entry array in a critical section with mutex protection (four hundred and ninety-ninth form). It takes a structure (a: fields at a->692, a->236, a->28, and a->704); it checks the structure's state, and — when ready — locks the mutex, processes the entry array in a critical section, and unlocks the mutex. This is the "process this data" routine (four hundred and ninety-ninth form), part of the 0x832B6 process cluster. 263 lines. 3 callees (CriticalSection_ProcessEntryArray, MutexLock_WaitInfinite, and MutexUnlock_ReleaseMutant). 1 caller (sub_82A3BC58).
+# BinkWait: r3 = the HBINK; returns 0 when it is time for the next frame (or
+# after a read error), else 1, after a read-ahead if the read buffer is under
+# half of its target. 1 caller, the game's player
+# ProcessAndProcessAndProcess1672_82A3BC58. (Verified in the generated code; the
+# API name is Inference.)
 [entrypoint.functions."0x832B6110"]
-name = "ProcessAndProcessAndProcess499_832B6110"
+name = "Bink_Wait_832B6110"
 
 # Issue a virtual call on a structure, then clear its fields (five hundredth form). It takes a structure (a: fields at a->80, a->96, and a->88); it issues a virtual call on a->80, then clears a->96 and a->88 to zero. This is the "process this data" routine (five hundredth form), part of the 0x822A2 process cluster. 66 lines. 1 callee (Handle_Release). 0 callers (unresolved — body is recovered but no callers found; likely a vtable method or indirect entry).
 [entrypoint.functions."0x822A2A40"]
@@ -44290,33 +44294,147 @@ name = "ProcessAndProcessAndProcess1670_82A1B988"
 [entrypoint.functions."0x832B39F8"]
 name = "ProcessAndProcessAndProcess1671_832B39F8"
 
-# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-second form). It takes a structure, computes a special function (ComputeSpecialFunction), constructs a refcounted object (ConstructRefCounted), destructs a refcounted object (DestructRefCounted), and drives sub-operations (ProcessAndProcessAndProcess1007, ProcessAndProcessAndProcess1252, ProcessAndProcessAndProcess1341, ProcessAndProcessAndProcess499, ProcessAndProcessAndProcess510, ProcessAndProcessAndProcess525, ProcessAndProcessAndProcess549, ProcessAndProcessAndProcess551, ProcessAndProcessAndProcess552, ProcessAndProcessAndProcess575, ProcessAndProcessAndProcess619, ProcessAndProcessAndProcess1677, ProcessAndProcessAndProcess1675, ProcessAndProcessAndProcess1678, ProcessAndProcessAndProcess1676) based on the result. This is one of the largest functions in the binary in the 0x82A3B process cluster. 2026 lines. 19 callees. 3 callers.
+# Process a very large data structure (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-second form). It takes a structure, computes a special function (ComputeSpecialFunction), constructs a refcounted object (ConstructRefCounted), destructs a refcounted object (DestructRefCounted), and drives sub-operations (ProcessAndProcessAndProcess1007, ProcessAndProcessAndProcess1252, ProcessAndProcessAndProcess1341, Bink_Wait_832B6110, ProcessAndProcessAndProcess510, ProcessAndProcessAndProcess525, ProcessAndProcessAndProcess549, ProcessAndProcessAndProcess551, ProcessAndProcessAndProcess552, ProcessAndProcessAndProcess575, ProcessAndProcessAndProcess619, Bink_ShouldSkip_832B4F98, Bink_DoFrame_832B5530, Bink_NextFrame_832B5A18, ProcessAndProcessAndProcess1676) based on the result. This is one of the largest functions in the binary in the 0x82A3B process cluster. 2026 lines. 19 callees. 3 callers.
 [entrypoint.functions."0x82A3BC58"]
 name = "ProcessAndProcessAndProcess1672_82A3BC58"
 
-# Process a structure by zeroing memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-third form). It takes a structure, zeroes memory (MemSet_SdkRuntime), and drives a sub-operation (sub_832B64D0) based on the result. Part of the 0x832B5 process cluster. 172 lines. 2 callees. 1 caller (ProcessAndProcessAndProcess1675).
+# Process a structure by zeroing memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-third form). It takes a structure, zeroes memory (MemSet_SdkRuntime), and drives a sub-operation (sub_832B64D0) based on the result. Part of the 0x832B5 process cluster. 172 lines. 2 callees. 1 caller (Bink_DoFrame_832B5530).
 [entrypoint.functions."0x832B50C0"]
 name = "ProcessAndProcessAndProcess1673_832B50C0"
 
-# Process a large structure by processing an entry array (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-fourth form). It takes a structure, processes an entry array (CriticalSection_ProcessEntryArray), and gets the elapsed milliseconds since start (GetElapsedMsSinceStart). Part of the 0x832B5 process cluster. 265 lines. 2 callees. 1 caller (ProcessAndProcessAndProcess1675).
+# Process a large structure by processing an entry array (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-fourth form). It takes a structure, processes an entry array (CriticalSection_ProcessEntryArray), and gets the elapsed milliseconds since start (GetElapsedMsSinceStart). Part of the 0x832B5 process cluster. 265 lines. 2 callees. 1 caller (Bink_DoFrame_832B5530).
 [entrypoint.functions."0x832B51F0"]
 name = "ProcessAndProcessAndProcess1674_832B51F0"
 
-# Process a large data structure by wrapping sub-operations (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-fifth form). It takes a structure, delays (DelayZero), gets the current time (GetCurrentTimeMs), waits on a mutex (MutexLock_WaitInfinite), releases a mutex (MutexUnlock_ReleaseMutant), and drives sub-operations (GetElapsedMsSinceStart, ProcessAndProcessAndProcess1673, ProcessAndProcessAndProcess1674, sub_832B53E0, ProcessAndProcessAndProcess1676) based on the result. This is a dispatcher in the 0x832B5 process cluster. 385 lines. 9 callees. 2 callers (ProcessAndProcessAndProcess1672 and sub_832B5C18).
+# BinkDoFrame: decodes the current frame of the video in r3, its sound tracks
+# first and then the picture, with one read-ahead in between if the read buffer
+# is under three quarters of its target, and adds the times to the video's
+# statistics. Callers: the game's player
+# ProcessAndProcessAndProcess1672_82A3BC58 and Bink_Goto_832B5C18. (Verified in
+# the generated code; the API name is Inference.)
 [entrypoint.functions."0x832B5530"]
-name = "ProcessAndProcessAndProcess1675_832B5530"
+name = "Bink_DoFrame_832B5530"
 
-# Process a very large data structure by wrapping sub-operations (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-sixth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess1253, ProcessAndProcessAndProcess878) based on the result. Part of the 0x832BD process cluster. 510 lines. 2 callees. 2 callers (ProcessAndProcessAndProcess1675 and sub_832B57E8).
+# Process a very large data structure by wrapping sub-operations (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-sixth form). It takes a structure, checks its state, and drives sub-operations (ProcessAndProcessAndProcess1253, ProcessAndProcessAndProcess878) based on the result. Part of the 0x832BD process cluster. 510 lines. 2 callees. 2 callers (Bink_DoFrame_832B5530 and Bink_DoFramePlane_832B57E8).
 [entrypoint.functions."0x832BD3E8"]
 name = "ProcessAndProcessAndProcess1676_832BD3E8"
 
-# Process a structure by getting the elapsed time (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-seventh form). It takes a structure and gets the elapsed milliseconds since start (GetElapsedMsSinceStart). This is a frequently-called helper in the 0x832B4 process cluster. 168 lines. 1 callee. 2 callers (ProcessAndProcessAndProcess1672 and ProcessAndProcessAndProcess1678).
+# BinkShouldSkip: r3 = the HBINK; returns 1 when the current frame is more than
+# two frame times late and should be skipped, else 0. After 3 skips the next
+# late frame is not skipped (the count at + 832 is not reset by frames on time).
+# Without sound or a frame rate it returns 0. Callers: Bink_NextFrame_832B5A18
+# and the game's player ProcessAndProcessAndProcess1672_82A3BC58. (Verified in
+# the generated code; the API name is Inference.)
 [entrypoint.functions."0x832B4F98"]
-name = "ProcessAndProcessAndProcess1677_832B4F98"
+name = "Bink_ShouldSkip_832B4F98"
 
-# Process a large data structure by processing an entry array (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-eighth form). It takes a structure, processes an entry array (CriticalSection_ProcessEntryArray), gets the elapsed milliseconds since start (GetElapsedMsSinceStart), releases a mutex (MutexUnlock_ReleaseMutant), and drives sub-operations (ProcessAndProcessAndProcess1671, ProcessAndProcessAndProcess1677, sub_832B64D0, sub_832B8B80) based on the result. Part of the 0x832B5 process cluster. 291 lines. 7 callees. 2 callers (ProcessAndProcessAndProcess1672 and sub_832B5C18).
+# BinkNextFrame: moves the video in r3 to its next frame, after asking
+# Bink_ShouldSkip_832B4F98 if nobody did; restarts at frame 1 after the last.
+# Does nothing while + 240 or + 244 is set (asynchronous decoding in progress is
+# Inference, from Bink's 1.9b release notes). Callers: the game's player
+# ProcessAndProcessAndProcess1672_82A3BC58 and Bink_Goto_832B5C18. (The rest is
+# Verified in the generated code; the API name is Inference.)
 [entrypoint.functions."0x832B5A18"]
-name = "ProcessAndProcessAndProcess1678_832B5A18"
+name = "Bink_NextFrame_832B5A18"
+
+# ===== The game's own 2D drawing and the Bink video player =====
+# Hooked by src/core/fable2_fit_window_ui.h, which keeps loading screens,
+# banners and videos at 16:9 on a wide window (docs/feature/fit_window/).
+
+# Writes the 4 vertices of a textured quad, for Draw2D_QueueQuad_8235B570 (its
+# only caller). r3 = the 2D renderer, r4 = the rect (left, top, right, bottom
+# floats), r5 = the vertices (64 bytes each: position at 0, texture coordinate
+# at 16, colour at 32, 1.0 at 48), r6 = the colour (4 floats). The whole texture
+# is mapped; renderer + 296 (0 to 3) shifts which of its 4 corners the first
+# vertex gets, the positions stay in the same order. (Verified in the generated
+# code.)
+[entrypoint.functions."0x8235B110"]
+name = "Draw2D_BuildQuad_8235B110"
+
+# As Draw2D_BuildQuad_8235B110, for Draw2D_QueueQuadUv_8235B708 (its only
+# caller): r5 = 4 pairs of texture coordinates given by the caller, r6 = the
+# vertices, and the colour is a constant. (Verified in the generated code.)
+[entrypoint.functions."0x8235B350"]
+name = "Draw2D_BuildQuadUv_8235B350"
+
+# Queues one textured quad. r3 = the 2D renderer, r4 = the texture (its first
+# word goes into the job), r5 = the rect, r8 = the colour, f1 = a float at + 4
+# of the job. Builds the vertices with Draw2D_BuildQuad_8235B110 and keeps the
+# job's handle in the list at renderer + 200. 1 caller, sub_8235C3C0. (Verified
+# in the generated code.)
+[entrypoint.functions."0x8235B570"]
+name = "Draw2D_QueueQuad_8235B570"
+
+# As Draw2D_QueueQuad_8235B570 with the caller's texture coordinates: r5 = the
+# rect, r6 = 4 pairs of texture coordinates, built with
+# Draw2D_BuildQuadUv_8235B350. The low byte of r8 picks the list for the job's
+# handle: renderer + 200 if set, else + 216. The colour callers pass in r9 is
+# not used. 4 callers: sub_8235C3C0, sub_8235CC18, sub_8235C900 and
+# sub_8235ABA0. (Verified in the generated code.)
+[entrypoint.functions."0x8235B708"]
+name = "Draw2D_QueueQuadUv_8235B708"
+
+# Queues a text of the game's own 2D screens. r3 = the 2D renderer, r5 = the
+# refcounted string, r6 = the colour (4 bytes), f1 / f2 = x / y on the 1280x720
+# canvas. Unless r9 is set the text is centred on x; unless r10 is set its
+# lines are counted (character 10) and y moves up to fit them. Queues nothing
+# for an empty string. (Verified in the generated code; the canvas was seen at
+# runtime by the fit-window work.)
+[entrypoint.functions."0x8235CF68"]
+name = "Draw2D_QueueText_8235CF68"
+
+# BinkGetFrameBuffersInfo: fills the frame buffer description (r4) of a video
+# (r3 = the HBINK): two frames, or one when video + 916 is set, the widths and
+# heights of the Y and the chroma planes rounded up to a multiple of 8, and
+# whether there is an alpha plane. Callers: Bink_Open_832B3EB8 and the game's
+# wrapper sub_82A3CA68. (What it does is Verified in the generated code; the
+# names of the Bink functions are Inference from the public Bink API, as the
+# library is linked in without names.)
+[entrypoint.functions."0x832B3DE0"]
+name = "Bink_GetFrameBuffersInfo_832B3DE0"
+
+# BinkOpen: opens a video. r3 = its name (or the file's data in memory with open
+# flag 0x04000000, or an open file handle with 0x00800000), r4 = the open flags;
+# returns the HBINK or 0. Reads the 44-byte header and checks its mark (BIKf,
+# BIKg, BIKh or BIKi). The game's wrapper sub_82A3B890 is the only caller and
+# keeps the result at + 64. (Verified in the generated code; the API name is
+# Inference.)
+[entrypoint.functions."0x832B3EB8"]
+name = "Bink_Open_832B3EB8"
+
+# BinkDoFramePlane: the part of Bink_DoFrame_832B5530 chosen by the bits of r4
+# (r3 = the HBINK): bit 0 = the Y plane, bit 1 = the chroma and alpha planes and
+# the sound. In BIKf, BIKg and BIKh files the picture is not split: a call
+# without bit 1 decodes all of it, a call with bit 1 only the sound. 1 caller,
+# sub_82BE35A0, the loop of a worker thread that takes requests from a queue
+# guarded by a semaphore. (Verified in the generated code; the API name is
+# Inference.)
+[entrypoint.functions."0x832B57E8"]
+name = "Bink_DoFramePlane_832B57E8"
+
+# BinkGoto: moves the video in r3 to a frame, the first one here: seeks to the
+# nearest key frame at or before it (up to a second earlier with sound), then
+# decodes with Bink_DoFrame_832B5530 and Bink_NextFrame_832B5A18 up to it. The
+# wanted frame is fixed to 1 in this build, so if that is a key frame the seek is
+# enough. 1 caller, the game's player ProcessAndProcessAndProcess1672_82A3BC58.
+# (Verified in the generated code; the API name is Inference.)
+[entrypoint.functions."0x832B5C18"]
+name = "Bink_Goto_832B5C18"
+
+# BinkClose: closes the video in r3: stops its background reading, closes the
+# sound tracks and the file, frees its memory and clears the structure (924
+# bytes). 1 caller, the game's wrapper sub_82A3B9E8. (Verified in the generated
+# code; the API name is Inference.)
+[entrypoint.functions."0x832B5E40"]
+name = "Bink_Close_832B5E40"
+
+# BinkSetVolume: r3 = the HBINK, r4 = the id of the sound track, r5 = the
+# volume, 0 to 32768. Finds the track and calls its handler at + 360. Callers:
+# sub_82A3B890, which mutes tracks 0 to 4 of a video it opens with the byte at
+# + 222 clear, and sub_82A3BAD0, which scales a 0 to 1 float to that range.
+# (Verified in the generated code; the API name is Inference.)
+[entrypoint.functions."0x832B6440"]
+name = "Bink_SetVolume_832B6440"
 
 # Process a structure by wrapping a sub-operation (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and seventy-ninth form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess1680). Part of the 0x82CD9 process cluster. 58 lines. 1 callee. 1 caller (sub_82CE09E0).
 [entrypoint.functions."0x82CD9F68"]
@@ -44398,7 +44516,7 @@ name = "ProcessAndProcessAndProcess1697_82B4DD80"
 [entrypoint.functions."0x82C081A0"]
 name = "ProcessAndProcessAndProcess1698_82C081A0"
 
-# Process a large structure by copying memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and ninety-ninth form). It takes a structure, copies memory (MemCpy_SdkRuntime), and drives a sub-operation (ProcessAndProcessAndProcess1691) based on the result. Part of the 0x832B5 process cluster. 190 lines. 2 callees. 2 callers (ProcessAndProcessAndProcess1675 and sub_832B57E8).
+# Process a large structure by copying memory (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and ninety-ninth form). It takes a structure, copies memory (MemCpy_SdkRuntime), and drives a sub-operation (ProcessAndProcessAndProcess1691) based on the result. Part of the 0x832B5 process cluster. 190 lines. 2 callees. 2 callers (Bink_DoFrame_832B5530 and Bink_DoFramePlane_832B57E8).
 [entrypoint.functions."0x832B53E0"]
 name = "ProcessAndProcessAndProcess1699_832B53E0"
 
@@ -48080,7 +48198,7 @@ name = "ProcessAndProcessAndProcess2593_82C6C680"
 [entrypoint.functions."0x82CBD280"]
 name = "ProcessAndProcessAndProcess2594_82CBD280"
 
-# Process a value by checking its state and driving many sub-operations (two thousand four hundred and one hundred and forty-sixth form). It takes a value (a) and a value (b); it checks the value's state, and drives many sub-operations (sub_82BE36E0, MemCpy_SdkRuntime, ProcessAndLookupWithDefaultInit, and more) based on the result, performing a bounds check. This is the "process this data" routine (two thousand four hundred and one hundred and forty-sixth form), part of the 0x832B9 process cluster. ~100 lines. 3 callees. 1 caller (sub_832B3EB8).
+# Process a value by checking its state and driving many sub-operations (two thousand four hundred and one hundred and forty-sixth form). It takes a value (a) and a value (b); it checks the value's state, and drives many sub-operations (sub_82BE36E0, MemCpy_SdkRuntime, ProcessAndLookupWithDefaultInit, and more) based on the result, performing a bounds check. This is the "process this data" routine (two thousand four hundred and one hundred and forty-sixth form), part of the 0x832B9 process cluster. ~100 lines. 3 callees. 1 caller (Bink_Open_832B3EB8).
 [entrypoint.functions."0x832B93F8"]
 name = "ProcessAndProcessAndProcess2595_832B93F8"
 
