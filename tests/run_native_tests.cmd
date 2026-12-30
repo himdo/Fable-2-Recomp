@@ -19,8 +19,10 @@ if not exist "%OUT%" mkdir "%OUT%"
 if defined COV (
   if exist "%OUT%\cov" rmdir /s /q "%OUT%\cov"
   mkdir "%OUT%\cov"
-  rem %%p: one raw profile per test process.
-  set "LLVM_PROFILE_FILE=%OUT%\cov\%%p.profraw"
+  rem One raw profile per test process. Not by its ID (%%p) alone: Windows uses an
+  rem ID again, and the later test would replace the profile of the earlier one,
+  rem whose code then shows at 0%%. %%m is the signature of the executable.
+  set "LLVM_PROFILE_FILE=%OUT%\cov\%%p-%%m.profraw"
 )
 python "%ROOT%\tools\generate_game_versions.py" --check || exit /b 1
 

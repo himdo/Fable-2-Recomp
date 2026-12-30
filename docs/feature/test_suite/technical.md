@@ -32,6 +32,8 @@ Lines run by the tests on 31 Dec 2026, on Windows. "Before" is master 3d3e8ef.
 
 The native number says nothing about most of `src/`: hooks and overrides need the recompiled game, so no test includes them. `llvm-cov` warns that hundreds of functions "have mismatched data". Counted separately per test program and then merged, the total was the same (70.6% before), so the warning doesn't hide covered lines.
 
+Native reports from CI before this branch can show a tested file at 0%. The raw results were named after the process ID alone, and Windows uses an ID again, so now and then a test program replaced the results of an earlier one. The names now hold the program's signature too (`%m`).
+
 ## Conventions
 
 - **Style.** Tests are pytest-describe specs: `describe_<thing>` blocks, `test_should_<behaviour>` names, and inside each block the tests are grouped as happy flow, bad flow, edge cases and known issues.
