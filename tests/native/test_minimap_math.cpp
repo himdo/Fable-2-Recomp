@@ -1,6 +1,11 @@
 // The minimap's arithmetic (src/core/minimap_math.h) and its quest trail (minimap_trail.h).
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <vector>
+
 #include "minimap_math.h"
 #include "minimap_trail.h"
 
@@ -21,6 +26,37 @@ GameTrail Route(float from) {
   t.target = {30, 0};
   for (float x = from; x <= 30; x += 3) t.route.push_back({x, 0});
   return t;
+}
+// Walks the hero along `way`, a quarter of a unit per update, and gives the last line.
+std::vector<Place> Walk(TrailKeeper& keeper, const GameTrail& game, const std::vector<Place>& way,
+                        const std::function<void(const std::vector<Place>&)>& each = {}) {
+  std::vector<Place> line;
+  for (size_t i = 1; i < way.size(); ++i) {
+    const int n = std::max(1, int(std::ceil(Distance(way[i - 1], way[i]) * 4)));
+    for (int k = 1; k <= n; ++k) {
+      const float t = float(k) / float(n);
+      line = keeper.Update(game, {std::lerp(way[i - 1].x, way[i].x, t), std::lerp(way[i - 1].y, way[i].y, t)});
+      if (each) each(line);
+    }
+  }
+  return line;
+}
+
+float Length(const std::vector<Place>& line) {
+  float sum = 0;
+  for (size_t i = 1; i < line.size(); ++i) sum += Distance(line[i - 1], line[i]);
+  return sum;
+}
+
+// Whether the line comes inside the box between two corners.
+bool Enters(const std::vector<Place>& line, Place low, Place high) {
+  for (size_t i = 1; i < line.size(); ++i)
+    for (int k = 0; k <= 100; ++k) {
+      const float x = std::lerp(line[i - 1].x, line[i].x, float(k) / 100);
+      const float y = std::lerp(line[i - 1].y, line[i].y, float(k) / 100);
+      if (x > low.x && x < high.x && y > low.y && y < high.y) return true;
+    }
+  return false;
 }
 }  // namespace
 
@@ -106,14 +142,82 @@ TEST_CASE("the trail stays while the game builds a new route", "[minimap]") {
   SECTION("nothing yet") { building.route.clear(); }
   SECTION("not at the target yet") { building.route.resize(4); }
   SECTION("not at the hero yet") { building.route.erase(building.route.begin(), building.route.begin() + 9); }
-  const auto line = keeper.Update(building, {10, 5});  // off the trail, a third of the way
-  REQUIRE(line.size() >= 3);
-  CHECK(line[0].x == 10);
-  CHECK(line[0].y == 5);
-  CHECK_THAT(line[1].x, WithinAbs(10, 1e-4));  // straight back to the nearest place on it
-  CHECK_THAT(line[1].y, WithinAbs(0, 1e-4));
-  CHECK(line[2].x == 12);  // and on from there, not back to its start
-  CHECK(line.back().x == 30);
+  const auto line = Walk(keeper, building, {{0, 0}, {10, 0}, {10, 5}});  // off the trail, a third of the way
+  CHECK(line.front() == Place{10, 5});
+  CHECK(line.back() == Place{30, 0});
+  CHECK_THAT(Length(line), WithinAbs(5 + 20, 3));  // back and on from there, not from its start
+}
+
+TEST_CASE("the trail follows the hero around a corner", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail game = Route(0);
+  std::vector<Place> way;
+  SECTION("the game has no route") {
+    game.route.clear();
+    way = {{0, 0}, {0, 20}, {20, 20}};
+  }
+  SECTION("the game still gives the old one, close by") { way = {{0, 0}, {0, 7}, {6, 7}}; }
+  const auto line = Walk(keeper, game, way);
+  CHECK(line.front() == way.back());
+  CHECK(line.back() == Place{30, 0});
+  CHECK_FALSE(Enters(line, {3, 3}, {40, way.back().y - 3}));  // the building in between
+}
+
+TEST_CASE("a new route that starts behind the hero is joined around the corner", "[minimap]") {
+  TrailKeeper keeper;
+  GameTrail game = Route(0);
+  game.route.clear();
+  Walk(keeper, game, {{0, 0}, {0, 7}, {6, 7}});
+  const auto line = keeper.Update(Route(0), {6, 7});
+  CHECK(line.front() == Place{6, 7});
+  CHECK(line.back() == Place{30, 0});
+  CHECK_FALSE(Enters(line, {3, 3}, {40, 4}));
+}
+
+TEST_CASE("walking in circles doesn't make the trail longer", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail game = Route(0);
+  game.route.clear();
+  std::vector<Place> circles;
+  for (int i = 0; i <= 5 * 36; ++i) {
+    const float a = float(i) * 10 * kRadians;
+    circles.push_back({-8 + 8 * std::cos(a), 8 * std::sin(a)});
+  }
+  float longest = 0;
+  Walk(keeper, game, circles, [&](const auto& line) { longest = std::max(longest, Length(line)); });
+  CHECK(longest < 30 + 2 * 3.1416f * 8 + 6);  // once around at most
+  const auto line = keeper.Update(game, {0, 0});
+  CHECK(Length(line) < 30 + 6);
+}
+
+TEST_CASE("back on the route, the trail goes on from there", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail game = Route(0);
+  game.route.clear();
+  const auto line = Walk(keeper, game, {{0, 0}, {0, 20}, {20, 20}, {20, 0}});
+  CHECK_THAT(Length(line), WithinAbs(10, 3));
+}
+
+TEST_CASE("the trail gets shorter along the route", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail game = Route(0);
+  game.route.clear();
+  const float side = GENERATE(0.0f, 2.0f);  // on it, and a little beside it
+  Walk(keeper, game, {{0, side}, {29, side}}, [&](const auto& line) {
+    CHECK(Length(line) < 30 - line.front().x + 6.1f);  // back to a point just passed, at most
+  });
+}
+
+TEST_CASE("the old trail goes when the hero is moved elsewhere", "[minimap]") {
+  TrailKeeper keeper;
+  keeper.Update(Route(0), {0, 0});
+  GameTrail game = Route(0);
+  game.route.clear();
+  CHECK(keeper.Update(game, {100, 100}).empty());
 }
 
 TEST_CASE("a finished new route takes the old one's place", "[minimap]") {
