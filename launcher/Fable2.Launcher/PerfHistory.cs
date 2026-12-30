@@ -35,6 +35,8 @@ public sealed class PerfComparison
     public bool SameSettings => Differences.Count == 0;
     public bool DifferentPc;
     public bool DifferentVersion;
+    /// <summary>One ran on D3D12, the other on Vulkan. False when a session doesn't say.</summary>
+    public bool DifferentRenderer;
     /// <summary>A session has under <see cref="PerfHistory.ShortSessionSeconds"/> of the frames compared.</summary>
     public bool Short;
 }
@@ -149,6 +151,7 @@ public static class PerfHistory
     [
         "Launcher_PerfColumnSession",
         "Launcher_PerfColumnVersion",
+        "Launcher_PerfColumnRenderer",
         "Launcher_PerfColumnGameWorld",
         "Launcher_PerfAverageFps",
         "Launcher_PerfLow1",
@@ -160,7 +163,7 @@ public static class PerfHistory
     ];
 
     /// <summary>The first column of numbers (right-aligned) and the one after the last.</summary>
-    public const int OverviewFirstNumberColumn = 2, OverviewEndNumberColumn = 8;
+    public const int OverviewFirstNumberColumn = 3, OverviewEndNumberColumn = 9;
 
     /// <summary>Every readable session in the order given, with its numbers. A session the game didn't
     /// finish has no summary of its own, so <paramref name="loadFrames"/> reads its frames.csv; it is
@@ -191,6 +194,7 @@ public static class PerfHistory
         [
             row.FromFrames ? when + " *" : when,
             VersionText(row.Session),
+            row.Session.Renderer.Length > 0 ? row.Session.Renderer : "—",
             stats is null ? "—" : Duration(stats.Seconds),
             Number(stats?.AvgFps),
             Number(stats?.Low1Fps),
@@ -311,6 +315,8 @@ public static class PerfHistory
             DifferentPc = !string.Equals(a.Pc.Cpu, b.Pc.Cpu, StringComparison.Ordinal) || a.Pc.RamMb != b.Pc.RamMb
                           || !string.Equals(a.Pc.Os, b.Pc.Os, StringComparison.Ordinal),
             DifferentVersion = !string.Equals(a.Version, b.Version, StringComparison.Ordinal),
+            DifferentRenderer = a.Renderer.Length > 0 && b.Renderer.Length > 0
+                                && !string.Equals(a.Renderer, b.Renderer, StringComparison.Ordinal),
         };
         PerfStats left = comparison.UsesGameplay ? sa.Gameplay : sa.All;
         PerfStats right = comparison.UsesGameplay ? sb.Gameplay : sb.All;

@@ -848,6 +848,8 @@
   en = Not enough data to compare these sessions.
 [Launcher_PerfWarnSameSettings]
   en = Both used the same settings, so any difference comes from where you played, the time of day, or chance.
+[Launcher_PerfWarnDifferentRenderer]
+  en = They used different renderers: {0} → {1}.
 [Launcher_PerfWarnDifferentPc]
   en = They were recorded on different PCs, or the PC changed in between.
 [Launcher_PerfWarnDifferentVersion]
@@ -922,6 +924,8 @@
   en = Session
 [Launcher_PerfColumnVersion]
   en = Version
+[Launcher_PerfColumnRenderer]
+  en = Renderer
 [Launcher_PerfColumnGameWorld]
   en = Game world
 [Launcher_PerfColumnLimitedBy]
