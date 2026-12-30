@@ -112,6 +112,12 @@ public class Fable2ConfigValues
 
     // [minimap]
     public bool ShowMinimap { get; set; } = false;
+    public bool MinimapArrow { get; set; } = true;
+    public bool MinimapTrail { get; set; } = true;
+    public bool MinimapShops { get; set; } = true;
+    public bool MinimapMerchants { get; set; } = true;
+    public bool MinimapVillagers { get; set; } = false;
+    public bool MinimapEnemies { get; set; } = true;
 
     // [photo_mode]
     public bool PhotoModeEnabled { get; set; } = true;
@@ -334,6 +340,12 @@ public static class Fable2ConfigFile
                     break;
                 case "minimap":
                     if (key == "show_minimap") values.ShowMinimap = ParseBool(rawValue, values.ShowMinimap);
+                    else if (key == "minimap_arrow") values.MinimapArrow = ParseBool(rawValue, values.MinimapArrow);
+                    else if (key == "minimap_trail") values.MinimapTrail = ParseBool(rawValue, values.MinimapTrail);
+                    else if (key == "minimap_shops") values.MinimapShops = ParseBool(rawValue, values.MinimapShops);
+                    else if (key == "minimap_merchants") values.MinimapMerchants = ParseBool(rawValue, values.MinimapMerchants);
+                    else if (key == "minimap_villagers") values.MinimapVillagers = ParseBool(rawValue, values.MinimapVillagers);
+                    else if (key == "minimap_enemies") values.MinimapEnemies = ParseBool(rawValue, values.MinimapEnemies);
                     break;
                 case "photo_mode":
                     if (key == "enabled") values.PhotoModeEnabled = ParseBool(rawValue, values.PhotoModeEnabled);
@@ -419,6 +431,12 @@ public static class Fable2ConfigFile
             ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("minimap", "show_minimap", values.ShowMinimap ? "true" : "false"),
+            ("minimap", "minimap_arrow", values.MinimapArrow ? "true" : "false"),
+            ("minimap", "minimap_trail", values.MinimapTrail ? "true" : "false"),
+            ("minimap", "minimap_shops", values.MinimapShops ? "true" : "false"),
+            ("minimap", "minimap_merchants", values.MinimapMerchants ? "true" : "false"),
+            ("minimap", "minimap_villagers", values.MinimapVillagers ? "true" : "false"),
+            ("minimap", "minimap_enemies", values.MinimapEnemies ? "true" : "false"),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
             ("photo_mode", "screenshot_key", Quote(values.PhotoModeScreenshotKey)),

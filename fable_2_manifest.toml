@@ -50831,6 +50831,15 @@ name = "MoneyComp_Modify_8239E698"
 [entrypoint.functions."0x8268BD90"]
 name = "HealthComp_Modify_8268BD90"
 
+# Whether a health change was deadly; HealthComp_Modify_8268BD90 ends with it. r3 = the health
+# component (type 36: owner at +4, health at +20), r4 = the source entity. Above 0.0001 health it
+# does nothing. At or below that, a creature (type 20) with the can't-die byte +307 is put back
+# to 1 health, and other creatures go on to the death handling (0x82433400). The players' heroes
+# (0x8268E920) and creatures with a type-223 component (0x82898288) take paths of their own,
+# not read; nor was the end, for entities that aren't creatures. Read in the generated code; the minimap uses the same limit to leave out the dead.
+[entrypoint.functions."0x8268E3A0"]
+name = "HealthComp_CheckDeath_8268E3A0"
+
 # Starts a new game (GUI_SCREEN_FRONT_END_NEW_GAME, QC010_ChildhoodStart). Called
 # from FrontMenu_HandleCardEvent_826C9188 on BOY_SELECTED / GIRL_SELECTED with the
 # hero creature ("CreatureHeroChild" / "CreatureHeroFemaleChild") in r4 (Verified
@@ -50894,6 +50903,17 @@ name = "GuiElement_SetText_823F8268"
 # that sub_82CAA2B8 is a vsprintf is Inference from the use.
 [entrypoint.functions."0x82B39260"]
 name = "WideString_Format_82B39260"
+
+# Finds the entities in a rectangle of the level. r3 = the spatial index, r4 = the rectangle
+# (four ints, clamped to the grid's bounds), r5 = {filter, ?, the result list}. The grid is at
+# *(*(*(*(*(index+4)+4)+36)+4)+100): bounds at +36 to +48, and per layer (count at 0x83496B1C,
+# cell size as a shift at 0x8331A228 + 16 * layer + 4) the cells in a row at *(+8) + 20 * layer
+# + 4 and the cells at *(+24) + 16 * layer + 4. A cell is a list of {entry, next}, the entry
+# has its entity at +4 and the number of the last search that saw it at +76. The debug function
+# TraceAllEntitiesInMapWho calls it for the whole level. Read in the generated code; the minimap
+# walks the same grid (src/core/fable2_minimap.h).
+[entrypoint.functions."0x823B1B30"]
+name = "EntityGrid_FindInRect_823B1B30"
 
 # How an entity's faction regards another entity: 1 neutral, 2 ally, 4 enemy. r3 = the asking
 # entity's type-133 (faction) component (owner at +4, faction id at +20), r4 = the other entity.

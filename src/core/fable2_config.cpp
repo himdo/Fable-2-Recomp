@@ -689,6 +689,27 @@ output_channels = "auto"
 # Default: false
 show_minimap = false
 
+# What the minimap shows, one switch each. `minimap <name> on|off` in the console, for
+# example `minimap shops off`, changes them while you play.
+# An arrow where your hero is, pointing the way they face.
+# Default: true
+minimap_arrow = true
+# The glowing trail's route as a gold line, with a dot where it ends.
+# Default: true
+minimap_trail = true
+# A blue square for each shop.
+# Default: true
+minimap_shops = true
+# A green dot for each shopkeeper and trader.
+# Default: true
+minimap_merchants = true
+# A white dot for each villager near your hero.
+# Default: false
+minimap_villagers = false
+# A red dot for each enemy near your hero.
+# Default: true
+minimap_enemies = true
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour
@@ -1118,8 +1139,14 @@ bool Load(const std::filesystem::path& path) {
   const toml::path minimap_path{"minimap"};
   const auto minimap = root[minimap_path];
   if (minimap.is_table()) {
-    values.show_minimap = Read<bool>(*minimap.as_table(), "minimap", "show_minimap", "boolean",
-                                     values.show_minimap);
+    const auto& table = *minimap.as_table();
+    values.show_minimap = Read<bool>(table, "minimap", "show_minimap", "boolean", values.show_minimap);
+    values.minimap_arrow = Read<bool>(table, "minimap", "minimap_arrow", "boolean", values.minimap_arrow);
+    values.minimap_trail = Read<bool>(table, "minimap", "minimap_trail", "boolean", values.minimap_trail);
+    values.minimap_shops = Read<bool>(table, "minimap", "minimap_shops", "boolean", values.minimap_shops);
+    values.minimap_merchants = Read<bool>(table, "minimap", "minimap_merchants", "boolean", values.minimap_merchants);
+    values.minimap_villagers = Read<bool>(table, "minimap", "minimap_villagers", "boolean", values.minimap_villagers);
+    values.minimap_enemies = Read<bool>(table, "minimap", "minimap_enemies", "boolean", values.minimap_enemies);
   }
   const toml::path photo_path{"photo_mode"};
   const auto photo = root[photo_path];

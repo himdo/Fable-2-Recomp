@@ -629,6 +629,96 @@
                             VerticalAlignment="Top" Margin="10,0,0,0"
                             Foreground="{StaticResource TextBrush}" />
                 </Grid>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="MinimapArrowLabel" Text="The arrow" FontWeight="SemiBold" />
+                    <TextBlock x:Name="MinimapArrowDescription" Text="An arrow where your hero is, pointing the way they face."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="MinimapArrowCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="MinimapTrailLabel" Text="The quest trail" FontWeight="SemiBold" />
+                    <TextBlock x:Name="MinimapTrailDescription" Text="The glowing trail's route as a gold line, with a dot where it ends."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="MinimapTrailCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="MinimapShopsLabel" Text="Shops" FontWeight="SemiBold" />
+                    <TextBlock x:Name="MinimapShopsDescription" Text="A blue square for each shop."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="MinimapShopsCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="MinimapMerchantsLabel" Text="Merchants" FontWeight="SemiBold" />
+                    <TextBlock x:Name="MinimapMerchantsDescription" Text="A green dot for each shopkeeper and trader."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="MinimapMerchantsCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="MinimapVillagersLabel" Text="Villagers" FontWeight="SemiBold" />
+                    <TextBlock x:Name="MinimapVillagersDescription" Text="A white dot for each villager near your hero."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="MinimapVillagersCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock x:Name="MinimapEnemiesLabel" Text="Enemies" FontWeight="SemiBold" />
+                    <TextBlock x:Name="MinimapEnemiesDescription" Text="A red dot for each enemy near your hero."
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <CheckBox x:Name="MinimapEnemiesCheck" Grid.Column="1"
+                            VerticalAlignment="Top" Margin="10,0,0,0"
+                            Foreground="{StaticResource TextBrush}" />
+                </Grid>
               </StackPanel>
             </Border>
 

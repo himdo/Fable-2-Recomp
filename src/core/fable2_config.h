@@ -336,6 +336,13 @@ struct Values {
   bool native_constant_packets = false;
   // [minimap] show_minimap: our own minimap (src/core/minimap_dialog.h) from the start.
   bool show_minimap = false;
+  // [minimap] minimap_*: what it shows (Element in src/core/minimap_state.h).
+  bool minimap_arrow = true;
+  bool minimap_trail = true;
+  bool minimap_shops = true;
+  bool minimap_merchants = true;
+  bool minimap_villagers = false;
+  bool minimap_enemies = true;
   // [photo_mode] (src/core/fable2_photo_mode.h): free camera + settings panel.
   bool photo_mode_enabled = true;
   std::string photo_mode_toggle_key = "F6";

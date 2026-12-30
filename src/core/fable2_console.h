@@ -1006,8 +1006,9 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   }
   // minimap: the state of the game's unused HUD minimap.
   // minimap cycle: step it off -> small -> large -> off, on the next world update.
-  // minimap overlay on|off: our own minimap (minimap_dialog.h). minimap check: compare its
-  // arithmetic with the game's.
+  // minimap overlay on|off: our own minimap (minimap_dialog.h). minimap <element> on|off: one
+  // thing on it (kElementNames in minimap_state.h). minimap check: compare its arithmetic
+  // with the game's, and count the shops and people it finds.
   if (name == "minimap") {
     if (W.size() == 1 || W[1] == "status") {
       const std::string state = minimap_state(base);
@@ -1019,11 +1020,19 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       auto& on = fable2::minimap::State().overlay_on;
       if (W.size() > 2) on.store(W[2] == "on");
       out("minimap", std::string("overlay ") + (on.load() ? "on" : "off"));
+    } else if (const auto* element = std::find(std::begin(fable2::minimap::kElementNames),
+                                               std::end(fable2::minimap::kElementNames), W[1]);
+               element != std::end(fable2::minimap::kElementNames) &&
+               (W.size() == 2 || W[2] == "on" || W[2] == "off")) {
+      auto& elements = fable2::minimap::State().elements;
+      const uint32_t bit = 1u << uint32_t(element - std::begin(fable2::minimap::kElementNames));
+      if (W.size() > 2) W[2] == "on" ? elements.fetch_or(bit) : elements.fetch_and(~bit);
+      out("minimap", W[1] + ((elements.load() & bit) ? " on" : " off"));
     } else if (W[1] == "check") {
       fable2::minimap::State().check_wanted.store(true);
       out("minimap", "check requested (runs on the next world update)");
     } else {
-      out("minimap", "usage: minimap [status|cycle|check] | minimap overlay [on|off]", true);
+      out("minimap", "usage: minimap [status|cycle|check] | minimap overlay|arrow|trail|shops|merchants|villagers|enemies [on|off]", true);
     }
     return true;
   }

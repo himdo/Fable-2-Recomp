@@ -284,6 +284,18 @@ public partial class MainWindow : Window
         AudioOutputDescription.Text = Localization.GetText("Launcher_DescriptionAudioOutput");
         ShowMinimapLabel.Text = Localization.GetText("Launcher_LabelShowMinimap");
         ShowMinimapDescription.Text = Localization.GetText("Launcher_DescriptionShowMinimap");
+        MinimapArrowLabel.Text = Localization.GetText("Launcher_LabelMinimapArrow");
+        MinimapArrowDescription.Text = Localization.GetText("Launcher_DescriptionMinimapArrow");
+        MinimapTrailLabel.Text = Localization.GetText("Launcher_LabelMinimapTrail");
+        MinimapTrailDescription.Text = Localization.GetText("Launcher_DescriptionMinimapTrail");
+        MinimapShopsLabel.Text = Localization.GetText("Launcher_LabelMinimapShops");
+        MinimapShopsDescription.Text = Localization.GetText("Launcher_DescriptionMinimapShops");
+        MinimapMerchantsLabel.Text = Localization.GetText("Launcher_LabelMinimapMerchants");
+        MinimapMerchantsDescription.Text = Localization.GetText("Launcher_DescriptionMinimapMerchants");
+        MinimapVillagersLabel.Text = Localization.GetText("Launcher_LabelMinimapVillagers");
+        MinimapVillagersDescription.Text = Localization.GetText("Launcher_DescriptionMinimapVillagers");
+        MinimapEnemiesLabel.Text = Localization.GetText("Launcher_LabelMinimapEnemies");
+        MinimapEnemiesDescription.Text = Localization.GetText("Launcher_DescriptionMinimapEnemies");
         EnablePhotoModeLabel.Text = Localization.GetText("Launcher_LabelEnablePhotoMode");
         EnablePhotoModeDescription.Text = Localization.GetText("Launcher_DescriptionEnablePhotoMode");
         ToggleKeyLabel.Text = Localization.GetText("Launcher_FieldToggleKey");
@@ -1642,6 +1654,12 @@ public partial class MainWindow : Window
             PerformanceCoresCheck.IsChecked = _advanced.PreferPerformanceCores;
             SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
             ShowMinimapCheck.IsChecked = _advanced.ShowMinimap;
+            MinimapArrowCheck.IsChecked = _advanced.MinimapArrow;
+            MinimapTrailCheck.IsChecked = _advanced.MinimapTrail;
+            MinimapShopsCheck.IsChecked = _advanced.MinimapShops;
+            MinimapMerchantsCheck.IsChecked = _advanced.MinimapMerchants;
+            MinimapVillagersCheck.IsChecked = _advanced.MinimapVillagers;
+            MinimapEnemiesCheck.IsChecked = _advanced.MinimapEnemies;
             LoadPhotoMode();
             LoadDeviceAssignment();
             _binds1 ??= new KeybindEditor(KeybindList);
@@ -2551,6 +2569,12 @@ public partial class MainWindow : Window
         _advanced.OutputChannels = Fable2ConfigFile.NormalizeOutputChannels(SelectedTag(AudioOutputCombo));
         CollectPatches();
         _advanced.ShowMinimap = ShowMinimapCheck.IsChecked == true;
+        _advanced.MinimapArrow = MinimapArrowCheck.IsChecked == true;
+        _advanced.MinimapTrail = MinimapTrailCheck.IsChecked == true;
+        _advanced.MinimapShops = MinimapShopsCheck.IsChecked == true;
+        _advanced.MinimapMerchants = MinimapMerchantsCheck.IsChecked == true;
+        _advanced.MinimapVillagers = MinimapVillagersCheck.IsChecked == true;
+        _advanced.MinimapEnemies = MinimapEnemiesCheck.IsChecked == true;
         CollectPhotoMode();
 
         string path = AdvancedConfigPath();
