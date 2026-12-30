@@ -67,6 +67,62 @@ internal static class PrepareStepTests
         Console.WriteLine("RecompLauncher setup step passed.");
     }
 
+    // ---- a disc image as the player's copy ----
+
+    /// <summary>The setup step on a disc image. The image is a small made-up one, so
+    /// its default.xex is never a version the project accepts: this covers the
+    /// refusal, and the re-run that has nothing left to extract.</summary>
+    public static void RunFromDisc(string root, string image)
+    {
+        string folder = Path.Combine(root, "refused");
+        var output = new StringWriter();
+        Check(PrepareStep.Run(["--prepare", $"--game={image}", $"--out={folder}"], output) == 1,
+            "an unsupported disc image should fail");
+        Check(output.ToString().Contains("wrong-input game "), "an unsupported disc image should reopen the copy row");
+        Check(!Directory.EnumerateFileSystemEntries(folder).Any(),
+            "an unsupported disc image left files behind: " + string.Join(", ", Directory.EnumerateFileSystemEntries(folder)));
+
+        // A game that is already there survives a wrong disc picked later.
+        string ready = Path.Combine(root, "ready");
+        Directory.CreateDirectory(Path.Combine(ready, "data"));
+        File.WriteAllText(Path.Combine(ready, "default.xex"), "the game's code");
+        Check(PrepareStep.Run(["--prepare", $"--game={image}", $"--out={ready}"], new StringWriter()) == 1,
+            "an unsupported disc image over a set-up game should fail");
+        Check(File.ReadAllText(Path.Combine(ready, "default.xex")) == "the game's code",
+            "an unsupported disc image replaced the game's default.xex");
+
+        // The image the folder was made from: nothing is extracted, so this one passes.
+        var file = new FileInfo(image);
+        var marker = new PrepareStep.Marker
+        {
+            Format = PrepareStep.Format,
+            Source = file.FullName,
+            SourceBytes = file.Length,
+            SourceWriteTime = file.LastWriteTimeUtc.Ticks,
+        };
+        PrepareStep.WriteMarker(ready, marker);
+        var again = new StringWriter();
+        Require(PrepareStep.Run(["--prepare", $"--game={image}", $"--out={ready}"], again),
+            "setting up the same disc image twice failed");
+        Check(again.ToString().Contains(Localization.GetText("Launcher_PrepareStep_AlreadySetUp")),
+            "the same disc image was extracted a second time");
+
+        // Another image under the same name is read again.
+        marker.SourceBytes += 1;
+        PrepareStep.WriteMarker(ready, marker);
+        Check(PrepareStep.Run(["--prepare", $"--game={image}", $"--out={ready}"], new StringWriter()) == 1,
+            "a changed disc image was taken for the one already set up");
+
+        string notADisc = Path.Combine(root, "notes.iso");
+        File.WriteAllText(notADisc, "not a disc");
+        var refused = new StringWriter();
+        Check(PrepareStep.Run(["--prepare", $"--game={notADisc}", $"--out={folder}"], refused) == 1,
+            "a file that is no disc image should fail");
+        Check(refused.ToString().TrimEnd().Split('\n')[^1].Contains("GDFX header"),
+            "the reason should be the last line: " + refused);
+        Console.WriteLine("RecompLauncher setup step with a disc image passed.");
+    }
+
     // ---- the arguments ----
 
     private static void Arguments()

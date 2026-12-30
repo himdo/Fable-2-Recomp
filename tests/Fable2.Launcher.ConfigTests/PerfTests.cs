@@ -45,7 +45,48 @@ internal static class PerfTests
         Sharing(root);
         Overview(root);
         LocaleKeys();
+        Folders(root);
+        LimitWords();
         Console.WriteLine("Performance session history passed.");
+    }
+
+    /// <summary>Where the game writes: RecompLauncher's data folder, or else beside the game.</summary>
+    private static void Folders(string root)
+    {
+        string? previous = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+        try
+        {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", null);
+            Check(PerfHistory.SessionsFolder("game") == Path.Combine("game", "perf", "sessions"), "sessions beside the game");
+            Check(PerfHistory.LogsFolder("game") == Path.Combine("game", "logs"), "logs beside the game");
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", "player");
+            Check(PerfHistory.SessionsFolder("game") == Path.Combine("player", "perf", "sessions"), "sessions in the data folder");
+            Check(PerfHistory.LogsFolder("game") == Path.Combine("player", "logs"), "logs in the data folder");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", previous);
+        }
+
+        string sessions = Path.Combine(root, "newest");
+        Check(PerfHistory.Newest(sessions) is null, "no folder, no newest session");
+        MakeSession(sessions, "20261220-202508", CompleteJson);
+        MakeSession(sessions, "20261221-090000_2", CompleteJson);
+        MakeSession(sessions, "20261221-090000", CompleteJson);
+        Directory.CreateDirectory(Path.Combine(sessions, "zz-not-a-session"));
+        Check(PerfHistory.Newest(sessions)?.Name == "20261221-090000_2", "the newest session");
+    }
+
+    /// <summary>Every "limited by" id the game writes has words and advice of its own.</summary>
+    private static void LimitWords()
+    {
+        string[] ids = ["cap", "gpu", "game", "shaders", "mixed"];
+        Check(ids.Select(PerfHistory.LimitedByText).Distinct().Count() == ids.Length, "each limit has its own words");
+        Check(ids.Select(PerfHistory.LimitedByAdvice).Distinct().Count() == ids.Length, "each limit has its own advice");
+        Check(ids.All(id => !PerfHistory.LimitedByText(id).StartsWith("Launcher_", StringComparison.Ordinal)
+                            && !PerfHistory.LimitedByAdvice(id).StartsWith("Launcher_", StringComparison.Ordinal)),
+            "every limit's words are in locales.txt");
+        Check(PerfHistory.LimitedByText("") == "—" && PerfHistory.LimitedByAdvice("") == "", "nothing for an unknown limit");
     }
 
     private static void Metrics()

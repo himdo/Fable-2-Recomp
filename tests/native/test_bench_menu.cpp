@@ -104,6 +104,32 @@ TEST_CASE("The benchmark menu's buttons", "[bench-menu]") {
     menu.OnPad(0, 0, 0);
     CHECK_FALSE(menu.OnPad(kA, 0, 0));  // loading a save works
   }
+
+  SECTION("move with the stick as with the d-pad, once per push") {
+    menu.Open(Screen::kPick);
+    menu.OnPad(0, 0, -30000);
+    menu.OnPad(0, 0, -30000);
+    CHECK(menu.MovedY() == 1);
+    menu.OnPad(0, 0, 30000);
+    CHECK(menu.MovedY() == -1);
+    menu.OnPad(0, 30000, 0);
+    CHECK(menu.MovedX() == 1);
+    menu.OnPad(0, -30000, 0);
+    CHECK(menu.MovedX() == -1);
+    menu.OnPad(0, 9000, 9000);  // a stick that isn't quite centred
+    CHECK(menu.MovedX() == 0);
+    CHECK(menu.MovedY() == 0);
+  }
+
+  SECTION("go to the results once a run has some") {
+    CHECK_FALSE(menu.results());
+    ResultsView view;
+    view.notes = {"a note"};
+    menu.ShowResults(view);
+    CHECK(menu.screen() == Screen::kResults);
+    REQUIRE(menu.results());
+    CHECK(menu.results()->notes == view.notes);
+  }
 }
 
 TEST_CASE("The results of a tour", "[bench-menu]") {

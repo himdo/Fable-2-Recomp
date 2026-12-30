@@ -81,8 +81,10 @@ that don't follow the rules yet. See
 | `tools/repro/test_trim_exports.py` | The standalone export trimmer keeps only the names in a `.def`, keeps each pointing at its own function, and leaves a file alone when it isn't a PE, has no exports or matches nothing in the `.def` |
 | `tools/test_apply_recomp_patches.py` | The patch step applies each patch once, fails on a missing anchor and honors its on/off switch. One known issue is marked as an expected failure |
 | `tools/test_fable2_control.py` | Each command sends the request the server expects, `state` strips spaces from button names and keeps values of 0, a token login goes first and stops on a bad token, and connection errors and timeouts are reported as JSON. `console` sends the commands from the argument or a file with their timeout (1 ms at least), waits for the reply that long plus a grace while every other command keeps the 10 s socket timeout, and rejects neither or both sources and a missing file. A reply that isn't valid UTF-8, isn't JSON or isn't an object is reported as JSON too, and a login reply that isn't an object stops before the command is sent |
+| `tools/test_fill_test_locales.py` | The tool that numbers every translation, to make a missing one stand out: each game locale gets its own number in every key, English and other languages stay, the source file is left alone, and a comment in `[game-locales]` is no locale |
 | `tools/test_game_versions.py` | Generated version files match the catalogue, invalid or duplicate entries are rejected, the default profile must be compatible and in the validated code group, only those versions get a CMake profile, and `--check` reports stale or missing files. Without `--check` it writes them, with LF line endings even on Windows. One known issue is marked as an expected failure |
-| `tools/test_lua_callshapes.py` | The Lua call-shapes generator prints string literals only when they look like a key, an ID or a path (at most 64 characters of letters, digits and `_ . : \ / -`, no `..`). Anything else, such as on-screen text, prompts or debug messages, is printed as `"…"`, and the output never contains it. Numbers, booleans and nil print as before. The bytecode walk itself isn't tested (it needs the game's script banks) |
+| `tools/test_locale_coverage.py` | The report on `locales.txt`: credits and the human flag are split from the text, each kind of malformed line is reported, up to 60 missing keys are listed and the rest counted, and a key without English fails. The real file has no malformed lines |
+| `tools/test_lua_callshapes.py` | The Lua call-shapes generator prints string literals only when they look like a key, an ID or a path (at most 64 characters of letters, digits and `_ . : \ / -`, no `..`). Anything else, such as on-screen text, prompts or debug messages, is printed as `"…"`, and the output never contains it. Numbers, booleans and nil print as before. The walk through the bytecode is tested on small scripts built in the test: argument counts, where each value came from, methods, parameter names of defined functions, and text used as a table key, which is hidden too |
 | `tools/test_make_hotfunc_overrides.py` | The override generator extracts and transforms functions correctly and never overwrites a hand-tuned file. Four known issues are marked as expected failures |
 | `tools/test_manifest_collisions.py` | The check for manifest names that clash with DLL exports reports every clash, ignores commented-out names, rejects a missing, unreadable or empty DLL, and the real manifest avoids the kernel wait names that once broke audio. One known issue is marked as an expected failure |
 | `tools/test_manifest_names.py` | The manifest naming check reads each entry's address, name and comment, and ignores hook tables. It fails on a name that ends in another address or is used twice, and on a new or renamed entry with a placeholder name, the wrong shape or no comment. It skips entries without a name and unchanged ones, and the real manifest passes the every-entry rules. Uses small throwaway git repos |
@@ -94,10 +96,11 @@ that don't follow the rules yet. See
 | `tools/test_playtest_scripts.py` | The playtest scripts in `tools/playtest` still match the repo: each `.cmd` starts its own `.ps1`, the files are ASCII (Windows PowerShell 5.1 reads a `.ps1` without a BOM as ANSI), the winget list covers the README's prerequisites and the LLVM minimum matches it, and what step 2 relies on still exists (`build.cmd package`, the disc reader's `dev` build and `--files`/`-o`, the `*_windows.zip` in `out/dist` with the launcher). On Windows each script also parses in PowerShell |
 | `tools/test_prepare_renderer_mspack.py` | The libmspack fallback replaces symlinks that Windows checked out as text files with their targets' contents, and reports how many it replaced. It leaves ordinary files and real symlinks alone, and also works on a second run, a deleted file or a trailing newline. It stops when the checkout isn't at the public pin, a target is missing or outside the checkout, or a file has local edits. Uses small throwaway git repos |
 | `tools/test_prepare_runtime_sdk.py` | The SDK prepare step rejects a missing or non-git folder and a checkout without libmspack, skips setup with `--skip-dependencies`, marks libmspack stored as plain files as set up (also on a second run), repins libmspack stored as a submodule, and says a failed submodule update needs network access. Uses small throwaway git repos. Two known issues are marked as expected failures |
-| `tools/test_run_benchmark.py` | The arithmetic of `tools/run_benchmark.py`, without the game: which FPS meter windows count for a part, unpaired marks and a part without a window are errors, the averages and the spread in the table, half-written lines, and one save left in the copy, the newest. The scenario plays the same films and battles as the game's benchmark, whose scenes all have a name and a description |
+| `tools/test_run_benchmark.py` | The arithmetic of `tools/run_benchmark.py`, without the game: which FPS meter windows count for a part, unpaired marks and a part without a window are errors, the averages and the spread in the table, half-written lines, and one save left in the copy, the newest. The scenario plays the same films and battles as the game's benchmark, whose scenes all have a name and a description A fake game covers the reasons a run stops. Every run starts from a copy of the newest save and the player's own files stay as they were |
 | `tools/test_run_scenario.py` | The scenario runner, against a fake game: it sends the scenario with an end marker through `console\in.txt` (written to a temporary file and renamed, none left behind), waits for an earlier `in.txt` to be taken, counts only the `out.txt` replies after it started (from the start if the file got shorter, with Windows line endings and bytes that aren't UTF-8), ignores an earlier run's marker or one only half written, drops a byte order mark from the scenario, and reports PASS, or FAIL with the `ERR`, Lua error, unknown-command and failed-call lines (`… failed`, `… not available`, `… not found`, `no hero`, `usage:`; not values that only contain those words, nor replies that just mention ERR), listing any screenshots. It fails at once when a `waitui` timeout drops the rest of the console's queue, end marker included. The scenarios in `tools/scenarios` use only command names found in `fable2_console.h` and `console_cmds.lua`, keep comments on their own lines (raw `lua` lines may use `#`), give `expect`/`poke`/`freeze` values `strtoll(..., 0)` can read (hex with `0x`), keep `;` out of `gui` lines, and have a header comment and no byte order mark. Only `smoke.txt` boots, and `settings.txt` lists exactly the `seed_cvar` names in `src/core/fable_2_app.h`. It exits 2 without a console folder or scenario, when `in.txt` isn't taken (taking back its own, leaving anyone else's), when the scenario doesn't finish in time (showing the replies so far), and for a timeout that isn't positive |
 | `tools/test_stamp_build_info.py` | The commit in a build's `fable2_build.json`: the short id, `-dirty` with uncommitted changes to tracked files (untracked files and changed line endings don't count), and no key without git or outside a checkout, so the build never fails over it. The other keys stay, an earlier build's commit doesn't, and CMake configures the file apart from the exe's copy, so a reconfigure can't drop the commit |
 | `tools/test_runtime_staging.py` | Debug and Release builds stage the SDK files, and staging fails before copying if an input is missing |
+| `tools/test_swf_as2_dump.py` | The ActionScript 2 disassembler for the pub games' movies, on small movies built in the test: compressed files, tag headers, each kind of pushed value, branch targets, function parameters with their registers, and picking classes by name |
 
 To run one file:
 
@@ -153,7 +156,10 @@ beside it — a copy the project refuses, the re-run with no copy at all, and th
 settings files it creates in `{data}`: the SDK's `fable_2.toml` from the
 manifest's defaults, a `Section/Key` default landing in its section, a file
 under `{install}` left alone, a player's own file never replaced, and a launcher
-with no manifest beside it still succeeding.
+with no manifest beside it still succeeding. With a disc image as the copy it
+covers a refused disc, which leaves no files behind and a game that is already
+set up alone, and the re-run that extracts nothing. Setting up from an accepted
+disc isn't covered: that needs a real `default.xex`.
 
 `Fable2.Launcher.ConfigTests/PerfTests.cs` covers the Performance window's side
 of the session log (`PerfSession.cs`, `PerfHistory.cs`): the same maths cases as
@@ -185,6 +191,16 @@ After each refusal or failure the test compares the whole folder with how it
 was before. These tests can't cover what only Windows does: replacing the exe
 of the running launcher, and noticing a running game. See
 [trying the in-place upgrade by hand](#optional-trying-the-in-place-upgrade-by-hand).
+
+To see how much of the launcher's code they run, use Microsoft's
+[dotnet-coverage](https://learn.microsoft.com/dotnet/core/additional-tools/dotnet-coverage).
+CI doesn't. `--tool-path` keeps the tool in `out/`:
+
+```cmd
+dotnet tool install dotnet-coverage --tool-path out\tools
+dotnet build tests\Fable2.Launcher.ConfigTests -c Release
+out\tools\dotnet-coverage collect -f cobertura -o out\tests\launcher-coverage.xml "dotnet tests\Fable2.Launcher.ConfigTests\bin\Release\net8.0\Fable2.Launcher.ConfigTests.dll"
+```
 
 ### Native tests
 
@@ -237,6 +253,10 @@ or measure again (`run`), the fly-through camera route (`path`), marking, saving
 and previewing a route (`route`), and the menu's buttons and results screens
 (`menu`).
 
+`test_bench_state.cpp` covers what a running benchmark shares between threads
+(`src/core/fable2_bench_state.h`): the camera's lap, the window size, the
+script's numbered answers and the text on screen.
+
 `test_perf_metrics.cpp` covers the numbers behind the session log and the F3
 panel (`src/core/fable2_perf_metrics.h`, `src/core/fable2_live_perf.h`): average
 FPS, the 1% and 0.1% lows, percentiles, pacing against the target and the
@@ -245,6 +265,18 @@ stutter detector.
 `test_photo_mode_dof.cpp` covers photo mode giving back each camera's depth of
 field (`src/core/photo_mode_dof.h`): which words each lens mode releases, and
 that changes the game made meanwhile are kept, per camera.
+
+`test_photo_mode_state.cpp` covers photo mode's controller shortcut and the
+repeat of a held key (`src/input/photo_mode_state.h`): the names a shortcut can
+be written with, refusing an unknown one, and saving it by a name that reads back.
+
+`test_guest_language.cpp` covers reading the game's selected language
+(`src/menu/guest_language.h`): it is English while the table is empty or being
+rewritten, and never reads past a record.
+
+`test_xex_verify.cpp` covers the version check, once per build profile: the
+hash, the catalogue, and the marker that saves hashing the same file twice,
+which doesn't count for a file of another size, time or place.
 
 `test_lua_string_lookup.cpp` covers the one-pass world Lua string lookup
 (`src/core/hotfunc/lua/string_lookup.h`): a bucket chain is walked once, a

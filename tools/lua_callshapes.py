@@ -107,6 +107,12 @@ KEY_LIKE = re.compile(r"[A-Za-z0-9_.:\\/-]{0,64}")
 REDACTED = '"…"'
 
 
+def key_name(text):
+    """A table key as part of a name. Text is hidden here too (Lines["Some sentence"]), but not
+    a long identifier: some of the engine's functions have names of over 64 characters."""
+    return text if re.fullmatch(r"\w+", text, re.ASCII) or kdesc(("str", text)) != REDACTED else "…"
+
+
 def kdesc(c):
     t, v = c
     if t == "str":
@@ -134,7 +140,7 @@ class Analysis:
                 base = reg.get(b)
                 key = k[c - 256] if c >= 256 else None
                 ok = base and key and key[0] == "str" and not base.startswith(('"', "?"))
-                reg[a] = base + "." + key[1] if ok else "?"
+                reg[a] = base + "." + key_name(key[1]) if ok else "?"
             elif op == "SELF":
                 key = k[c - 256][1] if c >= 256 and k[c - 256][0] == "str" else "?"
                 reg[a + 1] = reg.get(b, "?")
@@ -177,7 +183,7 @@ class Analysis:
                 if tbl and key and key[0] == "str" and v and v.startswith("function#") \
                         and not tbl.startswith(("?", '"')):
                     p = f["protos"][int(v[9:])]
-                    self.defs[tbl + "." + key[1]] = (p["locvars"][:p["nparams"]], fname)
+                    self.defs[tbl + "." + key_name(key[1])] = (p["locvars"][:p["nparams"]], fname)
             elif op == "SETGLOBAL":
                 v = reg.get(a)
                 if v and v.startswith("function#"):

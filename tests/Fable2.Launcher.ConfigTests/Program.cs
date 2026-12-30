@@ -279,6 +279,8 @@ try
     }
     Console.WriteLine("Synthetic GDFX two-phase extraction (hash-gated) passed.");
 
+    PrepareStepTests.RunFromDisc(Path.Combine(testDirectory, "prepare-disc"), imagePath);
+
     string extractRoot = Path.Combine(testDirectory, "extract");
     Require(X360Extract.X360Disc.ResolveInside(extractRoot, "a/b.bin") == Path.Combine(extractRoot, "a", "b.bin"),
         "A normal disc path must resolve inside the output folder");
@@ -421,6 +423,20 @@ try
     Require(UpdateChecker.ReadInstalledVersion(versionFolder) == "1.5.0", "packaged version was not read");
     File.WriteAllText(Path.Combine(versionFolder, "fable2_build.json"), "{bad");
     Require(UpdateChecker.ReadInstalledVersion(versionFolder) is null, "malformed build file gave a version");
+    // The upgrade downloads from this repo's releases only; nothing else gets a request.
+    foreach (string elsewhere in new[]
+             {
+                 "https://example.com/Fable_2_recomp_v9.0.0_windows.zip",
+                 "http://github.com/himdo/Fable-2-Recomp/releases/download/v9.0.0/a.zip",
+                 "https://github.com/someone/Fable-2-Recomp/releases/download/v9.0.0/a.zip",
+                 "https://github.com/himdo/Fable-2-Recomp/releases/downloads.example.com/a.zip",
+             })
+    {
+        string refusal = "";
+        try { (await UpdateChecker.OpenDownloadAsync(elsewhere, CancellationToken.None)).Dispose(); }
+        catch (HttpRequestException exception) { refusal = exception.Message; }
+        Require(refusal.Contains("does not belong to this project"), "a download from elsewhere was not refused: " + elsewhere);
+    }
     Console.WriteLine("Update check tests passed.");
 
     await ReleaseUpgradeTests.RunAsync(testDirectory);

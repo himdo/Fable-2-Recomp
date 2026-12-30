@@ -46,10 +46,8 @@ def parse_game_locales(sections):
     for name, lines in sections:
         if name.lower() == 'game-locales':
             codes = []
-            for line in lines:
-                code = line.strip().lower()
-                if code:
-                    codes.append(code)
+            for line in parse_lines(lines):
+                codes.append(line.strip().lower())
             return codes
     return []
 
@@ -76,7 +74,8 @@ def main():
            '# Every Launcher_/Game_ section carries one line per game-locale, each locale its own number.\n',
            '# The English lines and the [display-names]/[game-locales] sections are unchanged.\n',
            '# Paste this over locales.txt to test every section resolves for every locale, then restore it.\n']
-    out.append(header[header.index('\n'):])  # drop the stale title line, keep the rest
+    _, newline, rest = header.partition('\n')  # drop the stale title line, keep the rest
+    out.append(newline + rest)
 
     for name, lines in sections:
         content = parse_lines(lines)

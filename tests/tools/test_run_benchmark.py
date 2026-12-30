@@ -172,3 +172,129 @@ def describe_plays_on_a_copy():
 
     def test_should_match_the_variable_the_game_reads():
         assert 'RECOMPLAUNCHER_DATA' in (ROOT / "src/core/fable2_data_root.h").read_text(encoding="utf-8")
+
+
+class FakeGame:
+    """A game that answers the console with these lines once it has taken in.txt, and writes the meter's."""
+
+    def __init__(self, console, meter, replies, meter_lines=(), status=None):
+        self.console, self.meter, self.replies, self.meter_lines = console, meter, replies, meter_lines
+        self.returncode = status
+
+    def poll(self):
+        given = self.console / "in.txt"
+        if given.exists():
+            marker = given.read_text(encoding="utf-8").splitlines()[-1].removeprefix("echo ")
+            given.unlink()
+            self.meter.write_text("".join(f"{line}\n" for line in self.meter_lines))
+            lines = [line.replace("<marker>", f"[echo] {marker}") for line in self.replies]
+            (self.console / "out.txt").write_text("".join(f"{line}\n" for line in lines))
+        return self.returncode
+
+
+def describe_play():
+    @pytest.fixture
+    def play(tmp_path, monkeypatch):
+        console, meter = tmp_path / "console", tmp_path / "fps_meter.log"
+        console.mkdir()
+
+        def hand_over(folder, text):  # the real one waits for a game in another process
+            (folder / "in.txt").write_text(text, encoding="utf-8")
+            return 0
+
+        monkeypatch.setattr(bench.run_scenario, "hand_over", hand_over)
+        monkeypatch.setattr(bench, "POLL_SECONDS", 0)
+        monkeypatch.setattr(bench, "RUN_TIMEOUT", 10.0)
+        return lambda *arguments, **more: bench.play(FakeGame(console, meter, *arguments, **more), console, meter, "level")
+
+    def test_should_return_the_parts_the_scenario_marked(play):
+        parts = play(["[echo] __bench begin load save", "[echo] __bench end", "<marker>"])
+        assert [(part.kind, part.name) for part in parts] == [("load", "save")]
+
+    def test_should_stop_at_the_first_failure(play):
+        with pytest.raises(ValueError, match="the scenario failed: .*no hero"):
+            play(["[lua] no hero (load a save first)", "<marker>"])
+
+    def test_should_stop_when_a_played_part_has_no_window(play):
+        with pytest.raises(ValueError, match="no FPS meter window inside run"):
+            play(["[echo] __bench begin play run", "[echo] __bench end", "<marker>"], ["hello"])
+
+    def test_should_stop_when_the_game_never_starts(play):
+        with pytest.raises(ValueError, match="didn't start"):
+            play([], status=1)
+
+    def test_should_stop_when_the_scenario_takes_too_long(play, monkeypatch):
+        monkeypatch.setattr(bench, "RUN_TIMEOUT", 0.05)
+        with pytest.raises(ValueError, match="didn't finish; last reply: hello"):
+            play(["hello"])
+
+
+def describe_main():
+    PROGRAM = "fable_2.exe" if os.name == "nt" else "fable_2"
+
+    @pytest.fixture
+    def game(tmp_path):
+        folder = tmp_path / "game"
+        heroes = folder / "saves" / "PROFILE" / "4D5307F1" / "00000001"
+        for age, name in enumerate(["Hero000", "Hero001"]):
+            (heroes / name).mkdir(parents=True)
+            (heroes / name / "mainsave.bin").write_text(name)
+            os.utime(heroes / name / "mainsave.bin", (1000 - age, 1000 - age))
+        (folder / PROGRAM).write_bytes(b"RECOMPLAUNCHER_DATA")
+        (folder / "default.xex").write_bytes(b"")
+        (folder / "fable_2.toml").write_text("vsync = false\n")
+        return folder
+
+    @pytest.fixture
+    def runs(monkeypatch):
+        """Stands in for the game: notes the heroes and settings each run got, then plays on them."""
+        played_on = []
+
+        def run_once(program, root, data, game_args, text):
+            saves = sorted(data.glob("saves/*/*/*/*/mainsave.bin"))
+            played_on.append(([save.read_text() for save in saves], (data / "fable_2.toml").read_text(), game_args))
+            saves[0].write_text("played")
+            return [bench.Part("load", "save", 0.0, float(len(played_on)))]
+
+        monkeypatch.setattr(bench, "run_once", run_once)
+        return played_on
+
+    def test_should_start_every_run_from_a_copy_of_the_newest_save(game, runs):
+        before = {path: path.read_bytes() for path in game.rglob("*") if path.is_file()}
+
+        assert bench.main(["--game", str(game), "--", "--vsync=false"]) == 0
+
+        assert runs == [(["Hero000"], "vsync = false\n", ["--vsync=false"])] * 3
+        assert {path: path.read_bytes() for path in game.rglob("*") if path.is_file()} == before
+
+    def test_should_leave_the_first_run_out_of_the_average(game, runs, capsys):
+        bench.main(["--game", str(game)])
+        out = capsys.readouterr().out
+        assert "Run 1 (first, not counted)" in out
+        assert out.split("Average of 2")[1].splitlines()[-1] == "| load save | 2.0 to 3.0 |  |  |  |  |  |"
+
+    def test_should_report_a_run_that_failed(game, monkeypatch, capsys):
+        def run_once(*arguments):
+            raise ValueError("the game ended with status 1")
+
+        monkeypatch.setattr(bench, "run_once", run_once)
+        assert bench.main(["--game", str(game)]) == 1
+        assert capsys.readouterr().err == "run_benchmark: the game ended with status 1\n"
+
+    @pytest.mark.parametrize("missing", [PROGRAM, "default.xex"])
+    def test_should_refuse_a_folder_without_the_game(game, runs, capsys, missing):
+        (game / missing).unlink()
+        assert bench.main(["--game", str(game)]) == 1
+        assert f"{missing} not found" in capsys.readouterr().err
+        assert runs == []
+
+    def test_should_refuse_a_build_that_would_play_on_the_players_saves(game, runs, capsys):
+        (game / PROGRAM).write_bytes(b"an old build")
+        assert bench.main(["--game", str(game)]) == 1
+        assert "would play on your own saves" in capsys.readouterr().err
+        assert runs == []
+
+    def test_should_refuse_to_count_no_runs(game, runs):
+        with pytest.raises(SystemExit):
+            bench.main(["--game", str(game), "--runs", "0"])
+        assert runs == []
