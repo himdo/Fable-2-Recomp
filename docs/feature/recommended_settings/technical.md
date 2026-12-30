@@ -1,6 +1,6 @@
 # Recommended settings: technical notes
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5ffc7c2 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 Phase 2b of the performance project (`docs/feature/performance_settings/`). It replaces Quick presets with presets picked for the machine, using the hardware probe (`docs/feature/hardware_probe/`).
 

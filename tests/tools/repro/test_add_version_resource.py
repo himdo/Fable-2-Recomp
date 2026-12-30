@@ -246,14 +246,10 @@ def describe_add_version_resource():
 
         assert utf16("Test Company") in resource_data(pe, RT_VERSION)
 
-    # --- Known issues -----------------------------------------------------
-
-    @pytest.mark.xfail(strict=True, reason="the Translation value stores the code page before the language")
     def test_should_list_the_language_before_the_code_page(dll):
         """Windows reads each Translation value as the language in the low word and
         the code page in the high word, so US English Unicode is stored 09 04 B0 04.
-        The tool's own string table is keyed 040904B0, but it writes the Translation
-        the other way round, so the two don't match.
+        This must match the 040904B0 string table.
         """
         _, pe = add(dll, build_pe({RT_MANIFEST: MANIFEST}))
 
@@ -263,15 +259,24 @@ def describe_add_version_resource():
         assert utf16("Translation") in version[-40:]
         assert version[-4:] == struct.pack("<HH", US_ENGLISH, UNICODE_CODE_PAGE)
 
-    @pytest.mark.xfail(strict=True, reason="the version (16) is appended after the manifest (24) instead of being sorted in")
     def test_should_list_resource_types_in_ascending_order(dll):
-        """The PE format requires each resource directory's ID entries in ascending
-        order, and Windows may search them assuming that. The tool appends the
-        version (16) after the existing manifest (24) instead of sorting them.
-        """
+        """Windows looks up numeric resource IDs in ascending order."""
         _, pe = add(dll, build_pe({RT_MANIFEST: MANIFEST}))
 
         assert resource_types(pe) == [RT_VERSION, RT_MANIFEST]
+
+    def test_should_sort_names_and_languages_without_swapping_payloads():
+        leaves = [(24, 2, 1, b"two"), (24, 1, 3, b"three"), (24, 1, 2, b"one")]
+        tree, info = version_resource._build_rsrc(leaves)
+
+        type_offset = directory_entries(tree, 0)[0][1] & ~SUBDIRECTORY
+        names = directory_entries(tree, type_offset)
+        assert [name for name, _ in names] == [1, 2]
+        languages = directory_entries(tree, names[0][1] & ~SUBDIRECTORY)
+        assert [language for language, _ in languages] == [2, 3]
+        assert [offset for _, offset in languages] == [info[24, 1, 2]["entry"], info[24, 1, 3]["entry"]]
+        start = info[24, 1, 2]["payload"]
+        assert tree[start:start + 3] == b"one"
 
 
 def describe_main():

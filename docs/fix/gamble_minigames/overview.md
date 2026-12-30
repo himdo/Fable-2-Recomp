@@ -1,6 +1,6 @@
 # Gambling minigames on PC: overview
 
-**Status:** in review (branch `fix/gamble-minigames`) · **Commits:** — · **Last checked against:** f80eb74
+**Status:** merged · **Commits:** 9cbba64 (#277) · **Last checked against:** f80eb74
 
 ## What players saw
 

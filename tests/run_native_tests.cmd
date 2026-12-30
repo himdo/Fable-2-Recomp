@@ -51,13 +51,26 @@ rem clock (EnumWindows, MonitorFromWindow, ...), so it needs user32. DXGI is
 rem loaded at run time, so it needs no library here.
 %CXX% -I"%SDK%\include" "%~dp0native\test_frame_limiter.cpp" "%SDK%\src\graphics\frame_limiter.cpp" %CATCH_MAIN% -luser32 -o "%OUT%\limiter.exe" || exit /b 1
 "%OUT%\limiter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_string_dispatch.cpp" %CATCH_MAIN% -o "%OUT%\native-string-dispatch.exe" || exit /b 1
+"%OUT%\native-string-dispatch.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_present_rate_limiter.cpp" %CATCH_MAIN% -o "%OUT%\present-limiter.exe" || exit /b 1
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_constant_packets.cpp" %CATCH_MAIN% -o "%OUT%\native-constant-packets.exe" || exit /b 1
+"%OUT%\native-constant-packets.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
 "%OUT%\meter.exe" %RUN% || exit /b 1
+rem Visibility schedule, frame counter wraparound and history cutoffs.
+%CXX% -I"%ROOT%\src" "%~dp0native\test_entity_visibility.cpp" %CATCH_MAIN% -o "%OUT%\entity-visibility.exe" || exit /b 1
+"%OUT%\entity-visibility.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_pose_pack.cpp" %CATCH_MAIN% -o "%OUT%\native-pose-pack.exe" || exit /b 1
+"%OUT%\native-pose-pack.exe" %RUN% || exit /b 1
 rem Lua string lookup (synthetic word loads with the real PPC context).
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
 "%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1
+rem The native 4x4 matrix product behind [perf] native_matrix, against the
+rem recompiled DPPS. -msse4.1 like the game build, for _mm_dp_ps.
+%CXX% -msse4.1 -I"%ROOT%\src" "%~dp0native\test_matrix_multiply.cpp" %CATCH_MAIN% -o "%OUT%\matrix-multiply.exe" || exit /b 1
+"%OUT%\matrix-multiply.exe" %RUN% || exit /b 1
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
@@ -125,6 +138,9 @@ rem Camera-local depth-of-field override and restoration.
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
+rem Real-time variation for animated lights.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_light_flicker.cpp" %CATCH_MAIN% -o "%OUT%\light-flicker.exe" || exit /b 1
+"%OUT%\light-flicker.exe" %RUN% || exit /b 1
 rem Title bar: the composed title (name + renderer + live fps meter) and the
 rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
 rem it gets the SDK includes like the other header tests.

@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** in progress: works in the game, from the menu to the results screen (branch `feature/benchmark-menu`, on top of `feature/benchmark-npc-test` and `feature/benchmark-bowerstone`) · **Commits:** bb79306 (research), adbb4dc (results and commit stamp), f0d5a65 (the run), 53b665e (Bowerstone Market), 9436183 (the test with people), adca002 (limits), 4d62c11 (window size), c6d44b2 (menu) · **Last checked against:** f0de943
+**Status:** merged · **Commits:** 4a4fe77 (#329), 8583807 (#330), 03bbac3 (#331), a277c17 (#332), 3a7a80b (#333), c6001b5 (#328) · **Last checked against:** a3e822d
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -8,12 +8,13 @@ Labels: **Verified** means read in the code or measured in the running game. **I
 
 The performance session log ([perf_session_log](../perf_session_log/technical.md)) records whatever the player happens to do, so two sessions are never the same test. The benchmark should play the same scene every time and end with a table: **Current | Previous | Difference**. Players use it to see whether a setting helped, developers to spot a slowdown between builds.
 
-There are two kinds of test:
+There are three kinds of test:
 
 - **Flying tours, scenery only:** the camera flies a marked route at noon, with the world **frozen** and the whole map cleared of people and animals. Bowerstone Market is written. Westcliff comes next, then maybe Wraithmarsh.
 - **[The test with people](#the-test-with-people), in Memory Lane:** 0, 5, 10, 15 and 20 guards, to measure what each group costs. Every step is measured frozen and then **living** (the world runs, so game logic counts too).
+- **[Tests in the living world](#the-living-world):** six films along the roads of a region with its own people, and three battles between creatures.
 
-This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. A run starts from [the main menu](#the-menu-and-the-results), or with `f2 bench run market` or `f2 bench run crowd` in the console.
+This document covers the research (is there a scene that repeats well enough, and what does the build have to respect?) and the code for the results, the camera's route and the run. A run starts from [the main menu](#the-menu-and-the-results), or with `f2 bench run <name>` in the console: `market`, `crowd` or one of [the living scenes](#the-living-world).
 
 ## Result
 
@@ -175,6 +176,38 @@ A route is a list of points, each a place and a look direction. The first point 
 - **The result has ten parts,** `frozen-0`, `living-0`, `frozen-5` and so on, each compared with the same part of the previous run. `CostOfCrowd` gives the difference with nobody there, in FPS and in milliseconds per frame. Milliseconds are the fairer measure per guard: the same extra work costs more FPS in a faster scene.
 - An interrupted step is measured again with the same guards.
 
+### The living world
+
+A scene with `living` set keeps its people and never freezes. `f2 bench run` takes these names:
+
+| Films | Battles |
+| --- | --- |
+| `bowerstone`, `oldtown`, `bloodstone`, `bowerlake`, `brightwood`, `wraithmarsh` | `bowerlake-battle` (balverines against hobbes), `brightwood-battle` (bandits against guards), `wraithmarsh-battle` (Lucien's soldiers against banshees and hollow men) |
+
+- **The run is the same,** without clearing and counting: load, noon, 12 s for the name of the area to leave the screen, a warm-up lap, two laps. The one part is called `living`.
+- **The hero, the dog and the golden trail are hidden,** and nobody can attack the hero. In a battle he waits out of the way.
+- **`arrived` compares the loaded region** (`GetLevelLoaded`), because `Debug.GetEntityWithName` doesn't find the start markers in Old Town, Bower Lake and Brightwood.
+- **A film** (`fable2_bench_films.h`) has one point for each second of the lap, but the camera flies it at one speed, like every route. The road is the route of the golden trail between arrival points of the region, and the camera keeps its distance from what `Camera.DoesCameraRayIntersect` finds beside it. Leaves, reeds and cloth have no collision, so those were looked at in pictures.
+- **A battle** is made by `start_fight` in `bench_stage.lua`: `Debug.CreateEntityAt` makes the creatures, `Faction.AddTemporaryEntityRelationship` makes the two sides enemies, `CombatRegister:SetScriptTarget` gives each one its first opponent, and the game's own AI does the rest. `Health.SetCantDie` keeps them all standing, and after the laps `count` fails when one is gone. The camera circles them once a lap; the same rays find nothing in its way.
+
+### Loading the area
+
+`load_seconds` in `result.json` is the time from `Debug.LoadLevel` until the world runs again. The state of the world is sampled every 250 ms, so that is how exact it is. The results of a tour and of a living scene show it without a verdict: a load can stand still for 5, 10 or 15 seconds. (Verified in the FPS meter's log)
+
+### The launcher's button
+
+It starts the game with `--benchmark=true`. The first time `FrontMenu_Populate` fills the main menu, the list of tests opens. The cvar goes back to `false` as soon as the game has read it (`OnPostInitLogging`), so saving the settings from the F4 menu can't keep it.
+
+### `tools/run_benchmark.py`
+
+`python tools/run_benchmark.py --game <folder of fable_2> --root <folder with default.xex, data and console>`
+
+It starts the game on a copy of the saves, plays `tools/scenarios/benchmark.txt` through the console, closes the game and repeats that. The scenario has the same films and battles, one after the other in about 7 and a half minutes, and also times the loads. It needs nothing in the build but the console and the FPS meter, so it can measure an official release from 1.7.0 on.
+
+- Its numbers can't be compared with those of the results screen: they come from the FPS meter's five-second windows, and the player's frame limits stay on.
+- Its camera is moved by the console, slows down in bends and, in a battle, follows the fighters.
+- `tests/tools/test_run_benchmark.py` checks that the routes of the films are the same in both.
+
 ### The menu and the results
 
 1. **Benchmark** opens a screen that asks which test to play. It is in the main menu, in a submenu of ours called **Options**, above Quit. The game's main menu has no Options of its own. An item is in a submenu when its parent is another item instead of `Root`, as the game's own On and Off are under Subtitles. (Verified in `FrontMenu_Populate`)
@@ -189,11 +222,12 @@ A route is a list of points, each a place and a look direction. The first point 
 | `src/core/bench_dialog.h` | Draws them, in the style of the difficulty cards |
 | `src/menu/menu_items.h`, `main_menu.cpp` | The main menu's items and their submenu |
 
-**The results** are one page for a tour: average FPS, 1% low, slowest frame, stutters and what held the frame rate back. The test with people has a page for the world standing still and one for the world moving, each with the average FPS, what the guards cost in milliseconds, and the 1% low per step.
+**The results** are one page for a tour or a living scene: average FPS, 1% low, slowest frame, stutters, what held the frame rate back and how long the area took to load. The test with people has a page for the world standing still and one for the world moving, each with the average FPS, what the guards cost in milliseconds, and the 1% low per step.
 
 - Only the average FPS and the 1% low get a verdict. The slowest frame and the stutters vary by chance, and the guards' cost isn't a score.
 - Below the table: which settings, build or renderer changed since the previous run, and when to run again.
 - The lines get closer together when there are many, so a page fits on any window.
+- The list of tests shows four at a time and scrolls.
 
 ### Commit stamp
 
@@ -225,6 +259,9 @@ So the **frozen part is the one to trust for small differences**, and the result
 - Hooks for the run: `fable2_photo_mode.h` (camera and pad), `keyboard_gamepad.h` (keys), `fable2_console.h` (script, answers, `bench run` and `bench cancel`), `photo_mode_dialog.h` (no panel) and `fable_2_app.h` (the text, the SDK's shortcuts).
 - `tools/stamp_build_info.py` and `tests/tools/test_stamp_build_info.py`, called from `CMakeLists.txt`.
 - `src/core/fable2_perf_session.h`: `BuildVersion` became `BuildInfo(folder, key)`, and `session.json` has `build.commit`.
+- The living scenes: `living` in `fable2_bench_run.h`, the scenes in `fable2_bench_scenes.h` and `fable2_bench_films.h`, `src/lua/bench_stage.lua`, the load time in `fable2_bench_metrics.h` and `fable2_bench_view.h`, the scrolling list in `bench_dialog.h`, and their texts in `locales.txt`.
+- `tools/run_benchmark.py`, `tools/scenarios/benchmark.txt` and `tests/tools/test_run_benchmark.py`. In `tools/run_scenario.py`, handing a scenario to the game is a function of its own (`hand_over`).
+- The launcher's button: `MainWindow.axaml`, `MainWindow.axaml.cs`, `GameLaunchPlan.cs`, the cvar `benchmark` in `src/main.cpp`, `OnPostInitLogging` in `src/core/fable_2_app.h` and `FrontMenu_Populate` in `src/menu/main_menu.cpp`.
 
 ## Verification
 
@@ -420,15 +457,70 @@ The FPS below is the middle one of five runs. The first PC's numbers are the fiv
 - **In the game:** the user played both tests from the menu in one start (`20261227-143359` and `20261227-143709`) and found the menu fine. Both runs finished, the settings file still had the player's limits and the saves were unchanged. Afterwards Benchmark moved into its Options submenu; the user looked at that too, without starting a run.
 - **Another save gives other numbers.** Those two runs used another hero than the runs before them. The camera's route and the settings were the same, but each frame had 30 to 50 fewer draws. In the test with people the average FPS was 3% to 4% higher frozen and 3% to 8% living, and the 1% low 3% to 5% and 11% to 16%. (Verified, one run per hero) The hero and the dog are out of view, so why isn't known. The result doesn't say which save was used, so the table can call this "better".
 
+### The tests in the living world
+
+- **Native tests:** `bench-run.exe`, `bench-menu.exe` and `bench-metrics.exe` pass. They cover a living run (nobody sent away, never frozen, a fighter gone), the load time in the result and in the table, and the note.
+- **`python -m pytest`:** 855 passed before, 884 after (3 skipped and 14 xfailed both times, on Windows).
+
+**In the game** (29 December, Windows 11, i7-14700K, RTX 5070 Ti, GOTY Italy, D3D12, a window of 1440x810 at resolution scale 1, a copy of the save): all nine, one after the other in one start of the game.
+
+| Test | Takes | Loading | Average FPS | 1% low |
+| --- | --- | --- | --- | --- |
+| `bowerstone` | 130 s | 5.0 s | 122.1 | 59.5 |
+| `oldtown` | 145 s | 14.0 s | 149.0 | 71.6 |
+| `bloodstone` | 169 s | 4.7 s | 203.2 | 65.8 |
+| `bowerlake` | 177 s | 9.8 s | 194.6 | 137.9 |
+| `brightwood` | 177 s | 9.8 s | 159.2 | 111.1 |
+| `wraithmarsh` | 169 s | 5.1 s | 208.0 | 147.2 |
+| `bowerlake-battle` | 131 s | 9.5 s | 157.4 | 123.2 |
+| `brightwood-battle` | 132 s | 9.7 s | 108.0 | 61.2 |
+| `wraithmarsh-battle` | 127 s | 5.4 s | 124.1 | 82.7 |
+
+- These show that the tests work, not how fast the PC is: other programs were running, and pictures were taken during the warm-up and the first lap.
+- **Vulkan:** `bowerstone`, `wraithmarsh-battle` and, in an earlier build, the market tour ran to the end. The draws are 0 there and `limited_by` can't name the graphics card, because SDK 0.10 records the draws and the wait for the card on D3D12 only.
+- No fighter was gone, the saves were unchanged, and the game closed with status 0.
+- In the pictures nothing clips, and the fights stay in view.
+- **`--benchmark=true`:** the list opened with the main menu, four presses of Down and A chose the fifth test, and it started 20 s after the save had loaded. The list itself isn't in the pictures, because `shot` saves the game's frame without the recomp's own screens.
+- **The launcher's button** started the game and the list opened, where the third test was chosen. Settings saved from the F4 menu in that run didn't keep the cvar.
+
+**From run to run** (29 December, the same PC and save, D3D12, a window of 3840x2160 at resolution scale 2, no sound, nothing else running): all nine, one after the other, in each of four starts of the game. The difference is that between the highest and the lowest of the four.
+
+| Test | Average FPS | Difference | 1% low | Difference |
+| --- | --- | --- | --- | --- |
+| `bowerstone` | 94.5 to 96.8 | 2.4% | 47.8 to 65.1 | 36.3% |
+| `oldtown` | 122.4 to 125.8 | 2.8% | 71.3 to 78.1 | 9.6% |
+| `bloodstone` | 132.2 to 135.0 | 2.1% | 61.5 to 63.4 | 3.1% |
+| `bowerlake` | 132.9 to 135.2 | 1.8% | 101.9 to 104.9 | 3.0% |
+| `brightwood` | 115.3 to 117.0 | 1.5% | 86.1 to 88.7 | 3.0% |
+| `wraithmarsh` | 139.7 to 142.4 | 1.9% | 107.1 to 110.7 | 3.4% |
+| `bowerlake-battle` | 113.7 to 122.1 | 7.3% | 87.5 to 93.5 | 6.8% |
+| `brightwood-battle` | 107.8 to 112.2 | 4.1% | 73.5 to 77.4 | 5.3% |
+| `wraithmarsh-battle` | 88.7 to 101.5 | 14.5% | 54.3 to 79.1 | 45.7% |
+
+- **The films** stay below the 3% that the table calls noise. **The battles** don't: of the 18 comparisons between two starts, 8 reached 3% and 3 reached 8%, all three in Wraithmarsh. There the table says better or worse although nothing changed. The 1% low can do that in any test, because one long frame is enough: that of `bowerstone` moved by 36%, and its limit is 13%.
+- **One long frame spoils the 1% low.** The lowest values of `bowerstone` and `wraithmarsh-battle` come from the only two stutters of the 36 runs, of 383 ms and 247 ms. Why they happened isn't known.
+- **The loads** took the same time within 0.2 s, but for one of `oldtown` (14.0 s instead of 9.0 s to 9.2 s) and one of `bloodstone` (9.5 s instead of 4.5 s): the 5 s of [Loading the area](#loading-the-area).
+- All 36 runs finished, the saves were unchanged, and the game closed with status 0 each time.
+
+**`tools/run_benchmark.py --runs 1` on Windows** (29 December, the same PC, D3D12, full screen at 3840x2160 and resolution scale 3): both runs of the whole scenario passed, in 15 minutes together, and the saves and settings it copied from were unchanged.
+
+**On Linux** (29 December, Fedora 44, the same PC, Vulkan, 2560x1440 at resolution scale 2, no sound, a copy of the save), with the change of #351, without which `master` doesn't build there:
+
+- All nine tests, one after the other in one start of the game, ran to the end in 126 s to 176 s each. The saves were unchanged and the game closed with status 0.
+- Escape stopped a run and the game went on. Closing the window during a run ended the game with status 0.
+- `--benchmark=true`: the list opened with the main menu, two presses of Down and A chose the third test, and it started by itself once a save had loaded.
+- `tools/run_benchmark.py --runs 1`: both runs of the whole scenario passed.
+- The draws are 0 and `limited_by` can't name the graphics card there either.
+
 ## Not tested
 
 - **A window that changes size** during a run in the game, only in the native test. The run that led to the check was real.
 - **Stopping the test with people** in the game, only in the native test.
 - **Warm-up after a settings change.** With a warm shader cache, at most two pipelines were still being created, 10 s or more before measuring.
 - **Followers.** None were seen on the save used.
-- **Scenery loading** with the hero more than about 50 m from the camera, and any camera distance with the world running.
-- **Tours:** a save with other quests, and any area besides Bowerstone Market.
-- **Vulkan and Linux,** and PCs other than [these two](#a-second-pc-with-an-amd-card).
+- **Scenery detail far from the hero.** The films fly well over 50 m from the hero with the world running, but their pictures weren't compared with ones taken with the hero nearby.
+- **Frozen tours:** a save with other quests, and any area besides Bowerstone Market.
+- **PCs** other than [these two](#a-second-pc-with-an-amd-card) and [the one of the living tests](#the-tests-in-the-living-world).
 - **The market tour with the AMD card's clock held high,** which would show whether the low clock costs FPS. A higher resolution scale wasn't tried there either.
 - **Saves other than one single-player save** with a living dog.
 
@@ -437,12 +529,12 @@ The FPS below is the middle one of five runs. The first PC's numbers are the fiv
 Still to build, as small pull requests on top of the performance tracker:
 
 1. Done: metrics, comparison, result file and a commit stamp for local builds, with native tests.
-2. Written: the runner, camera path and staging, the Bowerstone Market tour, and the test with people in Memory Lane.
+2. Written: the runner, camera path and staging, the Bowerstone Market tour, the test with people in Memory Lane, and the tests in the living world.
 3. Written: the menu item, the results screen and the `locales.txt` keys. Tried in the game.
 4. More tours: Westcliff, then maybe Wraithmarsh. Enemies there come from spawners that also have to be switched off. The market looks different at different points in the story, so a changed map must not be compared with an earlier run.
 5. Find out why some launches are about 6% faster.
 6. A hero that is the same for everyone. Until then, don't compare results from different saves.
-7. Optional: a launcher view and automatic comparison of settings.
+7. Optional: the results in the launcher and automatic comparison of settings.
 
 The results screen must give no better or worse verdict on the slowest frame or the number of stutters.
 

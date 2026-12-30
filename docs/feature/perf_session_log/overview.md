@@ -1,6 +1,6 @@
 # Performance session log: overview
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5c5e766 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 ## What it does
 

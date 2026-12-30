@@ -454,6 +454,12 @@ dog_fur_depth_bias = true
 shadow_near_receiver_uv = true
 shadow_far_receiver_uv = true
 
+# Smooth flickering lights using real time. Each light eases between targets
+# spaced 2 to 3 seconds apart. Halves brightness and radius variation without
+# slowing flame particles. Applies to all lights using this modulation path.
+# Default: false
+smooth_light_flicker = false
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -542,6 +548,10 @@ hardcore_saving = false
 # Default: 1
 hotfunc_yield_every = 1
 
+# Inline world Lua string dispatch on table reads.
+# Experimental. Read at startup. Default is false.
+native_string_dispatch = false
+
 # Refresh GPU Memory Each Frame (SDK cvar clear_memory_page_state): at the end of
 # every frame the SDK forgets which guest memory it has already copied to the
 # GPU, so everything the next frame uses is copied again. It is a safety net for
@@ -549,6 +559,10 @@ hotfunc_yield_every = 1
 # FPS indoors with nothing missing on screen in testing.
 # false = trust the write tracking. Default: false
 refresh_gpu_memory_each_frame = false
+
+# Batch constant packet writes to the GPU command ring.
+# Experimental. Read at startup. Default is false.
+native_constant_packets = false
 
 # Idle yield sleep, in microseconds. Some guest threads wait for each other
 # by calling NtYieldExecution in a tight loop, which pins a CPU core at 100%
@@ -573,6 +587,10 @@ idle_yield_sleep_us = -1
 # on a CPU whose cores are all of one kind, or on Linux.
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
+
+# Pack animation transforms four components at a time.
+# Experimental. Read at startup. Default is false.
+native_pose_pack = false
 
 # Preload Game Data: read every file in the game's data folder once at start-up,
 # so Windows keeps it in its file cache and later loads (new areas, streaming)
@@ -628,6 +646,27 @@ native_refcount = false
 # (docs/feature/native_memory_refcount/). Read at start-up.
 # false = the recompiled code (original behaviour). Default: false
 native_overlapping_copy = false
+
+# Faster Loading (experimental; SDK cvar faster_loading, rexglue-sdk#8): while a
+# load is running, the guest clock runs faster for short moments (while the
+# game only waits on its own timers, or while no frame is presented), so the
+# game's timed waits end sooner. The SDK measured about 4-6 s saved on a 22 s
+# Continue load. Game time jumps forward a few seconds in total during a load,
+# so anything timed in game time can briefly run fast. Off by default
+# (docs/feature/faster_loading_option/). Read at start-up; a faster_loading
+# line in fable_2.toml or --faster_loading on the command line wins.
+# false = normal loads. Default: false
+faster_loading = false
+
+# Native Matrix (experimental): Matrix_Multiply4x4_8221ACC0, a 4x4 matrix
+# product with 84 callers (effects and other drawing code), runs as a handful
+# of host SSE instructions instead of the recompiled dot-product sequence. The
+# result and every register it leaves behind are the same; when a result is
+# infinite or NaN it runs the recompiled code instead. Not yet compared with
+# the recompiled body or tested in game, so it is off by default
+# (docs/feature/native_matrix/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_matrix = false
 
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
@@ -970,6 +1009,9 @@ bool Load(const std::filesystem::path& path) {
     values.shadow_far_receiver_uv =
         Read<bool>(patches_table, "patches", "shadow_far_receiver_uv", "boolean",
                    values.shadow_far_receiver_uv);
+    values.smooth_light_flicker =
+        Read<bool>(patches_table, "patches", "smooth_light_flicker", "boolean",
+                   values.smooth_light_flicker);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);
@@ -1016,15 +1058,24 @@ bool Load(const std::filesystem::path& path) {
     values.hotfunc_yield_every = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "hotfunc_yield_every", "integer",
         values.hotfunc_yield_every));
+    values.native_string_dispatch = Read<bool>(
+        perf_table, "perf", "native_string_dispatch", "boolean",
+        values.native_string_dispatch);
     values.refresh_gpu_memory_each_frame = Read<bool>(
         perf_table, "perf", "refresh_gpu_memory_each_frame", "boolean",
         values.refresh_gpu_memory_each_frame);
+    values.native_constant_packets = Read<bool>(
+        perf_table, "perf", "native_constant_packets", "boolean",
+        values.native_constant_packets);
     values.idle_yield_sleep_us = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "idle_yield_sleep_us", "integer",
         values.idle_yield_sleep_us));
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+    values.native_pose_pack = Read<bool>(
+        perf_table, "perf", "native_pose_pack", "boolean",
+        values.native_pose_pack);
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
@@ -1043,6 +1094,12 @@ bool Load(const std::filesystem::path& path) {
     values.native_overlapping_copy = Read<bool>(
         perf_table, "perf", "native_overlapping_copy", "boolean",
         values.native_overlapping_copy);
+    values.faster_loading = Read<bool>(
+        perf_table, "perf", "faster_loading", "boolean",
+        values.faster_loading);
+    values.native_matrix = Read<bool>(
+        perf_table, "perf", "native_matrix", "boolean",
+        values.native_matrix);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];
@@ -1088,9 +1145,10 @@ bool Load(const std::filesystem::path& path) {
                     values.photo_mode_gamepad_toggle);
       }
     }
-    values.photo_mode_move_speed = static_cast<float>(
+    // The launcher's range: at 0 the camera stands still, below 0 its controls are reversed.
+    values.photo_mode_move_speed = static_cast<float>(std::clamp<double>(
         Read<double>(photo_table, "photo_mode", "move_speed", "number",
-                     values.photo_mode_move_speed));
+                     values.photo_mode_move_speed), 0.1, 1000.0));
     values.photo_mode_mouse_sensitivity = static_cast<float>(
         Read<double>(photo_table, "photo_mode", "mouse_sensitivity", "number",
                      values.photo_mode_mouse_sensitivity));

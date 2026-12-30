@@ -292,6 +292,9 @@ struct Values {
   bool shadow_near_receiver_uv = true;
   bool shadow_far_receiver_uv = true;
 
+  // [patches] smooth_light_flicker: ease animated light output in real time.
+  bool smooth_light_flicker = false;
+
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel
   // (c47.zw times the resolution scale) and scales its filter radius (c77.x).
@@ -324,9 +327,13 @@ struct Values {
   // original (yield every call), 0 = never yield. Larger = fewer context
   // switches, less frequent CPU rotation to other guest threads.
   int32_t hotfunc_yield_every = 1;
+  // Inline world Lua string dispatch on table reads.
+  bool native_string_dispatch = false;
   // [perf] refresh_gpu_memory_each_frame: false seeds the SDK cvar
   // clear_memory_page_state off (see the config file).
   bool refresh_gpu_memory_each_frame = false;
+  // Batch constant packet writes to the GPU command ring.
+  bool native_constant_packets = false;
   // [minimap] show_minimap: our own minimap (src/core/minimap_dialog.h) from the start.
   bool show_minimap = false;
   // [photo_mode] (src/core/fable2_photo_mode.h): free camera + settings panel.
@@ -350,6 +357,8 @@ struct Values {
   // [perf] prefer_performance_cores: on a hybrid CPU, restrict the process to
   // the performance cores at start-up (src/core/fable2_cpu_affinity.h).
   bool prefer_performance_cores = false;
+  // Pack animation transforms four components at a time.
+  bool native_pose_pack = false;
   // [perf] preload_game_data: read the data folder into the OS file cache at
   // start-up (src/core/fable2_data_preload.h; the launcher does it before
   // starting the game).
@@ -372,6 +381,13 @@ struct Values {
   // becomes a host memmove (src/core/hotfunc/memory/NativeMemory.cpp).
   // Experimental.
   bool native_overlapping_copy = false;
+  // [perf] faster_loading: seeds the SDK cvar of the same name (rexglue-sdk#8),
+  // which speeds up the guest clock for short moments during loads
+  // (src/core/fable_2_app.h). Experimental.
+  bool faster_loading = false;
+  // [perf] native_matrix: Matrix_Multiply4x4_8221ACC0 runs as host SSE
+  // (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp). Experimental.
+  bool native_matrix = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
   // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".

@@ -1,6 +1,6 @@
 # RecompLauncher support: technical notes
 
-**Status:** open (branch `feature/recomplauncher`) · **Commits:** — · **Last checked against:** 3cd2ad3
+**Status:** merged · **Commits:** c8e993b (#288) · **Last checked against:** 3cd2ad3
 
 Labels: **Verified** means read in the repo or measured with the tool. **Inference** means reasoned, not tested.
 

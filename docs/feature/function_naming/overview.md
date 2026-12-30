@@ -1,6 +1,6 @@
 # Function naming for recent PRs: overview
 
-**Status:** merged · **Commits:** f451b72 (#238) · **Last checked against:** c2a9d12
+**Status:** merged · **Commits:** f451b72 (#238), 9c6694c (#339) · **Last checked against:** 779aa24
 
 ## What it is
 
@@ -15,6 +15,14 @@ When the mouse aiming change (#183) was approved, the maintainer asked for this 
 - **Subtitles and HUD text every tick:** the per-tick game frame update, the menu and HUD update, and its timer.
 - **Cloth smoothing:** the cloth update chain, the pose blend that draws characters, and the matrix helpers they share.
 - **One wrong name fixed:** a function whose name said it computed a hash doesn't hash anything. It turns a rotation plus a scale into a matrix, and it is now named for that.
+
+## Second round (December 2026)
+
+Two pieces of work were set aside for now: changing how the job minigames judge a button press (#337), and finding out why some shooting range targets stay standing after a hit (#335, issue #270). Both taught us how parts of the game work, so this round keeps that knowledge by naming 25 more functions:
+
+- **The job and expression meter,** used by blacksmithing, woodcutting and held expressions: how its marker moves, how a press is judged and how the scripts read the result.
+- **Drawing moving objects:** how the game hands new positions to the thread that draws, and how some objects are drawn smoothly between two positions.
+- **The shooting range and the Costume Party rock:** the commands the quests use to keep targets in view and to remove the rock.
 
 ## What players notice
 

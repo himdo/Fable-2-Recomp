@@ -1,6 +1,6 @@
 # Release white-screen startup delay: overview
 
-**Status:** open (branch fix/linux-wayland-whitescreen; SDK branch fix/release-white-screen) · **Last checked against:** a6ba107
+**Status:** merged · **Commits:** 3cd2ad3 (#287), SDK 62d4f25 (rexglue-sdk#57) · **Last checked against:** a6ba107
 
 ## What players saw
 

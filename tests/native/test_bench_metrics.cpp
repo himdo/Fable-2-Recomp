@@ -210,6 +210,7 @@ TEST_CASE("Benchmark result files", "[bench-metrics]") {
   SECTION("read back what was written") {
     RunResult run = Run("20261226-120000", 20.0);
     run.settings.emplace_back("odd", "a \"quoted\" \\ value\nwith\ttabs\x01");
+    run.load_seconds = 3.25;
     const std::optional<RunResult> back = ParseRun(RunJson(run));
     REQUIRE(back);
     CHECK(back->complete);
@@ -219,6 +220,7 @@ TEST_CASE("Benchmark result files", "[bench-metrics]") {
     CHECK(back->commit == "abc1234");
     CHECK(back->renderer == "D3D12");
     CHECK(back->settings == run.settings);
+    CHECK(back->load_seconds == Approx(3.25));
     REQUIRE(back->parts.size() == 2);
     CHECK(back->parts[1].id == "living");
     CHECK(back->parts[1].laps == 1);

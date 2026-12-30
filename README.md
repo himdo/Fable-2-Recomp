@@ -59,7 +59,7 @@ Original GOTY USA/Europe and German GOTY dumps are supported by the default
 
 ## Windows launcher
 
-The optional WPF launcher detects the original game edition and configures
+The optional launcher (Avalonia, the same one on Linux) detects the original game edition and configures
 output resolution, internal render scale, anisotropic filtering, FXAA, VSync,
 window/fullscreen mode, and separate 30/60/120/144/165/240/unlimited FPS limits for the game
 and for presenting to the display. It keeps its preferences
@@ -146,8 +146,9 @@ game recreates it with defaults on launch if it is ever missing. Loaded in
   read it in `Load()`, and document the key in `config/fable2_config.toml`
   **and** the embedded template in `src/core/fable2_config.cpp` (keep both in
   sync).
-- Settings that back an SDK cvar (currently the `[input]` section:
-  `keyboard_gamepad_map`, `mouse_look`, `mouse_look_scale`) are seeded into
+- Settings that back an SDK cvar (the `[input]` settings with a cvar of the
+  same name, such as `keyboard_gamepad_map` and the `mouse_look_*` and
+  `mouse_aim_*` keys) are seeded into
   the cvar at startup — but only when no higher-priority
   source set it: `fable_2.toml` (cvar config), `REX_*` env vars, and the
   command line (e.g. `--keyboard_gamepad_map`) still win, and the F3 console
@@ -162,6 +163,13 @@ game recreates it with defaults on launch if it is ever missing. Loaded in
   (`docs/feature/guest_patches/technical.md`, "GUI every HF tick"), and `interpolation` (on by
   default), which keeps cloth in step with the drawn body (`docs/feature/guest_patches/technical.md`,
   "Interpolation"). There is no separate patch file.
+- The `[perf]` section holds performance options, including the session log
+  and the experimental ones that are off by default (`menu_layout_cache`,
+  `native_refcount`, `native_overlapping_copy`, `native_string_dispatch`,
+  `native_constant_packets`, `native_pose_pack`, `native_matrix`,
+  `faster_loading`); each is described in `config/fable2_config.toml`, and the
+  experimental ones are in red in the launcher's Advanced Options → Patches →
+  Experimental, with `[patches] smooth_light_flicker`.
 
 
 
@@ -256,6 +264,18 @@ A real controller aims as before.
 These also come from `[input]` in `fable2_config.toml`, and the launcher's
 Advanced Options set the mode and `mouse_aim_sens`. `f2 mouse aim|aiminput|
 aimsens|aiminvert|aimscale` change them live.
+
+### Invert Camera and Invert Aim
+
+| Argument | Effect |
+|---|---|
+| `--invert_camera <game\|off\|vertical\|horizontal\|both>` | Which stick directions are flipped for the camera (default `game`: the hero's own Invert Aim, up/down) |
+| `--invert_aim <game\|off\|vertical\|horizontal\|both>` | The same while aiming a ranged weapon and in first-person view (default `game`) |
+
+These also come from `[input]` in `fable2_config.toml`, and both can be set in
+the game's Options > Controls. The direct mouse modes keep their own
+`mouse_look_invert_y` and `mouse_aim_invert_y`
+(`docs/feature/split_invert_options/`).
 
 All cvars above are hot-reloadable, so they can also be changed from the in-game console.
 

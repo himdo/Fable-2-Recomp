@@ -89,7 +89,7 @@ def build_vs_version_info(f):
         _text_value("ProductName", f.get("product", "Product")),
         _text_value("ProductVersion", ver),
     ])])
-    var = _structure("VarFileInfo", [_binary_value("Translation", struct.pack("<HH", 0x04B0, 0x0409))])
+    var = _structure("VarFileInfo", [_binary_value("Translation", struct.pack("<HH", 0x0409, 0x04B0))])
     return _structure("VS_VERSION_INFO", [strings, var])
 
 
@@ -126,7 +126,9 @@ def _build_rsrc(leaves):
     """leaves: [(type, name, lang, data_bytes)].
     Returns (content_bytes, {leaf_key: {"entry": off, "payload": off}})."""
     types = {}
-    for t, n, l, data in leaves:
+    # Each directory needs ascending numeric IDs. Use one order for layout
+    # and emission so child offsets still refer to the correct payload.
+    for t, n, l, data in sorted(leaves, key=lambda leaf: leaf[:3]):
         types.setdefault(t, {}).setdefault(n, []).append((l, data))
     n_types = len(types)
     type_off, name_off = {}, {}

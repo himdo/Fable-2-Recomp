@@ -1,6 +1,6 @@
 # Fortune's Tower: two table hints drawn on top of each other: technical notes
 
-**Status:** open PR #289 (branch `fix/fortunes-tower-hint-overlap`) · **Commits:** — · **Last checked against:** 3cd2ad3
+**Status:** merged · **Commits:** 86c7d0b (#289) · **Last checked against:** 3cd2ad3
 
 Labels: **Verified** (read in the movie's code), **Reported** (seen by a tester, not reproduced
 here), **Inference** (reasoned, not checked).
