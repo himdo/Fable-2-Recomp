@@ -1,6 +1,6 @@
 # ReXGlue SDK 0.15: overview
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 1940984
+**Status:** open PR #353 · **Commits:** 5a6be31, dfaced4, 912ec42 · **Last checked against:** 1940984
 
 ## What it does
 
