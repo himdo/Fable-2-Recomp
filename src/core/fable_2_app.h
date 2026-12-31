@@ -159,6 +159,7 @@ class Fable2App : public rex::app::TitleApp {
   rex::ScopeGuard invert_aim_guard_;
   rex::ScopeGuard keys_guard_;
   rex::ScopeGuard wheel_guard_;
+  std::jthread alloc_watch_;
 
   // The game's input driver (src/input/input_driver.h): it merges the "keyboard
   // gamepad", so host keys/mouse buttons can drive the guest, the pads below
@@ -301,7 +302,7 @@ class Fable2App : public rex::app::TitleApp {
     // and distinguishes:
     //   (A) table valid then zeroed  -> "HEAD WENT NULL" after "FIRST VALID"
     //   (B) never valid (consumer first) -> only "null" ever, no "FIRST VALID"
-    if (fable2::allocwatch::Enabled()) std::thread([base = reinterpret_cast<uintptr_t>(title.GetMembase().GetBase())]() {
+    if (fable2::allocwatch::Enabled()) alloc_watch_ = std::jthread([base = reinterpret_cast<uintptr_t>(title.GetMembase().GetBase())](std::stop_token stop) {
       using namespace fable2::allocwatch;
       auto t0 = std::chrono::steady_clock::now();
       auto ms = [&] { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
@@ -360,7 +361,7 @@ class Fable2App : public rex::app::TitleApp {
       bool first_valid = false;
       bool ever_valid = false;
       int null_samples = 0;
-      while (true) {
+      while (!stop.stop_requested()) {
         uint32_t tbl, flag, head;
         if (!safe_sample(tbl, flag, head)) {
           std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -391,7 +392,7 @@ class Fable2App : public rex::app::TitleApp {
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
       }
-    }).detach();
+    });
   }
 
   // The logs go in the one data folder too (fable2_data_root.h), so the newest
@@ -667,6 +668,7 @@ class Fable2App : public rex::app::TitleApp {
 
   // Guest memory goes away after this.
   void OnTitleUnload(rex::kernel::TitleRuntime&) override {
+    alloc_watch_ = {};  // stops and joins the thread, which reads guest memory
     fable2::mouselook::set_memory(nullptr);
     fable2::keycap::Instance().Stop();
     fable2::fitwindow::Uninstall();

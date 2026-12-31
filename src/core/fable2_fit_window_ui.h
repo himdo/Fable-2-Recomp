@@ -40,6 +40,7 @@
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/ppc/hook.h>
+#include <rex/settings_registry.h>
 
 #include <algorithm>
 #include <atomic>
@@ -1109,6 +1110,16 @@ inline void NoteBink(int entry) {
   g_bink_calls[entry].fetch_add(1, std::memory_order_relaxed);
   g_bink_last_ms.store(NowMs(), std::memory_order_relaxed);
 }
+
+// Writes over the player's value too: the SDK keeps a value that a higher layer holds and still
+// returns Ok. Without one it is the title layer, which a save from the F4 menu leaves out of
+// fable_2.toml.
+inline bool WritePresenterSetting(std::string_view name, std::string_view value) {
+  const auto setting = REX_SETTINGS().Find(name);
+  const auto layer = setting ? std::max((*setting)->GetLayer(), rex::SettingLayer::kTitle)
+                             : rex::SettingLayer::kTitle;
+  return REX_SETTINGS().SetText(layer, name, value).has_value();
+}
 }  // namespace fable2::fitwindow::ui::detail
 
 namespace fable2::fitwindow::ui {
@@ -1132,14 +1143,12 @@ inline void TickVideo() {
   pub_bars = now_pub_bars;
   if (fable2::SettingText("fit_game_to_window") != "true") return;
   const bool letterbox = playing || pub_bars;
-  // The title layer, as in SetPresenterSetting (fable2_fit_window.h).
   if (letterbox != was_letterboxed)
-    (void)REX_SETTINGS().SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_letterbox",
-                                 letterbox ? "true" : "false");
+    detail::WritePresenterSetting("gpu.xenos.present_letterbox",
+                                  letterbox ? "true" : "false");
   if (video_changed) {
     // The video mode has the window's shape when the config sets a window size.
-    (void)REX_SETTINGS().SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_aspect",
-                                 playing ? "16:9" : "");
+    detail::WritePresenterSetting("gpu.xenos.present_aspect", playing ? "16:9" : "");
     std::string counts;
     for (int i = 0; i < detail::kBinkEntries; ++i)
       counts += " " + std::to_string(detail::g_bink_calls[i].load(std::memory_order_relaxed));

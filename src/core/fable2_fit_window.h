@@ -91,8 +91,7 @@ inline void Store(uint32_t* host, float value) {
 
 inline void SetPresenterSetting(std::string_view name, std::string_view value) {
   if (fable2::SettingText(name) == value) return;
-  // The title layer: a save from the F4 menu leaves it out of fable_2.toml.
-  if (REX_SETTINGS().SetText(rex::SettingLayer::kTitle, name, value)) {
+  if (ui::detail::WritePresenterSetting(name, value)) {
     REXSYS_INFO("[fit-window] set {} = {} so the frame fills the window", name,
                 value);
   } else {

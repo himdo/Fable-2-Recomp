@@ -40,11 +40,14 @@ rem Only configure when needed: it stamps the SDK's version header, which would
 rem rebuild the SDK on every run. The build reconfigures itself if CMake files change.
 rem -g: always emit ReXGlue PDBs (Release + -g keeps production codegen but
 rem produces full-symbol PDBs the fable_2 build stages next to the exe).
-if not exist "%BUILD%\CMakeCache.txt" (
+rem REXGLUE_REGISTER_PACKAGE=OFF: the build must not write the staged SDK to the registry.
+findstr /c:"REXGLUE_REGISTER_PACKAGE:BOOL=OFF" "%BUILD%\CMakeCache.txt" >nul 2>nul
+if errorlevel 1 (
   cmake -S "%SOURCE%" -B "%BUILD%" -G Ninja ^
     -DCMAKE_BUILD_TYPE=%~1 -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^
     -DCMAKE_C_FLAGS="-march=x86-64-v2 -g" -DCMAKE_CXX_FLAGS="-march=x86-64-v2 -g" ^
     -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF ^
+    -DREXGLUE_REGISTER_PACKAGE=OFF ^
     -DCMAKE_INSTALL_MESSAGE=NEVER || exit /b 1
 )
 cmake --build "%BUILD%" || exit /b 1
