@@ -104,6 +104,42 @@ TEST_CASE("ResolveLabels and IconLabel", "[keycap]") {
     CHECK(*icon == "E");
   }
 
+  SECTION("map every other controller icon to its keys") {
+    const auto all = fable2::gui::ResolveLabels(
+        "Q:LB,R:RB,Z:LT,C:RT,P:Start,Tab:Back,W:StickUp,A:StickLeft,S:StickDown,D:StickRight,"
+        "1:Up,2:Left,3:Down,4:Right",
+        "");
+    const auto icon = [&](const std::string& leaf, bool mouse_look = false) {
+      return fable2::gui::IconLabel("art\\gui\\controller\\" + leaf + ".tex", all, mouse_look).value_or("none");
+    };
+    CHECK(icon("leftbutton") == "Q");
+    CHECK(icon("rightbutton") == "R");
+    CHECK(icon("lefttrigger") == "Z");
+    CHECK(icon("icon_button_lt") == "Z");
+    CHECK(icon("righttrigger") == "C");
+    CHECK(icon("start") == "P");
+    CHECK(icon("back") == all.at("select"));
+    CHECK(icon("leftup") == "W");
+    CHECK(icon("animleftup") == "W");  // the animated prompts
+    CHECK(icon("leftleft") == "A");
+    CHECK(icon("leftdown") == "S");
+    CHECK(icon("leftright") == "D");
+    CHECK(icon("left") == "W A\nS D");
+    CHECK(icon("dpad") == "1 2\n3 4");
+    CHECK(icon("a_new_icon") == "none");
+  }
+
+  SECTION("call the right stick the mouse, but only while the mouse looks around") {
+    const std::string right = "art\\gui\\controller\\rightup.tex";
+    CHECK(fable2::gui::IconLabel(right, labels, true) == std::optional<std::string>("Mouse"));
+    CHECK_FALSE(fable2::gui::IconLabel(right, labels, false));
+  }
+
+  SECTION("give a stick no label while one of its directions has no key") {
+    const auto three = fable2::gui::ResolveLabels("W:StickUp,A:StickLeft,S:StickDown", "");
+    CHECK_FALSE(fable2::gui::IconLabel("art\\gui\\controller\\left.tex", three, false));
+  }
+
   SECTION("give other textures no label") {
     CHECK_FALSE(fable2::gui::IconLabel("Art\\GUI\\Frames\\vignette256.tex", labels, false));
   }

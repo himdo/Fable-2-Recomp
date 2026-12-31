@@ -19,8 +19,10 @@ if not exist "%OUT%" mkdir "%OUT%"
 if defined COV (
   if exist "%OUT%\cov" rmdir /s /q "%OUT%\cov"
   mkdir "%OUT%\cov"
-  rem %%p: one raw profile per test process.
-  set "LLVM_PROFILE_FILE=%OUT%\cov\%%p.profraw"
+  rem One raw profile per test process. Not by its ID (%%p) alone: Windows uses an
+  rem ID again, and the later test would replace the profile of the earlier one,
+  rem whose code then shows at 0%%. %%m is the signature of the executable.
+  set "LLVM_PROFILE_FILE=%OUT%\cov\%%p-%%m.profraw"
 )
 python "%ROOT%\tools\generate_game_versions.py" --check || exit /b 1
 
@@ -123,6 +125,8 @@ rem The in-game benchmark's results: laps, verdicts, and finding the previous ru
 "%OUT%\bench-run.exe" %RUN% || exit /b 1
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_menu.cpp" %CATCH_MAIN% -o "%OUT%\bench-menu.exe" || exit /b 1
 "%OUT%\bench-menu.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_state.cpp" %CATCH_MAIN% -o "%OUT%\bench-state.exe" || exit /b 1
+"%OUT%\bench-state.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1
@@ -132,6 +136,12 @@ rem Recomp Lua scripts copied into a separate game folder.
 rem Camera-local depth-of-field override and restoration.
 %CXX% -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_photo_mode_dof.cpp" %CATCH_MAIN% -o "%OUT%\photo-dof.exe" || exit /b 1
 "%OUT%\photo-dof.exe" %RUN% || exit /b 1
+rem Photo mode's controller shortcut and key repeat.
+%CXX% -I"%ROOT%\src\input" "%~dp0native\test_photo_mode_state.cpp" %CATCH_MAIN% -o "%OUT%\photo-mode-state.exe" || exit /b 1
+"%OUT%\photo-mode-state.exe" %RUN% || exit /b 1
+rem The game's selected language, from a language table made in the test.
+%CXX% -I"%ROOT%\src" "%~dp0native\test_guest_language.cpp" %CATCH_MAIN% -o "%OUT%\guest-language.exe" || exit /b 1
+"%OUT%\guest-language.exe" %RUN% || exit /b 1
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
