@@ -1,6 +1,6 @@
 # Validate SDK checkouts, runtime paths and game profiles before building
 
-**Status** · Prepared for review against 9233b84.
+**Status** · Open as #346.
 
 A missing SDK checkout used to surface later as a missing dependency. The build now reports whether the selected folder is a checkout with a commit. An invalid default game profile also produces an error that identifies the setting.
 

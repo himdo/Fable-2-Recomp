@@ -75,6 +75,11 @@ def run_prepare(*args):
     return 0, errors.getvalue()
 
 
+# Python reads git's output in the local code page on Windows unless told otherwise.
+# There "Zoë" comes out garbled and "Á" can't be read at all; "Пётр" has no Latin letters.
+NON_ASCII_FOLDERS = ["Zo\u00eb", "\u00c1ngel", "\u041f\u0451\u0442\u0440"]
+
+
 def describe_checkout_checks():
     # --- Bad flow ---------------------------------------------------------
 
@@ -110,7 +115,26 @@ def describe_checkout_checks():
         assert code == 1
         assert "is not a git work tree" in errors
 
+    @pytest.mark.parametrize("folder", NON_ASCII_FOLDERS)
+    def test_should_fail_for_an_unfetched_folder_below_a_non_ascii_name(tmp_path, folder):
+        make_checkout(tmp_path, {"README.md": "Fable repo"})
+        source = tmp_path / folder / "rexglue-sdk"
+        source.mkdir(parents=True)
+
+        code, errors = run_prepare(str(source))
+
+        assert code == 1
+        assert "is not a git work tree" in errors
+
     # --- Edge cases -------------------------------------------------------
+
+    @pytest.mark.parametrize("folder", NON_ASCII_FOLDERS)
+    def test_should_accept_a_checkout_below_a_non_ascii_name(tmp_path, folder):
+        source = tmp_path / folder / "rexglue-sdk"
+        source.mkdir(parents=True)
+        make_checkout(source, {"CMakeLists.txt": "project(sdk)"})
+
+        assert run_prepare(str(source), "--skip-dependencies") == (0, "")
 
     def test_should_accept_a_checkout_with_skip_dependencies(tmp_path):
         make_checkout(tmp_path, {"CMakeLists.txt": "project(sdk)"})

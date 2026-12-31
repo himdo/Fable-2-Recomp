@@ -20,7 +20,7 @@ def fail(message):
 
 def git(source, *args, check=True):
     result = subprocess.run(["git", "-C", str(source), *args],
-                            capture_output=True, text=True)
+                            capture_output=True, encoding="utf-8", errors="replace")
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
         fail(f"git {' '.join(args)} failed (exit {result.returncode}):\n{detail}")
@@ -45,9 +45,11 @@ def main():
 
     if not source.is_dir():
         fail(f"SDK source directory does not exist: {source}")
-    # Git walks up to a parent repository in an uninitialised submodule.
-    root = git(source, "rev-parse", "--show-toplevel", check=False)
-    if root.returncode != 0 or Path(root.stdout.rstrip("\r\n")).resolve() != source:
+    # Git walks up to a parent repository in an uninitialised submodule, so the
+    # folder must also be the top of its work tree, where the prefix is empty.
+    # Comparing paths instead would depend on how git spells and encodes them.
+    where = git(source, "rev-parse", "--is-inside-work-tree", "--show-prefix", check=False)
+    if where.returncode != 0 or where.stdout.strip() != "true":
         fail(f"{source} is not a git work tree; run "
              "'git submodule update --init thirdparty/rexglue-sdk' from the repo root.")
 

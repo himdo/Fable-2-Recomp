@@ -43,7 +43,7 @@ Native reports from CI before this branch can show a tested file at 0%. The raw 
 
 ## Known bugs
 
-This table is the original list of 15 xfail tests. The bugs of `add_version_resource` and `normalize_pe` were fixed in #345 and the one of `fable2_control` in #347; the other nine tests still fail as expected.
+This table is the original list of 15 xfail tests. The bugs of `add_version_resource` and `normalize_pe` were fixed in #345 the one of `fable2_control` in #347, and those of `generate_game_versions`, `check_manifest_collisions` and `prepare_runtime_sdk` in #346; the other five tests still fail as expected.
 
 | Tool | Bug |
 |---|---|
@@ -53,14 +53,14 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 | | **Short paths get cut further on every run** (`fable_2.` → `fable_2` → `fable_`), so the output isn't stable, which defeats the tool's purpose |
 | `tools/apply_recomp_patches.py` | An anchor that appears twice in one file only has its first copy replaced, and the run still reports success |
 | `tools/fable2_control.py` | A reply that isn't JSON ends in a `JSONDecodeError` traceback, although the tool promises JSON output. **Fixed** in #347 (58bcf8a), where the test became a normal one |
-| `tools/generate_game_versions.py` | A `defaultProfile` that names no profile raises a bare `StopIteration` instead of a `ValueError` |
+| `tools/generate_game_versions.py` | A `defaultProfile` that names no profile raises a bare `StopIteration` instead of a `ValueError`. **Fixed** in #346 |
 | `tools/make_hotfunc_overrides.py` | **A UTF-8 BOM hides the `// Hand-tuned override` marker**, so the generator would overwrite hand work. The most serious one: Windows editors add BOMs easily |
 | | A mistyped function name does nothing and still reports success |
 | | `FUNCTIONS` doesn't match the real files: `LookStickProcess` lives in `unsorted/`, `RightStickLookProcess` has no file. A full run would create duplicates |
 | | The hand-tuned `ui_rendering` entries are stale (harmless, since hand-tuned entries are skipped) |
-| `tools/check_manifest_collisions.py` | The default DLL search folders and names are stale. `build.cmd` installs to `out/tooling/runtime-sdk*/win-amd64/bin` |
-| `tools/prepare_runtime_sdk.py` | **An empty repo passes the HEAD check.** `git rev-parse HEAD` fails but prints `HEAD`, and only the output is checked. Fix: check the return code of `git rev-parse --verify HEAD` |
-| | **An unfetched submodule passes as a checkout**, because git answers for the parent repo. Fix: compare `git rev-parse --show-toplevel` with the source folder. Both cases end in a misleading "libmspack is missing" |
+| `tools/check_manifest_collisions.py` | The default DLL search folders and names are stale. `build.cmd` installs to `out/tooling/runtime-sdk*/win-amd64/bin`. **Fixed** in #346 |
+| `tools/prepare_runtime_sdk.py` | **An empty repo passes the HEAD check.** `git rev-parse HEAD` fails but prints `HEAD`, and only the output is checked. The return code of `git rev-parse --verify` is checked now. **Fixed** in #346 |
+| | **An unfetched submodule passes as a checkout**, because git answers for the parent repo. Both cases ended in a misleading "libmspack is missing". **Fixed** in #346 |
 
 ## Coverage gaps worth knowing
 
@@ -68,8 +68,7 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 - **clean_pe:** the "pefile is required" exit; trimming giving up on unresolvable export tables; the version step with DLLs not named `rex*`; a normalize step that raises.
 - **normalize_pe:** the PE32 (32-bit) header branch; non-CodeView debug entries; CodeView data too small or without `RSDS`; the non-quiet output.
 - **make_hotfunc_overrides:** CRLF handling in `extract_body`; `transform_hoist`, which only works on the real `ProcessGameFrame_82276C30` and would need a large copy of generated code to test.
-- **manifest_collisions:** DLLs in default locations (unreachable because of the known bug).
-- **prepare_runtime_sdk:** the "has no commits" failure (unreachable because of known bug 1); running `prepare_renderer_mspack.py` after a real submodule update (needs network).
+- **prepare_runtime_sdk:** running `prepare_renderer_mspack.py` after a real submodule update (needs network).
 - **fable2_control:** the real socket in `conn()`; every test replaces it.
 - **config_template:** value ranges (e.g. a negative scale), and whether the launcher reads every staged key.
 - **Launcher:** no window or code-behind (`*.axaml.cs`) is tested, only the linked logic classes. `HardwareProbe.Linux.cs` only runs on Linux, so CI never runs it. Setting up from an accepted disc image needs a real `default.xex`.
