@@ -498,6 +498,10 @@ gpu_frame_sync = true
 hardcore_saving = false
 
 [perf]
+# Test collision group pairs with native code.
+# Experimental. Read at startup. Default is false.
+native_collision_filter = false
+
 # NtYieldExecution batching for the hot-function overrides (see
 # src/core/hotfunc/hotfunc_yield.h): every Nth guest yield does the real
 # SwitchToThread; the others take a full memory fence. The work-loop yield

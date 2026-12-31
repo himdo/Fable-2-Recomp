@@ -167,7 +167,7 @@ game recreates it with defaults on launch if it is ever missing. Loaded in
   and the experimental ones that are off by default (`menu_layout_cache`,
   `native_refcount`, `native_overlapping_copy`, `native_string_dispatch`,
   `native_constant_packets`, `native_pose_pack`, `native_matrix`,
-  `faster_loading`); each is described in `config/fable2_config.toml`, and the
+  `native_collision_filter`, `faster_loading`); each is described in `config/fable2_config.toml`, and the
   experimental ones are in red in the launcher's Advanced Options → Patches →
   Experimental, with `[patches] smooth_light_flicker`.
 

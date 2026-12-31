@@ -2346,6 +2346,8 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchHighTickRate",
             _advanced.HighTickRate, unstable: true,
             onUnchecked: () => SetPatchChecked("higher_hf_tick_rate", false));
+        AddPatchRow("Launcher_PatchNativeCollisionFilter", "native_collision_filter",
+            "Launcher_DescriptionPatchNativeCollisionFilter", _advanced.NativeCollisionFilter, experimental: true);
         AddPatchRow("Launcher_PatchHigherHfTickRate", "higher_hf_tick_rate",
             "Launcher_DescriptionPatchHigherHfTickRate",
             _advanced.HigherHfTickRate, unstable: true,
@@ -2398,6 +2400,7 @@ public partial class MainWindow : Window
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
                 case "menu_layout_cache": _advanced.MenuLayoutCache = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
+                case "native_collision_filter": _advanced.NativeCollisionFilter = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
                 case "native_refcount": _advanced.NativeRefcount = value; break;
                 case "native_overlapping_copy": _advanced.NativeOverlappingCopy = value; break;

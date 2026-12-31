@@ -539,6 +539,10 @@ gpu_frame_sync = true
 hardcore_saving = false
 
 [perf]
+# Test collision group pairs with native code.
+# Experimental. Read at startup. Default is false.
+native_collision_filter = false
+
 # NtYieldExecution batching for the hot-function overrides (see
 # src/core/hotfunc/hotfunc_yield.h): every Nth guest yield does the real
 # SwitchToThread; the others take a full memory fence. The work-loop yield
@@ -1047,6 +1051,9 @@ bool Load(const std::filesystem::path& path) {
   const auto perf = root[perf_path];
   if (perf.is_table()) {
     const toml::table& perf_table = *perf.as_table();
+    values.native_collision_filter = Read<bool>(
+        perf_table, "perf", "native_collision_filter", "boolean",
+        values.native_collision_filter);
     values.hotfunc_yield_every = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "hotfunc_yield_every", "integer",
         values.hotfunc_yield_every));

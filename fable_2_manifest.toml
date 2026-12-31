@@ -16474,6 +16474,16 @@ name = "ProcessRecursive3_82C20680"
 # particular result, a particular size / a
 # particular allocation).
 
+# Tests whether two collision groups may collide. r3 = where the one-byte result
+# goes, r4 = the filter, r5/r6 = the two packed group words: layer (bits 0-4),
+# subgroup (5-9), excluded subgroup (10-14) and system (16-31). Two words of the
+# same nonzero system collide unless one of them excludes the other's subgroup.
+# Any other pair takes bit layer(r6) of the row at r4 + 52 + 4 * layer(r5).
+# Called by the filter's own methods at 0x82DB06E8, 0x82DB0750, 0x82DB09B0,
+# 0x82DB09C0 and 0x82DB09D0, and by 0x821EB2B0. Read in the generated code.
+[entrypoint.functions."0x82DB0650"]
+name = "CollisionGroup_IsEnabled_82DB0650"
+
 # Sun shadow receiver upload, called once per directional cascade (r3 = the
 # cascade, r4 = which cascade, r5 = the camera matrix to combine with). It
 # multiplies the cascade's world-to-texture matrix (cascade+0x200) by r5 into a

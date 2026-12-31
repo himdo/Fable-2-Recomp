@@ -690,6 +690,20 @@ try
     Require(aimContent.Contains("mouse_aim_invert_y = true"), "the unmanaged mouse_aim_invert_y line was changed");
     File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"always\"\n");
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
+    // Native collision filter is opt-in. Read a manual edit, turn it off and re-enable it.
+    string nativeCollisionFilterPath = Path.Combine(testDirectory, "native_collision_filter.toml");
+    Require(!Fable2ConfigFile.Read(nativeCollisionFilterPath).NativeCollisionFilter, "native_collision_filter must default to off");
+    File.WriteAllText(nativeCollisionFilterPath, "[perf]\nnative_collision_filter = true\nother_option = 42\n");
+    var nativeCollisionFilterValues = Fable2ConfigFile.Read(nativeCollisionFilterPath);
+    Require(nativeCollisionFilterValues.NativeCollisionFilter, "native_collision_filter was not loaded");
+    nativeCollisionFilterValues.NativeCollisionFilter = false;
+    Fable2ConfigFile.Write(nativeCollisionFilterPath, nativeCollisionFilterValues);
+    Require(!Fable2ConfigFile.Read(nativeCollisionFilterPath).NativeCollisionFilter, "native_collision_filter stayed enabled");
+    Require(File.ReadAllText(nativeCollisionFilterPath).Contains("other_option = 42"), "unrelated perf setting lost");
+    nativeCollisionFilterValues.NativeCollisionFilter = true;
+    Fable2ConfigFile.Write(nativeCollisionFilterPath, nativeCollisionFilterValues);
+    Require(Fable2ConfigFile.Read(nativeCollisionFilterPath).NativeCollisionFilter, "native_collision_filter was not saved");
+
     // [audio] output_channels: read in any case, like the game; unknown values
     // and a missing key fall back to "auto".
     string audioPath = Path.Combine(testDirectory, "fable2_config_audio.toml");

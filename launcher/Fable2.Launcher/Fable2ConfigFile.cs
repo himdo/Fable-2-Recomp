@@ -104,6 +104,8 @@ public class Fable2ConfigValues
     public bool FasterLoading { get; set; } = false;
     // Experimental (docs/feature/native_matrix/).
     public bool NativeMatrix { get; set; } = false;
+    // Experimental (docs/feature/collision_filter/).
+    public bool NativeCollisionFilter { get; set; } = false;
 
     // [audio]
     // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
@@ -325,6 +327,7 @@ public static class Fable2ConfigFile
                     else if (key == "native_overlapping_copy") values.NativeOverlappingCopy = ParseBool(rawValue, values.NativeOverlappingCopy);
                     else if (key == "faster_loading") values.FasterLoading = ParseBool(rawValue, values.FasterLoading);
                     else if (key == "native_matrix") values.NativeMatrix = ParseBool(rawValue, values.NativeMatrix);
+                    else if (key == "native_collision_filter") values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
                     break;
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
@@ -411,6 +414,7 @@ public static class Fable2ConfigFile
             ("perf", "native_overlapping_copy", values.NativeOverlappingCopy ? "true" : "false"),
             ("perf", "faster_loading", values.FasterLoading ? "true" : "false"),
             ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
+            ("perf", "native_collision_filter", values.NativeCollisionFilter ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),

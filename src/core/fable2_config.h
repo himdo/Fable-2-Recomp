@@ -320,6 +320,8 @@ struct Values {
   // quit only; src/core/hotfunc/difficulty/Difficulty.cpp). Only new heroes; the choice is
   // kept in the save as game level 5.
   bool hardcore_saving = false;
+  // [perf] Native collision group filtering (experimental).
+  bool native_collision_filter = false;
   // [perf] - hot-function override tuning.
   // hotfunc_yield_every: NtYieldExecution batching factor for the hotfunc
   // overrides (see src/core/hotfunc/hotfunc_yield.h). Every Nth call does
