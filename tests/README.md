@@ -312,6 +312,10 @@ exponent and mantissa boundaries.
 both swings around the authored value are halved, and each light's targets
 follow a steady clock and join without jumps.
 
+`test_orb_hold_limit.cpp` covers `[patches] orb_hold_limit_seconds` (`src/core/orb_hold_limit.h`):
+an orb is collected after the limit of unbroken absorbing, 0 turns that off, and the count
+starts again when absorbing stops or another orb takes the address.
+
 They use [Catch2](https://github.com/catchorg/Catch2) v3, from the SDK's own
 `thirdparty/catch2`, and read like the Python specs:
 
