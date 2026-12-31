@@ -33,6 +33,9 @@ if "%~1"=="Debug" (
 )
 rem Older builds staged the SDK as one runtime DLL. Don't leave its files behind.
 if exist "%STAGED%\bin\rexruntime*.dll" rmdir /s /q "%STAGED%"
+rem Their build folder has spdlog settings saved that SDK 0.15 refuses.
+findstr /c:"SPDLOG_FMT_EXTERNAL:BOOL=ON" "%BUILD%\CMakeCache.txt" >nul 2>nul
+if not errorlevel 1 rmdir /s /q "%BUILD%"
 rem Only configure when needed: it stamps the SDK's version header, which would
 rem rebuild the SDK on every run. The build reconfigures itself if CMake files change.
 rem -g: always emit ReXGlue PDBs (Release + -g keeps production codegen but

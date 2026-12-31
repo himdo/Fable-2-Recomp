@@ -139,6 +139,11 @@ configure() {
         "${SDL_ARGS[@]}"
 }
 
+# A build folder of SDK 0.10 has spdlog settings saved that SDK 0.15 refuses.
+# Only the cache goes: the folder also holds the player's saves and settings.
+if grep -qs "SPDLOG_FMT_EXTERNAL:BOOL=ON" "$BUILD/CMakeCache.txt"; then
+    rm "$BUILD/CMakeCache.txt"
+fi
 configure
 # The recompiled sources are only known to CMake once codegen has run, so on a
 # fresh tree this build generates them first and then configures again by itself.

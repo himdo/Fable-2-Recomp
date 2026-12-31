@@ -156,6 +156,27 @@ def describe_libmspack_setup():
 
         assert not marker.exists()
 
+    def test_should_restore_the_missing_files_of_the_libmspack_submodule(tmp_path):
+        # Git removes them on the way back from an SDK that has libmspack as plain files,
+        # and `git submodule update` sees nothing to do.
+        library, sdk = tmp_path / "library", tmp_path / "sdk"
+        library.mkdir()
+        sdk.mkdir()
+        make_checkout(library, {"lzxd.c": "source", "lzx.h": "header"})
+        make_checkout(sdk, {"CMakeLists.txt": "project(sdk)"})
+        git(sdk, "-c", "protocol.file.allow=always", "submodule", "add", str(library),
+            "thirdparty/libmspack")
+        git(sdk, "commit", "-m", "Add libmspack as a submodule")
+        libmspack = sdk / "thirdparty/libmspack"
+        (libmspack / "lzxd.c").unlink()
+        (libmspack / "lzx.h").write_text("my change", encoding="utf-8")
+
+        code, _ = run_prepare(str(sdk))
+
+        assert code == 0
+        assert (libmspack / "lzxd.c").read_text(encoding="utf-8") == "source"
+        assert (libmspack / "lzx.h").read_text(encoding="utf-8") == "my change"
+
     # --- Bad flow ---------------------------------------------------------
 
     def test_should_fail_when_libmspack_is_missing(tmp_path):
@@ -200,3 +221,76 @@ def describe_libmspack_setup():
         assert first_code == 0
         assert second_code == 0
         assert (tmp_path / "thirdparty/libmspack/.git").is_dir()
+
+
+def make_checkout_after_an_sdk_change(directory, submodules=""):
+    """Create a checkout with a submodule folder, thirdparty/fmt.
+
+    Git leaves such a folder behind when another SDK version is checked out.
+    `submodules` is the text of the present commit's .gitmodules.
+    """
+    sdk = directory / "sdk"
+    library = directory / "library"
+    for folder in (sdk, library):
+        folder.mkdir()
+    make_checkout(library, {"fmt.h": "header"})
+    make_checkout(sdk, {"thirdparty/libmspack/mspack.h": "header", ".gitmodules": submodules})
+    (sdk / ".git/modules").mkdir()
+    git(sdk, "clone", "--separate-git-dir", str(sdk / ".git/modules/fmt"), str(library),
+        "thirdparty/fmt")
+    return sdk, sdk / "thirdparty/fmt"
+
+
+def describe_old_submodules():
+    # --- Happy flow -------------------------------------------------------
+
+    def test_should_remove_a_submodule_an_older_sdk_left(tmp_path):
+        # The SDK's configure stops at a thirdparty folder it doesn't know.
+        sdk, old = make_checkout_after_an_sdk_change(tmp_path)
+
+        code, _ = run_prepare(str(sdk))
+
+        assert code == 0
+        assert not old.exists()
+        assert (sdk / "thirdparty/libmspack/mspack.h").exists()
+
+    # --- Edge cases -------------------------------------------------------
+
+    def test_should_keep_a_submodule_the_sdk_still_has(tmp_path):
+        sdk, present = make_checkout_after_an_sdk_change(
+            tmp_path, '[submodule "fmt"]\n\tpath = thirdparty/fmt\n\turl = ../library\n')
+
+        code, _ = run_prepare(str(sdk))
+
+        assert code == 0
+        assert (present / "fmt.h").exists()
+
+    def test_should_remove_an_old_submodule_whose_new_name_differs_in_case(tmp_path):
+        # Windows takes both names for one folder, but the SDK's configure doesn't.
+        sdk, old = make_checkout_after_an_sdk_change(
+            tmp_path, '[submodule "Fmt"]\n\tpath = thirdparty/Fmt\n\turl = ../library\n')
+
+        code, _ = run_prepare(str(sdk))
+
+        assert code == 0
+        assert not old.exists()
+
+    def test_should_keep_an_old_submodule_with_changes(tmp_path):
+        sdk, old = make_checkout_after_an_sdk_change(tmp_path)
+        (old / "fmt.h").write_text("my change", encoding="utf-8")
+
+        code, _ = run_prepare(str(sdk))
+
+        assert code == 0
+        assert (old / "fmt.h").read_text(encoding="utf-8") == "my change"
+
+    def test_should_keep_a_folder_that_is_not_a_submodule(tmp_path):
+        make_checkout(tmp_path, {"thirdparty/libmspack/mspack.h": "header"})
+        notes = tmp_path / "thirdparty/mine/notes.txt"
+        notes.parent.mkdir()
+        notes.write_text("notes", encoding="utf-8")
+
+        code, _ = run_prepare(str(tmp_path))
+
+        assert code == 0
+        assert notes.exists()

@@ -111,6 +111,7 @@ The launcher and `recomplauncher.json` write the old names. The F4 menu's "Save 
 - `src/core/fable2_settings.h`, `src/core/fable2_engine_settings.h` and `src/input/input_driver.h` (new); the hooks, the overrides and the launcher follow the new SDK.
 - `generated/rexglue.cmake` is gone, the SDK package brings its own.
 - Gone, because 0.15 has what they did: `src/vulkan_smoke.cpp`, `tools/build_sdk_vulkan.cmd`, `tools/setup_sdk_src.cmd`, `tools/vulkan_sdk/`, `tools/prepare_renderer_mspack.py` (0.15 pins a public libmspack commit and compiles none of its links), `thirdparty/rexglue-sdk-local.patch`, `thirdparty/rexglue-sdk-submodule-pins.txt`, and the Vulkan headers of the smoke test in `thirdparty/vulkan/` and `thirdparty/vk_video/`.
+- `build.sh`, `tools/build_runtime_sdk.cmd` and `tools/prepare_runtime_sdk.py` clean up a folder where SDK 0.10 was built: its spdlog setting in `CMakeCache.txt`, and the submodules git leaves in the SDK's `thirdparty` (not one with uncommitted changes). SDK 0.15 refuses to configure with either. After a switch to 0.10 and back they also restore the files of `libmspack`, which git leaves out.
 
 ## Verification
 
