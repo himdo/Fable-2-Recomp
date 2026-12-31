@@ -1,6 +1,6 @@
 # Stuck experience orbs: overview
 
-**Status:** no commit yet · **Commits:** none yet · **Last checked against:** 1940984
+**Status:** open PR #362 · **Commits:** 60f5f0c · **Last checked against:** 1940984
 
 ## What players saw
 

@@ -44,7 +44,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [two_controller_black_menu](fix/two_controller_black_menu/overview.md) | merged | a4b0274 | Black main menu when a second controller pressed A |
 | [vulkan_green_glow](fix/vulkan_green_glow/overview.md) | merged | 3cd2ad3 (#287), SDK 62d4f25 (rexglue-sdk#57) | Green dot grid and glow on glass and shiny surfaces in the Vulkan mode: the SPIR-V translator emitted a redundant predicated jump as a real branch, splitting 2x2 quads and corrupting explicit-gradient texture fetches |
 | [vulkan_present_recovery](fix/vulkan_present_recovery/overview.md) | merged, not tested in game | SDK e4d97b4 (rexglue-sdk#61), pin in 779aa24 (#318) | Vulkan: a dropped present (out-of-date or lost swapchain/surface) could leave the window frozen until a resize; the presenter now reconnects in the same paint. Ported from NSA88's #301 |
-| [xp_orbs_stuck](fix/xp_orbs_stuck/overview.md) | no commit yet | none yet | Experience orbs below the floor or wedged on terrain were never collected, as in the original game; one unbroken hold of RT now collects any orb after 6 seconds (`[patches] orb_hold_limit_seconds`) |
+| [xp_orbs_stuck](fix/xp_orbs_stuck/overview.md) | open PR #362 | 60f5f0c | Experience orbs below the floor or wedged on terrain were never collected, as in the original game; one unbroken hold of RT now collects any orb after 6 seconds (`[patches] orb_hold_limit_seconds`) |
 
 ## Features
 
