@@ -34,7 +34,10 @@ def generate():
                     raise ValueError("Markers must be relative POSIX paths")
         ids.add(v["id"])
         hashes.add(v["hash"])
-    default = next(v for v in versions if v["id"] == catalog["defaultProfile"])
+    default_id = catalog.get("defaultProfile")
+    default = next((v for v in versions if v["id"] == default_id), None)
+    if default is None:
+        raise ValueError(f"Unknown default profile: {default_id!r}")
     if not default["compatible"] or default["codeGroup"] != catalog["codeGroup"]:
         raise ValueError("Default version must belong to the validated guest-code group")
     quote = lambda s: json.dumps(s, ensure_ascii=True)

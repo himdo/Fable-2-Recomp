@@ -183,15 +183,7 @@ def describe_main():
         assert "skip" in output
         assert "could not read any DLL exports" in output
 
-    # --- Known issues -----------------------------------------------------
-
-    @pytest.mark.xfail(strict=True, reason="without a DLL argument the tool looks in old SDK folders, "
-                       "not where build.cmd installs the runtime")
     def test_should_find_the_dll_the_build_installs(manifest, monkeypatch):
-        # Without a DLL argument the tool looks in thirdparty/rexglue-sdk and
-        # ../rexglue-sdk-0.10.0-win-amd64 for rexruntimed.dll or rexruntimedd.dll. build.cmd
-        # installs the runtime to out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll instead,
-        # so the default run never finds a DLL and exits with a usage error.
         root = manifest.parent
         installed = root / "out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll"
         installed.parent.mkdir(parents=True)
@@ -201,6 +193,54 @@ def describe_main():
         code, _ = run_check(manifest)
 
         assert code == 0
+
+    def test_should_check_the_staged_debug_runtime_too(manifest, monkeypatch):
+        root = manifest.parent
+        debug = root / "out/tooling/runtime-sdk-debug/win-amd64/bin/rexruntimed.dll"
+        debug.parent.mkdir(parents=True)
+        debug.write_bytes(build_pe(["__imp__GuestFunction"]))
+        monkeypatch.setattr(collisions, "ROOT", root)
+
+        code, _ = run_check(manifest)
+
+        assert code == 1
+
+    def test_should_prefer_an_explicit_dll_over_the_staged_one(manifest, dll, monkeypatch):
+        root = manifest.parent
+        staged = root / "out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll"
+        staged.parent.mkdir(parents=True)
+        staged.write_bytes(build_pe(["__imp__GuestFunction"]))
+        dll.write_bytes(build_pe(["__imp__NtClose"]))
+        monkeypatch.setattr(collisions, "ROOT", root)
+
+        code, _ = run_check(manifest, dll)
+
+        assert code == 0
+
+    def test_should_ignore_a_stale_legacy_export_when_the_build_is_installed(manifest, monkeypatch):
+        root = manifest.parent
+        staged = root / "out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll"
+        legacy = root / "thirdparty/rexglue-sdk/win-amd64/bin/rexruntimed.dll"
+        staged.parent.mkdir(parents=True)
+        legacy.parent.mkdir(parents=True)
+        staged.write_bytes(build_pe(["__imp__NtClose"]))
+        legacy.write_bytes(build_pe(["__imp__GuestFunction"]))
+        monkeypatch.setattr(collisions, "ROOT", root)
+
+        code, _ = run_check(manifest)
+
+        assert code == 0
+
+    def test_should_still_find_a_legacy_build(manifest, monkeypatch):
+        root = manifest.parent
+        legacy = root / "thirdparty/rexglue-sdk/win-amd64/bin/rexruntimed.dll"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes(build_pe(["__imp__GuestFunction"]))
+        monkeypatch.setattr(collisions, "ROOT", root)
+
+        code, _ = run_check(manifest)
+
+        assert code == 1
 
 
 def describe_the_real_manifest():

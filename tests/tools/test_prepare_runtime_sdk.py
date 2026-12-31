@@ -75,6 +75,11 @@ def run_prepare(*args):
     return 0, errors.getvalue()
 
 
+# Python reads git's output in the local code page on Windows unless told otherwise.
+# There "Zoë" comes out garbled and "Á" can't be read at all; "Пётр" has no Latin letters.
+NON_ASCII_FOLDERS = ["Zo\u00eb", "\u00c1ngel", "\u041f\u0451\u0442\u0440"]
+
+
 def describe_checkout_checks():
     # --- Bad flow ---------------------------------------------------------
 
@@ -90,14 +95,8 @@ def describe_checkout_checks():
         assert code == 1
         assert "is not a git work tree" in errors
 
-    # --- Known issues -----------------------------------------------------
-
-    @pytest.mark.xfail(strict=True, reason="`git rev-parse HEAD` prints HEAD even when it fails, so "
-                       "an empty repo passes the check")
     def test_should_fail_for_a_checkout_without_commits(tmp_path):
-        # In a repo with no commits, `git rev-parse HEAD` fails but still prints "HEAD",
-        # and the script only checks that something was printed. The check is skipped,
-        # and the run fails later with "libmspack is missing" instead.
+        # Without --verify an unsuccessful rev-parse can still print "HEAD".
         make_checkout(tmp_path, {})
 
         code, errors = run_prepare(str(tmp_path))
@@ -105,12 +104,8 @@ def describe_checkout_checks():
         assert code == 1
         assert "has no commits" in errors
 
-    @pytest.mark.xfail(strict=True, reason="git answers for the parent repo, so an unfetched "
-                       "submodule folder passes as a checkout")
     def test_should_fail_for_an_unfetched_submodule_folder(tmp_path):
-        # A never-fetched SDK submodule is an empty folder inside the Fable repo, so git
-        # answers for the Fable repo and the folder passes as a checkout. The run fails
-        # with "libmspack is missing" instead of saying to fetch the submodule.
+        # Git can answer for the parent when the SDK directory is empty.
         make_checkout(tmp_path, {"README.md": "Fable repo"})
         source = tmp_path / "thirdparty/rexglue-sdk"
         source.mkdir(parents=True)
@@ -120,7 +115,26 @@ def describe_checkout_checks():
         assert code == 1
         assert "is not a git work tree" in errors
 
+    @pytest.mark.parametrize("folder", NON_ASCII_FOLDERS)
+    def test_should_fail_for_an_unfetched_folder_below_a_non_ascii_name(tmp_path, folder):
+        make_checkout(tmp_path, {"README.md": "Fable repo"})
+        source = tmp_path / folder / "rexglue-sdk"
+        source.mkdir(parents=True)
+
+        code, errors = run_prepare(str(source))
+
+        assert code == 1
+        assert "is not a git work tree" in errors
+
     # --- Edge cases -------------------------------------------------------
+
+    @pytest.mark.parametrize("folder", NON_ASCII_FOLDERS)
+    def test_should_accept_a_checkout_below_a_non_ascii_name(tmp_path, folder):
+        source = tmp_path / folder / "rexglue-sdk"
+        source.mkdir(parents=True)
+        make_checkout(source, {"CMakeLists.txt": "project(sdk)"})
+
+        assert run_prepare(str(source), "--skip-dependencies") == (0, "")
 
     def test_should_accept_a_checkout_with_skip_dependencies(tmp_path):
         make_checkout(tmp_path, {"CMakeLists.txt": "project(sdk)"})
@@ -128,6 +142,12 @@ def describe_checkout_checks():
         response = run_prepare(str(tmp_path), "--skip-dependencies")
 
         assert response == (0, "")
+
+    def test_should_accept_a_detached_sdk_checkout(tmp_path):
+        make_checkout(tmp_path, {"CMakeLists.txt": "project(sdk)"})
+        git(tmp_path, "checkout", "--detach")
+
+        assert run_prepare(str(tmp_path), "--skip-dependencies") == (0, "")
 
     def test_should_leave_libmspack_alone_with_skip_dependencies(tmp_path):
         # Only the checks run, so the libmspack marker folder must not be created.
