@@ -57,7 +57,7 @@ WinRT runtime.
   red: settings that are off by default and still being tried out (`[perf]`
   `menu_layout_cache`, `native_refcount`, `native_overlapping_copy`,
   `native_string_dispatch`, `native_constant_packets`, `native_pose_pack`,
-  `native_matrix`, `faster_loading`, and `[patches] smooth_light_flicker`). A new
+  `native_matrix`, `native_collision_filter`, `faster_loading`, and `[patches] smooth_light_flicker`). A new
   experimental setting goes there (`AddPatchRow(..., experimental: true)` in
   `MainWindow.axaml.cs`) rather than being left out of the launcher.
 - The platform-neutral logic (config files, release upgrade, update checker,

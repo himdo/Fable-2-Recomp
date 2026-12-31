@@ -498,7 +498,8 @@ gpu_frame_sync = true
 hardcore_saving = false
 
 [perf]
-# Native collision group filtering (experimental, off by default).
+# Test collision group pairs with native code.
+# Experimental. Read at startup. Default is false.
 native_collision_filter = false
 
 # NtYieldExecution batching for the hot-function overrides (see

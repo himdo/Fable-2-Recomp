@@ -1,3 +1,4 @@
+// Hand-tuned override of CollisionGroup_IsEnabled_82DB0650.
 #include "fable_2_pch.h"
 #include "fable2_config.h"
 #include "collision_filter.h"

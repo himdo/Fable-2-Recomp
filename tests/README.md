@@ -308,6 +308,11 @@ overlapping packets read each block before their own stores.
 zeros and overflows, and the packed rows match the one-at-a-time packing across
 exponent and mantissa boundaries.
 
+`test_collision_filter.cpp` covers `[perf] native_collision_filter`
+(`src/core/hotfunc/physics/collision_filter.h`): two groups of one system check
+each other's exclusions, any other pair reads the layer table live and before
+the result is stored, and the scratch registers and flags match the original.
+
 `test_light_flicker.cpp` covers the smoother light flicker (`src/core/light_flicker.h`):
 both swings around the authored value are halved, and each light's targets
 follow a steady clock and join without jumps.

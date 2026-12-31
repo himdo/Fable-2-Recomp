@@ -104,6 +104,8 @@ public class Fable2ConfigValues
     public bool FasterLoading { get; set; } = false;
     // Experimental (docs/feature/native_matrix/).
     public bool NativeMatrix { get; set; } = false;
+    // Experimental (docs/feature/collision_filter/).
+    public bool NativeCollisionFilter { get; set; } = false;
 
     // [audio]
     // "auto" (stereo fold only on 2-channel devices), "stereo" (always fold) or
@@ -119,9 +121,6 @@ public class Fable2ConfigValues
     public double PhotoModeMouseSensitivity { get; set; } = 0.0025; // radians per mouse pixel
     public double PhotoModeMaxDistance { get; set; } = 0.0;        // metres, 0 = no limit
     public string PhotoModeScreenshotFolder { get; set; } = "screenshots";
-
-    // [perf] Experimental collision filtering
-    public bool NativeCollisionFilter { get; set; } = false;
 }
 
 /// <summary>One host-key -> guest-input binding (a "Key:Button" pair).</summary>
@@ -280,8 +279,6 @@ public static class Fable2ConfigFile
             int comment = rawValue.IndexOf('#');
             if (comment >= 0) rawValue = rawValue.Substring(0, comment).Trim();
 
-            if (section == "perf" && key == "native_collision_filter") values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
-
             switch (section)
             {
                 case "input":
@@ -330,6 +327,7 @@ public static class Fable2ConfigFile
                     else if (key == "native_overlapping_copy") values.NativeOverlappingCopy = ParseBool(rawValue, values.NativeOverlappingCopy);
                     else if (key == "faster_loading") values.FasterLoading = ParseBool(rawValue, values.FasterLoading);
                     else if (key == "native_matrix") values.NativeMatrix = ParseBool(rawValue, values.NativeMatrix);
+                    else if (key == "native_collision_filter") values.NativeCollisionFilter = ParseBool(rawValue, values.NativeCollisionFilter);
                     break;
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
@@ -416,6 +414,7 @@ public static class Fable2ConfigFile
             ("perf", "native_overlapping_copy", values.NativeOverlappingCopy ? "true" : "false"),
             ("perf", "faster_loading", values.FasterLoading ? "true" : "false"),
             ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
+            ("perf", "native_collision_filter", values.NativeCollisionFilter ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
@@ -425,7 +424,6 @@ public static class Fable2ConfigFile
             ("photo_mode", "mouse_sensitivity", FormatDouble(values.PhotoModeMouseSensitivity)),
             ("photo_mode", "max_distance", FormatDouble(values.PhotoModeMaxDistance)),
             ("photo_mode", "screenshot_folder", Quote(values.PhotoModeScreenshotFolder)),
-            ("perf", "native_collision_filter", values.NativeCollisionFilter ? "true" : "false"),
         };
 
         var updated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
