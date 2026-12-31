@@ -402,6 +402,15 @@ interpolation = true
 # Default: false
 disable_motion_blur = false
 
+# Disable Bloom (mid-asm hook fable2_hook_disable_bloom): the glow around
+# bright light. The game blends its colour themes into one set of values every
+# world update; this sets the bloom strength in that set to 0. The themes
+# themselves are untouched. While it is on, photo mode's Bloom slider has no
+# effect. The log shows "[bloom] ..." once. false = bloom as in the original
+# game.
+# Default: false
+disable_bloom = false
+
 # Disable MSAA (override of InitRenderSettings_8238DE58, the render settings
 # setup): the game sets up its main render targets with 2x multisample
 # anti-aliasing (mode 2 at +156, next to the 1120x720 render size). This sets
@@ -984,6 +993,8 @@ bool Load(const std::filesystem::path& path) {
     values.disable_motion_blur =
         Read<bool>(patches_table, "patches", "disable_motion_blur", "boolean",
                    values.disable_motion_blur);
+    values.disable_bloom =
+        Read<bool>(patches_table, "patches", "disable_bloom", "boolean", values.disable_bloom);
     values.disable_msaa =
         Read<bool>(patches_table, "patches", "disable_msaa", "boolean", values.disable_msaa);
     values.realtime_texture_morphing =

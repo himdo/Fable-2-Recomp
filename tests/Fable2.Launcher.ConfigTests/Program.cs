@@ -478,6 +478,7 @@ try
         GuiEveryHfTick = false,
         Interpolation = false,
         DisableMotionBlur = true,
+        DisableBloom = true,
         DisableMsaa = true,
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
@@ -523,6 +524,7 @@ try
     Require(readBack.SkipIntroVideos, "skip_intro_videos roundtrip failed");
     Require(readBack.HardcoreSaving, "hardcore_saving roundtrip failed");
     Require(readBack.DisableMotionBlur, "disable_motion_blur roundtrip failed");
+    Require(readBack.DisableBloom, "disable_bloom roundtrip failed");
     Require(readBack.DisableMsaa, "disable_msaa roundtrip failed");
     Require(readBack.HighTickRate, "high_tick_rate roundtrip failed");
     Require(!readBack.HigherHfTickRate, "higher_hf_tick_rate roundtrip failed");

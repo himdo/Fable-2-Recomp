@@ -861,6 +861,28 @@ void fable2_hook_light_flicker_brightness(PPCRegister& brightness) {
   if (fable2::config::Get().smooth_light_flicker)
     brightness.f64 = fable2::lighting::HalfModulation(brightness.f64);
 }
+
+// Disable Bloom (docs/feature/disable_bloom/). Runs in Theme_Update_8218EB30
+// right after Theme_WriteBlended_82197B50 has written the blended theme the
+// renderer uses to *(manager + 12), and sets its bloom strength to 0. The game
+// writes the whole blend again on every update, so its own themes stay as they
+// are. Photo mode scales this same value, so its Bloom slider keeps it at 0.
+void fable2_hook_disable_bloom(PPCRegister& manager) {
+  if (!fable2::config::Get().disable_bloom || !fable2::patches::GuestBase()) return;
+  uint32_t theme;
+  std::memcpy(&theme, GuestMem(manager.u32 + 12), sizeof(theme));
+  theme = __builtin_bswap32(theme);
+  if (theme == 0) return;
+  const uint32_t strength = theme + 16 + 16 * fable2::photomode::kBloomStrength;
+  static bool logged = false;
+  if (!logged) {
+    logged = true;
+    REXSYS_INFO("[bloom] off (the game's strength here is {:.3f})", LoadF32(strength));
+  }
+  const uint32_t zero = 0;  // 0.0f, the same in either byte order
+  std::memcpy(GuestMem(strength), &zero, sizeof(zero));
+}
+
 // ---------------------------------------------------------------------------
 // Options > Controls: Down to the Invert Camera row (docs/feature/split_invert_options/).
 //

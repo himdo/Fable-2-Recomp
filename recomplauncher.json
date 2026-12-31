@@ -138,6 +138,16 @@
       "defaults": { "patches/disable_msaa": "false" }
     },
     {
+      "id": "bloom",
+      "label": "Bloom",
+      "help": "The glow around bright light. Takes effect at the next start.",
+      "choices": [
+        { "label": "On — the game's own", "set": { "patches/disable_bloom": "false" } },
+        { "label": "Off", "set": { "patches/disable_bloom": "true" } }
+      ],
+      "defaults": { "patches/disable_bloom": "false" }
+    },
+    {
       "id": "mouse_look",
       "label": "Mouse look",
       "help": "Off: the camera only moves with a controller. Direct: the mouse turns the camera exactly as far as you move it. Stick: the mouse drives the camera like a controller's right stick.",

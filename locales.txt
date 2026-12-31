@@ -184,6 +184,9 @@
 [Launcher_DescriptionPatchSmoothLightFlicker]
   en = Ease changes in light intensity and radius over two to three seconds. Flames and sparks keep their original animation.
   pt-br = Suaviza as mudanças de intensidade e raio da luz ao longo de dois a três segundos. As chamas e faíscas mantêm a animação original. (human: false)
+[Launcher_DescriptionPatchDisableBloom]
+  en = Turn off the glow around bright light. Applies on the next start.
+  pt-br = Desativa o brilho em volta de luzes fortes. Vale na próxima inicialização. (human: false)
 [Launcher_DescriptionPatchDisableMotionBlur]
   en = Zero the camera's full-screen motion blur amount each frame.
   pt-br = Zera a cada quadro a quantidade de desfoque de movimento de tela cheia da câmera. (credit: Matheus Lima)
@@ -624,6 +627,9 @@
 [Launcher_PatchSmoothLightFlicker]
   en = Smooth light flicker
   pt-br = Suavizar a oscilação da luz (human: false)
+[Launcher_PatchDisableBloom]
+  en = Disable Bloom
+  pt-br = Desativar bloom (human: false)
 [Launcher_PatchDisableMotionBlur]
   en = Disable Motion Blur
   pt-br = Desativar desfoque de movimento (credit: Matheus Lima)
