@@ -1,46 +1,39 @@
 ---
 name: run-tests
 description: Run the local test suites that work on this machine, save the result as a baseline before a change, and compare after the change to catch regressions. Use before starting a fix or feature, after finishing it, and before opening a PR. Triggered by /run-tests [before|after].
+context: fork
+model: haiku
 ---
 
 # Run the tests before and after a change
 
-The point is to compare: run the suites **before** changing anything (the baseline) and again **after**, so a new failure is never mistaken for an old one.
+Run the suites before a change (the baseline) and again after, so a new failure is never mistaken for an old one. You run in a fork: the caller sees only your final message, and the baseline lives in a file. Don't fix anything; report.
 
-## 1. Pick the suites this machine can run
+## Run (one command, from the repository root, in Git Bash)
 
-| Suite | Command | Runs on |
-| --- | --- | --- |
-| Version check | `python tools/generate_game_versions.py --check` | Any OS with Python |
-| Manifest naming check | `python tools/check_manifest_names.py --base origin/master` | Any OS with Python and git |
-| Python tests | `python -m pytest -q` | Any OS with Python 3.11+ and `pip install -r tests/requirements.txt` |
-| Launcher tests | `dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release` | Any OS with the .NET 8 SDK (CI runs it on Windows) |
-| Native tests | `tests\run_native_tests.cmd` | Windows only: clang ≥ 22 on PATH, VS C++ tools, the SDK submodule checked out |
+```bash
+mkdir -p out/tests
+export PYTHONIOENCODING=utf-8 PATH="/c/Program Files/LLVM/bin:$PATH"
+{
+  echo "## versions"; python tools/generate_game_versions.py --check 2>&1 | tail -n 3
+  echo "## names";    python tools/check_manifest_names.py --base origin/master 2>&1 | tail -n 3
+  echo "## pytest";   python -m pytest -q 2>&1 | tail -n 20
+  echo "## launcher"; dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release 2>&1 | tail -n 5
+  echo "## native";   cmd //c "tests\\run_native_tests.cmd" 2>&1 | tail -n 15
+} > out/tests/run-tests-$ARG.txt 2>&1; cat out/tests/run-tests-$ARG.txt
+```
 
-- Check what's available (`python --version`, `dotnet --list-sdks`, `where clang++`) and skip what isn't, saying so.
-- On Windows in Git Bash or PowerShell, set `PYTHONIOENCODING=utf-8` for pytest.
-- The native tests take a few minutes. Run them in the background when the change touches C++ (`src/`, `tests/native/`, the SDK pin).
-- None of these build the game. If the change touches `src/`, `CMakeLists.txt` or the manifest, a Release build (`build.cmd -release fable_2`) is also part of "after". It needs the game files, so ask before starting one.
+`$ARG` is `before` or `after`. Leave out the native line on non-Windows machines. A missing tool shows up as an error in its section: list that suite as not run.
 
-## 2. Before the change (`/run-tests before`)
+## After
 
-Run the chosen suites from the repository root and write down for each one:
+Compare with `out/tests/run-tests-before.txt` (if it's missing, say so and report only "after"):
 
-- the command;
-- the summary line (e.g. `429 passed, 1 skipped, 15 xfailed`);
-- the names of any failing tests.
+- **New failures:** list their names as regressions.
+- **Fewer xfails:** a strict xfail now passes (XPASS); say its marker must be removed.
+- **More tests:** expected when the change adds tests.
+- If `src/`, `CMakeLists.txt` or the manifest changed (`git status`), say a Release build (`build.cmd -release fable_2`) is still needed. Don't start it.
 
-Keep it in the conversation (or in the plan, if there is one). Don't write it into the repo.
+## Report
 
-## 3. After the change (`/run-tests after`)
-
-Run the same suites again and compare with the baseline:
-
-- **New failures** are regressions until shown otherwise. Fix them, or explain why they're expected.
-- **Fewer xfails** means a known bug was fixed: the strict xfail now fails as XPASS. Remove its `@pytest.mark.xfail` marker in the same change.
-- **More tests** is expected when the change adds tests.
-- **A suite that couldn't run** (wrong OS, missing tool) must be listed as untested.
-
-## 4. Report
-
-Give a short table: suite, before, after, verdict. Put the same information in the PR description under "Tested" and "Not tested".
+A table: suite, before, after, verdict (same / regression / fixed / not run). Under it, copy each suite's summary lines exactly as printed, and the names of any failing tests. End with: "First pass by Haiku: confirm against out/tests/run-tests-before.txt and run-tests-after.txt before acting on it."

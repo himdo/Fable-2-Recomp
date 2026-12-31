@@ -14,7 +14,9 @@
 #include "game_locales.h"
 
 #include "../input/device_routing.h"  // ApplyDeviceOverrides (player1/2_device)
+#include "../input/look_invert.h"     // the invert_camera / invert_aim values
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <format>
@@ -216,6 +218,17 @@ mouse_aim_invert_y = false
 # left stick (1..4096; 256 = 1x, the same units as mouse_look_scale).
 # Default: 256
 mouse_aim_scale = 256
+
+# Which way the camera and the ranged aim reticle go when the stick is pushed, for
+# player 1. The game has one option for both, Invert Aim, and it flips up/down
+# only. "game": follow that option as the hero's save has it. "off", "vertical",
+# "horizontal" or "both": flip exactly that. Options > Controls in the game changes
+# these two as well. Left/right isn't flipped while locked on to a target, where
+# it picks the next one. First-person view follows invert_aim. The direct mouse
+# modes have their own settings (mouse_look_invert_y, mouse_aim_invert_y).
+# Default: "game"
+invert_camera = "game"
+invert_aim = "game"
 
 # Enable co-op: player 1 and player 2 each get exactly the device
 # device_assignment picked for them, instead of every controller driving
@@ -441,6 +454,12 @@ dog_fur_depth_bias = true
 shadow_near_receiver_uv = true
 shadow_far_receiver_uv = true
 
+# Smooth flickering lights using real time. Each light eases between targets
+# spaced 2 to 3 seconds apart. Halves brightness and radius variation without
+# slowing flame particles. Applies to all lights using this modulation path.
+# Default: false
+smooth_light_flicker = false
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -532,6 +551,10 @@ native_collision_filter = false
 # Default: 1
 hotfunc_yield_every = 1
 
+# Inline world Lua string dispatch on table reads.
+# Experimental. Read at startup. Default is false.
+native_string_dispatch = false
+
 # Refresh GPU Memory Each Frame (SDK cvar clear_memory_page_state): at the end of
 # every frame the SDK forgets which guest memory it has already copied to the
 # GPU, so everything the next frame uses is copied again. It is a safety net for
@@ -539,6 +562,10 @@ hotfunc_yield_every = 1
 # FPS indoors with nothing missing on screen in testing.
 # false = trust the write tracking. Default: false
 refresh_gpu_memory_each_frame = false
+
+# Batch constant packet writes to the GPU command ring.
+# Experimental. Read at startup. Default is false.
+native_constant_packets = false
 
 # Idle yield sleep, in microseconds. Some guest threads wait for each other
 # by calling NtYieldExecution in a tight loop, which pins a CPU core at 100%
@@ -564,6 +591,10 @@ idle_yield_sleep_us = -1
 # false = let Windows place the threads (original behaviour). Default: false
 prefer_performance_cores = false
 
+# Pack animation transforms four components at a time.
+# Experimental. Read at startup. Default is false.
+native_pose_pack = false
+
 # Preload Game Data: read every file in the game's data folder once at start-up,
 # so Windows keeps it in its file cache and later loads (new areas, streaming)
 # come from RAM instead of the disk. Helps most when the game is on a hard disk
@@ -575,6 +606,70 @@ prefer_performance_cores = false
 # false = read files only when the game asks for them (original behaviour).
 # Default: false
 preload_game_data = false
+
+# Menu Layout Cache: on a window that is not 16:9, the menus (main menu, pause
+# menu, shops, inventory books) are moved to the window's edges by a small
+# script that runs in every menu screen on every update. With this on, that
+# script remembers which parts it moves instead of searching each screen's
+# element tree again on every update, and at 16:9, where nothing needs to
+# move, it stops after the first update. It also stops the UI layout log (the
+# [ui-layout] lines in the game log), which is otherwise always on:
+# fit_window_ui_log (the console's `ws log on`) still turns that log on, and
+# the cache is skipped while the log is on.
+# Experimental.
+# false = search every update (original behaviour). Default: false
+menu_layout_cache = false
+
+# Session Log (docs/feature/performance_settings/): while you play, write how
+# the game ran to perf/sessions/<date-time>/ in the data folder: every frame's
+# time, what it waited for, and the settings used, so the launcher can show
+# your sessions and compare them. Turns on the SDK's frame recorder (cvar
+# frame_recorder, level 1) while the game runs, which costs little (measured
+# at about 1 to 2 percent while moving). false = no log, recorder left off.
+# Default: true
+session_log = true
+
+# Sessions to keep: the oldest are deleted when a new one starts (and when the
+# log folder passes 500 MB). A session the launcher pinned is always kept.
+# Default: 50
+session_keep = 50
+
+# Native Refcount (experimental): two of the hottest reference-count functions,
+# DestructRefCounted_82214F08 and CopyAssign_RefCounted_821F0108, take the
+# game's global lock once per update instead of twice. Same result; it only
+# saves a lock round trip. Not yet tested in game, so it is off by default
+# (docs/feature/native_memory_refcount/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_refcount = false
+
+# Native Overlapping Copy (experimental): a memcpy whose source and destination
+# overlap, with the destination below the source, is done as one host memmove
+# instead of the recompiled byte and word loops. Not yet checked against the
+# recompiled copy loop or tested in game, so it is off by default
+# (docs/feature/native_memory_refcount/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_overlapping_copy = false
+
+# Faster Loading (experimental; SDK cvar faster_loading, rexglue-sdk#8): while a
+# load is running, the guest clock runs faster for short moments (while the
+# game only waits on its own timers, or while no frame is presented), so the
+# game's timed waits end sooner. The SDK measured about 4-6 s saved on a 22 s
+# Continue load. Game time jumps forward a few seconds in total during a load,
+# so anything timed in game time can briefly run fast. Off by default
+# (docs/feature/faster_loading_option/). Read at start-up; a faster_loading
+# line in fable_2.toml or --faster_loading on the command line wins.
+# false = normal loads. Default: false
+faster_loading = false
+
+# Native Matrix (experimental): Matrix_Multiply4x4_8221ACC0, a 4x4 matrix
+# product with 84 callers (effects and other drawing code), runs as a handful
+# of host SSE instructions instead of the recompiled dot-product sequence. The
+# result and every register it leaves behind are the same; when a result is
+# infinite or NaN it runs the recompiled code instead. Not yet compared with
+# the recompiled body or tested in game, so it is off by default
+# (docs/feature/native_matrix/). Read at start-up.
+# false = the recompiled code (original behaviour). Default: false
+native_matrix = false
 
 [audio]
 # Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
@@ -792,6 +887,16 @@ bool Load(const std::filesystem::path& path) {
                                            values.mouse_aim_invert_y);
     values.mouse_aim_scale = static_cast<int32_t>(Read<int64_t>(
         input_table, "input", "mouse_aim_scale", "integer", values.mouse_aim_scale));
+    {
+      std::string axes = Read<std::string>(input_table, "input", "invert_camera", "string",
+                                           values.invert_camera);
+      if (const auto parsed = lookinvert::Parse(axes)) values.invert_camera = lookinvert::Name(*parsed);
+    }
+    {
+      std::string axes = Read<std::string>(input_table, "input", "invert_aim", "string",
+                                           values.invert_aim);
+      if (const auto parsed = lookinvert::Parse(axes)) values.invert_aim = lookinvert::Name(*parsed);
+    }
     values.enable_coop = Read<bool>(input_table, "input", "enable_coop", "boolean",
                                     values.enable_coop);
     values.coop_join_in_game_only =
@@ -899,6 +1004,9 @@ bool Load(const std::filesystem::path& path) {
     values.shadow_far_receiver_uv =
         Read<bool>(patches_table, "patches", "shadow_far_receiver_uv", "boolean",
                    values.shadow_far_receiver_uv);
+    values.smooth_light_flicker =
+        Read<bool>(patches_table, "patches", "smooth_light_flicker", "boolean",
+                   values.smooth_light_flicker);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);
@@ -948,18 +1056,48 @@ bool Load(const std::filesystem::path& path) {
     values.hotfunc_yield_every = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "hotfunc_yield_every", "integer",
         values.hotfunc_yield_every));
+    values.native_string_dispatch = Read<bool>(
+        perf_table, "perf", "native_string_dispatch", "boolean",
+        values.native_string_dispatch);
     values.refresh_gpu_memory_each_frame = Read<bool>(
         perf_table, "perf", "refresh_gpu_memory_each_frame", "boolean",
         values.refresh_gpu_memory_each_frame);
+    values.native_constant_packets = Read<bool>(
+        perf_table, "perf", "native_constant_packets", "boolean",
+        values.native_constant_packets);
     values.idle_yield_sleep_us = static_cast<int32_t>(Read<int64_t>(
         perf_table, "perf", "idle_yield_sleep_us", "integer",
         values.idle_yield_sleep_us));
     values.prefer_performance_cores = Read<bool>(
         perf_table, "perf", "prefer_performance_cores", "boolean",
         values.prefer_performance_cores);
+    values.native_pose_pack = Read<bool>(
+        perf_table, "perf", "native_pose_pack", "boolean",
+        values.native_pose_pack);
     values.preload_game_data = Read<bool>(
         perf_table, "perf", "preload_game_data", "boolean",
         values.preload_game_data);
+    values.menu_layout_cache = Read<bool>(
+        perf_table, "perf", "menu_layout_cache", "boolean",
+        values.menu_layout_cache);
+    values.session_log = Read<bool>(
+        perf_table, "perf", "session_log", "boolean",
+        values.session_log);
+    values.session_keep = static_cast<int32_t>(std::clamp<int64_t>(Read<int64_t>(
+        perf_table, "perf", "session_keep", "integer",
+        values.session_keep), 1, 1000));
+    values.native_refcount = Read<bool>(
+        perf_table, "perf", "native_refcount", "boolean",
+        values.native_refcount);
+    values.native_overlapping_copy = Read<bool>(
+        perf_table, "perf", "native_overlapping_copy", "boolean",
+        values.native_overlapping_copy);
+    values.faster_loading = Read<bool>(
+        perf_table, "perf", "faster_loading", "boolean",
+        values.faster_loading);
+    values.native_matrix = Read<bool>(
+        perf_table, "perf", "native_matrix", "boolean",
+        values.native_matrix);
   }
   const toml::path audio_path{"audio"};
   const auto audio = root[audio_path];
@@ -999,9 +1137,10 @@ bool Load(const std::filesystem::path& path) {
                     values.photo_mode_gamepad_toggle);
       }
     }
-    values.photo_mode_move_speed = static_cast<float>(
+    // The launcher's range: at 0 the camera stands still, below 0 its controls are reversed.
+    values.photo_mode_move_speed = static_cast<float>(std::clamp<double>(
         Read<double>(photo_table, "photo_mode", "move_speed", "number",
-                     values.photo_mode_move_speed));
+                     values.photo_mode_move_speed), 0.1, 1000.0));
     values.photo_mode_mouse_sensitivity = static_cast<float>(
         Read<double>(photo_table, "photo_mode", "mouse_sensitivity", "number",
                      values.photo_mode_mouse_sensitivity));
@@ -1083,6 +1222,18 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
 bool SaveDisableMsaa(bool disable) {
   g_values.disable_msaa = disable;
   return SaveSetting("patches", "disable_msaa", disable ? "true" : "false");
+}
+
+bool SaveInvertCamera(const std::string& axes) {
+  if (g_values.invert_camera == axes) return true;
+  g_values.invert_camera = axes;
+  return SaveSetting("input", "invert_camera", "\"" + axes + "\"");
+}
+
+bool SaveInvertAim(const std::string& axes) {
+  if (g_values.invert_aim == axes) return true;
+  g_values.invert_aim = axes;
+  return SaveSetting("input", "invert_aim", "\"" + axes + "\"");
 }
 
 const char* DefaultTemplate() { return kTemplate; }

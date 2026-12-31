@@ -1,6 +1,6 @@
 # Broken letters in the pub games
 
-**Status:** fixed, confirmed in game; open PR #290 (branch `fix/pub-game-text-glitch`); SDK part merged as rexglue-sdk#58 · **Commits:** — · **Last checked against:** 86c7d0b
+**Status:** merged, confirmed in game · **Commits:** 62d0861 (#290), SDK dadba2b (rexglue-sdk#58) · **Last checked against:** 86c7d0b
 
 ## What players saw
 

@@ -4,14 +4,18 @@ using Fable2Launcher.Constants;
 
 namespace Fable2Launcher;
 
-public sealed record GameLaunchPlan(string Executable, string WorkingDirectory, string GameRoot)
+public sealed record GameLaunchPlan(string Executable, string WorkingDirectory, string GameRoot, bool Benchmark = false)
 {
     /// <summary>
     /// Arguments for fable_2.exe. The game only looks for its content next to
     /// itself, so a game folder anywhere else has to be passed to it.
+    /// With <see cref="Benchmark"/> it goes straight into the benchmark.
     /// </summary>
     public IReadOnlyList<string> Arguments =>
-        SameFolder(WorkingDirectory, GameRoot) ? [] : ["--game_data_root=" + GameRoot];
+    [
+        .. SameFolder(WorkingDirectory, GameRoot) ? Array.Empty<string>() : ["--game_data_root=" + GameRoot],
+        .. Benchmark ? ["--benchmark=true"] : Array.Empty<string>()
+    ];
 
     // Windows paths are case-insensitive; Linux ones are not, so comparing them
     // case-insensitively there could call two different folders one folder.

@@ -19,8 +19,10 @@ if not exist "%OUT%" mkdir "%OUT%"
 if defined COV (
   if exist "%OUT%\cov" rmdir /s /q "%OUT%\cov"
   mkdir "%OUT%\cov"
-  rem %%p: one raw profile per test process.
-  set "LLVM_PROFILE_FILE=%OUT%\cov\%%p.profraw"
+  rem One raw profile per test process. Not by its ID (%%p) alone: Windows uses an
+  rem ID again, and the later test would replace the profile of the earlier one,
+  rem whose code then shows at 0%%. %%m is the signature of the executable.
+  set "LLVM_PROFILE_FILE=%OUT%\cov\%%p-%%m.profraw"
 )
 python "%ROOT%\tools\generate_game_versions.py" --check || exit /b 1
 
@@ -51,13 +53,26 @@ rem clock (EnumWindows, MonitorFromWindow, ...), so it needs user32. DXGI is
 rem loaded at run time, so it needs no library here.
 %CXX% -I"%SDK%\include" "%~dp0native\test_frame_limiter.cpp" "%SDK%\src\graphics\frame_limiter.cpp" %CATCH_MAIN% -luser32 -o "%OUT%\limiter.exe" || exit /b 1
 "%OUT%\limiter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_string_dispatch.cpp" %CATCH_MAIN% -o "%OUT%\native-string-dispatch.exe" || exit /b 1
+"%OUT%\native-string-dispatch.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_present_rate_limiter.cpp" %CATCH_MAIN% -o "%OUT%\present-limiter.exe" || exit /b 1
 "%OUT%\present-limiter.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_constant_packets.cpp" %CATCH_MAIN% -o "%OUT%\native-constant-packets.exe" || exit /b 1
+"%OUT%\native-constant-packets.exe" %RUN% || exit /b 1
 %CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
 "%OUT%\meter.exe" %RUN% || exit /b 1
+rem Visibility schedule, frame counter wraparound and history cutoffs.
+%CXX% -I"%ROOT%\src" "%~dp0native\test_entity_visibility.cpp" %CATCH_MAIN% -o "%OUT%\entity-visibility.exe" || exit /b 1
+"%OUT%\entity-visibility.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_pose_pack.cpp" %CATCH_MAIN% -o "%OUT%\native-pose-pack.exe" || exit /b 1
+"%OUT%\native-pose-pack.exe" %RUN% || exit /b 1
 rem Lua string lookup (synthetic word loads with the real PPC context).
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_lua_string_lookup.cpp" %CATCH_MAIN% -o "%OUT%\lua-string-lookup.exe" || exit /b 1
 "%OUT%\lua-string-lookup.exe" %RUN% || exit /b 1
+rem The native 4x4 matrix product behind [perf] native_matrix, against the
+rem recompiled DPPS. -msse4.1 like the game build, for _mm_dp_ps.
+%CXX% -msse4.1 -I"%ROOT%\src" "%~dp0native\test_matrix_multiply.cpp" %CATCH_MAIN% -o "%OUT%\matrix-multiply.exe" || exit /b 1
+"%OUT%\matrix-multiply.exe" %RUN% || exit /b 1
 rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
@@ -74,6 +89,12 @@ rem Mouse-look helpers (stick mapping, inject plan, diagnostics summary).
 rem Direct mouse camera (accumulator, route, Lua return values) and inject profiles.
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\input" "%~dp0native\test_mouse_direct.cpp" %CATCH_MAIN% -o "%OUT%\mouse-direct.exe" || exit /b 1
 "%OUT%\mouse-direct.exe" %RUN% || exit /b 1
+rem Invert Camera / Invert Aim (names, what to flip, what Accept stores).
+%CXX% -I"%ROOT%" "%~dp0native\test_look_invert.cpp" %CATCH_MAIN% -o "%OUT%\look-invert.exe" || exit /b 1
+"%OUT%\look-invert.exe" %RUN% || exit /b 1
+rem GUI Lua chunks posted by features (the queue, not the Lua).
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" "%~dp0native\test_gui_auto_chunk.cpp" %CATCH_MAIN% -o "%OUT%\gui-auto-chunk.exe" || exit /b 1
+"%OUT%\gui-auto-chunk.exe" %RUN% || exit /b 1
 rem Aim stick swap (mode signal, aim detection timeout, inverse aim curve).
 rem Not Catch2 yet: it has its own main and CHECK, so no Catch2 objects or %RUN%.
 %CXX% -I"%ROOT%" "%~dp0native\test_mouse_aim.cpp" -o "%OUT%\mouse-aim.exe" || exit /b 1
@@ -93,15 +114,43 @@ rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's folder).
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_data_root.cpp" %CATCH_MAIN% -o "%OUT%\data-root.exe" || exit /b 1
 "%OUT%\data-root.exe" %RUN% || exit /b 1
+rem The performance session log's maths: lows, stutters, pacing, retention.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_perf_metrics.cpp" %CATCH_MAIN% -o "%OUT%\perf-metrics.exe" || exit /b 1
+"%OUT%\perf-metrics.exe" %RUN% || exit /b 1
+rem The in-game benchmark's results: laps, verdicts, and finding the previous run.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_metrics.cpp" %CATCH_MAIN% -o "%OUT%\bench-metrics.exe" || exit /b 1
+"%OUT%\bench-metrics.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_path.cpp" %CATCH_MAIN% -o "%OUT%\bench-path.exe" || exit /b 1
+"%OUT%\bench-path.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_route.cpp" %CATCH_MAIN% -o "%OUT%\bench-route.exe" || exit /b 1
+"%OUT%\bench-route.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_run.cpp" %CATCH_MAIN% -o "%OUT%\bench-run.exe" || exit /b 1
+"%OUT%\bench-run.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_menu.cpp" %CATCH_MAIN% -o "%OUT%\bench-menu.exe" || exit /b 1
+"%OUT%\bench-menu.exe" %RUN% || exit /b 1
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_bench_state.cpp" %CATCH_MAIN% -o "%OUT%\bench-state.exe" || exit /b 1
+"%OUT%\bench-state.exe" %RUN% || exit /b 1
 rem The RunScript gate: host scripts only run inside the world-update service.
 %CXX% -I"%ROOT%" "%~dp0native\test_world_thread.cpp" %CATCH_MAIN% -o "%OUT%\world-thread.exe" || exit /b 1
 "%OUT%\world-thread.exe" %RUN% || exit /b 1
 rem Recomp Lua scripts copied into a separate game folder.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_recomp_scripts.cpp" %CATCH_MAIN% -o "%OUT%\recomp-scripts.exe" || exit /b 1
 "%OUT%\recomp-scripts.exe" %RUN% || exit /b 1
+rem Camera-local depth-of-field override and restoration.
+%CXX% -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_photo_mode_dof.cpp" %CATCH_MAIN% -o "%OUT%\photo-dof.exe" || exit /b 1
+"%OUT%\photo-dof.exe" %RUN% || exit /b 1
+rem Photo mode's controller shortcut and key repeat.
+%CXX% -I"%ROOT%\src\input" "%~dp0native\test_photo_mode_state.cpp" %CATCH_MAIN% -o "%OUT%\photo-mode-state.exe" || exit /b 1
+"%OUT%\photo-mode-state.exe" %RUN% || exit /b 1
+rem The game's selected language, from a language table made in the test.
+%CXX% -I"%ROOT%\src" "%~dp0native\test_guest_language.cpp" %CATCH_MAIN% -o "%OUT%\guest-language.exe" || exit /b 1
+"%OUT%\guest-language.exe" %RUN% || exit /b 1
 rem The game-side locales loader (src/menu/game_locales.h).
 %CXX% -I"%ROOT%\src" "%~dp0native\test_game_locales.cpp" %CATCH_MAIN% -o "%OUT%\game-locales.exe" || exit /b 1
 "%OUT%\game-locales.exe" %RUN% || exit /b 1
+rem Real-time variation for animated lights.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_light_flicker.cpp" %CATCH_MAIN% -o "%OUT%\light-flicker.exe" || exit /b 1
+"%OUT%\light-flicker.exe" %RUN% || exit /b 1
 rem Title bar: the composed title (name + renderer + live fps meter) and the
 rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
 rem it gets the SDK includes like the other header tests.
@@ -110,6 +159,10 @@ rem it gets the SDK includes like the other header tests.
 rem The pub games' movie patcher (keycaps, cursor script, 16:9 fit) and cursor state.
 %CXX% -I"%ROOT%\src" -I"%ROOT%\src\gui" -I"%ROOT%\src\input" "%~dp0native\test_swf_patch.cpp" %CATCH_MAIN% -o "%OUT%\swf-patch.exe" || exit /b 1
 "%OUT%\swf-patch.exe" %RUN% || exit /b 1
+rem Guest memory views: which ranges the native memcpy/memmove/memset touch as
+rem one host block, and when two views name the same bytes.
+%CXX% -I"%ROOT%\src\core\hotfunc\memory" "%~dp0native\test_guest_memory_views.cpp" %CATCH_MAIN% -o "%OUT%\guest-memory-views.exe" || exit /b 1
+"%OUT%\guest-memory-views.exe" %RUN% || exit /b 1
 rem The version check, once per build profile. It has its own main (--xex).
 for %%P in (goty-compatible goty-us-eu goty-german) do (
   %CXX% -DFABLE2_BUILD_PROFILE=\"%%P\" "%~dp0native\test_xex_verify.cpp" %CATCH_OBJS% -o "%OUT%\xex-%%P.exe" || exit /b 1

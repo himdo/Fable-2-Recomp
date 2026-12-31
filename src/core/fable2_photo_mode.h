@@ -56,14 +56,19 @@
 #include <rex/ui/color_grade.h>
 #include <rex/ui/presenter.h>
 
+#include "fable2_bench_route.h"  // marking and previewing a benchmark route
+#include "fable2_bench_menu.h"   // the benchmark's own screens read the pad here
+#include "fable2_bench_state.h"  // a running benchmark flies this camera
 #include "coop_gate.h"  // co-op: publish "gameplay is running" for device routing
 #include "fable2_config.h"
 #include "fable2_frame_capture.h"
+#include "fable2_perf_state.h"  // the session log's gameplay / menu / photo mode state
 #include "hotfunc/difficulty/difficulty.h"  // the difficulty cards read the pad here
 #include "host_keys.h"  // host key reads (Win32 / SDL3)
 #include "host_pad.h"
 #include "mouse_look.h"
 #include "photo_mode_state.h"
+#include "photo_mode_dof.h"
 #include "game_locales.h"
 #include "world_thread.h"
 #include "fable2_func_trace.h"
@@ -99,12 +104,14 @@ inline bool ptr_ok(uint32_t a) { return a != 0 && a != 0xFFFFFFFFu && (a & 3) ==
 
 // Camera fields photo mode writes and restores on exit (byte ranges, inclusive).
 struct Range { uint32_t from, to; };
-constexpr Range kSavedRanges[] = {{24, 100}, {144, 188}, {196, 228}};
+// The DOF words at 32..84 are released per field when an override ends.
+constexpr Range kSavedRanges[] = {{24, 28}, {88, 100}, {144, 188}, {196, 228}};
 
 struct CameraSnapshot {
   uint32_t cam = 0;
   bool restore_pending = false;
-  uint32_t words[((100 - 24) / 4 + 1) + ((188 - 144) / 4 + 1) + ((228 - 196) / 4 + 1)] = {};
+  CameraDof dof;
+  uint32_t words[2 + 4 + ((188 - 144) / 4 + 1) + ((228 - 196) / 4 + 1)] = {};
 };
 
 struct ThemeSlotState {
@@ -353,7 +360,13 @@ inline CameraSnapshot* take_snapshot(uint8_t* base, uint32_t cam) {
     for (uint32_t off = r.from; off <= r.to; off += 4) s.words[w++] = ld32(base, cam + off);
   return &s;
 }
+inline void apply_camera_dof(uint8_t* base, CameraSnapshot& camera, const Settings* settings) {
+  camera.dof.apply(settings,
+                   [&](uint32_t off) { return ld32(base, camera.cam + off); },
+                   [&](uint32_t off, uint32_t word) { st32(base, camera.cam + off, word); });
+}
 inline void restore_snapshot(uint8_t* base, CameraSnapshot& s) {
+  apply_camera_dof(base, s, nullptr);
   int w = 0;
   for (const Range& r : kSavedRanges)
     for (uint32_t off = r.from; off <= r.to; off += 4) {
@@ -675,6 +688,66 @@ inline void integrate(float dt) {
   }
 }
 
+// A benchmark route being marked or previewed (fable2_bench_route.h): its
+// requests, its messages, and the camera while a preview flies.
+inline void step_bench_route() {
+  namespace bench = fable2::bench;
+  using News = bench::RouteTool::News;
+  if (!bench::route_tool().is_open()) return;
+  State& g = st();
+  const double now =
+      std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  const auto update = bench::route_tool().Step(
+      now, {g.pos.x, g.pos.y, g.pos.z, g.yaw / kDeg, g.pitch / kDeg});
+  if (update.camera) {
+    g.pos = mouselook::Vec3{float(update.camera->x), float(update.camera->y), float(update.camera->z)};
+    g.yaw = float(update.camera->yaw_deg) * kDeg;
+    g.pitch = float(update.camera->pitch_deg) * kDeg;
+    std::lock_guard<std::mutex> lock(settings_mutex());
+    settings_unlocked().roll_deg = g.s.roll_deg = 0.0f;
+    settings_unlocked().fov_deg = g.s.fov_deg = bench::kRouteFovDeg;
+  }
+  // A file write doesn't belong on the game's thread.
+  if (update.save) {
+    std::thread([] {
+      if (!bench::route_tool().Save()) log_line("the benchmark route could not be saved");
+    }).detach();
+  }
+  const char* key = nullptr;
+  switch (update.news) {
+    case News::kNone: return;
+    case News::kMarked: key = "Game_Benchmark_Route_Marked"; break;
+    case News::kAlreadyThere: key = "Game_Benchmark_Route_AlreadyThere"; break;
+    case News::kUnmarked: key = "Game_Benchmark_Route_Unmarked"; break;
+    case News::kNothingToUnmark: key = "Game_Benchmark_Route_NothingToUnmark"; break;
+    case News::kNeedsPoints: key = "Game_Benchmark_Route_NeedsPoints"; break;
+    case News::kPreviewStarted: key = "Game_Benchmark_Route_PreviewStarted"; break;
+    case News::kPreviewDone: key = "Game_Benchmark_Route_PreviewDone"; break;
+    case News::kPreviewStopped: key = "Game_Benchmark_Route_PreviewStopped"; break;
+  }
+  if (update.news == News::kPreviewStarted) panel_visible().store(false);  // see where it clips
+  set_status(fable2::menu::ResolveGameTextF(
+      key, fable2::menu::LastGuestLocale(),
+      {std::to_string(update.point), std::to_string(update.points)}));
+}
+
+// A running benchmark (fable2_bench.h) decides everything photo mode does: the
+// player's own photo mode settings and the camera keys don't count.
+inline Settings bench_settings() {
+  Settings s;
+  s.fov_deg = fable2::bench::kRouteFovDeg;
+  s.freeze_world = fable2::bench::run_state().frozen;
+  return s;
+}
+inline void step_bench_run() {
+  State& g = st();
+  const auto camera = fable2::bench::run_state().Camera(fable2::bench::NowSeconds());
+  if (!camera) return;
+  g.pos = mouselook::Vec3{float(camera->x), float(camera->y), float(camera->z)};
+  g.yaw = float(camera->yaw_deg) * kDeg;
+  g.pitch = float(camera->pitch_deg) * kDeg;
+}
+
 // --- Enter / leave ------------------------------------------------------------------------
 inline void enter(PPCContext& ctx, uint8_t* base) {
   State& g = st();
@@ -735,6 +808,7 @@ inline void enter(PPCContext& ctx, uint8_t* base) {
 
 inline void leave(PPCContext& ctx, uint8_t* base) {
   State& g = st();
+  fable2::bench::route_tool().Leave();
   pad_rebinding().store(false);
   // Lock again the expressions the poses had to make available (the console
   // runs this once the world runs).
@@ -842,7 +916,8 @@ inline void on_camera_update(PPCContext& ctx, uint8_t* base) {
   }
 
   if (!has_eye) return;  // not a live view camera
-  if (!take_snapshot(base, cam)) return;
+  auto* snapshot = take_snapshot(base, cam);
+  if (!snapshot) return;
 
   ++g.diag_cam_writes;
   const Settings& s = g.s;
@@ -865,41 +940,7 @@ inline void on_camera_update(PPCContext& ctx, uint8_t* base) {
   stf(base, cam + 24, fov);
   stf(base, cam + 28, fov);
 
-  float dof[6];
-  bool write_dof = true;
-  switch (s.dof_mode) {
-    case DofMode::kGame:
-      write_dof = false;
-      break;
-    case DofMode::kOff:
-      for (int i = 0; i < 6; ++i) dof[i] = ldf(base, cam + 56 + 4 * i);
-      dof[0] = dof[1] = 0.0f;
-      break;
-    case DofMode::kFocus: {
-      const float near_focus = std::max(0.05f, s.dof_focus - s.dof_range * 0.5f);
-      const float far_focus = s.dof_focus + s.dof_range * 0.5f;
-      dof[0] = dof[1] = std::clamp(s.dof_strength, 0.0f, 1.0f);
-      dof[2] = std::max(0.01f, near_focus - s.dof_falloff);
-      dof[3] = near_focus;
-      dof[4] = far_focus;
-      dof[5] = far_focus + s.dof_falloff;
-      break;
-    }
-    case DofMode::kRaw:
-      for (int i = 0; i < 6; ++i) dof[i] = s.dof_raw[i];
-      break;
-  }
-  if (write_dof) {
-    for (int i = 0; i < 6; ++i) {
-      stf(base, cam + 32 + 4 * i, dof[i]);
-      stf(base, cam + 56 + 4 * i, dof[i]);
-    }
-    if (s.dof_mode != DofMode::kOff) {
-      const float alpha = s.dof_mode == DofMode::kFocus ? 1.0f : s.dof_alpha;
-      stf(base, cam + 80, alpha);
-      stf(base, cam + 84, alpha);
-    }
-  }
+  apply_camera_dof(base, *snapshot, &s);
   stf(base, cam + 196, s.vignette_a);
   stf(base, cam + 200, s.vignette_a);
   stf(base, cam + 204, s.vignette_b);
@@ -945,7 +986,10 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
   const auto& cfg = config::Get();
   const uint32_t self = ctx.r3.u32;
 
-  const bool want = cfg.photo_mode_enabled && want_active().load();
+  const bool bench_run = fable2::bench::Running();
+  const bool want =
+      (bench_run ? fable2::bench::run_state().camera.load() : cfg.photo_mode_enabled) &&
+      want_active().load();
   if (g.phase == Phase::kOff && !want) {
     if (g.restore_updates_left > 0 && --g.restore_updates_left == 0) g.cam_count = 0;
     // Warm up the console's Lua pump during normal play, so a pose in photo
@@ -1020,7 +1064,7 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
   }
 
   // Photo mode is on.
-  g.s = settings_copy();
+  g.s = bench_run ? bench_settings() : settings_copy();
   const auto now = std::chrono::steady_clock::now();
   float dt = g.tick_valid ? std::chrono::duration<float>(now - g.last_tick).count() : 0.0f;
   g.last_tick = now;
@@ -1036,10 +1080,16 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
       settings_unlocked().roll_deg = g.s.roll_deg = 0.0f;
       settings_unlocked().fov_deg = g.s.fov_deg = g.start_fov;
     }
-    integrate(dt);
+    if (bench_run) {
+      step_bench_run();
+    } else {
+      integrate(dt);
+      step_bench_route();
+    }
   }
 
   const bool top = world_is_top(ctx, base, self);
+  if (bench_run) fable2::bench::run_state().NoteCamera(g.phase == Phase::kOn && top);
   set_hud(ctx, base, g.s.hide_hud);
   set_icons(ctx, base, g.s.hide_world_icons);
 
@@ -1161,6 +1211,16 @@ inline void on_world_update_impl(PPCContext& ctx, uint8_t* base, bool force_run)
 // --- Pad read (guest thread): r3 = user, r4 = X_INPUT_STATE, returns r3 = 0 ok. ---------
 // The difficulty cards (src/core/difficulty_dialog.h) read the pad here too, and the
 // New Game start they hold back runs from here (it needs this thread and ctx).
+inline void blank_pad(uint8_t* base, uint32_t state_ptr) {
+  REX_STORE_U16(state_ptr + 4, 0);
+  REX_STORE_U8(state_ptr + 6, 0);
+  REX_STORE_U8(state_ptr + 7, 0);
+  REX_STORE_U16(state_ptr + 8, 0);
+  REX_STORE_U16(state_ptr + 10, 0);
+  REX_STORE_U16(state_ptr + 12, 0);
+  REX_STORE_U16(state_ptr + 14, 0);
+}
+
 inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t state_ptr,
                         uint32_t result) {
   using namespace detail;
@@ -1220,6 +1280,16 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
   }
   diag_pad_buttons().store(all);
 
+  // A benchmark runs: only Start does something, it stops the run.
+  if (fable2::bench::Running()) {
+    constexpr uint16_t kStart = 0x0010;
+    if ((all & kStart) && !(g.toggle_prev[u] & kStart)) fable2::bench::run_state().stop = true;
+    g.toggle_prev[u] = all;
+    g.suppress_pad = true;  // afterwards, not before the player lets go
+    blank_pad(base, state_ptr);
+    return;
+  }
+
   // Recording a new shortcut from the menu (user 0 carries the host pad).
   if (u == 0 && pad_rebinding().load()) {
     if (g.rebind_session != pad_rebind_started_ms().load()) {
@@ -1260,6 +1330,7 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
   }
 
   const bool difficulty_blank = u == 0 && fable2::difficulty::OnPadRead(ctx, base, all, p.lx);
+  const bool bench_blank = u == 0 && fable2::bench::menu().OnPad(all, p.lx, p.ly);
 
   if (g.suppress_pad && !active()) {
     const bool neutral = p.buttons == 0 && p.lt < 30 && p.rt < 30 && std::abs(int(p.lx)) < 7849 &&
@@ -1267,15 +1338,7 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
                          std::abs(int(p.ry)) < 8689;
     if (neutral) g.suppress_pad = false;
   }
-  if (active() || g.suppress_pad || difficulty_blank) {
-    REX_STORE_U16(state_ptr + 4, 0);
-    REX_STORE_U8(state_ptr + 6, 0);
-    REX_STORE_U8(state_ptr + 7, 0);
-    REX_STORE_U16(state_ptr + 8, 0);
-    REX_STORE_U16(state_ptr + 10, 0);
-    REX_STORE_U16(state_ptr + 12, 0);
-    REX_STORE_U16(state_ptr + 14, 0);
-  }
+  if (active() || g.suppress_pad || difficulty_blank || bench_blank) blank_pad(base, state_ptr);
 }
 
 }  // namespace fable2::photomode
@@ -1301,7 +1364,15 @@ extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
   // second of the world coming up. world_is_top() clobbers ctx, so it is
   // sampled before the hook runs, while r3 is still the GameWorldState `this`,
   // and ctx is restored afterwards.
-  if (fable2::config::Get().enable_coop) {
+  //
+  // The performance session log (src/core/fable2_perf_state.h) takes the same
+  // sample while it runs, with whether photo mode is on, to tell gameplay from
+  // menus and loading. A benchmark waits with it for its area to load, and its
+  // menu for the player's save.
+  const bool sample_coop = fable2::config::Get().enable_coop;
+  const bool sample_perf = fable2::perfstate::Wanted() || fable2::bench::Running() ||
+                           fable2::bench::menu().screen() == fable2::bench::Screen::kWaiting;
+  if (sample_coop || sample_perf) {
     constexpr int64_t kSampleIntervalMs = 250;
     static int64_t last_sample_ms = 0;
     const int64_t now = fable2::coop::NowMs();
@@ -1311,7 +1382,12 @@ extern "C" void GameWorldState_Update_821D43D8(PPCContext& ctx, uint8_t* base) {
       const PPCContext saved = ctx;
       const bool top = fable2::photomode::detail::world_is_top(ctx, base, self);
       ctx = saved;
-      fable2::coop::NoteWorldSample(top, now);
+      if (sample_coop) fable2::coop::NoteWorldSample(top, now);
+      if (sample_perf) {
+        const bool photo =
+            fable2::photomode::detail::st().phase == fable2::photomode::detail::Phase::kOn;
+        fable2::perfstate::NoteWorldSample(top, photo, fable2::perfstate::NowMs());
+      }
     }
   }
   fable2::photomode::on_world_update(ctx, base);

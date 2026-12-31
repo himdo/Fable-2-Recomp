@@ -1,0 +1,3 @@
+-- Rewritten by the benchmark (src/core/fable2_bench.h) for every step as
+-- `return <number>, "<scene>", "<step>"`; bench_stage.lua reads it. It must
+-- exist at startup so it is listed in dir.manifest.

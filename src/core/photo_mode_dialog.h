@@ -29,6 +29,7 @@
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
 
+#include "fable2_bench_state.h"
 #include "fable2_config.h"
 #include "photo_mode_font.h"
 #include "photo_mode_icons.h"
@@ -456,7 +457,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
-    const bool on = active();
+    const bool on = active() && !fable2::bench::Running();  // a benchmark shows its own text
     if (on && !was_on_) {
       // Fresh each time: first page, first line, nothing queued.
       page_ = 0;

@@ -62,6 +62,64 @@ TEST_CASE("Sha256File and Check", "[xex]") {
   }
 }
 
+// Hashing the real file takes a while, so a copy that passed once is remembered in
+// a marker. These markers claim an accepted hash for a synthetic file: a marker
+// that is trusted gives VerifiedCached, one that isn't gives the file's own hash.
+TEST_CASE("the marker of an earlier check", "[xex]") {
+  TempRoot root;
+  const auto fixture = root.path / "synthetic.xex";
+  { std::ofstream(fixture, std::ios::binary) << "abc"; }
+  const auto marker_path = root.path / "cache" / "default.xex.sha256";
+  const auto actual = Check(fixture, marker_path);
+  REQUIRE(actual.result == Result::Mismatch);
+
+  Marker marker;
+  for (const auto& version : fable2::versions::kVersions)
+    if (IsEnabledVersion(version)) marker.hash = std::string(version.hash);
+  marker.source_path = fs::weakly_canonical(fixture).string();
+  marker.size = actual.size;
+  marker.mtime = actual.mtime;
+
+  SECTION("isn't written for a file that was refused") { CHECK_FALSE(fs::exists(marker_path)); }
+
+  SECTION("saves hashing the same file again") {
+    WriteMarker(marker_path, marker);
+    const auto again = Check(fixture, marker_path);
+    CHECK(again.result == Result::VerifiedCached);
+    CHECK(again.actual_hash == marker.hash);
+  }
+
+  SECTION("doesn't count for a file of another size") {
+    marker.size += 1;
+    WriteMarker(marker_path, marker);
+    CHECK(Check(fixture, marker_path).result == Result::Mismatch);
+  }
+
+  SECTION("doesn't count for a file written at another time") {
+    marker.mtime -= 1;
+    WriteMarker(marker_path, marker);
+    CHECK(Check(fixture, marker_path).result == Result::Mismatch);
+  }
+
+  SECTION("doesn't count for a file somewhere else") {
+    marker.source_path = (root.path / "other.xex").string();
+    WriteMarker(marker_path, marker);
+    CHECK(Check(fixture, marker_path).result == Result::Mismatch);
+  }
+
+  SECTION("doesn't count with a hash this build refuses") {
+    marker.hash = std::string(64, '0');
+    WriteMarker(marker_path, marker);
+    CHECK(Check(fixture, marker_path).result == Result::Mismatch);
+  }
+
+  SECTION("doesn't count when it is damaged") {
+    fs::create_directories(marker_path.parent_path());
+    { std::ofstream(marker_path) << "hash\nsize=\nnot a marker"; }
+    CHECK(Check(fixture, marker_path).result == Result::Mismatch);
+  }
+}
+
 TEST_CASE("the version catalogue in this build profile", "[xex]") {
   TempRoot root;
 

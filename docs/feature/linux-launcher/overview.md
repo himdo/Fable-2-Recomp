@@ -1,6 +1,6 @@
 # The Linux launcher: overview
 
-**Status:** branch fix/linux-keyboard-controls (launcher commits), not merged · **Last checked against:** d67618c
+**Status:** merged · **Commits:** a6ba107 (#285) · **Last checked against:** d67618c
 
 > **Update — one launcher for both platforms.** The WPF launcher and the
 > Avalonia port were combined into a single `launcher/Fable2.Launcher`

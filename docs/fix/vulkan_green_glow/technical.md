@@ -1,6 +1,6 @@
 # Vulkan green glow on glass and shiny surfaces: technical
 
-**Status:** open (branch fix/vulkan-green-glow; SDK branch fix/vulkan-green-glow) · **Last checked against:** a6ba107
+**Status:** merged · **Commits:** 3cd2ad3 (#287), SDK 62d4f25 (rexglue-sdk#57) · **Last checked against:** a6ba107
 
 ## Symptom
 
