@@ -184,6 +184,8 @@ public partial class MainWindow : Window
         LastSessionButton.Content = Localization.GetText("Launcher_PerfOpenHistory");
         SaveButton.Content = Localization.GetText("Launcher_SaveSettings");
         LaunchButton.Content = Localization.GetText("Launcher_PlayFableII");
+        BenchmarkButton.Content = Localization.GetText("Launcher_Benchmark");
+        ToolTip.SetTip(BenchmarkButton, Localization.GetText("Launcher_TooltipBenchmark"));
         RendererLabel.Text = Localization.GetText("Launcher_Renderer");
         ToolTip.SetTip(RendererCombo, Localization.GetText("Launcher_TooltipRenderer"));
         SaveAdvancedButton.Content = Localization.GetText("Launcher_SaveAdvancedSettings");
@@ -206,6 +208,8 @@ public partial class MainWindow : Window
         UpdateKeybindsSectionText();
         MouseTitle.Text = Localization.GetText("Launcher_Mouse");
         PatchesTitle.Text = Localization.GetText("Launcher_Patches");
+        ExperimentalTitle.Text = Localization.GetText("Launcher_Experimental");
+        ExperimentalTitle.Foreground = UnstableBrush;
         PerformanceTitle.Text = Localization.GetText("Launcher_Performance");
         PhotoModeTitle.Text = Localization.GetText("Launcher_PhotoMode");
 
@@ -262,6 +266,9 @@ public partial class MainWindow : Window
         CameraModeDescription.Text = Localization.GetText("Launcher_DescriptionCameraMode");
         AimLabel.Text = Localization.GetText("Launcher_FieldAim");
         AimDescription.Text = Localization.GetText("Launcher_DescriptionAim");
+        InvertCameraLabel.Text = Localization.GetText("Launcher_FieldInvertCamera");
+        InvertAimLabel.Text = Localization.GetText("Launcher_FieldInvertAim");
+        InvertDescription.Text = Localization.GetText("Launcher_DescriptionInvert");
         AimSensitivityLabel.Text = Localization.GetText("Launcher_FieldAimSensitivity");
         AimSensitivityDescription.Text = Localization.GetText("Launcher_DescriptionAimSensitivity");
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
@@ -307,6 +314,17 @@ public partial class MainWindow : Window
             ["detect"] = "Launcher_AimModeDetect",
             ["off"] = "Launcher_AimModeOff",
         });
+        foreach (ComboBox combo in new[] { InvertCameraCombo, InvertAimCombo })
+        {
+            SetComboItemTexts(combo, new Dictionary<string, string>
+            {
+                ["game"] = "Launcher_InvertGame",
+                ["off"] = "Launcher_InvertOff",
+                ["vertical"] = "Launcher_InvertVertical",
+                ["horizontal"] = "Launcher_InvertHorizontal",
+                ["both"] = "Launcher_InvertBoth",
+            });
+        }
         SetComboItemTexts(AudioOutputCombo, new Dictionary<string, string>
         {
             ["auto"] = "Launcher_AudioOutputAuto",
@@ -860,7 +878,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private async void LaunchGame()
+    private async void LaunchGame(bool benchmark = false)
     {
         // The update overlay covers the window, but Enter could still reach this button.
         if (_extracting || _updating || _updated || _preloading) return;
@@ -869,7 +887,7 @@ public partial class MainWindow : Window
         try
         {
             var plan = GameLaunchPlanner.Create(_executableDirectory, _gameDirectory,
-                GameCompatibilityInspector.Inspect(_gameDirectory));
+                GameCompatibilityInspector.Inspect(_gameDirectory)) with { Benchmark = benchmark };
             if (!SaveConfiguration()) return;
             if (Fable2ConfigFile.Read(AdvancedConfigPath()).PreloadGameData)
             {
@@ -1541,6 +1559,8 @@ public partial class MainWindow : Window
     private void SaveClicked(object? sender, RoutedEventArgs e) => SaveConfiguration();
     private void LaunchClicked(object? sender, RoutedEventArgs e) => LaunchGame();
 
+    private void BenchmarkClicked(object? sender, RoutedEventArgs e) => LaunchGame(benchmark: true);
+
     // ---- Performance history (PerfWindow, PerfHistory.cs) ----
 
     // The card on the main page: the newest session the game recorded.
@@ -1611,6 +1631,8 @@ public partial class MainWindow : Window
             MouseSensitivityBox.Text = _advanced.MouseLookScale.ToString(CultureInfo.InvariantCulture);
             SelectByTag(MouseAimModeCombo, Fable2ConfigFile.NormalizeMouseAimMode(_advanced.MouseAimMode));
             MouseAimSensBox.Text = Fable2ConfigFile.FormatDouble(_advanced.MouseAimSens);
+            SelectByTag(InvertCameraCombo, Fable2ConfigFile.NormalizeInvertMode(_advanced.InvertCamera));
+            SelectByTag(InvertAimCombo, Fable2ConfigFile.NormalizeInvertMode(_advanced.InvertAim));
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
@@ -2227,7 +2249,8 @@ public partial class MainWindow : Window
 
     // Build one "checkbox + label + description" row in the PatchList.
     private void AddPatchRow(string nameKey, string key, string descriptionKey, bool value,
-        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null)
+        bool unstable = false, Action? onChecked = null, Action? onUnchecked = null,
+        bool experimental = false)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -2239,7 +2262,7 @@ public partial class MainWindow : Window
             Text = PatchRowName(nameKey, unstable),
             FontWeight = FontWeight.SemiBold,
         };
-        if (unstable) nameBlock.Foreground = UnstableBrush;
+        if (unstable || experimental) nameBlock.Foreground = UnstableBrush;
         labelStack.Children.Add(nameBlock);
         var descriptionBlock = new TextBlock
         {
@@ -2268,8 +2291,8 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            // Reddish tint for unstable patches, subtle green for the rest.
-            Background = unstable
+            // Highlight unstable and experimental patches in red.
+            Background = unstable || experimental
                 ? new SolidColorBrush(Color.FromArgb(0x26, 0x4A, 0x2C, 0x2C))
                 : new SolidColorBrush(Color.FromArgb(0x22, 0x2F, 0x49, 0x41)),
             CornerRadius = new CornerRadius(8),
@@ -2277,7 +2300,7 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 10),
             Child = grid,
         };
-        PatchList.Children.Add(border);
+        (experimental ? ExperimentalList : PatchList).Children.Add(border);
         _patchChecks.Add((key, check));
     }
 
@@ -2306,14 +2329,19 @@ public partial class MainWindow : Window
     private void BuildPatchRows()
     {
         PatchList.Children.Clear();
+        ExperimentalList.Children.Clear();
         _patchChecks.Clear();
         _patchRowTexts.Clear();
         AddPatchRow("Launcher_PatchUnlockWebsite", "unlock_website",
             "Launcher_DescriptionPatchUnlockWebsite", _advanced.UnlockWebsite);
         AddPatchRow("Launcher_PatchUnlockCe", "unlock_ce",
             "Launcher_DescriptionPatchUnlockCe", _advanced.UnlockCe);
+        AddPatchRow("Launcher_PatchNativeStringDispatch", "native_string_dispatch",
+            "Launcher_DescriptionPatchNativeStringDispatch", _advanced.NativeStringDispatch, experimental: true);
         AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
             "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
+        AddPatchRow("Launcher_PatchMenuLayoutCache", "menu_layout_cache",
+            "Launcher_DescriptionPatchMenuLayoutCache", _advanced.MenuLayoutCache, experimental: true);
         AddPatchRow("Launcher_PatchHighTickRate", "high_tick_rate",
             "Launcher_DescriptionPatchHighTickRate",
             _advanced.HighTickRate, unstable: true,
@@ -2322,17 +2350,31 @@ public partial class MainWindow : Window
             "Launcher_DescriptionPatchHigherHfTickRate",
             _advanced.HigherHfTickRate, unstable: true,
             onChecked: () => SetPatchChecked("high_tick_rate", true));
+        AddPatchRow("Launcher_PatchNativeRefcount", "native_refcount",
+            "Launcher_DescriptionPatchNativeRefcount", _advanced.NativeRefcount, experimental: true);
+        AddPatchRow("Launcher_PatchNativeOverlappingCopy", "native_overlapping_copy",
+            "Launcher_DescriptionPatchNativeOverlappingCopy", _advanced.NativeOverlappingCopy, experimental: true);
+        AddPatchRow("Launcher_PatchFasterLoading", "faster_loading",
+            "Launcher_DescriptionPatchFasterLoading", _advanced.FasterLoading, experimental: true);
         AddPatchRow("Launcher_PatchGuiEveryHfTick", "gui_every_hf_tick",
             "Launcher_DescriptionPatchGuiEveryHfTick",
             _advanced.GuiEveryHfTick);
+        AddPatchRow("Launcher_PatchNativePosePack", "native_pose_pack",
+            "Launcher_DescriptionPatchNativePosePack", _advanced.NativePosePack, experimental: true);
         AddPatchRow("Launcher_PatchInterpolation", "interpolation",
             "Launcher_DescriptionPatchInterpolation",
             _advanced.Interpolation);
+        AddPatchRow("Launcher_PatchSmoothLightFlicker", "smooth_light_flicker",
+            "Launcher_DescriptionPatchSmoothLightFlicker", _advanced.SmoothLightFlicker, experimental: true);
         AddPatchRow("Launcher_PatchDisableMotionBlur", "disable_motion_blur",
             "Launcher_DescriptionPatchDisableMotionBlur", _advanced.DisableMotionBlur);
+        AddPatchRow("Launcher_PatchNativeConstantPackets", "native_constant_packets",
+            "Launcher_DescriptionPatchNativeConstantPackets", _advanced.NativeConstantPackets, experimental: true);
         AddPatchRow("Launcher_PatchDisableMsaa", "disable_msaa",
             "Launcher_DescriptionPatchDisableMsaa",
             _advanced.DisableMsaa);
+        AddPatchRow("Launcher_PatchNativeMatrix", "native_matrix",
+            "Launcher_DescriptionPatchNativeMatrix", _advanced.NativeMatrix, experimental: true);
         AddPatchRow("Launcher_PatchRealtimeTextureMorphing", "realtime_texture_morphing",
             "Launcher_DescriptionPatchRealtimeTextureMorphing",
             _advanced.RealtimeTextureMorphing);
@@ -2352,13 +2394,22 @@ public partial class MainWindow : Window
             {
                 case "unlock_website": _advanced.UnlockWebsite = value; break;
                 case "unlock_ce": _advanced.UnlockCe = value; break;
+                case "native_string_dispatch": _advanced.NativeStringDispatch = value; break;
                 case "skip_intro_videos": _advanced.SkipIntroVideos = value; break;
+                case "menu_layout_cache": _advanced.MenuLayoutCache = value; break;
                 case "high_tick_rate": _advanced.HighTickRate = value; break;
                 case "higher_hf_tick_rate": _advanced.HigherHfTickRate = value; break;
+                case "native_refcount": _advanced.NativeRefcount = value; break;
+                case "native_overlapping_copy": _advanced.NativeOverlappingCopy = value; break;
+                case "faster_loading": _advanced.FasterLoading = value; break;
                 case "gui_every_hf_tick": _advanced.GuiEveryHfTick = value; break;
+                case "native_pose_pack": _advanced.NativePosePack = value; break;
                 case "interpolation": _advanced.Interpolation = value; break;
+                case "smooth_light_flicker": _advanced.SmoothLightFlicker = value; break;
                 case "disable_motion_blur": _advanced.DisableMotionBlur = value; break;
+                case "native_constant_packets": _advanced.NativeConstantPackets = value; break;
                 case "disable_msaa": _advanced.DisableMsaa = value; break;
+                case "native_matrix": _advanced.NativeMatrix = value; break;
                 case "realtime_texture_morphing": _advanced.RealtimeTextureMorphing = value; break;
                 case "hero_dog_texture_readback": _advanced.HeroDogTextureReadback = value; break;
                 case "hardcore_saving": _advanced.HardcoreSaving = value; break;
@@ -2475,6 +2526,8 @@ public partial class MainWindow : Window
         _advanced.MouseLookMode = Fable2ConfigFile.NormalizeMouseLookMode(SelectedTag(MouseLookModeCombo));
         _advanced.MouseLookScale = (int)MouseSensitivitySlider.Value;
         _advanced.MouseAimMode = Fable2ConfigFile.NormalizeMouseAimMode(SelectedTag(MouseAimModeCombo));
+        _advanced.InvertCamera = Fable2ConfigFile.NormalizeInvertMode(SelectedTag(InvertCameraCombo));
+        _advanced.InvertAim = Fable2ConfigFile.NormalizeInvertMode(SelectedTag(InvertAimCombo));
         _advanced.MouseAimSens = ReadDoubleBox(MouseAimSensBox, _advanced.MouseAimSens,
             Fable2ConfigFile.MouseAimSensMin, Fable2ConfigFile.MouseAimSensMax);
         _advanced.HotFuncYieldEvery = int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer,

@@ -1,6 +1,6 @@
 # Loading-screen quad: save-load menu crash overview
 
-**Status:** open PR · **Commits:** — · **Last checked against:** this branch
+**Status:** merged, not yet confirmed in game · **Commits:** 57dfcbf (#273) · **Last checked against:** this branch
 
 ## What players saw
 

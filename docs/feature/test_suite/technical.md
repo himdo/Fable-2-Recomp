@@ -18,6 +18,22 @@ None of them need game files. CI (`.github/workflows/tests.yml`) runs all five o
 
 Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 skipped, 15 xfailed** on Windows (run by hand on 26 Nov 2026). The symlink test in `tests/tools/test_prepare_renderer_mspack.py` is the only one skipped on Windows. On the same Windows machine, the launcher tests all passed.
 
+Baseline on 31 Dec 2026, on Windows, for master 3d3e8ef plus this branch (`feature/test-coverage`): **982 passed, 3 skipped, 9 xfailed**, and the launcher and native tests all passed. The strict xfails went from 15 to 9 because the six tests for `add_version_resource`, `normalize_pe` and `fable2_control` became normal ones when those bugs were fixed.
+
+## Coverage
+
+Lines run by the tests on 31 Dec 2026, on Windows. "Before" is master 3d3e8ef.
+
+| Suite | Before | After | Counted over |
+|---|---|---|---|
+| Python | 72% | 91% | `tools/*.py`, and `tools/bnk.lua` once a test loads it |
+| Native | 71% | 73% | Only the files a native test includes: 59 headers, not all of `src/` |
+| Launcher | 83% | 85% | The logic classes the test project links and `tools/x360extract/lib`, not the windows |
+
+The native number says nothing about most of `src/`: hooks and overrides need the recompiled game, so no test includes them. `llvm-cov` warns that hundreds of functions "have mismatched data". Counted separately per test program and then merged, the total was the same (70.6% before), so the warning doesn't hide covered lines.
+
+Native reports from CI before this branch can show a tested file at 0%. The raw results were named after the process ID alone, and Windows uses an ID again, so now and then a test program replaced the results of an earlier one. The names now hold the program's signature too (`%m`).
+
 ## Conventions
 
 - **Style.** Tests are pytest-describe specs: `describe_<thing>` blocks, `test_should_<behaviour>` names, and inside each block the tests are grouped as happy flow, bad flow, edge cases and known issues.
@@ -25,7 +41,9 @@ Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 sk
 - **Loading tools.** `tools/` isn't a package, so each test file loads its tool with `importlib.util.spec_from_file_location(...)`.
 - **The script entry line.** Almost every tool has one line no test reaches: `main()` under `if __name__ == "__main__":`. It is left out of the gap lists below.
 
-## Known bugs (15 xfail tests)
+## Known bugs
+
+This table is the original list of 15 xfail tests. The bugs of `add_version_resource` and `normalize_pe` were fixed in #345 and the one of `fable2_control` in #347; the other nine tests still fail as expected.
 
 | Tool | Bug |
 |---|---|
@@ -34,7 +52,7 @@ Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 sk
 | `tools/repro/normalize_pe.py` (2 bugs, 3 tests) | **The PDB path is written as UTF-16 into a UTF-8 field.** Read as UTF-8 it says `f`. Clearing up to a UTF-16 double NUL also zeroes the bytes after the path |
 | | **Short paths get cut further on every run** (`fable_2.` → `fable_2` → `fable_`), so the output isn't stable, which defeats the tool's purpose |
 | `tools/apply_recomp_patches.py` | An anchor that appears twice in one file only has its first copy replaced, and the run still reports success |
-| `tools/fable2_control.py` | A reply that isn't JSON ends in a `JSONDecodeError` traceback, although the tool promises JSON output |
+| `tools/fable2_control.py` | A reply that isn't JSON ends in a `JSONDecodeError` traceback, although the tool promises JSON output. **Fixed** in #347 (58bcf8a), where the test became a normal one |
 | `tools/generate_game_versions.py` | A `defaultProfile` that names no profile raises a bare `StopIteration` instead of a `ValueError` |
 | `tools/make_hotfunc_overrides.py` | **A UTF-8 BOM hides the `// Hand-tuned override` marker**, so the generator would overwrite hand work. The most serious one: Windows editors add BOMs easily |
 | | A mistyped function name does nothing and still reports success |
@@ -54,7 +72,11 @@ Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 sk
 - **prepare_runtime_sdk:** the "has no commits" failure (unreachable because of known bug 1); running `prepare_renderer_mspack.py` after a real submodule update (needs network).
 - **fable2_control:** the real socket in `conn()`; every test replaces it.
 - **config_template:** value ranges (e.g. a negative scale), and whether the launcher reads every staged key.
-- **Launcher:** no WPF code (windows, code-behind) is tested, only the linked logic classes.
+- **Launcher:** no window or code-behind (`*.axaml.cs`) is tested, only the linked logic classes. `HardwareProbe.Linux.cs` only runs on Linux, so CI never runs it. Setting up from an accepted disc image needs a real `default.xex`.
+- **x360extract:** `Stfs.cs` has no test. Only the command-line tool's `--unpack-stfs` uses it; the launcher copies those files as they are. In `Iso9660.cs`, `ListRoot`, `ReadDirectory`, `StreamRange` and their helpers have no caller at all, and `Read32Var` can't read a normal ISO 9660 number, so they should be removed rather than tested.
+- **image_dis, image_refs, xex_image:** no tests. They run on import, and two of them need packages that `tests/requirements.txt` doesn't have (`capstone`, `pycryptodome`).
+- **GUI banks:** `src/gui/bank_rebuild.h`, which rewrites the game's texture banks, has no native test because it needs zlib-ng, which the tests don't build. In `src/gui/gui_tex_codec.h` the decoder for the game's compressed icons isn't tested.
+- **Keyboard driver:** the parsing in `src/input/keyboard_gamepad.h` is tested, the driver class that polls the keys isn't.
 
 ## Quirks
 
@@ -80,6 +102,14 @@ Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 sk
 - `merge_dir_manifest`: lines that differ only in letter case (`Scripts\Foo.lua`, `scripts\foo.lua`) are kept as two, although Windows paths ignore case. Does the game's index care?
 - `merge_dir_manifest`: a destination that is a folder ends in a traceback and leaves `dir.manifest.tmp` behind.
 - `merge_dir_manifest`: lines of only spaces are dropped, while `ensure_recomp_manifest.cmake` keeps them, although the docstring says the two treat blank lines alike.
+
+## Bugs the coverage check found
+
+Found on 31 Dec 2026 by writing tests for untested tools, and fixed on the same branch:
+
+- **locale_coverage:** with more than 60 missing keys it listed none of them and still printed "... and N more". It now lists the first 60.
+- **fill_test_locales:** a file without a comment above its first section ended in a `ValueError`, and a comment inside `[game-locales]` was numbered as if it were a locale.
+- **lua_callshapes:** on-screen text was hidden as an argument, but not as a table key (`Lines["Some sentence"]`), so it could have ended up in the committed reference. It hadn't: the reference made from the game's banks is the same before and after the fix.
 
 ## Not covered by these notes
 

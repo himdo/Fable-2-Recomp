@@ -1,6 +1,6 @@
 # Remote console: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 633728d (#267) · **Last checked against:** 50778ec
 
 Labels: **Verified** means read in the repo, or measured with the tests and checks below. **Inference** means reasoned, not tested.
 

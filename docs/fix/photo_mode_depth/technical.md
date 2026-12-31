@@ -1,6 +1,6 @@
 # Restoring depth of field after photo mode technical notes
 
-**Status:** open PR · **Commits:** — · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 33ffe0d (#324) · **Last checked against:** c9b4832
 
 ## Reason and implementation
 

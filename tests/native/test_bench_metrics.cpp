@@ -133,14 +133,15 @@ TEST_CASE("Benchmark verdicts", "[bench-metrics]") {
     CHECK(average(100.0, 100.0) == Verdict::kNoise);
   }
 
-  SECTION("ask for a second run between 3% and 6%") {
+  SECTION("ask for a second run between 3% and 8%") {
     CHECK(average(103.1, 100.0) == Verdict::kSmallBetter);
-    CHECK(average(94.1, 100.0) == Verdict::kSmallWorse);
+    CHECK(average(107.9, 100.0) == Verdict::kSmallBetter);  // a launch that is fast by itself
+    CHECK(average(92.1, 100.0) == Verdict::kSmallWorse);
   }
 
-  SECTION("say better or worse above 6%") {
-    CHECK(average(106.1, 100.0) == Verdict::kBetter);
-    CHECK(average(93.9, 100.0) == Verdict::kWorse);
+  SECTION("say better or worse above 8%") {
+    CHECK(average(108.1, 100.0) == Verdict::kBetter);
+    CHECK(average(91.9, 100.0) == Verdict::kWorse);
   }
 
   SECTION("give the change as a share of the previous value") {
@@ -148,8 +149,13 @@ TEST_CASE("Benchmark verdicts", "[bench-metrics]") {
   }
 
   SECTION("give the 1% low more room") {
-    CHECK(CompareFps(106.9, 100.0, kLow1Noise, kLow1Noise).verdict == Verdict::kNoise);
-    CHECK(CompareFps(107.1, 100.0, kLow1Noise, kLow1Noise).verdict == Verdict::kBetter);
+    auto low = [](double current) {
+      return CompareFps(current, 100.0, kLow1Noise, kLow1Small).verdict;
+    };
+    CHECK(low(108.9) == Verdict::kNoise);
+    CHECK(low(109.1) == Verdict::kSmallBetter);
+    CHECK(low(87.1) == Verdict::kSmallWorse);
+    CHECK(low(113.1) == Verdict::kBetter);
   }
 
   SECTION("stay silent when either number is missing") {
@@ -204,6 +210,7 @@ TEST_CASE("Benchmark result files", "[bench-metrics]") {
   SECTION("read back what was written") {
     RunResult run = Run("20261226-120000", 20.0);
     run.settings.emplace_back("odd", "a \"quoted\" \\ value\nwith\ttabs\x01");
+    run.load_seconds = 3.25;
     const std::optional<RunResult> back = ParseRun(RunJson(run));
     REQUIRE(back);
     CHECK(back->complete);
@@ -213,6 +220,7 @@ TEST_CASE("Benchmark result files", "[bench-metrics]") {
     CHECK(back->commit == "abc1234");
     CHECK(back->renderer == "D3D12");
     CHECK(back->settings == run.settings);
+    CHECK(back->load_seconds == Approx(3.25));
     REQUIRE(back->parts.size() == 2);
     CHECK(back->parts[1].id == "living");
     CHECK(back->parts[1].laps == 1);
@@ -246,6 +254,38 @@ TEST_CASE("Benchmark result files", "[bench-metrics]") {
     std::string other = RunJson(Run("20261226-120000", 20.0));
     other.replace(other.find("\"format\": 1"), 11, "\"format\": 2");
     CHECK_FALSE(ParseRun(other));
+  }
+}
+
+TEST_CASE("What a crowd costs", "[bench-metrics]") {
+  auto part = [](const std::string& id, double fps) {
+    PartResult p;
+    p.id = id;
+    p.stats.avg_fps = fps;
+    return p;
+  };
+  RunResult run;
+  run.parts = {part(PartId(false, 0), 50.0), part(PartId(true, 0), 40.0),
+               part(PartId(false, 20), 40.0), part(PartId(true, 20), 32.0)};
+
+  SECTION("is told against the same part with nobody there") {
+    const auto frozen = CostOfCrowd(run, run.parts[2]);
+    REQUIRE(frozen);
+    CHECK(frozen->fps == Approx(-0.2));
+    CHECK(frozen->ms == Approx(5.0));
+    const auto living = CostOfCrowd(run, run.parts[3]);
+    REQUIRE(living);
+    CHECK(living->ms == Approx(6.25));
+  }
+
+  SECTION("is nothing for an empty scene or a tour") {
+    CHECK_FALSE(CostOfCrowd(run, run.parts[0]));
+    run.parts = {part("frozen", 50.0)};
+    CHECK_FALSE(CostOfCrowd(run, run.parts[0]));
+  }
+
+  SECTION("is unknown without a part to compare with") {
+    CHECK_FALSE(CostOfCrowd(run, part("other-5", 30.0)));
   }
 }
 

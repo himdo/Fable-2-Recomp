@@ -1,6 +1,6 @@
 # Remote console: overview
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 633728d (#267) · **Last checked against:** 50778ec
 
 ## What it does
 

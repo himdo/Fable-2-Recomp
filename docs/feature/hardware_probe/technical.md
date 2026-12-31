@@ -1,6 +1,6 @@
 # Hardware probe ("Your PC"): technical notes
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 5c65a74 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 Phase 2a of the performance project (`docs/feature/performance_settings/`). The recommended settings that replace Quick Presets (Phase 2b) need to know the machine; this PR adds that knowledge and shows it, and changes no setting.
 

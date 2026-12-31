@@ -46,6 +46,20 @@ WinRT runtime.
   The step prints its progress to the console and then opens the launcher, so
   both the step and the folder it prepared can be looked at. RecompLauncher
   never sends that argument, so its runs stay windowless.
+- `PerfWindow.axaml(.cs)` with `PerfHistory.cs`, `PerfSession.cs` and
+  `PerfCharts.cs` — the Performance window, which reads the session folders the
+  game writes under `perf/sessions/` (`docs/feature/perf_history_screen/`).
+- `HardwareProbe.cs` (with `HardwareProbe.Windows.cs` and
+  `HardwareProbe.Linux.cs`), `RecommendedSettings.cs` and `presets.json` — the
+  "Your PC" panel and the Recommended settings picked for the machine
+  (`docs/feature/hardware_probe/`, `docs/feature/recommended_settings/`).
+- The Advanced Options → Patches tab ends with an **Experimental** section in
+  red: settings that are off by default and still being tried out (`[perf]`
+  `menu_layout_cache`, `native_refcount`, `native_overlapping_copy`,
+  `native_string_dispatch`, `native_constant_packets`, `native_pose_pack`,
+  `native_matrix`, `faster_loading`, and `[patches] smooth_light_flicker`). A new
+  experimental setting goes there (`AddPatchRow(..., experimental: true)` in
+  `MainWindow.axaml.cs`) rather than being left out of the launcher.
 - The platform-neutral logic (config files, release upgrade, update checker,
   disc extraction, game compatibility, launch plan, localization) lives in
   this same directory and is consumed directly by

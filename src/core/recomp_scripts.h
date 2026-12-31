@@ -36,6 +36,9 @@ namespace fable2::recompscripts {
 namespace detail {
 
 inline bool ReadFile(const std::filesystem::path& path, std::string& out) {
+  // A folder opens as a file on Linux, and reading it throws.
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(path, ec)) return false;
   std::ifstream in(path, std::ios::binary);
   if (!in) return false;
   out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -81,10 +84,12 @@ inline bool IsLua(const std::filesystem::path& path) {
   return Lower(path.extension().string()) == ".lua";
 }
 
-// The console's scratch file (dispatch_lua in fable2_console.h): the game
-// folder's copy holds the last command and is rewritten for the next one.
+// The scratch files of the console (dispatch_lua in fable2_console.h) and the
+// benchmark (fable2_bench.h): the game folder's copy holds the last command and
+// is rewritten for the next one.
 inline bool IsWrittenAtRunTime(const std::filesystem::path& name) {
-  return Lower(name.string()) == "console_run.lua";
+  const std::string file = Lower(name.string());
+  return file == "console_run.lua" || file == "bench_run.lua";
 }
 
 }  // namespace detail

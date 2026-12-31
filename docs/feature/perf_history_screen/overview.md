@@ -1,6 +1,6 @@
 # Performance history screen: overview
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 86979d5, ba9adf1 · **Last checked against:** c9b4832
+**Status:** merged; renderer column and comparison line: open PR · **Commits:** 779aa24 (#318) · **Last checked against:** 3d3e8ef
 
 ## What it does
 
@@ -11,6 +11,7 @@ The game records how every play session ran. The launcher now shows those sessio
 **The overview** comes first: a table with every session the game kept, newest first. Each row shows:
 
 - when you played and **which version of the recomp** it was;
+- **which renderer the game used**, D3D12 or Vulkan;
 - how long you were in the game world;
 - the average FPS, the lows, stutters and pacing;
 - what held the game back;
@@ -31,7 +32,7 @@ For each session you see:
 - **A chart of every frame.** Spikes are hitches, and loading screens and menus are shaded.
 - **A chart of the slowest frames.**
 
-**Compare two sessions:** pick another session, for example one from before you changed a setting. You see whether it ran faster, slower or about the same, the numbers side by side, and every setting that differed. A change under 3% counts as the same, since two runs of the same thing differ about that much.
+**Compare two sessions:** pick another session, for example one from before you changed a setting. You see whether it ran faster, slower or about the same, the numbers side by side, and every setting that differed. If one ran on D3D12 and the other on Vulkan, it says so. A change under 3% counts as the same, since two runs of the same thing differ about that much.
 
 **Pin** a session to keep it: the game deletes old sessions, but never a pinned one. **Delete** removes one.
 

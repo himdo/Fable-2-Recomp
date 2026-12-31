@@ -22,10 +22,12 @@
 
 #include <fmt/format.h>
 
+#include "light_flicker.h"
 #include "shadow_receiver.h"
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
 #include "mouse_look.h"  // fable2::mouselook (shared host/guest mouse-delta state)
+#include "look_invert.h"       // fable2::lookinvert::RowPage (the Options > Controls rows)
 #include "photo_mode_state.h"  // fable2::photomode::active (photo mode owns the camera)
 #include "pubgame_cursor.h"    // fable2::pubgame::SetMovie (the movie a table plays)
 #include "pubgame_movies.h"    // fable2::pubgame::FindGame, the patched movie names
@@ -838,4 +840,39 @@ void fable2_hook_shadow_near_receiver_uv(PPCRegister& cascade, PPCRegister& uplo
 void fable2_hook_shadow_far_receiver_uv(PPCRegister& cascade, PPCRegister& upload) {
   if (fable2::config::Get().shadow_far_receiver_uv)
     CorrectShadowReceiver(cascade.u32, upload.u32);
+}
+
+// Light_UpdateModulation_821F0918 has already advanced the seed and stored
+// its state. f13 is the copy consumed by both output calculations.
+void fable2_hook_light_flicker_sample(PPCRegister& light, PPCRegister& sample,
+                                      PPCRegister& rate, PPCRegister& brightness,
+                                      PPCRegister& radius) {
+  if (!fable2::config::Get().smooth_light_flicker) return;
+  sample.f64 = fable2::lighting::RealtimeSample(light.u32, sample.f64, rate.f64,
+                                                brightness.f64, radius.f64);
+}
+
+void fable2_hook_light_flicker_radius(PPCRegister& radius) {
+  if (fable2::config::Get().smooth_light_flicker)
+    radius.f64 = fable2::lighting::HalfModulation(radius.f64);
+}
+
+void fable2_hook_light_flicker_brightness(PPCRegister& brightness) {
+  if (fable2::config::Get().smooth_light_flicker)
+    brightness.f64 = fable2::lighting::HalfModulation(brightness.f64);
+}
+// ---------------------------------------------------------------------------
+// Options > Controls: Down to the Invert Camera row (docs/feature/split_invert_options/).
+//
+// OptionsControls_HandleInput_828D9850 only moves down from a row below 0, because the
+// game's page has one row: it compares the focused row (r11, read from page+40) with 0, then
+// focuses r11 + 1 (r4) and plays the sound. While our second row is in place on this page,
+// the first hook lowers r11 by one, so the comparison also lets row 0 through, and the second
+// adds it back to r4.
+// ---------------------------------------------------------------------------
+void fable2_hook_options_controls_down_limit(PPCRegister& r11, PPCRegister& r31) {
+  if (r31.u32 != 0 && r31.u32 == fable2::lookinvert::RowPage().load()) r11.s64 = r11.s32 - 1;
+}
+void fable2_hook_options_controls_down_row(PPCRegister& r4, PPCRegister& r31) {
+  if (r31.u32 != 0 && r31.u32 == fable2::lookinvert::RowPage().load()) r4.s64 = r4.s32 + 1;
 }

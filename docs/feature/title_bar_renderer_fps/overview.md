@@ -1,6 +1,6 @@
 # Title bar: renderer + live fps
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** c8e993b
+**Status:** merged · **Commits:** 5162170 (#291) · **Last checked against:** c8e993b
 
 ## What people saw before
 
