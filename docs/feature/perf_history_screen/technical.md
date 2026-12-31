@@ -1,6 +1,6 @@
 # Performance history screen: technical notes
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** 86979d5, ba9adf1 · **Last checked against:** c9b4832
+**Status:** merged; renderer column and comparison line: open PR · **Commits:** 779aa24 (#318) · **Last checked against:** 3d3e8ef
 
 Part of the performance project (`docs/feature/performance_settings/`): Phase 1c. It reads the files the game's session log writes (`docs/feature/perf_session_log/`, Phase 1b), so it lands after that branch.
 
@@ -49,7 +49,8 @@ Only Fable2Launcher gets this, not RecompLauncher (a decision made for the proje
   - **Stutters:** a change under 0.5 per minute is "same".
   - **Pacing:** a change under 3 percentage points is "same".
   - **Overall:** the average FPS decides. When the average is a tie, the 1% low decides.
-  - **Warnings:** the same settings in both; a different PC (CPU, RAM or OS); a different game version; under a minute of the frames compared.
+  - **Warnings:** the same settings in both; a different PC (CPU, RAM or OS); a different game version; different renderers; under a minute of the frames compared.
+  - **Different renderers** (`DifferentRenderer`) compares `build.renderer`, not the `gpu_plugin` setting: `xenos` is D3D12 on Windows and Vulkan on Linux, so the settings can match when the renderers don't. The "same settings" line, which puts any difference down to chance, is left out then. A session that doesn't name its renderer isn't counted as different.
 - **`Export`:**
   - a zip with the session's files (not `pinned`) and the game log from that run. The log is the first `logs/*.log` last written after the session started (the game writes its log until it exits).
   - Text files (`.json`, `.log`, `.txt`, `.toml`) go through `Scrub`, which replaces the Windows user name and the PC name with `<user>`. Only whole words are replaced, in any case, so `C:\Users\<name>` and the JSON-escaped form both become `<user>`.
@@ -57,7 +58,7 @@ Only Fable2Launcher gets this, not RecompLauncher (a decision made for the proje
 - **`SummaryMarkdown`:** a table of gameplay and all-frames numbers, plus the limit, the PC and the settings line, for pasting into an issue.
 - **The overview:**
   - `Overview(sessions, loadFrames)` gives a `PerfOverviewRow` per readable session, in the order given. Only a session the game didn't finish has its `frames.csv` read, through `loadFrames`, to work out its numbers. A session with neither gets a row of dashes.
-  - `OverviewCells(row, when)` gives the row's cells in `OverviewColumns` order: date (with ` *` when worked out from frames), version, game-world time, the five headline numbers (as `Headline`: gameplay, or every frame when there was none), what held it back, and `ShortSettings` (render scale, output size, frame limit).
+  - `OverviewCells(row, when)` gives the row's cells in `OverviewColumns` order: date (with ` *` when worked out from frames), version, renderer (`build.renderer`: D3D12 or Vulkan, a dash when the session doesn't say), game-world time, the five headline numbers (as `Headline`: gameplay, or every frame when there was none), what held it back, and `ShortSettings` (render scale, output size, frame limit).
   - `VersionText` is the `build.version` the game wrote. That is the version `tools/package_release.py` stamps into `fable2_build.json`, so a release has it and a local build shows "local build".
   - `OverviewMarkdown` makes the same cells into a Markdown table, with the number columns right-aligned and `|` escaped, plus a footnote when a row was worked out from frames.
 - **`PerfHistory.Text`:** every new string with values goes through this helper. `Localization.GetText(id, "a", "b")` binds to the `GetText(id, locale, args)` overload and leaves `{0}` unfilled. The off-screen render showed that on the chart labels before the fix, and a test now covers it.
@@ -92,7 +93,7 @@ Only Fable2Launcher gets this, not RecompLauncher (a decision made for the proje
 
 ### Strings
 
-There are 114 new `Launcher_Perf*` keys in `locales.txt`, in English only (19 of them for the overview). A test checks that every `Launcher_Perf*` key the code uses, and every overview column, has its English line. The window and the card reuse `Launcher_Performance` and `Launcher_Cancel`. Numbers use the invariant culture (`29.5`), so the tiles, charts and the Markdown agree. Dates use the user's culture.
+There are 116 new `Launcher_Perf*` keys in `locales.txt`, in English only (20 of them for the overview). A test checks that every `Launcher_Perf*` key the code uses, and every overview column, has its English line. The window and the card reuse `Launcher_Performance` and `Launcher_Cancel`. Numbers use the invariant culture (`29.5`), so the tiles, charts and the Markdown agree. Dates use the user's culture.
 
 ## What changed
 
@@ -136,6 +137,9 @@ After: see Results. Also checked:
   - Its numbers match the session views in the by-hand screenshots: 40.9 / 5.3 / 17.1 / 15%, 29.5 / 25.0 / 0.0 / 0%, and 30.0 / 25.1 / 0.0 / 63%.
   - A simulated click on the second row opened that session, and picking Overview again brought the table back.
   - The copied Markdown table was checked by eye.
+- **The renderer column and comparison line (added later):**
+  - The window was rendered off-screen at 1120 and 1700 wide, on copies of four real D3D12 sessions, one of them edited to say Vulkan. The column showed both names, and the comparison said "They used different renderers: D3D12 → Vulkan."
+  - Before and after: `python -m pytest` 893 passed, 3 skipped, 9 xfailed; Launcher ConfigTests pass. After: `tests\run_native_tests.cmd` passes, all 38 programs (not run before the change; no native code changed).
 
 ## Results
 
@@ -147,6 +151,7 @@ After: see Results. Also checked:
 
 ## Not tested
 
+- **A session really played on Vulkan.** Every real session so far is D3D12; the Vulkan name comes from the tests and an edited copy.
 - **Clicking through the real launcher window.** Apart from opening sessions by hand (see Verification), the checks were the off-screen render, which calls the same code, and the tests. Pin, Delete, Open folder, Copy summary and Export were not clicked by hand. Export's zip and scrubbing are covered by the tests.
 - **Linux.** It should build the same: no Windows-only API, a monospace font list with Linux fallbacks, and `LaunchDirectoryInfoAsync` for Open folder. It hasn't been built or run there.
 - **Long sessions.** An hour at 30 FPS is about 108,000 rows, or about 10 MB of `frames.csv`. It is read off the UI thread, but the time it takes hasn't been measured. The overview reads `frames.csv` of every unfinished session, so many long crashed sessions would make "Working out the numbers…" stay up longer.

@@ -480,7 +480,11 @@ public partial class PerfWindow : Window
         {
             Text = "• " + text, FontSize = 12, Foreground = MutedBrush, TextWrapping = TextWrapping.Wrap,
         });
-        if (comparison.SameSettings) Warn(T("Launcher_PerfWarnSameSettings"));
+        if (comparison.DifferentRenderer)
+            Warn(T("Launcher_PerfWarnDifferentRenderer", other.Renderer, _current!.Renderer));
+        // The default renderer setting is D3D12 on Windows and Vulkan on Linux, so the
+        // settings can match when the renderers don't.
+        else if (comparison.SameSettings) Warn(T("Launcher_PerfWarnSameSettings"));
         if (comparison.DifferentPc) Warn(T("Launcher_PerfWarnDifferentPc"));
         if (comparison.DifferentVersion)
             Warn(T("Launcher_PerfWarnDifferentVersion", Or(other.Version), Or(_current!.Version)));

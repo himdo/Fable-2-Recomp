@@ -45,7 +45,48 @@ internal static class PerfTests
         Sharing(root);
         Overview(root);
         LocaleKeys();
+        Folders(root);
+        LimitWords();
         Console.WriteLine("Performance session history passed.");
+    }
+
+    /// <summary>Where the game writes: RecompLauncher's data folder, or else beside the game.</summary>
+    private static void Folders(string root)
+    {
+        string? previous = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+        try
+        {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", null);
+            Check(PerfHistory.SessionsFolder("game") == Path.Combine("game", "perf", "sessions"), "sessions beside the game");
+            Check(PerfHistory.LogsFolder("game") == Path.Combine("game", "logs"), "logs beside the game");
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", "player");
+            Check(PerfHistory.SessionsFolder("game") == Path.Combine("player", "perf", "sessions"), "sessions in the data folder");
+            Check(PerfHistory.LogsFolder("game") == Path.Combine("player", "logs"), "logs in the data folder");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER_DATA", previous);
+        }
+
+        string sessions = Path.Combine(root, "newest");
+        Check(PerfHistory.Newest(sessions) is null, "no folder, no newest session");
+        MakeSession(sessions, "20261220-202508", CompleteJson);
+        MakeSession(sessions, "20261221-090000_2", CompleteJson);
+        MakeSession(sessions, "20261221-090000", CompleteJson);
+        Directory.CreateDirectory(Path.Combine(sessions, "zz-not-a-session"));
+        Check(PerfHistory.Newest(sessions)?.Name == "20261221-090000_2", "the newest session");
+    }
+
+    /// <summary>Every "limited by" id the game writes has words and advice of its own.</summary>
+    private static void LimitWords()
+    {
+        string[] ids = ["cap", "gpu", "game", "shaders", "mixed"];
+        Check(ids.Select(PerfHistory.LimitedByText).Distinct().Count() == ids.Length, "each limit has its own words");
+        Check(ids.Select(PerfHistory.LimitedByAdvice).Distinct().Count() == ids.Length, "each limit has its own advice");
+        Check(ids.All(id => !PerfHistory.LimitedByText(id).StartsWith("Launcher_", StringComparison.Ordinal)
+                            && !PerfHistory.LimitedByAdvice(id).StartsWith("Launcher_", StringComparison.Ordinal)),
+            "every limit's words are in locales.txt");
+        Check(PerfHistory.LimitedByText("") == "—" && PerfHistory.LimitedByAdvice("") == "", "nothing for an unknown limit");
     }
 
     private static void Metrics()
@@ -386,6 +427,14 @@ internal static class PerfTests
         Check(differs.DifferentPc && differs.DifferentVersion && differs.Short, "different PC, version, short");
         Check(differs.Overall == PerfChange.Worse, "slower is worse");
 
+        // The renderer comes from the build, not the settings: the same settings give D3D12 on Windows and Vulkan on Linux.
+        var d3d12 = new PerfSessionInfo { Version = "1.8.0", Renderer = "D3D12" };
+        var vulkan = new PerfSessionInfo { Version = "1.8.0", Renderer = "Vulkan" };
+        PerfComparison renderers = PerfHistory.Compare(d3d12, SummaryOf(30, 25), vulkan, SummaryOf(30, 25));
+        Check(renderers.DifferentRenderer && renderers.SameSettings, "different renderers with the same settings");
+        Check(!PerfHistory.Compare(vulkan, SummaryOf(30, 25), vulkan, SummaryOf(30, 25)).DifferentRenderer, "the same renderer");
+        Check(!PerfHistory.Compare(a, SummaryOf(30, 25), vulkan, SummaryOf(30, 25)).DifferentRenderer, "an unknown renderer isn't a different one");
+
         PerfSummary tooLittle = SummaryOf(30, 25);
         tooLittle.Gameplay = new PerfStats { Seconds = 5 };
         Check(!PerfHistory.Compare(a, tooLittle, b, SummaryOf(30, 25)).UsesGameplay, "all frames when there is little gameplay");
@@ -467,8 +516,8 @@ internal static class PerfTests
         string sessions = Path.Combine(root, "overview", "perf", "sessions");
         string incompleteJson = CompleteJson.Replace("\"complete\": true", "\"complete\": false");
         incompleteJson = incompleteJson[..incompleteJson.IndexOf("\"summary\"", StringComparison.Ordinal)] + "\"summary\": null\n}";
-        MakeSession(sessions, "20261222-100000", incompleteJson.Replace("1.8.0", "").Replace("2026-12-20T20:25:08", "2026-12-22T10:00:00"), FramesCsv());
-        MakeSession(sessions, "20261221-100000", incompleteJson.Replace("\"frame_limit\": \"60\"", "\"frame_limit\": \"0\"")
+        MakeSession(sessions, "20261222-100000", incompleteJson.Replace("1.8.0", "").Replace("D3D12", "Vulkan").Replace("2026-12-20T20:25:08", "2026-12-22T10:00:00"), FramesCsv());
+        MakeSession(sessions, "20261221-100000", incompleteJson.Replace("\"frame_limit\": \"60\"", "\"frame_limit\": \"0\"").Replace("D3D12", "")
             .Replace("2026-12-20T20:25:08", "2026-12-21T10:00:00"));
         MakeSession(sessions, "20261220-202508", CompleteJson.Replace("1.8.0", "1.8|beta"));
         MakeSession(sessions, "20261219-080000", "{ not json");
@@ -490,15 +539,15 @@ internal static class PerfTests
 
         string[] finished = PerfHistory.OverviewCells(rows[2], "when");
         Check(finished.Length == PerfHistory.OverviewColumns.Count, "a cell per column");
-        Check(finished[0] == "when" && finished[1] == "1.8|beta" && finished[2] == "0:55", "date, version, game world time: " + string.Join(" / ", finished));
-        Check(finished[3] == "29.5" && finished[4] == "25.0" && finished[5] == "—" && finished[6] == "0.0" && finished[7] == "65%",
+        Check(finished[0] == "when" && finished[1] == "1.8|beta" && finished[2] == "D3D12" && finished[3] == "0:55", "date, version, renderer, game world time: " + string.Join(" / ", finished));
+        Check(finished[4] == "29.5" && finished[5] == "25.0" && finished[6] == "—" && finished[7] == "0.0" && finished[8] == "65%",
             "numbers: " + string.Join(" / ", finished));
-        Check(finished[8] == PerfHistory.LimitedByText("gpu"), "held back by");
+        Check(finished[9] == PerfHistory.LimitedByText("gpu"), "held back by");
         Check(PerfHistory.OverviewCells(rows[0], "when")[0] == "when *", "worked-out rows are marked");
         Check(PerfHistory.OverviewCells(rows[0], "when")[1] == PerfHistory.VersionText(rows[0].Session)
               && PerfHistory.VersionText(rows[0].Session) == PerfHistory.Text("Launcher_PerfLocalBuild"), "a local build has no version");
         string[] empty = PerfHistory.OverviewCells(rows[1], "when");
-        Check(empty[2] == "—" && empty[3] == "—" && empty[8] == "—", "an empty row shows dashes");
+        Check(empty[2] == "—" && empty[3] == "—" && empty[4] == "—" && empty[9] == "—", "an empty row, and a session without a renderer, show dashes");
 
         string locales = Path.Combine(root, "overview", "locales.txt");
         File.WriteAllText(locales,
@@ -506,6 +555,7 @@ internal static class PerfTests
             "[Launcher_PerfNoLimit]\n  en = none\n" +
             "[Launcher_PerfLocalBuild]\n  en = local build\n" +
             "[Launcher_PerfColumnVersion]\n  en = Version\n" +
+            "[Launcher_PerfColumnRenderer]\n  en = Renderer\n" +
             "[Launcher_PerfOverviewFromFrames]\n  en = Marked with *: worked out.\n");
         Localization.UseLocaleFileForTest(locales);
         try
@@ -517,11 +567,11 @@ internal static class PerfTests
             string markdown = PerfHistory.OverviewMarkdown(rows);
             string[] lines = markdown.Split('\n');
             string header = lines.First(line => line.StartsWith("| ", StringComparison.Ordinal));
-            Check(header.Split(" | ").Length == PerfHistory.OverviewColumns.Count && header.Contains("| Version |"), "Markdown header: " + header);
+            Check(header.Split(" | ").Length == PerfHistory.OverviewColumns.Count && header.Contains("| Version | Renderer |"), "Markdown header: " + header);
             string align = lines[Array.IndexOf(lines, header) + 1];
-            Check(align == "|---|---|---:|---:|---:|---:|---:|---:|---|---|", "numbers right-aligned: " + align);
+            Check(align == "|---|---|---|---:|---:|---:|---:|---:|---:|---|---|", "numbers right-aligned: " + align);
             Check(lines.Count(line => line.StartsWith("| 2026-", StringComparison.Ordinal)) == 3, "a Markdown row per session");
-            Check(markdown.Contains("| 2026-12-22 10:00 * | local build |") && markdown.Contains("| 2026-12-20 20:25 | 1.8\\|beta | 0:55 | 29.5 |"),
+            Check(markdown.Contains("| 2026-12-22 10:00 * | local build | Vulkan |") && markdown.Contains("| 2026-12-20 20:25 | 1.8\\|beta | D3D12 | 0:55 | 29.5 |"),
                 "Markdown rows, pipes escaped: " + markdown);
             Check(markdown.Contains("Marked with *: worked out."), "footnote when a row was worked out");
             Check(!PerfHistory.OverviewMarkdown([rows[2]]).Contains("Marked with *"), "no footnote otherwise");

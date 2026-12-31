@@ -1,6 +1,6 @@
 # Performance settings, tracker and recommended settings: technical notes
 
-**Status:** no PR yet (branch `feature/performance-tracking`) · **Commits:** adf5474 · **Last checked against:** c9b4832
+**Status:** merged · **Commits:** 779aa24 (#318) · **Last checked against:** c9b4832
 
 ## Goal
 

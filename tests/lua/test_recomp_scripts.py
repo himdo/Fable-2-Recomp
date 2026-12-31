@@ -104,3 +104,9 @@ def describe_GeneralScriptManager():
         assert re.search(r"\bregistered\s*=\s*false\s+return\b", f5), (
             "F5.lua's update must end (return) when no menu is open, so the menu script, which "
             "holds _G, is never in the list when the game saves.")
+
+    def test_should_have_the_console_cleanup_leave_the_live_F5_menu_alone():
+        # The clean-up also runs when a message box closes; ending the live menu left F5 dead.
+        code = scripts()
+        assert re.search(r"\bst\.script\s*=\s*menutab\b", code["F5.lua"])
+        assert re.search(r"\bs\s*~=\s*live\b", code["console_pump.lua"])

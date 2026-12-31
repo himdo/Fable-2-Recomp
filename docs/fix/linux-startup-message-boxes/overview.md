@@ -1,6 +1,6 @@
 # Linux startup message boxes: overview
 
-**Status:** branch fix/linux-keyboard-controls (SDK commit on linux-message-box), not merged · **Last checked against:** d67618c
+**Status:** merged · **Commits:** a6ba107 (#285), SDK c523d77 (rexglue-sdk#55) · **Last checked against:** d67618c
 
 ## What players saw
 

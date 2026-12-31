@@ -16,16 +16,14 @@ There are five groups:
 
 ## Known problems
 
-Fifteen tests describe bugs that haven't been fixed yet. Each one checks for the *correct* behaviour and is marked "expected to fail", so the suite stays green. When someone fixes the bug, that test starts passing and reminds them to remove the mark.
+Nine tests describe bugs that haven't been fixed yet. Each one checks for the *correct* behaviour and is marked "expected to fail", so the suite stays green. When someone fixes the bug, that test starts passing and reminds them to remove the mark.
 
 The problems are all in developer tools, not in the game. The most important ones:
 
 - **The speed-up copy generator could overwrite hand-made work** if an editor adds an invisible marker (a "byte order mark") to the start of a hand-tuned file.
-- **The build-number tool doesn't give the same result twice** for short file paths, which is the one thing it is meant to do.
-- **The version-information tool writes one value back to front,** so programs that read it may not find the version details.
 - **The SDK preparation tool gives a misleading "libmspack is missing" message** when the real problem is an empty repository or a submodule that was never downloaded.
 
-The technical notes list all fifteen.
+The technical notes list them all, with the ones that have been fixed since. They also say how much of the code the tests run, and what is still missing.
 
 ## What isn't checked
 

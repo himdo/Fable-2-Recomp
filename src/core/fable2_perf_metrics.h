@@ -253,7 +253,14 @@ class GameplayTotals {
   void Add(GameState state, double t_seconds, const ZoneMeans& zones, bool stutter) {
     // From the frame's start: a load's first frame can itself take seconds.
     Release(t_seconds - zones.frame_ms / 1000.0 - kGameplayBeforeLoadSeconds);
-    if (state == GameState::kOther) held_.clear();
+    if (state == GameState::kOther) {
+      // A load may start before the world-state sample goes stale. Attribute
+      // the same discarded tail to the transition, without double counting.
+      for (const Held& frame : held_)
+        if (frame.stutter) ++transition_stutters_;
+      held_.clear();
+      if (stutter) ++transition_stutters_;
+    }
     if (filter_.Counts(state, t_seconds)) held_.push_back({t_seconds, zones, stutter});
   }
 
@@ -265,6 +272,7 @@ class GameplayTotals {
 
   const std::vector<double>& frame_ms() const { return frame_ms_; }
   uint64_t stutters() const { return stutters_; }
+  uint64_t transition_stutters() const { return transition_stutters_; }
   double stutter_ms() const { return stutter_ms_; }
 
   ZoneMeans Means() const {
@@ -312,6 +320,7 @@ class GameplayTotals {
   std::deque<Held> held_;
   std::vector<double> frame_ms_;
   uint64_t stutters_ = 0;
+  uint64_t transition_stutters_ = 0;
   double stutter_ms_ = 0.0;
   ZoneMeans sums_;
 };

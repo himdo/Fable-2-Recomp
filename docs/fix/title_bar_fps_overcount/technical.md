@@ -1,6 +1,6 @@
 # Title bar FPS over-counts with VSync on: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 36d2191 (SDK 2118541)
+**Status:** merged · **Commits:** 5162170 (#291) · **Last checked against:** 36d2191 (SDK 2118541)
 
 ## Symptom
 

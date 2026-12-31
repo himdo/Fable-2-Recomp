@@ -164,10 +164,9 @@ def main():
         missing = [k for k in keys if code not in entries[k]]
         label = 'complete' if not missing else f'{len(missing)} missing'
         print(f'  {code}: {label} ({len(entry_texts)} translated)')
-        if missing and len(missing) <= 60:
-            for k in missing:
-                print(f'      - {k}')
-        elif missing:
+        for k in missing[:60]:
+            print(f'      - {k}')
+        if len(missing) > 60:
             print(f'      ... and {len(missing) - 60} more')
 
         if code != 'en':

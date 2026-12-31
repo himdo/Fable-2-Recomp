@@ -1,6 +1,6 @@
 # Shadow receiver stability: overview
 
-**Status:** no commit yet · **Commits:** — · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 4e2d87e (#269) · **Last checked against:** 50778ec
 
 ## What it does
 

@@ -3079,7 +3079,7 @@ _Small helpers that return a constant / global / adjusted pointer or tail-call a
 
 - **Does:** `X = GetCurrentTimeMs()`; base `A` = global 0x81FFBDFC (captured from X on the first call, when A == 0); `delta = X - A`. A second global `B` = 0x81FFBE00 caches the last returned delta: if `(delta - B) > 0xC0000000` unsigned (~12.4 days of ms), the underlying tick counter has wrapped or reset, so the update is skipped and the old B is returned. Otherwise B = delta and delta is returned.
 
-- **Trigger:** Internal — 24 call sites, all in the 0x832B end-of-.text region, all passing the result into tick/update methods (e.g. sub_832B5530 → sub_832B50C0(obj, now)).
+- **Trigger:** Internal — 24 call sites, all in the 0x832B end-of-.text region, all passing the result into tick/update methods (e.g. Bink_DoFrame_832B5530 → sub_832B50C0(obj, now)).
 
 - **Calls:** `GetCurrentTimeMs`
 

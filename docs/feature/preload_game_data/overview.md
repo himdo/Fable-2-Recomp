@@ -1,6 +1,6 @@
 # Preload game data: overview
 
-**Status:** open PR · **Commits:** — · **Last checked against:** 50778ec
+**Status:** merged · **Commits:** 190f47f (#261) · **Last checked against:** 50778ec
 
 ## What it does
 

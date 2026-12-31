@@ -2,8 +2,8 @@
 -- values via a sub-menu.
 --
 -- Run via the F5 selector menu (F5.lua). Opens a native menu box with five
--- presets. Selecting one applies it and re-opens the box so you can keep
--- testing; B returns to the F5 menu.
+-- presets. Selecting one applies it and re-opens the box, with that one on top,
+-- so you can keep testing; B returns to the F5 menu.
 --
 -- Values come from the game's own DebugMenu: morality and purity both range
 -- -1000..1000, with 0 = neutral.
@@ -95,6 +95,11 @@ local function run()
     local choice = open_menu()
     if choice >= 1 and choice <= #ITEMS then
       ITEMS[choice].apply()
+      -- The box always opens on its top entry: move this choice there, so one
+      -- more A repeats it instead of applying another preset.
+      for _ = 2, choice do
+        table.insert(ITEMS, table.remove(ITEMS, 1))
+      end
       -- Let the box settle before re-opening it.
       settle_box()
       -- loop: re-open the sub-menu

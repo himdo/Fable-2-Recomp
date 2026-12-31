@@ -1,6 +1,6 @@
 # Search Lua string keys once
 
-**Status** Open PR · **Commits** Pending · **Last checked against** 86c7d0b
+**Status:** merged · **Commits:** 819fd85 (#301) · **Last checked against:** 86c7d0b
 
 The game often looks up a script value by its name. It used to walk a list of
 possible matches twice, even when the first entry was the right one. The PC
