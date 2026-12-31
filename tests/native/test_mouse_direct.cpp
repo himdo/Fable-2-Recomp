@@ -60,6 +60,13 @@ TEST_CASE("ToCamera", "[mouse][direct]") {
     CHECK_THAT(mdir::ToCamera(0, -100, s).height, WithinAbs(100 * 0.12 * mdir::kDegToRad, 1e-9));
   }
 
+  SECTION("inverts left/right with invert_x, and leaves up/down alone") {
+    s.invert_x = true;
+    const mdir::CameraDelta d = mdir::ToCamera(100, -100, s);
+    CHECK_THAT(d.yaw, WithinAbs(12.0, 1e-9));
+    CHECK_THAT(d.height, WithinAbs(-100 * 0.12 * mdir::kDegToRad, 1e-9));
+  }
+
   SECTION("uses separate sensitivities for x and y") {
     s.sens_x_deg = 0.5;
     s.sens_y_deg = 0.25;

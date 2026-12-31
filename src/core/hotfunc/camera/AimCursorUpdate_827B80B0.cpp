@@ -37,7 +37,8 @@
 //      pick isn't held off then, and the stick's own small cursor move is
 //      taken back out afterwards;
 //   3. direct aim input: adds the mouse movement collected since the last
-//      update to the cursor, BEFORE the original runs. The original then adds
+//      update to the cursor, BEFORE the original runs, turned around as
+//      Invert Aim says (look_invert.h). The original then adds
 //      the stick's movement as usual, picks targets with the new cursor, and
 //      clamps the cursor to its box at the end (loc_827B881C), so the box
 //      limits stay the game's own;
@@ -53,12 +54,13 @@
 //      the game's own projection, for the log.
 //
 // Hot path rules (from the direct mouse camera work): one clock read, relaxed
-// atomics, and a few guest loads/stores of the cursor floats; no locks,
-// logging or file I/O. Guest calls happen only on a release (step 2, a tick
-// with mouse movement while highlighted, after which the highlight is gone)
-// and behind the log switch (step 5), each with the whole context saved and
-// restored, so the original sees the registers it was called with, apart
-// from the stick argument r4 on a magnetism tick (step 2c).
+// atomics, and a few guest loads/stores of the cursor floats; no locks, logging
+// or file I/O. A tick with mouse movement also reads the hero's saved Invert
+// Aim (a few loads) when Invert Aim was never set. Guest calls happen only on a
+// release (step 2, a tick with mouse movement while highlighted, after which
+// the highlight is gone) and behind the log switch (step 5), each with the
+// whole context saved and restored, so the original sees the registers it was
+// called with, apart from the stick argument r4 on a magnetism tick (step 2c).
 #include "fable_2_pch.h"
 
 #include <cstring>
@@ -66,6 +68,7 @@
 
 #include <rex/cvar.h>
 
+#include "look_invert.h"  // Invert Aim
 #include "mouse_aim.h"
 #include "mouse_diag.h"  // fable2::mousediag::NowUs, the input poll's clock
 
@@ -254,8 +257,11 @@ extern "C" void AimCursorUpdate_827B80B0(PPCContext& __restrict ctx, uint8_t* ba
     aim.NoteMouseMove(now);
     double cx = 0.0, cy = 0.0;
     // Vertical follows the screen shape the game renders at (one atomic load).
-    ma::ToCursor(static_cast<double>(dx), static_cast<double>(dy), ma::DirectSettings().Get(),
-                 ma::GameAspect(), cx, cy);
+    ma::AimSens sens = ma::DirectSettings().Get();
+    const fable2::lookinvert::Flip flip = fable2::lookinvert::MouseAimFlip(sens.invert_y);
+    sens.invert_x = flip.x;
+    sens.invert_y = flip.y;
+    ma::ToCursor(static_cast<double>(dx), static_cast<double>(dy), sens, ma::GameAspect(), cx, cy);
     const double speed = ma::TickSpeed(cx, cy, prev_tick != 0 ? now - prev_tick : 0);
     const bool slow =
         ma::SlowMove(release_on, moved, speed, REXCVAR_GET(mouse_aim_magnet_speed));

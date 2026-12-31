@@ -48,7 +48,10 @@ struct Settings {
   double sens_x_deg = 0.06;  // yaw degrees per count (mouse_look_sens_x)
   double sens_y_deg = 0.06;  // height per count, as an angle (mouse_look_sens_y)
   int32_t scale = 256;       // mouse_look_scale, 256 = 1x (the launcher slider)
-  bool invert_y = false;     // mouse_look_invert_y
+  // Left/right and up/down turned around: Invert Camera in Options > Controls, and
+  // mouse_look_invert_y (lookinvert::MouseCameraFlip).
+  bool invert_x = false;
+  bool invert_y = false;
 };
 
 struct CameraDelta {
@@ -75,7 +78,7 @@ inline CameraDelta ToCamera(double dx, double dy, const Settings& s) {
   const double sens_x = FiniteOr(s.sens_x_deg, Settings{}.sens_x_deg);
   const double sens_y = FiniteOr(s.sens_y_deg, Settings{}.sens_y_deg);
   CameraDelta d;
-  d.yaw = -dx * sens_x * k;
+  d.yaw = -dx * sens_x * k * (s.invert_x ? -1.0 : 1.0);
   d.height = dy * sens_y * kDegToRad * k * (s.invert_y ? -1.0 : 1.0);
   return d;
 }

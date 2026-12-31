@@ -1,13 +1,14 @@
-// Invert Camera and Invert Aim: which stick axes to flip for the camera and for ranged
-// aiming (docs/feature/split_invert_options/technical.md). First-person view counts as aiming.
+// Invert Camera and Invert Aim: which directions of the stick and the mouse to flip for the
+// camera and for ranged aiming (docs/feature/split_invert_options/technical.md). First-person
+// view counts as aiming.
 //
 // The game has one option, Invert Aim, which flips up/down for both. The recomp splits it
 // in two ([input] invert_camera and invert_aim) and adds left/right. "game", the default,
 // follows the hero's own saved Invert Aim, so nothing changes until the player picks
 // something.
 //
-// Used by src/core/hotfunc/camera/LookInvert.cpp (the stick) and
-// src/core/hotfunc/camera/OptionsControlsRows.cpp (Options > Controls). The settings are
+// Used by src/core/hotfunc/camera/LookInvert.cpp (the stick, and what the mouse should flip)
+// and src/core/hotfunc/camera/OptionsControlsRows.cpp (Options > Controls). The settings are
 // atomics because the game's threads read them on every stick event; the cvars of the same
 // names set them (src/core/fable_2_app.h). Only this header's logic is here, so it can be
 // tested without the game (tests/native/test_look_invert.cpp).
@@ -87,6 +88,12 @@ constexpr bool TurnsCamera(int32_t action, bool locked_on, bool first_person) {
   return action == kActionMove && first_person;
 }
 
+// What the direct mouse modes flip. They move the camera and the reticle without going through
+// the stick, so the game's own flip isn't on top. `mouse_invert_y` (mouse_look_invert_y or
+// mouse_aim_invert_y in fable2_config.toml) turns up/down around once more, for the mouse only:
+// for playing with one device inverted and not the other.
+constexpr Flip ForMouse(Flip want, bool mouse_invert_y) { return {want.x, want.y != mouse_invert_y}; }
+
 struct Settings {
   Axes camera = Axes::kGame;
   Axes aim = Axes::kGame;
@@ -115,6 +122,12 @@ inline std::atomic<Axes>& Aim() {
   static std::atomic<Axes> a{Axes::kGame};
   return a;
 }
+
+// What the direct mouse camera and direct mouse aim flip right now, with player 1's saved Invert
+// Aim for "game" (the mouse always belongs to player 1). In LookInvert.cpp: they read guest
+// memory, so call them on a game thread.
+Flip MouseCameraFlip(bool mouse_invert_y);
+Flip MouseAimFlip(bool mouse_invert_y);
 
 // The Options > Controls page whose Invert Camera row is in place (0 = none). Down may then go
 // one row further (fable2_hook_options_controls_down_*, src/core/fable2_hooks.cpp).

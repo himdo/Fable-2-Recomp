@@ -73,6 +73,30 @@ TEST_CASE("Left/right on the camera") {
   }
 }
 
+TEST_CASE("The direct mouse modes") {
+  SECTION("flip what the setting says, as the stick ends up doing") {
+    for (const Axes a : kAll) {
+      for (const bool game : {false, true}) {
+        const Flip want = Resolve(a, game);
+        CHECK(ForMouse(want, false) == want);
+        CHECK(ForMouse(want, false) == AfterGame(Before(want, game), game));
+      }
+    }
+  }
+  SECTION("the mouse's own switch turns up/down around once more, never left/right") {
+    for (const Axes a : kAll) {
+      for (const bool game : {false, true}) {
+        const Flip want = Resolve(a, game);
+        CHECK(ForMouse(want, true) == Flip{want.x, !want.y});
+      }
+    }
+  }
+  SECTION("with nothing set, the switch alone decides, as before these options") {
+    CHECK(ForMouse(Resolve(Axes::kGame, false), false) == Flip{});
+    CHECK(ForMouse(Resolve(Axes::kGame, false), true) == Flip{false, true});
+  }
+}
+
 TEST_CASE("Options > Controls rows") {
   SECTION("\"game\" shows as Off or Vertical") {
     CHECK(Shown(Axes::kGame, false) == Axes::kOff);

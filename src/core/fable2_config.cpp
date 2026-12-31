@@ -178,7 +178,9 @@ mouse_look_mode = "direct"
 mouse_look_sens_x = 0.06
 mouse_look_sens_y = 0.06
 
-# Direct mode: true = moving the mouse up makes the camera look down.
+# Direct mode: true = up/down goes the other way than invert_camera below says,
+# for the mouse only. For playing with the stick inverted and the mouse not, or
+# the other way around.
 # Default: false
 mouse_look_invert_y = false
 
@@ -210,7 +212,8 @@ mouse_aim_input = "direct"
 mouse_aim_sens = 0.0007
 mouse_aim_y_ratio = 1.0
 
-# Direct aim: true = moving the mouse up moves the reticle down.
+# Direct aim: true = up/down goes the other way than invert_aim below says, for
+# the mouse only.
 # Default: false
 mouse_aim_invert_y = false
 
@@ -219,13 +222,14 @@ mouse_aim_invert_y = false
 # Default: 256
 mouse_aim_scale = 256
 
-# Which way the camera and the ranged aim reticle go when the stick is pushed, for
-# player 1. The game has one option for both, Invert Aim, and it flips up/down
-# only. "game": follow that option as the hero's save has it. "off", "vertical",
-# "horizontal" or "both": flip exactly that. Options > Controls in the game changes
-# these two as well. Left/right isn't flipped while locked on to a target, where
-# it picks the next one. First-person view follows invert_aim. The direct mouse
-# modes have their own settings (mouse_look_invert_y, mouse_aim_invert_y).
+# Which way the camera and the ranged aim reticle go when the stick is pushed or
+# the mouse is moved, for player 1. The game has one option for both, Invert Aim,
+# and it flips up/down only. "game": follow that option as the hero's save has it.
+# "off", "vertical", "horizontal" or "both": flip exactly that. Options > Controls
+# in the game changes these two as well. Left/right isn't flipped while locked on
+# to a target, where it picks the next one. First-person view follows invert_aim.
+# To turn up/down around for the mouse only, see mouse_look_invert_y and
+# mouse_aim_invert_y.
 # Default: "game"
 invert_camera = "game"
 invert_aim = "game"
