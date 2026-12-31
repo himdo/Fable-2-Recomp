@@ -1,5 +1,9 @@
 // Hand-tuned override of LookStickProcess_83045778.
-// Keep the existing name and location until the function's role is confirmed.
+// TODO This Function does not do what I thought it did, but I'm keeping it in as it got a lot of work put into it
+// If we figure out what it actually does then we can rename it an reorganize it
+//
+// It never runs in normal play, so it is not the look stick (docs/feature/mouse_camera/technical.md).
+// It started as a generated copy; the first line makes tools/make_hotfunc_overrides.py leave it alone.
 // Active transforms: nv=1 mfmsr=0 glock=0 gt=0
 //
 // The recompiler emits recompiled guest functions as WEAK extern "C" aliases

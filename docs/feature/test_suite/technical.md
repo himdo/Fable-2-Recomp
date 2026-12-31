@@ -43,7 +43,7 @@ Native reports from CI before this branch can show a tested file at 0%. The raw 
 
 ## Known bugs
 
-This table is the original list of 15 xfail tests. The bugs of `add_version_resource` and `normalize_pe` were fixed in #345 and the one of `fable2_control` in #347; the other nine tests still fail as expected.
+This table is the original list of 15 xfail tests. The bugs of `add_version_resource` and `normalize_pe` were fixed in #345 the one of `fable2_control` in #347, and those of `apply_recomp_patches` and `make_hotfunc_overrides` in #344; the other four tests still fail as expected.
 
 | Tool | Bug |
 |---|---|
@@ -51,13 +51,13 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 | | **Resource type entries are unsorted.** Version (16) is appended after manifest (24); PE requires ascending IDs |
 | `tools/repro/normalize_pe.py` (2 bugs, 3 tests) | **The PDB path is written as UTF-16 into a UTF-8 field.** Read as UTF-8 it says `f`. Clearing up to a UTF-16 double NUL also zeroes the bytes after the path |
 | | **Short paths get cut further on every run** (`fable_2.` → `fable_2` → `fable_`), so the output isn't stable, which defeats the tool's purpose |
-| `tools/apply_recomp_patches.py` | An anchor that appears twice in one file only has its first copy replaced, and the run still reports success |
+| `tools/apply_recomp_patches.py` | An anchor that appears twice in one file only has its first copy replaced, and the run still reports success. **Fixed** in #344 |
 | `tools/fable2_control.py` | A reply that isn't JSON ends in a `JSONDecodeError` traceback, although the tool promises JSON output. **Fixed** in #347 (58bcf8a), where the test became a normal one |
 | `tools/generate_game_versions.py` | A `defaultProfile` that names no profile raises a bare `StopIteration` instead of a `ValueError` |
-| `tools/make_hotfunc_overrides.py` | **A UTF-8 BOM hides the `// Hand-tuned override` marker**, so the generator would overwrite hand work. The most serious one: Windows editors add BOMs easily |
-| | A mistyped function name does nothing and still reports success |
-| | `FUNCTIONS` doesn't match the real files: `LookStickProcess` lives in `unsorted/`, `RightStickLookProcess` has no file. A full run would create duplicates |
-| | The hand-tuned `ui_rendering` entries are stale (harmless, since hand-tuned entries are skipped) |
+| `tools/make_hotfunc_overrides.py` | **A UTF-8 BOM hides the `// Hand-tuned override` marker**, so the generator would overwrite hand work. The most serious one: Windows editors add BOMs easily. **Fixed** in #344 |
+| | A mistyped function name does nothing and still reports success. **Fixed** in #344 |
+| | `FUNCTIONS` doesn't match the real files: `LookStickProcess` lives in `unsorted/`, `RightStickLookProcess` has no file. A full run would create duplicates. **Fixed** in #344 |
+| | The hand-tuned `ui_rendering` entries are stale (harmless, since hand-tuned entries are skipped). **Fixed** in #344 |
 | `tools/check_manifest_collisions.py` | The default DLL search folders and names are stale. `build.cmd` installs to `out/tooling/runtime-sdk*/win-amd64/bin` |
 | `tools/prepare_runtime_sdk.py` | **An empty repo passes the HEAD check.** `git rev-parse HEAD` fails but prints `HEAD`, and only the output is checked. Fix: check the return code of `git rev-parse --verify HEAD` |
 | | **An unfetched submodule passes as a checkout**, because git answers for the parent repo. Fix: compare `git rev-parse --show-toplevel` with the source folder. Both cases end in a misleading "libmspack is missing" |
