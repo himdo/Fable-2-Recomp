@@ -2,6 +2,8 @@
 
 **Status:** merged, not measured in game · **Commits:** SDK 8727bd7 (rexglue-sdk#70), pin in e6f81a1 (#350) · **Last checked against:** 819fd85
 
+The text describes SDK 0.10. The names in SDK 0.15, and the settings it doesn't have, are in the [settings map](../engine_0_15/technical.md#settings-map).
+
 ## Goal
 
 Make the CPU copy of Fable II's terrain tessellation shader faster by computing four vertices per call on 128-bit vectors, without changing a single output bit.

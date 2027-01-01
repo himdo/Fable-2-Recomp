@@ -36,7 +36,7 @@
 #include <string>
 #include <thread>
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include "difficulty.h"

@@ -24,7 +24,7 @@ The goal: let players set the four bias values. Configurable bias helps on every
 - The game reads the records every frame: values written with the console's `pokef`/`freezef` changed the caster offsets in the next frame (Verified, `shadow_probe` logs).
 - The code that copies each record replaces words 3–5 (the cascade distances) with constants from `.rodata` (Verified, read in the guest image). This is why writing those words changes nothing, and why only the bias words are written here.
 
-**What is written (Verified, read in the code).** `fable2::patches::ApplySunShadowBias`, called from `Fable2App::OnPostLoadXexImage` right after `ApplyAll`, checks that all four bias words hold the game's values (another edition is logged and left alone), then writes the four configured values:
+**What is written (Verified, read in the code).** `fable2::patches::ApplySunShadowBias`, called from `Fable2App::OnTitleLaunch` right after `ApplyAll`, checks that all four bias words hold the game's values (another edition is logged and left alone), then writes the four configured values:
 
 | Key | Default | Game |
 | --- | ---: | ---: |
@@ -54,7 +54,7 @@ So at 1x the far constant is about half a texel, and acne on flat, sunlit ground
 ## What changed
 
 - `src/core/fable2_patches.cpp`, `fable2_patches.h`: `ApplySunShadowBias`.
-- `src/core/fable_2_app.h`: the call in `OnPostLoadXexImage`.
+- `src/core/fable_2_app.h`: the call in `OnTitleLaunch`.
 - `src/core/fable2_config.h`, `fable2_config.cpp` (template and reader), `config/fable2_config.toml`: `[patches] shadow_near_constant_bias`, `shadow_far_constant_bias`, `shadow_near_slope_bias`, `shadow_far_slope_bias` (0.0005, 0.0005, 1.5, 4.0).
 - No game functions are called, hooked or overridden, so no manifest names. No SDK change.
 

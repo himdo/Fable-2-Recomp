@@ -136,13 +136,12 @@ public class KeybindEntry
 public static class Fable2ConfigFile
 {
     /// <summary>
-    /// Keys this launcher writes to fable2_config.toml that the game also
-    /// seeds into a same-named cvar at startup (the [input] keys in
-    /// Fable2App::OnPostInitLogging, [perf] faster_loading in OnPostSetup,
-    /// src/core/fable_2_app.h) -- but only while that cvar is still at its
-    /// compiled default. The ReXGlue SDK persists any cvar whose value differs
-    /// from default into fable_2.toml and reloads it before that seeding runs, so
-    /// once one of these was ever set away from default, fable_2.toml silently
+    /// Keys this launcher writes to fable2_config.toml that the game also seeds into
+    /// a cvar at startup (the [input] keys in src/core/fable_2_app.h, [perf]
+    /// faster_loading in fable2_engine_settings.h) -- but only as that cvar's default.
+    /// The ReXGlue SDK persists any cvar changed in the F4 menu into
+    /// fable_2.toml, and a value there outranks the default, so
+    /// once one of these was ever changed there, fable_2.toml silently
     /// outranks this file forever after. Removed from fable_2.toml whenever this
     /// file is saved (see LauncherConfigFile.RemoveKeys), so a choice made here
     /// always takes effect on the next launch.
@@ -214,8 +213,8 @@ public static class Fable2ConfigFile
     /// <summary>The range the game's mouse_aim_sens cvar accepts.</summary>
     public const double MouseAimSensMin = 0.000001, MouseAimSensMax = 1.0;
 
-    // Host key names understood by rex::ui::ParseVirtualKey (see
-    // src/ui/keybinds.cpp) plus the mouse-button aliases from
+    // Host key names understood by rex::ParseVirtualKey (see
+    // the SDK's src/base/virtual_key.cpp) plus the mouse-button aliases from
     // src/input/keyboard_gamepad.h. Used to populate the key dropdowns.
     public static readonly string[] KeyNames =
     {

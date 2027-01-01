@@ -64,17 +64,12 @@
 #include <cstring>
 #include <type_traits>
 
-#include <rex/cvar.h>
+#include "fable2_settings.h"
 
 #include "mouse_aim.h"
 #include "mouse_diag.h"  // fable2::mousediag::NowUs, the input poll's clock
 
-// Defined in main.cpp; `f2 mouse aimrelease on|off`, `f2 mouse aimassist <x>`.
-REXCVAR_DECLARE(bool, mouse_aim_release);
-REXCVAR_DECLARE(double, mouse_aim_assist);
-REXCVAR_DECLARE(double, mouse_aim_stickiness);
-REXCVAR_DECLARE(int32_t, mouse_aim_hop_ms);
-REXCVAR_DECLARE(double, mouse_aim_magnet_speed);
+// The settings are in fable2_settings.h; `f2 mouse aimrelease on|off`, `f2 mouse aimassist <x>`.
 
 extern "C" void __imp__AimCursorUpdate_827B80B0(PPCContext& ctx, uint8_t* base);  // original
 // Called through the dispatching symbols, so any override of them still applies.
@@ -168,7 +163,7 @@ void ReleaseHighlight(PPCContext& ctx, uint8_t* base, uint32_t self, uint32_t ta
   simde_mm_store_si128(
       (simde__m128i*)REX_RAW_ADDR(ea),
       simde_mm_shuffle_epi8(simde_mm_load_si128((simde__m128i*)ctx.v1.u8),
-                            simde_mm_load_si128((simde__m128i*)VectorMaskL)));
+                            simde_mm_load_si128((simde__m128i*)kVectorMaskL)));
 
   // Empty the handle exactly as AimTargetingReset_827B5F60 does: a temporary
   // empty handle, released, assigned to +56, then released again.
@@ -230,14 +225,16 @@ extern "C" void AimCursorUpdate_827B80B0(PPCContext& __restrict ctx, uint8_t* ba
   }
   aim.NoteAimTick(now);
   const uint32_t self = ctx.r3.u32;  // the targeting object (r3 is not preserved)
-  const bool release_on = REXCVAR_GET(mouse_aim_release);
+  const bool release_on = fable2::Settings().mouse_aim_release.Get();
 
   bool handle_set = false;
   const uint32_t target = release_on ? HighlightedTarget(base, self, handle_set) : 0;
   // Wheel hop (step 2b): the game's flick re-pick, right (+1) or left (-1), at
   // most every mouse_aim_hop_ms (a notch waits for its turn).
   const int32_t wheel =
-      ma::HopReady(now, aim.LastHopUs(), REXCVAR_GET(mouse_aim_hop_ms)) ? ma::Wheel().Take(now) : 0;
+      ma::HopReady(now, aim.LastHopUs(), fable2::Settings().mouse_aim_hop_ms.Get())
+          ? ma::Wheel().Take(now)
+          : 0;
   const int32_t hop = ma::HopDirection(release_on, wheel, target != 0);
 
   int64_t dx = 0, dy = 0;
@@ -258,7 +255,7 @@ extern "C" void AimCursorUpdate_827B80B0(PPCContext& __restrict ctx, uint8_t* ba
                  ma::GameAspect(), cx, cy);
     const double speed = ma::TickSpeed(cx, cy, prev_tick != 0 ? now - prev_tick : 0);
     const bool slow =
-        ma::SlowMove(release_on, moved, speed, REXCVAR_GET(mouse_aim_magnet_speed));
+        ma::SlowMove(release_on, moved, speed, fable2::Settings().mouse_aim_magnet_speed.Get());
     if (!slow) aim.NoteFastMove(now);
     const double raw_cx = cx, raw_cy = cy;  // before the stickiness changes them
     bool released = false;
@@ -268,7 +265,7 @@ extern "C" void AimCursorUpdate_827B80B0(PPCContext& __restrict ctx, uint8_t* ba
     // the part beyond the stickiness. A hop this tick wins over letting go.
     if (hop == 0 && ma::ShouldRelease(release_on, moved, target != 0)) {
       double mx = 0.0, my = 0.0;
-      if (pull.Add(cx, cy, REXCVAR_GET(mouse_aim_stickiness), mx, my)) {
+      if (pull.Add(cx, cy, fable2::Settings().mouse_aim_stickiness.Get(), mx, my)) {
         ReleaseHighlight(ctx, base, self, target);
         aim.NoteRelease();
         released = true;
@@ -331,7 +328,7 @@ extern "C" void AimCursorUpdate_827B80B0(PPCContext& __restrict ctx, uint8_t* ba
   ma::PickMode& pick = ma::PickHere();
   pick.suppress = hop == 0 && !nudge && ma::HoldPicks(release_on, now, aim.LastFastMoveUs());
   pick.scale = ma::PickScale(release_on, aim.MouseUsedThisAim(), hop != 0,
-                             REXCVAR_GET(mouse_aim_assist));
+                             fable2::Settings().mouse_aim_assist.Get());
   __imp__AimCursorUpdate_827B80B0(ctx, base);
   pick = ma::PickMode{};
 

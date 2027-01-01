@@ -69,9 +69,7 @@ htmlcov/
 !build.sh
 !run.sh
 
-# --- Fetched/external toolchain deps (created by tools/setup_sdk_src.cmd). -------
-# The tracked files in thirdparty/ (rexglue-sdk-local.patch,
-# rexglue-sdk-submodule-pins.txt, vulkan/, vk_video/) stay in the repo.
+# --- Fetched/external toolchain deps. --------------------------------------------
 thirdparty/rexglue-sdk-src/
 thirdparty/android-ndk/
 

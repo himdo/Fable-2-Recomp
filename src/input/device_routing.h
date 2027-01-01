@@ -1,20 +1,20 @@
 // fable_2 - Co-op device assignment (which player uses which input device)
 //
-// The launcher writes the `device_assignment` cvar (seeded from
+// The launcher writes the `device_assignment` setting (seeded from
 // fable2_config.toml [input], see fable2_config.h) as "P1:keyboard,P2:gamepad1"
 // -- one entry per player, selecting either the synthetic keyboard pad
 // (src/input/keyboard_gamepad.h) or a physical pad by its connection order
 // ("gamepad1" = the first pad to connect, "gamepad2" the second, ...).
 //
-// The ReXGlue SDK ships one assignment policy, SlotAssignment
-// (rex/input/device_assignment.h): every synthetic device feeds guest user 0,
-// and physical pad ordinal N feeds guest user N. That is the right default
-// for single-player (keyboard and the first pad both drive the one player),
-// but it can neither split the keyboard across two players nor let a player
-// pick a pad other than the one matching their user index. CoopDeviceAssignment
-// is a second policy, swapped in only when co-op is enabled (see
-// Fable2App::OnPreSetup in fable_2_app.h), that routes strictly by the
-// `device_assignment` cvar instead: each guest user gets exactly the one
+// The ReXGlue SDK has one assignment policy (docs/site/pages/devices/input.md
+// in the SDK): each pad feeds the lowest free guest user, or every pad feeds
+// user 0. It can neither split the keyboard across two players nor let a player
+// pick a pad other than the one matching their user index. So the game's own
+// driver (src/input/input_driver.h) reads every device and shows the SDK one
+// merged pad per player. In single-player every device feeds guest user 0 (the
+// keyboard and any pad both drive the one player). CoopDeviceAssignment
+// is a second policy, used only when co-op is enabled, that routes strictly by
+// the `device_assignment` setting instead: each guest user gets exactly the one
 // device its player picked, so there is nothing to merge between players.
 //
 // "P1:keyboard,P2:keyboard" is a valid, supported setup, not a conflict: the
@@ -28,19 +28,18 @@
 // trigger the black main menu.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include <rex/cvar.h>
-#include <rex/input/device_assignment.h>
+#include <rex/hid/pad.h>
 
 #include "coop_gate.h"
 #include "fable2_config.h"  // enable_coop, coop_join_in_game_only
-
-REXCVAR_DECLARE(std::string, device_assignment);
+#include "fable2_settings.h"
 
 namespace fable2 {
 
@@ -51,10 +50,17 @@ inline constexpr int kCoopPlayers = 2;
 // single-player driver has always used, so enabling co-op doesn't change
 // which device a plain keyboard-only setup resolves to; P2 gets its own id
 // so both can be enumerated (and routed to different guest users) at once.
-inline constexpr rex::input::DeviceId kKeyboardDeviceIdP1{1ull << 60};
-inline constexpr rex::input::DeviceId kKeyboardDeviceIdP2{1ull << 58};
+inline constexpr rex::hid::PadDeviceID kKeyboardDeviceIdP1{1ull << 60};
+inline constexpr rex::hid::PadDeviceID kKeyboardDeviceIdP2{1ull << 58};
 
-// One player's device choice, parsed from the `device_assignment` cvar.
+// A device as the routing sees it.
+struct DeviceInfo {
+  rex::hid::PadDeviceID id;
+  uint32_t ordinal = 0;    // connection order, physical pads only
+  bool synthetic = false;  // the keyboard pads and the injection pads
+};
+
+// One player's device choice, parsed from the `device_assignment` setting.
 struct PlayerDevice {
   bool keyboard = true;
   int gamepad_ordinal = 0;  // 0-based; valid only when !keyboard ("gamepad1" -> 0)
@@ -108,7 +114,7 @@ inline bool ParseDeviceToken(std::string_view token, PlayerDevice& out) {
 
 }  // namespace input_routing_detail
 
-// Parse the whole cvar: "P1:keyboard,P2:gamepad1". Split entry by entry (not
+// Parse the whole setting: "P1:keyboard,P2:gamepad1". Split entry by entry (not
 // by searching for "P1:" anywhere in the text, which would also match inside
 // a stray token), case-insensitive on both halves. A missing, malformed or
 // unrecognized entry keeps that player's default -- P1 keyboard, P2 the first
@@ -151,7 +157,7 @@ inline std::string DescribeDevice(const PlayerDevice& pd) {
   return pd.keyboard ? "keyboard" : "gamepad" + std::to_string(pd.gamepad_ordinal + 1);
 }
 
-// Spell an assignment back out as the cvar's own text.
+// Spell an assignment back out as the setting's own text.
 inline std::string WriteAssignment(const Assignment& assignment) {
   return std::string{"P1:"} + DescribeDevice(assignment.player[0]) +
          ",P2:" + DescribeDevice(assignment.player[1]);
@@ -182,11 +188,9 @@ inline std::string ApplyDeviceOverrides(std::string_view assignment,
   return WriteAssignment(result);
 }
 
-// The current assignment, re-parsed only when the cvar's text changes. This is
+// The current assignment, re-parsed only when the setting's text changes. This is
 // read on the guest input path (once per poll per player), so it must not
-// allocate per call; the cvar's text is *copied* into the cache rather than
-// kept as a view into the cvar's live storage, which the console can rewrite
-// under us.
+// parse per call; the setting's text is *copied* into the cache.
 inline Assignment CurrentAssignment() {
   static std::mutex mutex;
   static std::string cached_text;
@@ -194,7 +198,7 @@ inline Assignment CurrentAssignment() {
   static bool primed = false;
 
   std::lock_guard<std::mutex> lock(mutex);
-  const std::string& live = REXCVAR_GET(device_assignment);
+  const std::string live = fable2::Settings().device_assignment.Get();
   if (!primed || live != cached_text) {
     cached_text = live;
     cached = ParseAssignment(cached_text);
@@ -204,8 +208,8 @@ inline Assignment CurrentAssignment() {
 }
 
 // Whether player 1's keyboard pad (kKeyboardDeviceIdP1) is routed to a guest
-// user at all. With co-op off it always is (SlotAssignment sends every
-// synthetic device to user 0); with co-op on only the players who picked
+// user at all. With co-op off it always is (every
+// device feeds user 0); with co-op on only the players who picked
 // "keyboard" get a keyboard device, and P2's is a different id. The keyboard
 // driver uses this to decide whether its pad state is wanted -- its host-side
 // hotkeys (F4/F5, photo mode, keycap prompts) run either way.
@@ -253,13 +257,13 @@ inline bool KeyboardIsShared() {
 // Device-assignment policy for co-op: user 0 (P1) and user 1 (P2) each get
 // exactly the device `device_assignment` picked for them; users 2/3 (Fable 2
 // co-op is two players) always report not connected.
-class CoopDeviceAssignment final : public rex::input::DeviceAssignment {
+class CoopDeviceAssignment final {
  public:
-  void OnDevicesChanged(const std::vector<rex::input::DeviceInfo>& devices) override {
+  void OnDevicesChanged(const std::vector<DeviceInfo>& devices) {
     devices_ = devices;
   }
 
-  void DevicesForUser(uint32_t user_index, std::vector<rex::input::DeviceId>& out) const override {
+  void DevicesForUser(uint32_t user_index, std::vector<rex::hid::PadDeviceID>& out) const {
     out.clear();
     if (user_index >= static_cast<uint32_t>(kCoopPlayers)) return;
 
@@ -289,7 +293,7 @@ class CoopDeviceAssignment final : public rex::input::DeviceAssignment {
 
     const PlayerDevice pd = CurrentAssignment().player[user_index];
     if (pd.keyboard) {
-      const rex::input::DeviceId want =
+      const rex::hid::PadDeviceID want =
           user_index == 0 ? kKeyboardDeviceIdP1 : kKeyboardDeviceIdP2;
       for (const auto& d : devices_) {
         if (d.id == want) {
@@ -309,7 +313,25 @@ class CoopDeviceAssignment final : public rex::input::DeviceAssignment {
   }
 
  private:
-  std::vector<rex::input::DeviceInfo> devices_;
+  std::vector<DeviceInfo> devices_;
 };
+
+namespace input_routing_detail {
+inline std::atomic<bool> synthetic_active[kCoopPlayers] = {};
+}
+
+// Whether the device a guest user used last is a synthetic one (keyboard, mouse,
+// injection pads) and not a physical pad. Any thread, no lock: the input driver
+// itself asks, inside a call the SDK makes with its input lock held.
+inline bool ActiveDeviceIsKeyboard(uint32_t user_index) {
+  return user_index < static_cast<uint32_t>(kCoopPlayers) &&
+         input_routing_detail::synthetic_active[user_index].load(std::memory_order_relaxed);
+}
+
+// Set by the input driver on each reading that is not neutral.
+inline void NoteActiveDevice(uint32_t user_index, bool synthetic) {
+  if (user_index < static_cast<uint32_t>(kCoopPlayers))
+    input_routing_detail::synthetic_active[user_index].store(synthetic, std::memory_order_relaxed);
+}
 
 }  // namespace fable2

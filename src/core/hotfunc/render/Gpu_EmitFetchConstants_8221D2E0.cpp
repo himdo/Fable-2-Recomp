@@ -50,8 +50,8 @@ extern "C" void Gpu_EmitFetchConstants_8221D2E0(PPCContext& __restrict ctx, uint
   ctx.r10.u64 = dst + 16;
   ctx.r11.u64 = uint64_t(37) << 44;
   ctx.xer.ca = 1;
-  ctx.cr0.compare<int32_t>(0, 0, ctx.xer);
-  ctx.cr6.compare<uint64_t>(0, 0, ctx.xer);
+  ctx.cr0.Compare<int32_t>(0, 0, ctx.xer);
+  ctx.cr6.Compare<uint64_t>(0, 0, ctx.xer);
   REX_STORE_U32(state + 48, dst + 16);
   REX_STORE_U64(dst + 4, ctx.r11.u64);
   REX_STORE_U64(dst + 12, ctx.r11.u64);

@@ -98,7 +98,7 @@ number of parallel jobs, for example `CMAKE_BUILD_PARALLEL_LEVEL=8 ./build.sh`.
 | `./build.sh <target>` | Build a different CMake target |
 
 The result is `out/build/linux-amd64-release/fable_2`, with
-`librexruntime.so` and `librexgpu-xenos.so` next to it.
+the SDK's libraries (`librex*.so`) and `libSDL3.so.0` next to it.
 
 ## 5. Play
 
@@ -146,7 +146,7 @@ that system:
 
 | File | Contents |
 |---|---|
-| `Fable_2_recomp_v<version>_linux.tar.gz` | The game, the runtime, the GPU plugin, the launcher, `recomplauncher.json`, the README, the licences, `fable2_config.toml`, `locales.txt`, the recomp Lua scripts and the keycap fonts. |
+| `Fable_2_recomp_v<version>_linux.tar.gz` | The game, the SDK's libraries and GPU driver, the launcher, `recomplauncher.json`, the README, the licences, `fable2_config.toml`, `locales.txt`, the recomp Lua scripts and the keycap fonts. |
 | `Fable_2_recomp_v<version>_linux.AppImage` | That same folder plus an `AppRun` that runs `fable_2` beside itself. Needs `appimagetool`; without it the step prints that it skipped the image and the tarball is still the whole release. |
 
 There is no symbols archive: CMake adds `-g` for Windows Release only, so a
@@ -173,6 +173,8 @@ guest_vblank_pacing = false
 
 Other limits follow the same pattern (for example `frame_limit = 120`, or `0`
 for unlimited); only 30 and 60 fps have been tested on Linux.
+The game's F4 menu saves these settings under the SDK's own names
+([settings map](docs/feature/engine_0_15/technical.md#settings-map)).
 
 **Skip the intro videos:** set `skip_intro_videos = true` under `[patches]`
 in `fable2_config.toml`.
@@ -199,18 +201,14 @@ on Linux: start-up can then stall on a white window.
   page instead when there is none, because Linux ships a `.tar.gz` (see
   "Packaging a release" below); extraction is still also possible by hand
   (step 3).
-- **Some D3D12 renderer fixes are not on Vulkan yet:** skipping depth
-  transfers (`skip_depth_clear_transfers`), the frame-start GPU sync
-  (`gpu_sync_at_frame_start`) and the dog-fur depth bias. The log reports
-  these as missing; the game runs without them.
 - **The window opens slowly on Wayland.** Start-up shows a white window for
   roughly 5 to 25 seconds before the first video, and on KDE Plasma the
   window can grow slowly to full screen while the game loads. If it bothers
   you, `SDL_VIDEODRIVER=x11 ./run.sh` runs through XWayland, where the window
   opens at full size straight away.
-- **Do not force strict vsync** with `vulkan_allow_present_mode_immediate`,
-  `vulkan_allow_present_mode_mailbox` and
-  `vulkan_allow_present_mode_fifo_relaxed` all set to `false`. On NVIDIA with
+- **Do not force strict vsync** with `gpu.vulkan.allow_present_mode_immediate`,
+  `gpu.vulkan.allow_present_mode_mailbox` and
+  `gpu.vulkan.allow_present_mode_fifo_relaxed` all set to `false`. On NVIDIA with
   Wayland that leaves a white window and the game never gets past the start.
   The default present mode works.
 - **Occasional rendering glitches:** a texture can go wrong for a single

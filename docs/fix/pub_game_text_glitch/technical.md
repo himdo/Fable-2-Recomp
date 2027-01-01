@@ -47,6 +47,8 @@ Labels: **Verified** (read in the code), **Reported** (seen by a tester, not rep
 
 ## How to confirm it
 
+With SDK 0.10. 0.15 has this fix of its own (`TextureCache::Texture::UpdateAndWatch`), without the setting and the log lines.
+
 In the `~` console, then open a pub game:
 
 1. `f2 cvar texture_recheck_after_load false`: the letters should still break, and the log should have

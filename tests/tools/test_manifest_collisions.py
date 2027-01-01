@@ -71,7 +71,7 @@ def manifest(tmp_path):
 @pytest.fixture
 def dll(tmp_path):
     """Where a test writes the fake runtime DLL. It doesn't exist until the test writes it."""
-    return tmp_path / "rexruntimed.dll"
+    return tmp_path / "rexkerneld.dll"
 
 
 def describe_pe_exports():
@@ -189,11 +189,11 @@ def describe_main():
                        "not where build.cmd installs the runtime")
     def test_should_find_the_dll_the_build_installs(manifest, monkeypatch):
         # Without a DLL argument the tool looks in thirdparty/rexglue-sdk and
-        # ../rexglue-sdk-0.10.0-win-amd64 for rexruntimed.dll or rexruntimedd.dll. build.cmd
-        # installs the runtime to out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll instead,
+        # ../rexglue-sdk-0.15.0-win-amd64 for rexkernel.dll or rexkerneld.dll. build.cmd
+        # installs the runtime to out/tooling/runtime-sdk/win-amd64/bin/rexkernel.dll instead,
         # so the default run never finds a DLL and exits with a usage error.
         root = manifest.parent
-        installed = root / "out/tooling/runtime-sdk/win-amd64/bin/rexruntime.dll"
+        installed = root / "out/tooling/runtime-sdk/win-amd64/bin/rexkernel.dll"
         installed.parent.mkdir(parents=True)
         installed.write_bytes(build_pe(["__imp__NtClose"]))
         monkeypatch.setattr(collisions, "ROOT", root)

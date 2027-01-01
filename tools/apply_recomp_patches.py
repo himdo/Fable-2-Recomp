@@ -7,7 +7,7 @@ mid-asm hooks ([[entrypoint.midasm_hook]] in fable_2_manifest.toml + a hook
 function in src/fable2_hooks.cpp) - see docs/feature/guest_patches/technical.md. This script is the
 fallback for patches that cannot be expressed as hooks (e.g. constants
 baked into memory operands). It runs as a build step between codegen and
-compiling fable_2_recomp (wired in CMakeLists.txt), keyed on
+compiling fable_2_recompiled (wired in CMakeLists.txt), keyed on
 codegen.build.stamp, so patches survive codegen re-runs.
 
 Patches are applied as anchored text replacements with a unique marker

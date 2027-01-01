@@ -23,12 +23,12 @@ At an internal resolution above 1x, the sun shadow's soft edge looks blotchy on 
 - `shadow_fine_grain` adds `c47.z*rsx,c47.w*rsy` (`rsx`/`rsy` = draw resolution scale): one rotation per host pixel.
 - `shadow_filter_radius` adds `c77.x*<factor>`.
 
-`Fable2App::OnPostSetup` builds the spec, for example `0F99810F072BF0FC:c47.z*rsx,c47.w*rsy,c77.x*0.75`, and seeds the cvar the same way `dog_fur_depth_bias` seeds `depth_bias_shader`. A value set in `fable_2.toml` or on the command line wins.
+`fable2::ConfigureEngine` (`src/core/fable2_engine_settings.h`) builds the spec, for example `0F99810F072BF0FC:c47.z*rsx,c47.w*rsy,c77.x*0.75`, and seeds the cvar the same way `dog_fur_depth_bias` seeds `depth_bias_shader`. A value set in `fable_2.toml` or on the command line wins.
 
 ## What changed
 
 - `config/fable2_config.toml`, `src/core/fable2_config.cpp` (template and reader), `src/core/fable2_config.h`: `[patches] shadow_fine_grain` (default true) and `shadow_filter_radius` (default 1.0; out-of-range values fall back to 1.0 with a warning).
-- `src/core/fable_2_app.h`: seeding in `OnPostSetup`.
+- `src/core/fable2_engine_settings.h`: seeding in `ConfigureEngine`.
 - SDK (`himdo/rexglue-sdk`, PR from branch `feature/pixel-shader-constant-overrides`), pinned here by the SDK bump in this PR:
   - `include/rex/graphics/util/shader_constant_overrides.h`: parser and apply;
   - the D3D12 and Vulkan command processors;

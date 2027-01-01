@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Fable 2 ReXGlue project on Linux (x86-64).
 #
-# Toolchain: clang 20 + Ninja + CMake. The ReXGlue SDK (runtime, Vulkan GPU
+# Toolchain: clang 20 + lld + Ninja + CMake. The ReXGlue SDK (runtime, Vulkan GPU
 # plugin and codegen tool) is built from the pinned source submodule
 # (thirdparty/rexglue-sdk) as part of this build.
 #
@@ -139,13 +139,14 @@ configure() {
         "${SDL_ARGS[@]}"
 }
 
-configure
-# The recompiled sources are only known to CMake once codegen has run, so a
-# fresh tree generates them first and then configures again to pick them up.
-if [ ! -f "$ROOT/generated/default/sources.cmake" ]; then
-    cmake --build "$BUILD" --target fable_2_codegen
-    configure
+# A build folder of SDK 0.10 has spdlog settings saved that SDK 0.15 refuses.
+# Only the cache goes: the folder also holds the player's saves and settings.
+if grep -qs "SPDLOG_FMT_EXTERNAL:BOOL=ON" "$BUILD/CMakeCache.txt"; then
+    rm "$BUILD/CMakeCache.txt"
 fi
+configure
+# The recompiled sources are only known to CMake once codegen has run, so on a
+# fresh tree this build generates them first and then configures again by itself.
 cmake --build "$BUILD" --target "$TARGET"
 
 # The player release (mirrors build.cmd package): the game above, the launcher

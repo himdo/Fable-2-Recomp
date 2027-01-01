@@ -2,7 +2,9 @@
 #pragma once
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <rex/perf/frame_recorder.h>
+#include <rex/ui/ui_system.h>
 
 #include "fable2_live_perf.h"
 #include "fable2_perf_state.h"
@@ -147,5 +149,19 @@ inline void DrawPanel() {
   }
   ImGui::End();
 }
+
+// Shows the panel while the SDK's debug overlay (F3) is open, which has no hook of its own.
+class PanelDialog final : public rex::ui::DialogBase {
+ protected:
+  // The SDK draws the dialogs at every present; the panel needs no repaint of its own.
+  bool NeedsContinuousPaint() const override { return false; }
+
+  // Always true: false would remove the dialog for good.
+  bool Draw(ImGuiIO&) override {
+    const ImGuiWindow* debug = ImGui::FindWindowByName("Debug##overlay");
+    if (debug && debug->WasActive) DrawPanel();
+    return true;
+  }
+};
 
 }  // namespace fable2::liveperf

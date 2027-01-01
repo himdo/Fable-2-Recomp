@@ -11,16 +11,20 @@
 // Every patch hook is gated on a toggle in fable2_config.toml ([patches]),
 // consulted on each call, so a patch can be A/B'd without a rebuild.
 
+#include "fable_2_pch.h"  // REX_PHYS_HOST_OFFSET
+
 #include <bit>
 #include <cmath>
 #include <cstring>
 
 #include <rex/ppc/context.h>  // PPCRegister (union with u64/s64/u32/... views)
-#include <rex/logging/macros.h>
+#include <rex/ppc/call.h>  // rex::ppc::kRedZone
+#include <rex/ppc/hook.h>  // REX_EXPORT_STUB
+#include <rex/logging/log_category.h>
 
 #include <string>
 
-#include <fmt/format.h>
+#include <format>
 
 #include "light_flicker.h"
 #include "shadow_receiver.h"
@@ -35,12 +39,10 @@
 #include <cctype>
 #include <string_view>
 
-#include <rex/cvar.h>
-#include <rex/input/input_system.h>
-#include <rex/logging.h>
-#include <rex/runtime.h>
+#include "fable2_settings.h"
 
-REXCVAR_DECLARE(std::string, pubgame_movie);  // src/main.cpp (debug: which movie a table loads)
+// The hooked function's r1: codegen lowers ctx.r1 past its red zone for the hook call.
+static uint32_t HookedR1(const PPCContext& ctx) { return ctx.r1.u32 + rex::ppc::kRedZone; }
 
 // ---------------------------------------------------------------------------
 // Guild chest unlock (fable2.com website items + Collectors Edition content).
@@ -223,7 +225,7 @@ bool fable2_hook_high_hf_tick_rate_skip_store() {
 // [input]; mouse_look_camera_diag / mouse_look_camera_dump log the fields so the
 // layout can be confirmed with no rebuild.
 // Legacy 2-axis orbit body (defined below, after the hook); see its comment.
-static void legacy_orbit_2axis(rex::memory::Memory* mem, uint32_t cam,
+static void legacy_orbit_2axis(uint8_t* mem, uint32_t cam,
                                const fable2::config::Values& cfg,
                                const fable2::mouselook::Vec3& eye, float yaw,
                                float pitch);
@@ -231,7 +233,7 @@ static void legacy_orbit_2axis(rex::memory::Memory* mem, uint32_t cam,
 void fable2_hook_direct_mouse_look(PPCRegister& r31) {
   if (fable2::photomode::active()) return;  // photo mode flies the camera
   const auto& cfg = fable2::config::Get();
-  rex::memory::Memory* mem =
+  uint8_t* mem =
       fable2::mouselook::memory_ref().load(std::memory_order_acquire);
   if (!mem) return;
   const uint32_t cam = r31.u32;
@@ -247,10 +249,10 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
     if (cx != 0.0f) {
       static int dumped = 0;
       if (dumped < 2400) {
-        std::string s = fmt::format("[ml-dump] cam=0x{:08X} ", cam);
+        std::string s = std::format("[ml-dump] cam=0x{:08X} ", cam);
         for (uint32_t off = 0; off <= 260; off += 4) {
           const float v = fable2::mouselook::read_guest_float(mem, cam + off);
-          s += fmt::format("a{}={:.3f} ", off, v);
+          s += std::format("a{}={:.3f} ", off, v);
         }
         REXSYS_INFO("{}", s.c_str());
         ++dumped;
@@ -267,10 +269,10 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
           fable2::mouselook::is_plausible_guest_ptr(owner)) {
         static int ctldumped = 0;
         if (ctldumped < 2400) {
-          std::string s = fmt::format("[ml-ctl] ctl=0x{:08X} ", owner);
+          std::string s = std::format("[ml-ctl] ctl=0x{:08X} ", owner);
           for (uint32_t off = 0; off <= 256; off += 4) {
             const float v = fable2::mouselook::read_guest_float(mem, owner + off);
-            s += fmt::format("c{}={:.3f} ", off, v);
+            s += std::format("c{}={:.3f} ", off, v);
           }
           // The owner's vtable slot-0x74 is the transform UPDATE method (a bctrl
           // in CECCameraUpdateFrame that computes the orbit from the controller
@@ -281,7 +283,7 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
             uint32_t owner_vtable = 0, vt74 = 0;
             if (fable2::mouselook::try_read_guest_u32(mem, owner + 0, &owner_vtable) &&
                 fable2::mouselook::try_read_guest_u32(mem, owner_vtable + 0x74, &vt74)) {
-              s += fmt::format(" vt74=0x{:08X}", vt74);
+              s += std::format(" vt74=0x{:08X}", vt74);
             }
           }
           // Also dump the look sub-object the virtual call reads (owner+124), and
@@ -292,7 +294,7 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
           uint32_t sub = 0;
           if (fable2::mouselook::try_read_guest_u32(mem, owner + 124, &sub) &&
               fable2::mouselook::is_plausible_guest_ptr(sub)) {
-            s += fmt::format(" | sub=0x{:08X} ", sub);
+            s += std::format(" | sub=0x{:08X} ", sub);
             uint32_t sub_vtable = 0;
             uint32_t vt16 = 0;
             uint32_t vt100 = 0;
@@ -300,19 +302,19 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
               // vtable slot-16 (offset 64): the COPY method (reads the
               // sub-object's transform into the r1+96 buffer).
               if (fable2::mouselook::try_read_guest_u32(mem, sub_vtable + 64, &vt16)) {
-                s += fmt::format("vt16=0x{:08X} ", vt16);
+                s += std::format("vt16=0x{:08X} ", vt16);
               }
               // vtable slot-25 (offset 100): the transform UPDATE method (the
               // second bctrl in CECCameraUpdateFrame, r3 = sub-object, v1 = the
               // lerped transform). This is the function that updates the
               // sub-object's transform from the orbit state.
               if (fable2::mouselook::try_read_guest_u32(mem, sub_vtable + 100, &vt100)) {
-                s += fmt::format("vt100=0x{:08X} ", vt100);
+                s += std::format("vt100=0x{:08X} ", vt100);
               }
             }
             for (uint32_t off = 0; off <= 256; off += 4) {
               const float v = fable2::mouselook::read_guest_float(mem, sub + off);
-              s += fmt::format("s{}={:.3f} ", off, v);
+              s += std::format("s{}={:.3f} ", off, v);
             }
           }
           REXSYS_INFO("{}", s.c_str());
@@ -341,10 +343,10 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
     if (ok3 && fable2::mouselook::is_plausible_guest_ptr(gs)) {
       static int gsdumped = 0;
       if (gsdumped < 2400) {
-        std::string s = fmt::format("[ml-gs] gs=0x{:08X} ", gs);
+        std::string s = std::format("[ml-gs] gs=0x{:08X} ", gs);
         for (uint32_t off = 0; off <= 260; off += 4) {
           const float v = fable2::mouselook::read_guest_float(mem, gs + off);
-          s += fmt::format("g{}={:.3f} ", off, v);
+          s += std::format("g{}={:.3f} ", off, v);
         }
         REXSYS_INFO("{}", s.c_str());
         ++gsdumped;
@@ -493,7 +495,7 @@ void fable2_hook_direct_mouse_look(PPCRegister& r31) {
 // roll-free look-at orientation to the rotation-state quaternions (cam+160/
 // 176), with an independent yaw. Superseded by the native single-DOF path
 // above but kept as an opt-in fallback.
-static void legacy_orbit_2axis(rex::memory::Memory* mem, uint32_t cam,
+static void legacy_orbit_2axis(uint8_t* mem, uint32_t cam,
                                const fable2::config::Values& cfg,
                                const fable2::mouselook::Vec3& eye, float yaw,
                                float pitch) {
@@ -623,7 +625,7 @@ bool InterpolationEnabled() {
 }
 
 uint8_t* GuestMem(uint32_t addr) {
-  return fable2::patches::GuestBase() + addr + (addr >= 0xE0000000u ? 0x1000u : 0u);
+  return fable2::patches::GuestBase() + addr + REX_PHYS_HOST_OFFSET(addr);
 }
 
 uint32_t LoadU32(uint32_t addr) {
@@ -660,7 +662,7 @@ float LoadF32(uint32_t addr) { return std::bit_cast<float>(LoadU32(addr)); }
 // +16, +32: `ld`, `ld`, `lvx128`, `lvx128`) with no store and no call in
 // between; the next instruction after them is `bl 0x8222e6c0`, which may
 // reuse that stack area only after the loads have run.
-void fable2_hook_cloth_collider_bone(PPCRegister& r1, PPCRegister& r11,
+void fable2_hook_cloth_collider_bone(PPCContext& ctx, PPCRegister& r11,
                                      PPCRegister& r30) {
   constexpr uint32_t kBoneBytes = 48;
   if (!InterpolationEnabled()) return;
@@ -710,7 +712,7 @@ void fable2_hook_cloth_collider_bone(PPCRegister& r1, PPCRegister& r11,
     const float inv_len = 1.0f / std::sqrt(len_sq);
     for (int i = 0; i < 4; ++i) out[i] *= inv_len;
   }
-  const uint32_t scratch = (r1.u32 - 256) & ~15u;
+  const uint32_t scratch = (HookedR1(ctx) - 256) & ~15u;
   uint32_t raw_out[12];
   for (int i = 0; i < 12; ++i) {
     raw_out[i] = __builtin_bswap32(std::bit_cast<uint32_t>(out[i]));
@@ -762,10 +764,10 @@ void fable2_hook_cloth_world_transform(PPCRegister& r4, PPCRegister& r30) {
 // are the same length as game.swf, so nothing else in the buffer moves. A game whose
 // patched movies weren't written keeps game.swf.
 // ---------------------------------------------------------------------------
-void fable2_hook_pubgame_movie_path(PPCRegister& r1) {
+void fable2_hook_pubgame_movie_path(PPCContext& ctx) {
   uint8_t* base = fable2::patches::GuestBase();
   if (base == nullptr) return;
-  char* path = reinterpret_cast<char*>(base + r1.u32 + 176);
+  char* path = reinterpret_cast<char*>(base + HookedR1(ctx) + 176);
   const size_t len = strnlen(path, 260);
   const std::string_view name = fable2::pubgame::kOriginalName;
   const auto* game = fable2::pubgame::FindGame(std::string_view(path, len));
@@ -785,9 +787,9 @@ void fable2_hook_pubgame_movie_path(PPCRegister& r1) {
   const char* pick = game->keys   ? fable2::pubgame::kKeysName
                      : game->pads ? fable2::pubgame::kPadsName
                                   : nullptr;
-  // Debug override (cvar pubgame_movie): game / pads / keys, for checking whether a
+  // Debug override (setting pubgame_movie): game / pads / keys, for checking whether a
   // problem is in the recomp's movies or the original.
-  const std::string forced = REXCVAR_GET(pubgame_movie);
+  const std::string forced = fable2::Settings().pubgame_movie.Get();
   if (forced == "game") {
     pick = nullptr;
   } else if (forced == "pads") {
@@ -876,3 +878,7 @@ void fable2_hook_options_controls_down_limit(PPCRegister& r11, PPCRegister& r31)
 void fable2_hook_options_controls_down_row(PPCRegister& r4, PPCRegister& r31) {
   if (r31.u32 != 0 && r31.u32 == fable2::lookinvert::RowPage().load()) r4.s64 = r4.s32 + 1;
 }
+
+// On a retail console DbgBreakPoint returns, and the game's asserts expect to go on
+// after it. The SDK's own stops the process, so this stub replaces it.
+REX_EXPORT_STUB(__imp__DbgBreakPoint);

@@ -371,7 +371,7 @@ LUA_COMMANDS = set(re.findall(r'^add\("([a-z0-9_]+)"',
 VALUE_COMMANDS = {"expect", "poke", "freeze"}
 
 
-SEEDED_CVARS = set(re.findall(r'seed_cvar\("([a-z0-9_]+)"',
+SEEDED_CVARS = set(re.findall(r'(?:seed_cvar\("|SetTitleDefault\("kernel\.)([a-z0-9_]+)"',
                               (ROOT / "src/core/fable_2_app.h").read_text(encoding="utf-8")))
 
 

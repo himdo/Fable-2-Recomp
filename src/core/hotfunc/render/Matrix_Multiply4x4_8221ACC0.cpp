@@ -19,7 +19,7 @@
 //   stvx v59, v56, v53, v52 -> D           all eight loads come first, so D may alias A or B
 //
 // The recompiler emits vmsum4fp128 as DPPS (simde_mm_dp_ps(..., 0xFF)), after
-// one ctx.fpscr.enableFlushMode(). The native path does the same products and
+// one ctx.fpscr.SetFlushMode(ctx.vscr.nj). The native path does the same products and
 // sums in the same order with MULPS/ADDPS (matrix_multiply.h), so a finite
 // result is bit for bit the same; an infinite or NaN result, which could
 // differ in the NaN it carries, goes to the recompiled code instead, before
@@ -68,11 +68,11 @@ bool NativeMatrixEnabled() {
 // lvx and stvx as the recompiler emits them (builders/memory.cpp).
 __m128 LoadRow(const uint8_t* host) {
   const __m128i bytes = _mm_load_si128(reinterpret_cast<const __m128i*>(host));
-  const __m128i reverse = _mm_load_si128(reinterpret_cast<const __m128i*>(VectorMaskL));
+  const __m128i reverse = _mm_load_si128(reinterpret_cast<const __m128i*>(kVectorMaskL));
   return _mm_castsi128_ps(_mm_shuffle_epi8(bytes, reverse));
 }
 void StoreRow(uint8_t* host, __m128 row) {
-  const __m128i reverse = _mm_load_si128(reinterpret_cast<const __m128i*>(VectorMaskL));
+  const __m128i reverse = _mm_load_si128(reinterpret_cast<const __m128i*>(kVectorMaskL));
   _mm_store_si128(reinterpret_cast<__m128i*>(host),
                   _mm_shuffle_epi8(_mm_castps_si128(row), reverse));
 }
@@ -93,7 +93,7 @@ extern "C" void Matrix_Multiply4x4_8221ACC0(PPCContext& __restrict ctx, uint8_t*
   const uint32_t b_ea = ctx.r5.u32 & ~15u;
   // Unusual mappings, and unmasked host FP exceptions (which would trap at a
   // different instruction), are left to the recompiled code.
-  constexpr uint32_t kExceptionMasks = PPCFPSCRRegister::Platform::ExceptionMask;
+  constexpr uint32_t kExceptionMasks = PPCFPSCRRegister::Platform::kExceptionMask;
   using fable2::matrix::CrossesMappingSeam;
   if (CrossesMappingSeam(d_ea) || CrossesMappingSeam(a_ea) || CrossesMappingSeam(b_ea) ||
       (ctx.fpscr.csr & kExceptionMasks) != kExceptionMasks) [[unlikely]] {
@@ -106,7 +106,7 @@ extern "C" void Matrix_Multiply4x4_8221ACC0(PPCContext& __restrict ctx, uint8_t*
 
   // Before the first product, as in the recompiled body: flush-to-zero and
   // denormals-are-zero change the result.
-  ctx.fpscr.enableFlushMode();
+  ctx.fpscr.SetFlushMode(ctx.vscr.nj);
   fable2::matrix::Multiply4x4Registers r;
   if (!fable2::matrix::Multiply4x4(a0, a1, a2, a3, b0, b1, b2, b3, &r)) [[unlikely]] {
     // Nothing written yet; the recompiled body reloads and redoes it all.

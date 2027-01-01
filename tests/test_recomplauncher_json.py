@@ -71,15 +71,13 @@ def recomp_config_keys():
 
 
 def sdk_cvar_keys():
-    """The cvar names the SDK defines, or None when its submodule isn't checked out."""
+    """The bare names the SDK still reads (its alias table), or None when its submodule isn't checked out."""
     source = ROOT / "thirdparty/rexglue-sdk/src"
     if not source.is_dir():
         return None
-    pattern = re.compile(r"REXCVAR_DEFINE[A-Z_0-9]*\(\s*(\w+)")
-    keys = set()
-    for path in source.rglob("*.cpp"):
-        keys.update(pattern.findall(path.read_text(encoding="utf-8", errors="replace")))
-    return keys
+    # The table maps the bare names recomplauncher.json uses to the settings they are now.
+    pattern = re.compile(r'\{"(\w+)", "[\w.]+"\}')
+    return set(pattern.findall((source / "base/settings/aliases.cpp").read_text(encoding="utf-8")))
 
 
 def launcher_managed_keys():

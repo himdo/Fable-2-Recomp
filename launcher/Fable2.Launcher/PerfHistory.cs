@@ -274,7 +274,9 @@ public static class PerfHistory
     {
         var all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (session.SettingsFiles.TryGetValue("fable_2.toml", out string? sdk))
-            foreach ((string key, string value) in FlattenToml(sdk)) all[key] = value;
+            foreach ((string key, string value) in FlattenToml(sdk))
+                // Those the report already has under the launcher's names.
+                if (!GraphicsSettings.EngineNames.ContainsKey(key)) all[key] = value;
         foreach ((string key, string value) in session.Settings)
             all[key] = Unquote(value);
         if (session.SettingsFiles.TryGetValue("fable2_config.toml", out string? recomp))

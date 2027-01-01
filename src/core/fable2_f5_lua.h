@@ -33,9 +33,10 @@
 #include <mutex>
 #include <string>
 
-#include <rex/logging/macros.h>  // REXSYS_WARN
+#include <rex/kernel/title_runtime.h>  // REX_RUNTIME
+#include <rex/logging/log_category.h>  // REXSYS_WARN
 
-#include "rex/cvar.h"
+#include "fable2_settings.h"
 #include "rex/ppc/context.h"  // PPCContext
 #include "world_thread.h"
 
@@ -58,17 +59,6 @@ inline uint32_t guest_alloc(PPCContext& ctx, uint8_t* base, size_t size);
 #include "../input/host_keys.h"  // host key reads (Win32 / SDL3)
 
 constexpr uint16_t FABLE2_F5_VK = 0x74;  // VK_F5
-
-// External Lua file to run on F5. Path is resolved by CScriptManager::RunScript
-// relative to the VFS root (data/). Default lands at
-// <gamedataroot>/data/scripts/recomp/F5.lua.
-REXCVAR_DEFINE_STRING(
-    f5_lua_path,
-    "scripts/recomp/F5.lua",
-    "Input",
-    "External Lua file run by pressing F5 (host keyboard). Path as the "
-    "CScriptManager::RunScript / loadfile resolves it, relative to the VFS "
-    "root (data/). Default scripts/recomp/F5.lua -> <gamedataroot>/data/scripts/recomp/F5.lua.");
 
 // Current game-state name (defined in src/diagnostics/fable2_state_probe.h,
 // which is included later in main.cpp). Logged before each RunScript call so
@@ -151,7 +141,7 @@ inline void poll_f5(bool focused) {
 // game's script engine (the 1.6 alt-tab crash; see world_thread.h).
 inline bool run_external(PPCContext& ctx, uint8_t* base, const std::string* path_override = nullptr) {
   if (!fable2::worldthread::MayRunScript()) {
-    const std::string refused = path_override ? *path_override : REXCVAR_GET(f5_lua_path);
+    const std::string refused = path_override ? *path_override : fable2::Settings().f5_lua_path.Get();
     if (fable2::worldthread::FirstRefusal(refused))
       REXSYS_WARN(
           "[lua] RunScript refused for {}: asked for outside the world-update service. "
@@ -166,13 +156,13 @@ inline bool run_external(PPCContext& ctx, uint8_t* base, const std::string* path
     logline("[f5] requested but RunScript callable not captured yet\n");
     return false;
   }
-  const std::string path = path_override ? *path_override : REXCVAR_GET(f5_lua_path);
+  const std::string path = path_override ? *path_override : fable2::Settings().f5_lua_path.Get();
   if (path.empty()) return false;
 
   // Safety: the captured method must resolve to a real recompiled guest
   // function, otherwise REX_CALL_INDIRECT_FUNC will jump to a bad pointer.
   if (method < 0x82000000 || method > 0x82FFFFFF ||
-      !rex::runtime::ResolveIndirectFunction(method)) {
+      !REX_RUNTIME()->FindFunction(method)) {
     logline("[f5] method=0x%08X does not resolve; not calling\n", method);
     return false;
   }

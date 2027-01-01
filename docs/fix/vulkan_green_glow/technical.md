@@ -2,6 +2,8 @@
 
 **Status:** merged · **Commits:** 3cd2ad3 (#287), SDK 62d4f25 (rexglue-sdk#57) · **Last checked against:** a6ba107
 
+The text describes SDK 0.10. In SDK 0.15 `REX_DUMP_SHADERS` is `REX_GPU_XENOS_DUMP_SHADERS`, `render_target_path_vulkan` is `gpu.vulkan.render_target_path`, and the shader translator is in `src/gpu/xenos/`.
+
 ## Symptom
 
 Shiny and transparent objects — windows, bottles, glass — carried a green

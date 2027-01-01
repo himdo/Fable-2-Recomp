@@ -60,8 +60,8 @@ extern "C" void Gpu_EmitFloatConstants_8221DF98(PPCContext& __restrict ctx, uint
   restore(ctx.v11, 48);
   ctx.r4.u64 = dst;
   ctx.xer.ca = 1;
-  ctx.cr0.compare<int32_t>(0, 0, ctx.xer);
-  ctx.cr6.compare<uint64_t>(0, 0, ctx.xer);
+  ctx.cr0.Compare<int32_t>(0, 0, ctx.xer);
+  ctx.cr6.Compare<uint64_t>(0, 0, ctx.xer);
   REX_STORE_U32(state + 48, dst);
   __restgprlr_21(ctx, base);
 }

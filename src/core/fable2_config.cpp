@@ -25,8 +25,8 @@
 #include <iterator>
 #include <string_view>
 
-#include <rex/logging/macros.h>
-#include <rex/system.h>
+#include <rex/logging/log_category.h>
+#include <rex/platform/process.h>
 
 #include <toml++/toml.hpp>
 
@@ -500,23 +500,23 @@ shadow_far_slope_bias = 4.0
 
 # Terrain Tessellation on CPU (SDK cvar terrain_tess_cpu): compute the terrain's
 # tessellation factors on the CPU so the game does not wait every frame for the
-# GPU to read them back. The draw still runs on the GPU. D3D12 only.
+# GPU to read them back. The draw still runs on the GPU.
 # false = wait for the GPU, as original.
 # Default: true
 terrain_tess_cpu = true
 
 # Skinning on CPU (SDK cvar skinning_cpu): compute the vertices the game skins
 # with memexport shader F6C546D6C2645541 on the CPU, which removes another wait
-# for the GPU every frame. The draw still runs on the GPU. D3D12 only.
+# for the GPU every frame. The draw still runs on the GPU.
 # false = wait for the GPU, as original.
 # Default: true
 skinning_cpu = true
 
 # Faster Render Targets (SDK cvars execute_unclipped_draw_vs_on_cpu and
-# skip_depth_clear_transfers): works out how far full-screen draws really reach
+# skip_overwritten_depth_transfers): works out how far full-screen draws really reach
 # and skips copying depth that a clear is about to overwrite. Most of the gain is
 # at higher internal resolutions: 33 to about 57 FPS at 2x in a busy town. Also
-# removes the purple bar at the bottom of the screen. D3D12 only.
+# removes the purple bar at the bottom of the screen.
 # false = as the SDK defaults.
 # Default: true
 faster_render_targets = true
@@ -525,7 +525,7 @@ faster_render_targets = true
 # wait until the GPU has finished the previous one. Fixes flicker (blue distant
 # trees, the dog's texture, sun lighting) when the GPU falls behind, mostly at
 # higher internal resolutions. Costs a few FPS where the GPU is the limit.
-# D3D12 only. false = let the GPU run up to three frames behind.
+# false = let the GPU run up to three frames behind.
 # Default: true
 gpu_frame_sync = true
 
@@ -632,9 +632,9 @@ session_log = true
 session_keep = 50
 
 # Native Refcount (experimental): two of the hottest reference-count functions,
-# DestructRefCounted_82214F08 and CopyAssign_RefCounted_821F0108, take the
-# game's global lock once per update instead of twice. Same result; it only
-# saves a lock round trip. Not yet tested in game, so it is off by default
+# DestructRefCounted_82214F08 and CopyAssign_RefCounted_821F0108, leave out the
+# game's interrupt switching around each atomic update. Same result; it only
+# saves a few steps. Not yet tested in game, so it is off by default
 # (docs/feature/native_memory_refcount/). Read at start-up.
 # false = the recompiled code (original behaviour). Default: false
 native_refcount = false
@@ -669,7 +669,7 @@ faster_loading = false
 native_matrix = false
 
 [audio]
-# Audio Output (SDK cvar audio_output_channels): the game always mixes 5.1
+# Audio Output (SDK cvars apu.force_stereo and apu.sdl.force_surround): the game always mixes 5.1
 # surround. "auto" folds it to stereo when the sound device reports 2 channels
 # or fewer, and sends 5.1 otherwise. "stereo" always folds it to stereo, which
 # keeps the centre and rear channels in the left and right ears. Use it when
@@ -777,7 +777,7 @@ bool Load(const std::filesystem::path& path) {
     const std::string msg = fable2::menu::ResolveGameTextF(
         "Game_ErrorDialog_ConfigParseFailed", fable2::menu::LastGuestLocale(),
         {err.description(), path.string()});
-    rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
+    rex::ShowMessageBox(rex::MessageType::kError, msg);
     return false;
   }
 

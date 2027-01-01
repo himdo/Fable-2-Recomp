@@ -65,11 +65,11 @@ inline std::filesystem::path Resolve(const std::filesystem::path& exe_dir) {
 }
 ```
 
-`Fable2App::OnConfigurePaths` uses it for `user_data_root` (`{data}/saves`) and `cache_root` (`{data}/cache`), and for `config_path` (`{data}/fable_2.toml`, the same file name the SDK would have picked); `OnPostInitLogging` for `fable2_config.toml`; and a new `OnConfigureLogging` override for the log folder. Unset, every one of those is what it was before, so a player who runs the game by hand, or through `Fable2Launcher.exe`, sees no change — the self-contained layout in `fable_2_app.h` still holds.
+`Fable2App::OnConfigurePaths` uses it for `user_data_root` (`{data}/saves`) and `cache_root` (`{data}/cache`), and for `config_path` (`{data}/fable_2.toml`, the same file name the SDK would have picked); `OnConfigure` for `fable2_config.toml`; and a new `OnConfigureLogging` override for the log folder. Unset, every one of those is what it was before, so a player who runs the game by hand, or through `Fable2Launcher.exe`, sees no change — the self-contained layout in `fable_2_app.h` still holds.
 
 ### The two settings files are not the same shape
 
-`fable2_config.toml` is TOML with sections — `[input]`, `[patches]`, `[audio]` — and a key is written as `Section/Key`. `fable_2.toml` is the SDK's own cvar file (`rex::cvar::SaveConfig`, `thirdparty/rexglue-sdk/src/core/cvar.cpp`): **flat**, one `name = value` line per cvar, with sections untouched and unknown keys preserved. Writing a cvar into a section it does not belong to reads as nothing at all — the first sweep of these settings did exactly that, because `"window_width".partition("/")` returns the whole string as the *first* part, so a bare key became a section with an empty key line and the SDK read none of them. Anything that writes these files — the settings page, the setup step, a mod — has to keep the two shapes apart.
+`fable2_config.toml` is TOML with sections — `[input]`, `[patches]`, `[audio]` — and a key is written as `Section/Key`. `fable_2.toml` is the SDK's own cvar file (`SettingsRegistry::Save`): `recomplauncher.json` writes it **flat**, one `name = value` line per cvar, under the short names the game maps to the SDK's settings (`../engine_0_15/technical.md`). The F4 menu saves the same settings in tables (`[gpu] vsync`), and a flat line still in the file wins over them. Writing a cvar into a section it does not belong to reads as nothing at all — the first sweep of these settings did exactly that, because `"window_width".partition("/")` returns the whole string as the *first* part, so a bare key became a section with an empty key line and the SDK read none of them. Anything that writes these files — the settings page, the setup step, a mod — has to keep the two shapes apart.
 
 Three `[patches]` keys (`skip_intro_videos`, `high_tick_rate`, `higher_hf_tick_rate`) are hooks in `src/core/fable2_hooks.cpp` rather than cvars, so no running game can report their value back; the other ten settings are read with the console's own `cvar <name>` command, the same mechanism as `tools/scenarios/settings.txt`.
 
@@ -87,7 +87,7 @@ A file that is only in the repository never reaches a player, so the packaging s
 | --- | --- | --- |
 | Build folder | `out/build/win-amd64-release` | `out/build/linux-amd64-release` |
 | Programs | `fable_2.exe`, `Fable2Launcher.exe` | `fable_2`, `Fable2Launcher` |
-| Libraries | `rexruntime.dll`, `rexgpu-xenos.dll` | `librexruntime.so`, `librexgpu-xenos.so` |
+| Libraries | `rex*.dll`, `SDL3.dll` | `librex*.so`, `libSDL3.so.0` |
 | Archives | `…_windows.zip` + `…_symbols.zip` | `…_linux.tar.gz` + `…_linux.AppImage` |
 
 The file list, the licences, the fonts, `locales.txt`, `fable2_config.toml` and `recomplauncher.json` are shared, and so is the stamped `fable2_build.json`. Linux writes the folder twice, because that is RecompLauncher's rule for the system: a tarball and an AppImage of the same folder. The AppImage is an AppDir with `AppRun` — which runs `fable_2` beside itself, since RecompLauncher unpacks the image and `APPIMAGE` is never set — the `.desktop` file and the icon, and needs `appimagetool`; without it the step prints that it skipped the image, and the tarball is still the whole release. **No symbols archive on Linux**: CMake adds `-g` for Windows Release only, so there is no separate debug info to ship (`CMakeLists.txt`).

@@ -30,11 +30,8 @@
 #include <vector>
 
 #include <imgui.h>
-#include <rex/input/input_system.h>
-#include <rex/logging/macros.h>
-#include <rex/runtime.h>
-#include <rex/ui/imgui_dialog.h>
-#include <rex/ui/imgui_drawer.h>
+#include <rex/logging/log_category.h>
+#include <rex/ui/ui_system.h>
 
 #include "device_routing.h"  // PromptPlayerIndex: whose device the prompts follow (src/input/)
 #include "fable2_config.h"  // [input] keyboard_gamepad_map, for the key prompts
@@ -78,12 +75,15 @@ inline std::string Tr(std::string_view id, const char* fallback) {
   return t == id ? fallback : t;
 }
 
-class DifficultyDialog final : public rex::ui::ImGuiDialog {
- public:
-  explicit DifficultyDialog(rex::ui::ImGuiDrawer* drawer) : rex::ui::ImGuiDialog(drawer) {}
-
+class DifficultyDialog final : public rex::ui::DialogBase {
  protected:
-  void OnDraw(ImGuiIO& io) override {
+  // Only while the cards show, so that they do not keep the window repainting when closed.
+  bool NeedsContinuousPaint() const override {
+    return ClosePending() || Dialog().mode.load() != int(DialogMode::kClosed);
+  }
+
+  // Always true: false would remove the dialog for good.
+  bool Draw(ImGuiIO& io) override {
     PollSaveSlots();  // the slot labels' level files (throttled, host files only)
     PollClose();      // Hardcore saving: close the window once the save and quit are done
     DialogState& d = Dialog();
@@ -104,7 +104,7 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
         Prompt(px, py, "A", Tr("Game_Difficulty_Prompt_Choose", "Choose"));
         Prompt(px, py, "B", Tr("Game_Difficulty_Prompt_Back", "Back"));
       }
-      return;
+      return true;
     }
     if (!was_open_) {
       was_open_ = true;
@@ -131,12 +131,12 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
       const bool unchanged = sel_ == current_ && (sel_ != 3 || d.lock_saving.load() == current_lock_);
       if (!new_game && unchanged) {
         CloseDialog();
-        return;
+        return true;
       }
       REXSYS_INFO("[difficulty] card chosen: {}{}", Level(sel_).name,
                   sel_ == 3 && d.lock_saving.load() ? " (saving locked)" : "");
       Choose(sel_);
-      return;
+      return true;
     }
     if (d.back.exchange(0) > 0) {
       if (new_game) {
@@ -144,10 +144,11 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
       } else {
         CloseDialog();
       }
-      return;
+      return true;
     }
 
     Draw(io, new_game);
+    return true;
   }
 
  private:
@@ -226,8 +227,8 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
   }
 
   // The game's card back, a square texture: its middle strip, as wide as the card is
-  // in proportion to its height, stretched over the card. (The runtime doesn't export
-  // ImDrawList::PushClipRect, so the crop is done with the texture coordinates.)
+  // in proportion to its height, stretched over the card. (The crop is done
+  // with the texture coordinates.)
   void CardBack(ImVec2 p0, ImVec2 p1, float alpha) {
     const int tex = gameicons::FindExtra(kCardBackTexture);
     if (!gameicons::ExtraReady(tex)) return;
@@ -374,15 +375,13 @@ class DifficultyDialog final : public rex::ui::ImGuiDialog {
     dl_->AddImage(dl_->_CmdHeader.TexRef, p0, p1, r.uv0, r.uv1, Alpha(IM_COL32_WHITE, alpha));
   }
 
-  // The last input came from the keyboard or mouse (the SDK's synthetic device), as the
+  // The last input came from the keyboard or mouse (the game's synthetic pad), as the
   // game's own prompt swap decides it (fable2_keycap_swap.h ActiveDeviceIsKeyboard).
   // The user asked is the keyboard player (PromptPlayerIndex), which in co-op is player 2
   // when player 1 took the pad -- these cards are opened from the keyboard, so asking the
   // pad player's device would show a pad prompt to the person holding the keys.
   static bool KeyboardActive() {
-    auto* rt = rex::Runtime::instance();
-    auto* input = rt ? static_cast<rex::input::InputSystem*>(rt->input_system()) : nullptr;
-    return input && input->ActiveDeviceIsSynthetic(PromptPlayerIndex());
+    return ActiveDeviceIsKeyboard(PromptPlayerIndex());
   }
 
   // The key the keyboard map ([input] keyboard_gamepad_map, "Key:Button,...") binds to

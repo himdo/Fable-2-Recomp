@@ -16,5 +16,5 @@ echo # %CD%
 echo # %BD%
 echo #
 powershell -NoProfile -Command ^
-  "$files = Get-ChildItem -Path '%BD%' -File | Where-Object { $_.Name -match '^(fable_2\.exe|rexruntime.*\.dll|rexgpu-xenos.*\.dll)$' } | Sort-Object Name; { foreach ($f in $files) { (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash + '  ' + $f.Name } }"
+  "$files = Get-ChildItem -Path '%BD%' -File | Where-Object { $_.Name -match '^(fable_2\.exe|rex.*\.dll|SDL3\.dll)$' } | Sort-Object Name; { foreach ($f in $files) { (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash + '  ' + $f.Name } }"
 endlocal

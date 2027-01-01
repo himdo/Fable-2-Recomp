@@ -43,7 +43,7 @@ are hand-written readable C++ rewrites (see
 | `refcount/Release_RefCounted_821C67D8.cpp` | **hand-tuned** (was nv (10) + mfmsr (1) + glock (1)) |
 | `refcount/ConstructRefCounted_8222CF18.cpp` | **hand-tuned** (was nv (11) + mfmsr (1) + glock (1)) |
 | `refcount/ProcessGrowBitArray_821EC668.cpp` | **hand-tuned** (was nv (14) + mfmsr (1) + glock (1)) |
-| `refcount/NativeRefcount.cpp` (`DestructRefCounted_82214F08`, `CopyAssign_RefCounted_821F0108`) | **hand-tuned**, behind `[perf] native_refcount` (default off): one global-lock cycle per update instead of two; MSR writes, fences and r9 kept (`docs/feature/native_memory_refcount/`). Not in the generator's table. |
+| `refcount/NativeRefcount.cpp` (`DestructRefCounted_82214F08`, `CopyAssign_RefCounted_821F0108`) | **hand-tuned**, behind `[perf] native_refcount` (default off): the MSR sequence around each update is dropped, the compare and swap kept (`docs/feature/native_memory_refcount/`). Not in the generator's table. |
 | `memory/NativeMemory.cpp` (`MemCpy_SdkRuntime_82CA2C60`, `MemCpy_Aligned_82CA30E8`, `MemMove_SdkRuntime_82CAA2E0`, `MemSet_SdkRuntime_82CA3190`) | **native**, not a copy: one host memcpy/memmove/memset when the ranges are flat and unaliased (`memory/guest_memory_views.h`), else the original; overlapping memcpy behind `[perf] native_overlapping_copy`. Not in the generator's table. |
 | `subsystems/LazyInitSubsystemA_8217FD08.cpp` | **hand-tuned** (was nv (9)) |
 | `subsystems/LazyInitSubsystemB_822C6C60.cpp` | **hand-tuned** (was nv (9)) |
@@ -80,19 +80,15 @@ are hand-written readable C++ rewrites (see
 
 Transforms:
 - **nv** — non-volatile `GV*/SV*` guest-RAM access (rules below).
-- **mfmsr** — `mfmsr` reads `ppc_global_lock_count_()` (std::atomic) directly
-  instead of fence + `REX_CHECK_GLOBAL_LOCK()` (mutex acquire/release).
-- **glock** — caches `rex::thread::global_critical_region::mutex()` in a
-  per-thread reference so the inlined `REX_ENTER/LEAVE_GLOBAL_LOCK` skip the
-  per-use DLL call; same mutex, same lock/unlock order.
 - **gt** — inlines `GetTimebase_8221EB58` with the exact codegen expressions
   (sub_82276C30 only; 7 sites).
+- **mfmsr**, **glock** — transforms of SDK 0.10, gone since 0.15.
 - **batched yield** — `Yield_82CBD098`: the work-loop
   `NtYieldExecution` (SDK `MaybeYield()` = `SwitchToThread()` +
   `MemoryBarrier()`) was the single biggest cost in the 475 chain (~13.7%
   of total CPU; the loop calls it every iteration and each real
   SwitchToThread rotates the CPU to the next ready guest thread). The
-  override replaces it with `fable2::hotfunc::BatchedYield()`
+  override replaces it with `fable2::hotfunc::BatchedYield(ctx)`
   (`src/core/hotfunc/hotfunc_yield.h`): every Nth call does the real
   SwitchToThread, the others take a full memory fence; guest-visible
   result unchanged (r3 = X_STATUS_SUCCESS, then the constant threshold
@@ -165,15 +161,14 @@ decompiled guest-logic sketch in the header). Currently:
 **Optimizations allowed in a hand-tuned rewrite** (document each in the
 header with the reason it is unobservable):
 - Drop the `mfmsr`/`mtmsrd`/`mtmsrd` MSR interrupt-lock sequence and its
-  `std::memory_order_seq_cst` fences. `ctx.msr` is **write-only** across the
-  whole recompiled binary: every `mtmsr` uses the self-preserving
-  `(REG & 0x8020) | (ctx.msr & ~0x8020)` pattern, `mfmsr` reads the global
-  lock count (not `ctx.msr`), and the 0x8020 bits are masked away by every
-  later `mtmsr`. The global critical-region mutex already supplies the
-  ordering the fences provided. (Used in `ConstructRefCounted`.)
-- Reduce a `lwarx`/`stwcx.` retry loop to a plain read-modify-write inside
-  the global critical region, when every writer of that word takes the same
-  global lock (so the CAS can never fail). (Used in
+  `std::memory_order_seq_cst` fences. Every `mtmsr` uses the self-preserving
+  `(REG & 0x8002) | (ctx.msr & ~0x8002)` pattern and `mfmsr` reads the
+  interrupt bit of `ctx.msr`, so `ctx.msr` is the same after the sequence. No
+  lock of the SDK stands behind it, so it orders nothing between threads.
+  (Used in `ConstructRefCounted`.)
+- Turn a `lwarx`/`stwcx.` retry loop into a host compare-and-swap loop, never
+  into a plain read-modify-write: without a lock behind the interrupt bit, an
+  update of another guest thread in between would be lost. (Used in
   `ConstructRefCounted`'s global live-object counter @ `0x83496EB8`.)
 
 ## Rules for new copies

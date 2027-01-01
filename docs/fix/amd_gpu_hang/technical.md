@@ -4,6 +4,8 @@
 
 Issue: [#126](https://github.com/himdo/Fable-2-Recomp/issues/126). SDK paths are relative to `thirdparty/rexglue-sdk/`; line numbers refer to SDK `85d96f2` (the pin at the time) unless noted. Labels: **Verified** means read in code, a log or git. **Reported** means said by a player and not checked. **Inference** means reasoned, not tested.
 
+As of SDK 0.10. In 0.15 the setting is `gpu.d3d12.dxbc_clamp_relative_float_constants`.
+
 ## Symptom
 
 On recent AMD cards (RX 7000 and 9000 series), the game hung in Wraithmarsh fights, mostly around hollow men and banshees. The GPU stopped, Windows reset it after about 2 s (TDR), and the game logged `D3D12 device removed … DEVICE_HUNG`, or aborted silently. NVIDIA players got through the same areas fine. No setting avoided it on 1.5.0.

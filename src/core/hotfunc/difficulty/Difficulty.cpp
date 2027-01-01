@@ -44,6 +44,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <mutex>
@@ -63,7 +64,7 @@
 #include <windows.h>  // VirtualQuery: the slot label checks guest addresses first
 #endif
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include "difficulty.h"
@@ -635,7 +636,7 @@ bool PlayFrontEndLine(PPCContext& ctx, uint8_t* base, int32_t key_offset) {
 // The front-end fields the card screen uses (technical.md 19.2), for the log.
 std::string CardFields(uint32_t self) {
   if (!Ptr(self)) return "?";
-  return fmt::format("+24={} +100={} +101={} +104={} +108={} +112={} +192={} +212={}",
+  return std::format("+24={} +100={} +101={} +104={} +108={} +112={} +192={} +212={}",
                      static_cast<int32_t>(U32(self + 24)), U8(self + 100), U8(self + 101),
                      static_cast<int32_t>(U32(self + 104)), static_cast<int32_t>(U32(self + 108)),
                      static_cast<int32_t>(U32(self + 112)), U8(self + 192), U8(self + 212));

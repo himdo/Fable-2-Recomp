@@ -2,11 +2,11 @@
 // the dual version that carries both (co-op with one player on each).
 //
 // The prompt textures (src/gui/prompt_textures.h) come in one version per
-// PromptMode. A bank read hook serves the version for the current mode
+// PromptMode. A file overlay serves the version for the current mode
 // whenever the game loads one, and a worker thread patches textures already in
 // memory when the mode changes, dropping the GPU's copy so it re-uploads.
 //
-// Threading: the textures are fixed once Init runs. The read hook (a game
+// Threading: the textures are fixed once Init runs. The overlay (a game
 // thread) only touches each slot's atomic flags; the worker owns the address
 // cache. The mode is atomic, and the worker keeps patching until the textures
 // match the latest mode.
@@ -21,16 +21,18 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
-#include <rex/input/input_system.h>
-#include <rex/runtime.h>
-#include <rex/system/xfile.h>
-#include <rex/system/xmemory.h>
+#include <rex/filesystem/file_system_error.h>
+#include <rex/filesystem/file_system_provider.h>
+#include <rex/kernel/title_runtime.h>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -74,14 +76,16 @@ class KeycapSwap {
     flags_ = std::make_unique<SlotFlags[]>(slots_.size());
   }
 
-  // Installs the bank read hook. Does nothing without textures, so a launch
+  bool has_textures() const { return !slots_.empty(); }
+
+  // Turns the live swap on. Does nothing without textures, so a launch
   // without keyboard prompts is unaffected.
-  void Init(rex::memory::Memory* memory) {
-    memory_ = memory;
-    enabled_ = memory_ != nullptr && !slots_.empty();
+  void Init(rex::kernel::TitleRuntime& title) {
+    memory_ = &title.GetGuestMemory();
+    physical_membase_ = title.GetMembase().GetBase() + kPhysicalMembaseOffset;
+    enabled_ = has_textures();
     Log("Init: " + std::to_string(slots_.size()) + " prompt textures" +
         (enabled_ ? "" : ", swap off"));
-    if (enabled_) rex::system::RexSetXFilePostReadHook(&KeycapSwap::OnFileReadHook);
   }
 
   // Call once per frame; switches the prompts to TargetMode().
@@ -91,6 +95,7 @@ class KeycapSwap {
     if (target == mode_.load()) return;
     {
       std::lock_guard lock(worker_mutex_);
+      if (!enabled_) return;  // Stop ran in between
       mode_.store(target);
       if (!worker_.joinable()) worker_ = std::thread([this] { WorkerLoop(); });
     }
@@ -101,9 +106,14 @@ class KeycapSwap {
   // version that carries a key and a button side by side).
   bool keyboard_mode() const { return mode_.load() != gui::kPromptController; }
 
-  ~KeycapSwap() {
+  ~KeycapSwap() { Stop(); }
+
+  // Ends the worker, which reads guest memory. Call before that memory goes
+  // away (Fable2App::OnTitleUnload).
+  void Stop() {
     {
       std::lock_guard lock(worker_mutex_);
+      enabled_ = false;
       stop_ = true;
     }
     worker_cv_.notify_one();
@@ -111,10 +121,23 @@ class KeycapSwap {
   }
 
  private:
+  friend class BankOverlay;
+
   // Guest physical memory is reached through its 0xA0000000 view, which the
   // GPU texture cache tracks.
   static constexpr uint32_t kPhysicalView = 0xA0000000u;
   static constexpr uint64_t kPhysicalSize = 0x20000000ull;
+  // The host maps physical memory right after the 4 GB of guest addresses.
+  static constexpr uint64_t kPhysicalMembaseOffset = 0x100000000ull;
+
+  // Every view of physical memory. The SDK only lets a block be written through
+  // the one the game allocated it in. The last starts at the second 4 KB page.
+  struct PhysicalView {
+    uint32_t address, physical;
+  };
+  static constexpr PhysicalView kPhysicalViews[] = {
+      {kPhysicalView, 0}, {0xC0000000u, 0}, {0xE0000000u, 0x1000}};
+  static constexpr size_t kPageSize = 0x1000;
 
   struct Slot {
     gui::PromptTexture texture;
@@ -131,9 +154,7 @@ class KeycapSwap {
   };
 
   static bool ActiveDeviceIsKeyboard() {
-    auto* rt = rex::Runtime::instance();
-    auto* input = rt ? static_cast<rex::input::InputSystem*>(rt->input_system()) : nullptr;
-    return input && input->ActiveDeviceIsSynthetic(fable2::PromptPlayerIndex());
+    return fable2::ActiveDeviceIsKeyboard(fable2::PromptPlayerIndex());
   }
 
   // Which version of the prompts belongs on screen.
@@ -159,19 +180,8 @@ class KeycapSwap {
     return ActiveDeviceIsKeyboard() ? gui::kPromptKeycap : gui::kPromptController;
   }
 
-  static bool IsTextureBank(const char* path) {
-    if (!path) return false;
-    std::string p(path);
-    for (char& c : p) c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
-    return p.find(gui::kTextureBank) != std::string::npos;
-  }
-
-  static void OnFileReadHook(const char* path, uint8_t* buffer, size_t bytes, uint64_t offset,
-                             uint32_t /*guest_address*/);
-
   // Serves the current mode's version of any prompt texture in this read.
-  void OnFileRead(const char* path, uint8_t* buffer, size_t bytes, uint64_t offset) {
-    if (!IsTextureBank(path)) return;
+  void OnFileRead(uint8_t* buffer, size_t bytes, uint64_t offset) {
     const int mode = mode_.load();
     for (size_t i = 0; i < slots_.size(); ++i) {
       const auto& payload = slots_[i].texture.payload[mode];
@@ -207,11 +217,31 @@ class KeycapSwap {
     return out;
   }
 
-  uint8_t* Physical(uint32_t addr) const { return memory_->physical_membase() + (addr - kPhysicalView); }
+  const uint8_t* Physical(uint32_t addr) const { return physical_membase_ + (addr - kPhysicalView); }
 
-  void Patch(uint32_t addr, const std::vector<uint8_t>& bytes) {
-    std::memcpy(Physical(addr), bytes.data(), bytes.size());
-    memory_->InvalidateGpuCopies(addr, static_cast<uint32_t>(bytes.size()));
+  // Writes through the view the memory is mapped in, so that the write watch
+  // drops the GPU's copy. False when the game has freed the memory.
+  bool Patch(uint32_t addr, const std::vector<uint8_t>& bytes) {
+    using rex::kernel::GuestProtect;
+    const uint32_t physical = addr - kPhysicalView;
+    const auto data = std::as_bytes(std::span(bytes));
+    for (const PhysicalView& view : kPhysicalViews) {
+      if (physical < view.physical) continue;
+      const uint32_t guest = view.address + (physical - view.physical);
+      if (!memory_->GetReadOnlySpan(guest, static_cast<uint32_t>(data.size()))) continue;
+      for (size_t at = 0; at < data.size(); at += kPageSize) {
+        const uint32_t page = guest + static_cast<uint32_t>(at);
+        const auto part = data.subspan(at, std::min(kPageSize, data.size() - at));
+        const auto length = static_cast<uint32_t>(part.size());
+        if (memory_->CopyTo(page, part)) continue;
+        // The game made the page read only.
+        if (!memory_->Protect(page, length, GuestProtect::kReadWrite)) return false;
+        const bool written = memory_->CopyTo(page, part).has_value();
+        if (!memory_->Protect(page, length, GuestProtect::kReadOnly) || !written) return false;
+      }
+      return true;
+    }
+    return false;
   }
 
   // Patches the cached copies if they all still hold the old version.
@@ -221,8 +251,9 @@ class KeycapSwap {
     for (int j = 0; j < s.count; ++j)
       if (std::memcmp(Physical(s.addrs[j]), old_bytes.data(), old_bytes.size()) != 0) return false;
     const auto new_bytes = InOrder(s.texture.live[to], s.order);
-    for (int j = 0; j < s.count; ++j) Patch(s.addrs[j], new_bytes);
-    return true;
+    bool patched = true;
+    for (int j = 0; j < s.count; ++j) patched &= Patch(s.addrs[j], new_bytes);
+    return patched;
   }
 
   void ApplyModeChange(int from, int to) {
@@ -243,7 +274,7 @@ class KeycapSwap {
         targets.push_back({InOrder(s.texture.live[from], order)});
     }
 
-    FindAll(memory_->physical_membase(), kPhysicalSize, targets);
+    FindAll(physical_membase_, kPhysicalSize, targets);
     size_t next = 0;
     for (size_t i : scanned) {
       Slot& s = slots_[i];
@@ -264,8 +295,7 @@ class KeycapSwap {
       const auto new_bytes = InOrder(s.texture.live[to], s.order);
       for (int j = 0; j < s.count; ++j) {
         s.addrs[j] = kPhysicalView + static_cast<uint32_t>(hit->offsets[j]);
-        Patch(s.addrs[j], new_bytes);
-        ++patched;
+        if (Patch(s.addrs[j], new_bytes)) ++patched;
       }
       flags_[i].off_screen.store(false);
       Log("  found " + s.texture.name);
@@ -280,8 +310,9 @@ class KeycapSwap {
 
   std::vector<Slot> slots_;
   std::unique_ptr<SlotFlags[]> flags_;
-  rex::memory::Memory* memory_ = nullptr;
-  bool enabled_ = false;
+  rex::kernel::GuestMemory* memory_ = nullptr;
+  const uint8_t* physical_membase_ = nullptr;
+  std::atomic<bool> enabled_{false};
   std::atomic<int> mode_{gui::kPromptController};  // a gui::PromptMode
 
   std::thread worker_;
@@ -297,9 +328,94 @@ inline KeycapSwap& Instance() {
   return instance;
 }
 
-inline void KeycapSwap::OnFileReadHook(const char* path, uint8_t* buffer, size_t bytes,
-                                       uint64_t offset, uint32_t) {
-  Instance().OnFileRead(path, buffer, bytes, offset);
+// The game's texture bank laid over the game folder: the file on disk, with the
+// prompt textures replaced in each read. The SDK's paths are relative to the
+// game folder and come in any letter case.
+class BankOverlay final : public rex::filesystem::IFileSystemProvider {
+ public:
+  explicit BankOverlay(std::filesystem::path file)
+      : file_(std::move(file)), size_(std::filesystem::file_size(file_)) {}
+
+  rex::Result<rex::filesystem::FileStat> Stat(std::string_view path) override {
+    const std::string p = BankPath(path);
+    const bool is_bank = p == gui::kTextureBank;
+    if (!is_bank && !IsBankFolder(p)) return std::unexpected(NotFound());
+    rex::filesystem::FileStat stat;
+    stat.name = p.substr(p.rfind('/') + 1);
+    stat.attributes = is_bank ? rex::filesystem::FileAttributes::kNormal
+                              : rex::filesystem::FileAttributes::kDirectory;
+    if (is_bank) stat.size = size_;
+    return stat;
+  }
+
+  // Each folder on the way to the bank holds one entry, the next step.
+  rex::Result<std::vector<rex::filesystem::FileStat>> List(std::string_view path) override {
+    const std::string p = BankPath(path);
+    if (!IsBankFolder(p)) return std::unexpected(NotFound());
+    const std::string bank = gui::kTextureBank;
+    auto child = Stat(bank.substr(0, bank.find('/', p.empty() ? 0 : p.size() + 1)));
+    if (!child) return std::unexpected(child.error());
+    return std::vector{std::move(*child)};
+  }
+
+  rex::Result<std::unique_ptr<rex::filesystem::IFileReader>> Open(std::string_view path) override {
+    if (BankPath(path) != gui::kTextureBank) return std::unexpected(NotFound());
+    auto reader = std::make_unique<Reader>(file_, size_);
+    if (!reader->stream) return std::unexpected(NotFound());
+    return reader;
+  }
+
+ private:
+  // The path spelled the way gui::kTextureBank is.
+  static std::string BankPath(std::string_view path) {
+    std::string p(path);
+    for (char& c : p) c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
+    return p;
+  }
+
+  static bool IsBankFolder(const std::string& p) {
+    return p.empty() || std::string_view(gui::kTextureBank).starts_with(p + "/");
+  }
+
+  static rex::Error NotFound() {
+    return rex::filesystem::BuildError(rex::filesystem::FileSystemError::kNotFound,
+                                       "only the GUI texture bank is laid over the game");
+  }
+
+  struct Reader final : rex::filesystem::IFileReader {
+    Reader(const std::filesystem::path& file, uint64_t bytes)
+        : stream(file, std::ios::binary), size(bytes) {}
+    uint64_t GetSize() const override { return size; }
+    rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
+      std::lock_guard lock(mutex);
+      stream.clear();  // a read up to the end of the file sets eofbit
+      stream.seekg(static_cast<std::streamoff>(offset));
+      stream.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
+      if (stream.bad()) {
+        return std::unexpected(rex::filesystem::BuildError(rex::filesystem::FileSystemError::kIO,
+                                                           "the GUI texture bank could not be read"));
+      }
+      const auto count = static_cast<size_t>(stream.gcount());
+      Instance().OnFileRead(buffer.data(), count, offset);
+      return count;
+    }
+    std::ifstream stream;
+    uint64_t size;
+    std::mutex mutex;
+  };
+
+  std::filesystem::path file_;
+  uint64_t size_;
+};
+
+// The overlay for TitleRuntime::SetVFSOverlays, before LaunchTitle and after
+// SetTextures. Null without prompt textures or without the bank.
+inline std::shared_ptr<rex::filesystem::IFileSystemProvider> MakeBankOverlay(
+    const std::filesystem::path& game_root) {
+  const std::filesystem::path bank = game_root / gui::kTextureBank;
+  std::error_code ec;
+  if (!Instance().has_textures() || !std::filesystem::is_regular_file(bank, ec)) return nullptr;
+  return std::make_shared<BankOverlay>(bank);
 }
 
 }  // namespace fable2::keycap

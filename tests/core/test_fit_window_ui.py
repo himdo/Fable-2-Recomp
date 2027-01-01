@@ -20,6 +20,7 @@ from .test_world_thread_runscript import named
 ROOT = Path(__file__).resolve().parents[2]
 HEADER_PATH = "src/core/fable2_fit_window_ui.h"
 HEADER = (ROOT / HEADER_PATH).read_text(encoding="utf-8")
+SETTINGS = (ROOT / "src/core/fable2_settings.h").read_text(encoding="utf-8")
 SCRIPT = HEADER.split('kScript[] = R"lua(', 1)[1].split(')lua";', 1)[0]
 CACHE_LINE = "[menu-layout-cache] "
 
@@ -33,17 +34,17 @@ def describe_the_host_side():
     def test_should_keep_the_forced_layout_log_while_the_cache_is_off():
         """Test builds always log the layout; the cache must not change that when it is off."""
         assert "inline constexpr bool kAlwaysLogLayout = true;" in HEADER
-        assert re.search(r"return\s+kAlwaysLogLayout\s*\|\|\s*REXCVAR_GET\(fit_window_ui_log\);",
+        assert re.search(r"return\s+kAlwaysLogLayout\s*\|\|\s*fable2::Settings\(\)\.fit_window_ui_log\.Get\(\);",
                          body("LogLayout"))
 
     def test_should_let_fit_window_ui_log_alone_decide_while_the_cache_is_on():
         """The script only replays while the tree log is off, so the forced log has to go."""
-        assert re.search(r"if\s*\(MenuLayoutCache\(\)\)\s*return\s+REXCVAR_GET\(fit_window_ui_log\);",
+        assert re.search(r"if\s*\(MenuLayoutCache\(\)\)\s*return\s+fable2::Settings\(\)\.fit_window_ui_log\.Get\(\);",
                          body("LogLayout"))
 
     def test_should_default_fit_window_ui_log_to_off():
         """With it on by default, turning the cache on would never replay anything."""
-        assert re.search(r"REXCVAR_DEFINE_BOOL\(fit_window_ui_log,\s*false,", HEADER)
+        assert re.search(r"REX_SETTING\(bool, fit_window_ui_log,\s*false,", SETTINGS)
 
     def test_should_read_the_cache_from_the_config_file():
         assert "fable2::config::Get().menu_layout_cache" in body("MenuLayoutCache")

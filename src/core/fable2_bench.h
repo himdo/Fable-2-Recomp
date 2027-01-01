@@ -7,12 +7,12 @@
 // other threads need is in fable2_bench_state.h.
 #pragma once
 
-#include <rex/cvar.h>
-#include <rex/filesystem.h>
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/perf/frame_recorder.h>
+#include <rex/platform/file.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -35,6 +35,7 @@
 #include "fable2_data_root.h"
 #include "fable2_perf_session.h"
 #include "fable2_perf_state.h"
+#include "fable2_settings.h"
 #include "game_branding.h"
 #include "game_locales.h"
 #include "photo_mode_state.h"
@@ -51,6 +52,15 @@ inline std::string Title(const Scene& scene) {
   return Tr("Game_Benchmark_Title", {Tr(scene.name_key)});
 }
 
+// Thrown by every wait once the app shuts down.
+struct Leaving {};
+
+// Runs that have a thread. Join waits for it.
+inline std::atomic<int>& runners() {
+  static std::atomic<int> v{0};
+  return v;
+}
+
 class GameHost final : public Host {
  public:
   GameHost(const Scene& scene, std::filesystem::path game_root)
@@ -59,7 +69,7 @@ class GameHost final : public Host {
         scene_(scene.id) {
     // The session log may have it on already.
     AskPhotoMode(false);  // the player may have it on
-    Set("frame_recorder", rex::cvar::GetFlagByName("frame_recorder") == "0" ? "1" : "", recorder_);
+    Set("frame_recorder", SettingText("frame_recorder") == "0" ? "1" : "", recorder_);
   }
   ~GameHost() override { Restore(recorder_); }
 
@@ -68,6 +78,7 @@ class GameHost final : public Host {
     return NowSeconds();
   }
   void Sleep(double seconds) override {
+    if (run_state().leaving) throw Leaving{};
     std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
   }
   bool StopRequested() override { return run_state().stop.load(); }
@@ -188,15 +199,28 @@ class GameHost final : public Host {
   }
 
  private:
-  using Saved = std::vector<std::pair<std::string, std::string>>;
+  struct SavedSetting {
+    std::string name;
+    rex::SettingEntry entry;
+  };
+  using Saved = std::vector<SavedSetting>;
 
   static void Set(const std::string& name, const std::string& value, Saved& saved) {
-    const std::string before = rex::cvar::GetFlagByName(name);
-    if (value.empty() || before == value) return;
-    if (rex::cvar::SetFlagByName(name, value)) saved.push_back({name, before});
+    const auto setting = REX_SETTINGS().Find(fable2::detail::FullSettingName(name));
+    if (!setting || value.empty()) return;
+    const rex::SettingEntry before = (*setting)->GetEntry();
+    if (before.text == value) return;
+    if (SetSetting(name, value)) saved.push_back({name, before});
   }
+  // The layer goes back too: "Save to config" writes every value of the runtime layer.
   static void Restore(Saved& saved) {
-    for (const auto& [name, value] : saved) rex::cvar::SetFlagByName(name, value);
+    const rex::SettingsBatch batch;
+    for (const auto& [name, entry] : saved) {
+      const std::string full_name = fable2::detail::FullSettingName(name);
+      (void)REX_SETTINGS().Reset(full_name);
+      if (entry.layer != rex::SettingLayer::kDefault)
+        (void)REX_SETTINGS().SetText(entry.layer, full_name, entry.text);
+    }
     saved.clear();
   }
 
@@ -243,11 +267,11 @@ inline RunResult NewResult(const std::filesystem::path& exe_dir) {
   result.version = perfsession::detail::BuildInfo(exe_dir, "version");
   result.commit = perfsession::detail::BuildInfo(exe_dir, "commit");
   result.renderer = branding::RendererName();
-  for (const char* name : perfsession::detail::kSettings) {
+  for (const auto& [name, engine_name] : perfsession::detail::kSettings) {
     const std::string_view skip = name;
     if (skip == "frame_recorder") continue;  // the run's own
     if (skip == "window_width" || skip == "window_height") continue;  // the run adds the real size
-    result.settings.push_back({name, rex::cvar::GetFlagByName(name)});
+    result.settings.push_back({name, perfsession::detail::LauncherText(name)});
   }
   return result;
 }
@@ -271,15 +295,24 @@ inline std::string Start(const std::string& id, std::filesystem::path game_root,
   run_state().stop = false;
   menu().Open(Screen::kNone);
 
+  detail::runners().fetch_add(1);
   std::thread([scene = std::move(*scene), game_root = std::move(game_root),
                report = std::move(report), just_loaded] {
-    const std::filesystem::path exe_dir = rex::filesystem::GetExecutableFolder();
+    const struct Done {
+      ~Done() {
+        detail::runners().fetch_sub(1);
+        detail::runners().notify_all();
+      }
+    } done;
+    const std::filesystem::path exe_dir = rex::platform::GetExecutableFolder();
     const std::filesystem::path results = dataroot::Resolve(exe_dir) / "perf" / "benchmarks";
     const std::string title = detail::Title(scene);
     Outcome out;
-    {
+    try {
       detail::GameHost host(scene, game_root);
       out = RunScene(host, scene, detail::NewResult(exe_dir), just_loaded);
+    } catch (const detail::Leaving&) {
+      return;
     }
     run_state().running = false;
 
@@ -328,6 +361,13 @@ inline std::string Start(const std::string& id, std::filesystem::path game_root,
     report(saved ? "finished " + out.result.started : "finished, but the result could not be saved", !saved);
   }).detach();
   return {};
+}
+
+// Ends a run at once and waits for its thread. Call from Fable2App::OnShutdown:
+// a run uses the SDK's settings and frame recorder, which go away after it.
+inline void Join() {
+  run_state().leaving = true;
+  for (int n = detail::runners(); n > 0; n = detail::runners()) detail::runners().wait(n);
 }
 
 }  // namespace fable2::bench

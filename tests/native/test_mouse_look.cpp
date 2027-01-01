@@ -2,14 +2,6 @@
 // src/input/mouse_stick.h and src/input/mouse_diag.h). No game, GPU, SDL or
 // audio device needed.
 
-#include <rex/cvar.h>  // FlagEntry (needed for the stub below)
-
-// The single SDK symbol the real keybinds.cpp references (see
-// test_keyboard_gamepad_map.cpp). The test never registers a cvar.
-namespace rex::cvar {
-std::optional<size_t> RegisterFlag(FlagEntry) { return {}; }
-}
-
 // Declared for keyboard_gamepad.h; the driver is never instantiated here.
 namespace fable2::f5lua {
 void poll_f5(bool focused);

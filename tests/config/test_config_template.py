@@ -213,9 +213,9 @@ def describe_engine_config_reader():
 
 
 def cvar_defaults():
-    """Return {cvar: default} for each bool, int, double and string cvar defined in src/main.cpp."""
-    source = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
-    defines = re.findall(r'REXCVAR_DEFINE_(?:BOOL|INT32|DOUBLE|STRING)\(\s*(\w+),\s*("[^"\\]*"|[^,]+),', source)
+    """Return {cvar: default} for each bool, int, double and string cvar defined in src/core/fable2_settings.h."""
+    source = (ROOT / "src/core/fable2_settings.h").read_text(encoding="utf-8")
+    defines = re.findall(r'REX_SETTING\((?:bool|i32|f64|std::string),\s*(\w+),\s*("[^"\\]*"|[^,]+),', source)
     # C++ true/false, numbers and plain strings are valid JSON as written.
     return {name: json.loads(value.strip()) for name, value in defines}
 
@@ -231,12 +231,12 @@ def cvar_seeds():
 
 # The keyboard map cvars default to "" on purpose: the maps themselves live in the config
 # (fable2_config.h's Values holds the real defaults, and Fable2App seeds them from there), so
-# main.cpp doesn't repeat a long binding string it would only drift from.
+# fable2_settings.h doesn't repeat a long binding string it would only drift from.
 STRING_CVARS = {"keyboard_gamepad_map", "keyboard_gamepad_map_p2"}  # defaults not compared
 
 
 def describe_cvar_defaults():
-    """The cvars in src/main.cpp that the game seeds from the config at startup.
+    """The cvars in src/core/fable2_settings.h that the game seeds from the config at startup.
 
     Each cvar repeats its setting's default. It is used whenever the config doesn't set
     the cvar (no config file yet, or a setting missing from it), so a stale default
@@ -251,7 +251,7 @@ def describe_cvar_defaults():
         assert len(cvar_seeds()) == seeds_from_config
 
     def test_should_find_a_default_for_every_seeded_cvar():
-        """Fail if a seeded cvar isn't defined in src/main.cpp in a shape cvar_defaults() reads, so it would go unchecked."""
+        """Fail if a seeded cvar isn't defined in src/core/fable2_settings.h in a shape cvar_defaults() reads, so it would go unchecked."""
         seeded = {cvar for cvar, _ in cvar_seeds()}
 
         assert seeded - STRING_CVARS - set(cvar_defaults()) == set()
@@ -270,7 +270,7 @@ def describe_cvar_defaults():
         staged = {key: value for (_, key), value in staged_settings().items()}
         defaults = cvar_defaults()
 
-        # Only the mismatches, as {cvar: (main.cpp, staged)}, so every one is named. Types are
+        # Only the mismatches, as {cvar: (fable2_settings.h, staged)}, so every one is named. Types are
         # compared too, because Python treats True and 1 as equal.
         mismatches = {
             cvar: (defaults[cvar], staged.get(cvar))

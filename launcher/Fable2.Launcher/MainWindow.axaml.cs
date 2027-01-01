@@ -2073,7 +2073,7 @@ public partial class MainWindow : Window
         field.BorderBrush = KeyIdleBorder;
     }
 
-    // Map an Avalonia Key to the host-key name rex::ui::ParseVirtualKey expects
+    // Map an Avalonia Key to the host-key name rex::ParseVirtualKey expects
     // (see Fable2ConfigFile.KeyNames). Returns null for keys that cannot be bound.
     // Avalonia's Key enum carries the same Win32-style names as WPF's.
     private static string? KeyToName(Key key)

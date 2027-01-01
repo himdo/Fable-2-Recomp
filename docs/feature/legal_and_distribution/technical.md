@@ -36,7 +36,7 @@ All **Verified** (read in the repo at 7863041).
 | Entry | What it keeps out |
 |---|---|
 | `default.xex`, `/data/`, `/nxeart`, `/$SystemUpdate/`, `/Gamefiles/` | The ripped disc: the executable, the game data and the extra disc folders. `tools/x360extract`'s README names `nxeart` and `$SystemUpdate`; `Gamefiles` came in with the German GOTY support (bfcc5d6), and no tool in the repo writes it. |
-| `out`, `generated` | All build output, including the recompiled C++ (`generated/default/`). Only `generated/rexglue.cmake` is tracked (force-added). |
+| `out`, `generated` | All build output, including the recompiled C++ (`generated/default/`). |
 | `.fable2_image.bin` | The raw decrypted guest image that `tools/xex_image.py` and the Lua API analysis produce. |
 | `/console/`, `fps_probe.log`, `fable2_func_*.log` | Runtime logs and console files that can land in the root. |
 | `/scratch/`, `/*.ps1`, `/*.py`, `/*.sh`, `/*.png` in the root | Local scratch work (with `!build.sh` and `!run.sh` kept). |
@@ -64,9 +64,9 @@ None of the game-only types is tracked on master. Checked against every file on 
 `tools/package_release.py` (run by `build.cmd package`, or by `./build.sh package`
 for Linux) builds the player archive from an **allowlist**, not by copying the
 build folder. Which files make up the build is the one thing the two systems
-differ on (`Platform` in the tool: `fable_2.exe`, `rexruntime.dll`,
-`rexgpu-xenos.dll` on Windows; `fable_2`, `librexruntime.so`, `librexgpu-xenos.so`
-on Linux); everything below is the same list on both:
+differ on (`Platform` in the tool: `fable_2.exe`, the SDK's `rex*.dll` files and
+`SDL3.dll` on Windows; `fable_2`, the SDK's `librex*.so` files and
+`libSDL3.so.0` on Linux); everything below is the same list on both:
 
 - the build's programs and libraries, and `fable2_build.json` (with the version stamped in);
 - `Fable2Launcher.exe`, or `Fable2Launcher` on Linux;
@@ -110,10 +110,10 @@ The remote-control server (localhost TCP port 8791, injects gamepad input) is co
 - `LICENSE` (repo root): MIT, copyright 2026 Himdo. It covers the project's own code, not the game.
 - The release ships three third-party licences, and the keycap font ships with its OFL text:
   - `thirdparty/XenosTiling/LICENSE.txt`, for Xenia's tiling code in `src/gui/xenos_tiling.h`;
-  - `thirdparty/rexglue-sdk/LICENSE` (BSD-3-Clause, which asks binary releases to reproduce the notice), for `rexruntime.dll` and `rexgpu-xenos.dll` and the Xenia-derived code in them;
+  - `thirdparty/rexglue-sdk/LICENSE` (BSD-3-Clause, which asks binary releases to reproduce the notice), for the SDK's `rex*.dll` and the Xenia-derived code in them;
   - `thirdparty/tomlplusplus/LICENSE` (MIT), for the config reader compiled into `fable_2.exe`.
 - **Fixed in #252:** until then, `tools/package_release.py` shipped only the XenosTiling licence. Packaging now stops if any of the three is missing, so an unfetched SDK submodule can't produce a zip without the SDK's notice.
-- **Inference, still open:** the SDK's own `thirdparty/` folder bundles about 25 more libraries with their own licences (for example fmt, spdlog, imgui, SDL3, FFmpeg). Some of them are probably linked into the runtime DLLs. Which ones, and which of their licences the release must carry, hasn't been worked out. `stb`, `vulkan` and `vk_video` in this repo's `thirdparty/` have no licence file of their own.
+- **Inference, still open:** the SDK's own `thirdparty/` folder bundles about 25 more libraries with their own licences (for example fmt, spdlog, imgui, SDL3, FFmpeg). Some of them are probably linked into the runtime DLLs. Which ones, and which of their licences the release must carry, hasn't been worked out. `stb` in this repo's `thirdparty/` has no licence file of its own.
 
 ### Gaps (Inference)
 

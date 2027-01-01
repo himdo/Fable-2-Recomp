@@ -2,22 +2,24 @@
 //
 // InputStateStore is the single handoff between the remote control server
 // thread(s) (host side) and the guest/main thread. The server publishes a
-// resolved InputSnapshot; the RemoteGamepadDriver (an SDK InputDriver, polled
-// by the guest input system) consumes the latest snapshot on each poll. The
+// resolved InputSnapshot; the RemoteGamepadDriver (an SDK IInputDriver, polled
+// by the game's input driver) consumes the latest snapshot on each poll. The
 // critical section is a copy of a tiny struct, so the guest-thread path cost
 // is negligible. See plans/ai-remote-input-control.md.
 
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <mutex>
+#include <utility>
 
 namespace fable2::remote {
 
-// Resolved guest gamepad state: the X_INPUT_STATE fields the remote pad can
+// Resolved guest gamepad state: the rex::hid::PadState fields the remote pad can
 // drive (buttons / triggers / sticks).
 struct InputSnapshot {
-  uint16_t buttons = 0;      // X_INPUT_GAMEPAD_* button mask
+  uint16_t buttons = 0;      // rex::hid::PadButton mask
   uint8_t left_trigger = 0;  // 0..255
   uint8_t right_trigger = 0; // 0..255
   int32_t stk_lx = 0;  // -32768..32767

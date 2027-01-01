@@ -44,7 +44,7 @@ Phase 2b of the performance project (`docs/feature/performance_settings/`). It r
 | `prefer_performance_cores` | `fable2_config.toml` `[perf]` | true/false | processor |
 | `preload_game_data` | `fable2_config.toml` `[perf]` | true/false | loading |
 
-Display mode, VSync, the host FPS limit and the renderer stay the player's choice. Correctness fixes (texture morphing, `gpu_frame_sync`, the D3D12-only CPU paths), unstable options (`high_tick_rate`), save, content and input settings are never in a preset; this follows the "Preset role" column of the Phase 0 inventory. `rt_pipeline_prewarm` and `frame_limit_vblank_sync` are left out until they are measured on the 1.7 SDK: their branches were only compile-checked.
+Display mode, VSync, the host FPS limit and the renderer stay the player's choice. Correctness fixes (texture morphing, `gpu_frame_sync`, the CPU paths), unstable options (`high_tick_rate`), save, content and input settings are never in a preset; this follows the "Preset role" column of the Phase 0 inventory. `rt_pipeline_prewarm` and `frame_limit_vblank_sync` are left out until they are measured on the 1.7 SDK: their branches were only compile-checked.
 
 ### presets.json
 
