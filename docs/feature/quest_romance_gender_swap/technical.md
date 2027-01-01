@@ -1,6 +1,6 @@
 # Quest Romance Gender Swap: technical
 
-**Status:** built and tested, no commit yet · **Commits:** — · **Last checked against:** 1940984
+**Status:** open PR #363 · **Commits:** 1318b16 · **Last checked against:** 1940984
 
 `[patches] Quest_Romance_Gender_Swap` (bool, default false, read at start-up). Code: `src/core/quest_romance.h` (no game needed, tested by `tests/native/test_quest_romance.cpp`), `src/core/hotfunc/lua/ScriptPatches.cpp` (the version) and `src/core/hotfunc/quest/QuestRomance.cpp` (Alex's preference).
 
