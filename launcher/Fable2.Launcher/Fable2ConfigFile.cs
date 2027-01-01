@@ -114,7 +114,6 @@ public class Fable2ConfigValues
     public bool ShowMinimap { get; set; } = false;
     public bool MinimapArrow { get; set; } = true;
     public bool MinimapTrail { get; set; } = true;
-    public bool MinimapShops { get; set; } = true;
     public bool MinimapMerchants { get; set; } = true;
     public bool MinimapVillagers { get; set; } = false;
     public bool MinimapEnemies { get; set; } = true;
@@ -342,7 +341,6 @@ public static class Fable2ConfigFile
                     if (key == "show_minimap") values.ShowMinimap = ParseBool(rawValue, values.ShowMinimap);
                     else if (key == "minimap_arrow") values.MinimapArrow = ParseBool(rawValue, values.MinimapArrow);
                     else if (key == "minimap_trail") values.MinimapTrail = ParseBool(rawValue, values.MinimapTrail);
-                    else if (key == "minimap_shops") values.MinimapShops = ParseBool(rawValue, values.MinimapShops);
                     else if (key == "minimap_merchants") values.MinimapMerchants = ParseBool(rawValue, values.MinimapMerchants);
                     else if (key == "minimap_villagers") values.MinimapVillagers = ParseBool(rawValue, values.MinimapVillagers);
                     else if (key == "minimap_enemies") values.MinimapEnemies = ParseBool(rawValue, values.MinimapEnemies);
@@ -433,7 +431,6 @@ public static class Fable2ConfigFile
             ("minimap", "show_minimap", values.ShowMinimap ? "true" : "false"),
             ("minimap", "minimap_arrow", values.MinimapArrow ? "true" : "false"),
             ("minimap", "minimap_trail", values.MinimapTrail ? "true" : "false"),
-            ("minimap", "minimap_shops", values.MinimapShops ? "true" : "false"),
             ("minimap", "minimap_merchants", values.MinimapMerchants ? "true" : "false"),
             ("minimap", "minimap_villagers", values.MinimapVillagers ? "true" : "false"),
             ("minimap", "minimap_enemies", values.MinimapEnemies ? "true" : "false"),

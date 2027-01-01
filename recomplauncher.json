@@ -261,16 +261,6 @@
       "defaults": { "minimap/minimap_trail": "true" }
     },
     {
-      "id": "minimap_shops",
-      "label": "Minimap: shops",
-      "help": "A blue square for each shop.",
-      "choices": [
-        { "label": "Off", "set": { "minimap/minimap_shops": "false" } },
-        { "label": "On", "set": { "minimap/minimap_shops": "true" } }
-      ],
-      "defaults": { "minimap/minimap_shops": "true" }
-    },
-    {
       "id": "minimap_merchants",
       "label": "Minimap: merchants",
       "help": "A green dot for each shopkeeper and trader.",

@@ -1008,7 +1008,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   // minimap cycle: step it off -> small -> large -> off, on the next world update.
   // minimap overlay on|off: our own minimap (minimap_dialog.h). minimap <element> on|off: one
   // thing on it (kElementNames in minimap_state.h). minimap check: compare its arithmetic
-  // with the game's, and count the shops and people it finds.
+  // with the game's, and count the people it finds.
   if (name == "minimap") {
     if (W.size() == 1 || W[1] == "status") {
       const std::string state = minimap_state(base);
@@ -1032,7 +1032,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       fable2::minimap::State().check_wanted.store(true);
       out("minimap", "check requested (runs on the next world update)");
     } else {
-      out("minimap", "usage: minimap [status|cycle|check] | minimap overlay|arrow|trail|shops|merchants|villagers|enemies [on|off]", true);
+      out("minimap", "usage: minimap [status|cycle|check] | minimap overlay|arrow|trail|merchants|villagers|enemies [on|off]", true);
     }
     return true;
   }

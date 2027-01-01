@@ -690,16 +690,13 @@ output_channels = "auto"
 show_minimap = false
 
 # What the minimap shows, one switch each. `minimap <name> on|off` in the console, for
-# example `minimap shops off`, changes them while you play.
+# example `minimap trail off`, changes them while you play.
 # An arrow where your hero is, pointing the way they face.
 # Default: true
 minimap_arrow = true
 # The glowing trail's route as a gold line, with a dot where it ends.
 # Default: true
 minimap_trail = true
-# A blue square for each shop.
-# Default: true
-minimap_shops = true
 # A green dot for each shopkeeper and trader.
 # Default: true
 minimap_merchants = true
@@ -1143,7 +1140,6 @@ bool Load(const std::filesystem::path& path) {
     values.show_minimap = Read<bool>(table, "minimap", "show_minimap", "boolean", values.show_minimap);
     values.minimap_arrow = Read<bool>(table, "minimap", "minimap_arrow", "boolean", values.minimap_arrow);
     values.minimap_trail = Read<bool>(table, "minimap", "minimap_trail", "boolean", values.minimap_trail);
-    values.minimap_shops = Read<bool>(table, "minimap", "minimap_shops", "boolean", values.minimap_shops);
     values.minimap_merchants = Read<bool>(table, "minimap", "minimap_merchants", "boolean", values.minimap_merchants);
     values.minimap_villagers = Read<bool>(table, "minimap", "minimap_villagers", "boolean", values.minimap_villagers);
     values.minimap_enemies = Read<bool>(table, "minimap", "minimap_enemies", "boolean", values.minimap_enemies);

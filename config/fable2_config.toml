@@ -649,16 +649,13 @@ output_channels = "auto"
 show_minimap = false
 
 # What the minimap shows, one switch each. `minimap <name> on|off` in the console, for
-# example `minimap shops off`, changes them while you play.
+# example `minimap trail off`, changes them while you play.
 # An arrow where your hero is, pointing the way they face.
 # Default: true
 minimap_arrow = true
 # The glowing trail's route as a gold line, with a dot where it ends.
 # Default: true
 minimap_trail = true
-# A blue square for each shop.
-# Default: true
-minimap_shops = true
 # A green dot for each shopkeeper and trader.
 # Default: true
 minimap_merchants = true

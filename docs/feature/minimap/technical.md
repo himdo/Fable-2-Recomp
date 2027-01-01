@@ -146,14 +146,14 @@ The green exit crosses painted on the Bowerstone Market picture aren't exact. Lo
 
 **What it shows, and the switches**
 
-- Each element (`Element` in `src/core/minimap_state.h`) has a switch: `[minimap] minimap_arrow`, `minimap_trail`, `minimap_shops`, `minimap_merchants`, `minimap_villagers` and `minimap_enemies`. They are read at start-up into one set of bits; `minimap <name> [on|off]` in the console changes a bit until the game is closed. The keys carry the `minimap_` prefix because the launcher tells keys apart by name, without their section. All are on by default except villagers.
+- Each element (`Element` in `src/core/minimap_state.h`) has a switch: `[minimap] minimap_arrow`, `minimap_trail`, `minimap_merchants`, `minimap_villagers` and `minimap_enemies`. They are read at start-up into one set of bits; `minimap <name> [on|off]` in the console changes a bit until the game is closed. The keys carry the `minimap_` prefix because the launcher tells keys apart by name, without their section. All are on by default except villagers.
 - **Verified:** what an entity is, from its components. A component class's table of virtual functions has one that returns its type, just before the one that returns its name: `CECVillager` 26, `CECShopkeeper` 27, `CECShop` 124, `CECFaction` 133. The last two match the numbers found earlier from their use.
 - **Verified:** the entities come from the grid the game searches for things nearby (`EntityGrid_FindInRect_823B1B30`). `Entities` in `fable2_minimap.h` walks its cells itself, so it calls nothing and leaves the game's search counters alone.
-- An entity with a shopkeeper component is a merchant, one with a villager component a villager, and one with only a shop component a shop. Anyone within 60 units whose faction regards the hero as an enemy (`Faction_GetRelationship_822040D0` = 4) is an enemy, whatever else they are. The dead are left out. Villagers only show within 60 units too; shops and merchants in the whole level.
-- The list is read four times a second, and not at all when those four switches are off. `minimap check` prints how many of each it finds, the first five places and the time it took.
-- **Tested:** the dead stay in the grid: in the first try, enemies kept their red dot after they died. **Verified:** the health component (type 36) has the health at +20, and the game counts 0.0001 or less as dead, after putting anyone who can't die back to 1 (`HealthComp_CheckDeath_8268E3A0`). `Dead` in `fable2_minimap.h` uses that limit.
+- An entity with a shopkeeper component is a merchant, and one with a villager component a villager. Anyone within 60 units whose faction regards the hero as an enemy (`Faction_GetRelationship_822040D0` = 4) is an enemy, whatever else they are. The dead are left out. Villagers only show within 60 units too; merchants in the whole level.
+- The list is read four times a second, and not at all when those three switches are off. `minimap check` prints how many of each it finds, the first five places and the time it took.
+- **Tested:** the dead stay in the grid: in the first try, enemies kept their red dot after they died. **Verified:** the health component (type 36) has the health at +20, and the game counts 0.0001 or less as dead, after putting anyone who can't die back to 1 (`HealthComp_CheckDeath_8268E3A0`). `Dead` in `fable2_minimap.h` uses that limit. **Tested** since: the dots go away.
 - **Tested:** there are more merchants than open shops. In the evening, with the shops closed, there were green dots all over town, and the town crier had one. So the shopkeeper component doesn't mean someone is selling right now. Left as it is: the dots have a switch.
-- **Not known yet:** what `CECShop` is on: the building, a stall or the stock.
+- **Tested:** there is no element for shops. A first version drew a blue square for each entity in the grid with a `CECShop` component and no shopkeeper or villager one, and `minimap check` found none in Bower Lake (1,998 entities) or Bowerstone Market (3,678 entities, 18 merchants), so it was taken out. The shop coins on the map are painted into the picture. **Inference:** `CECShop` is a shop's stock, not its building; what it is on isn't known.
 
 **The quest trail**
 
@@ -276,7 +276,9 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 | Our minimap: a real quest's trail | Follows the road out | Slave Rescue, accepted in Bowerstone Market, target in Brightwood: 19 points, about 51 units, through the archway like the trail in the scene, with its dot about 20 units before the painted exit. It got shorter as the player ran along it. Off the trail it blinked and grew back; with `TrailKeeper` the player saw it stay steady, but look odd around corners |
 | Our minimap: the trail around corners | Works well enough for now | the player's words, 2026-12-30, on a copy of the saves: the line goes back the way the hero walked |
 | Our minimap: a trail in the next area | Drawn nicely across the map | Bower Lake, seen by the player, 2026-12-30 |
-| Our minimap: people on the map | Works, two remarks | the player, 2026-12-30, on a copy of the saves, evening: many green dots all over town, one of them the town crier; enemies kept their dot after they died (since fixed, the fix not tried yet) |
+| Our minimap: people on the map | Works, two remarks | the player, 2026-12-30, on a copy of the saves, evening: many green dots all over town, one of them the town crier; enemies kept their dot after they died (since fixed) |
+| Our minimap: dots and switches, after the fix | Works | the player, 2027-01-01, commit 73dde27, on a copy of the saves: enemies' dots go away when they die; the arrow, trail, merchants, villagers and enemies each switch off and on from the console |
+| The launcher's Minimap panel | Works | the player, 2027-01-01: the switch for the minimap and the five for what it shows look right, and changed settings are saved |
 | Our minimap: smoothness with people on it | As before | the player's impression, same session: "fine, or as ok as ever (not great)"; not measured |
 | Our minimap: fade-in | Smooth, about 0.4 s | same pictures, after the pause menu and after photo mode; after the menu it starts about 0.8 s after the game is back on the screen |
 | Our minimap: cost | About 1 ms a frame | 180 frames each with it on and off, taken in turns, in Bowerstone Market: median 16.4 against 15.4 ms. Frames of about 50 ms came with it off too (36 against 45 of 180) |
@@ -310,7 +312,7 @@ First session: 2026-12-27, save slot 1, Bowerstone Market, daytime, Release buil
 - Hiding in cutscenes: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, and the names `LuaPlayer_IsCutsceneInEffect_821A0310` and `LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8` in `fable_2_manifest.toml`. `minimap check` also prints whether a cutscene is playing.
 - The quest trail: the same three files, and the names `LuaBreadcrumber_IsActive_822D3508`, `LuaBreadcrumber_GetTargetPosition_82794ED8`, `LuaBreadcrumber_GetTargetLockingPosition_824DC6B0`, `LuaBreadcrumber_OverrideTargetPosition_824DA608` and `Player_GetBreadcrumbEntity_82788558`. `minimap check` also prints the number of points.
 - Keeping the finished trail: `src/core/minimap_trail.h`, used by `fable2_minimap.h`, and the name `LuaQuestTracker_SetObjectiveEntity_825FAA58`. `minimap check` prints the length of the game's own route next to that of the line drawn.
-- The switches, shops and people: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, `fable2_console.h`, the six settings in every place `show_minimap` is in, and the names `EntityGrid_FindInRect_823B1B30` and `HealthComp_CheckDeath_8268E3A0`.
+- The switches and people: `minimap_state.h`, `fable2_minimap.h`, `minimap_dialog.h`, `fable2_console.h`, the five settings in every place `show_minimap` is in, and the names `EntityGrid_FindInRect_823B1B30` and `HealthComp_CheckDeath_8268E3A0`.
 - Hiding with the expression wheel: the same three files, and the name `LuaGUI_IsQuickMenuOpen_82907BD8`.
 - `tests/native/test_minimap_math.cpp` (the arithmetic and `TrailKeeper`: corners, circles, back on the route, a route that starts behind the hero, a teleport), run by `tests/run_native_tests.cmd`.
 - `fable_2_manifest.toml`: the five `MapPage_` names in section D and `Entity_GetForward_821E70C8`.
@@ -362,8 +364,5 @@ In the game: thirteen sessions on save slot 1 with saving off and one new game w
 
 - Whether the minimap's screen elements exist in another level or HUD state: only Bowerstone Market was checked.
 - A successful `minimap cycle` step: only the refusal has been seen.
-- Whether an enemy's dot goes away when it dies, since the fix.
-- Whether the shops' blue squares are in the right places, and the villagers' dots and the separate switches: no result noted from the game.
 - The trail while walking in circles, when rejoining it further along, and while walking beside it more than 3 units away (the line may briefly run back and forward again): no result noted from the game; the first two are covered by the native tests.
 - `Faction.IsMyEnemy`.
-- The launcher's Minimap panel on screen: only the reading and writing of the setting is tested.

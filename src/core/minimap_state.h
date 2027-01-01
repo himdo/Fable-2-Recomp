@@ -16,9 +16,9 @@ namespace fable2::minimap {
 
 // What the minimap can show on the picture, each with its own switch: a `[minimap]` setting
 // and `minimap <name> on|off` in the console.
-enum class Element : uint32_t { kArrow, kTrail, kShops, kMerchants, kVillagers, kEnemies };
+enum class Element : uint32_t { kArrow, kTrail, kMerchants, kVillagers, kEnemies };
 
-inline constexpr std::string_view kElementNames[] = {"arrow", "trail", "shops", "merchants", "villagers", "enemies"};
+inline constexpr std::string_view kElementNames[] = {"arrow", "trail", "merchants", "villagers", "enemies"};
 
 constexpr uint32_t Bit(Element e) { return 1u << uint32_t(e); }
 
@@ -35,7 +35,7 @@ struct Snapshot {
   bool cutscene = false;             // a foreground cutscene is playing: don't draw
   bool quick_menu = false;           // the expression wheel is open: don't draw either
   std::vector<Place> trail;          // the line to the glowing trail's target, from the hero
-  std::vector<Mark> marks;           // shops and people
+  std::vector<Mark> marks;           // the people to show
   std::chrono::steady_clock::time_point when{};
 };
 

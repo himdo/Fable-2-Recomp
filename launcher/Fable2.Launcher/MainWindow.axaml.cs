@@ -288,8 +288,6 @@ public partial class MainWindow : Window
         MinimapArrowDescription.Text = Localization.GetText("Launcher_DescriptionMinimapArrow");
         MinimapTrailLabel.Text = Localization.GetText("Launcher_LabelMinimapTrail");
         MinimapTrailDescription.Text = Localization.GetText("Launcher_DescriptionMinimapTrail");
-        MinimapShopsLabel.Text = Localization.GetText("Launcher_LabelMinimapShops");
-        MinimapShopsDescription.Text = Localization.GetText("Launcher_DescriptionMinimapShops");
         MinimapMerchantsLabel.Text = Localization.GetText("Launcher_LabelMinimapMerchants");
         MinimapMerchantsDescription.Text = Localization.GetText("Launcher_DescriptionMinimapMerchants");
         MinimapVillagersLabel.Text = Localization.GetText("Launcher_LabelMinimapVillagers");
@@ -1656,7 +1654,6 @@ public partial class MainWindow : Window
             ShowMinimapCheck.IsChecked = _advanced.ShowMinimap;
             MinimapArrowCheck.IsChecked = _advanced.MinimapArrow;
             MinimapTrailCheck.IsChecked = _advanced.MinimapTrail;
-            MinimapShopsCheck.IsChecked = _advanced.MinimapShops;
             MinimapMerchantsCheck.IsChecked = _advanced.MinimapMerchants;
             MinimapVillagersCheck.IsChecked = _advanced.MinimapVillagers;
             MinimapEnemiesCheck.IsChecked = _advanced.MinimapEnemies;
@@ -2571,7 +2568,6 @@ public partial class MainWindow : Window
         _advanced.ShowMinimap = ShowMinimapCheck.IsChecked == true;
         _advanced.MinimapArrow = MinimapArrowCheck.IsChecked == true;
         _advanced.MinimapTrail = MinimapTrailCheck.IsChecked == true;
-        _advanced.MinimapShops = MinimapShopsCheck.IsChecked == true;
         _advanced.MinimapMerchants = MinimapMerchantsCheck.IsChecked == true;
         _advanced.MinimapVillagers = MinimapVillagersCheck.IsChecked == true;
         _advanced.MinimapEnemies = MinimapEnemiesCheck.IsChecked == true;

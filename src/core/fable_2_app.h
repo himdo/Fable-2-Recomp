@@ -615,7 +615,6 @@ class Fable2App : public rex::ReXApp {
       minimap.overlay_on.store(settings.show_minimap);
       minimap.elements.store((settings.minimap_arrow ? Bit(Element::kArrow) : 0) |
                              (settings.minimap_trail ? Bit(Element::kTrail) : 0) |
-                             (settings.minimap_shops ? Bit(Element::kShops) : 0) |
                              (settings.minimap_merchants ? Bit(Element::kMerchants) : 0) |
                              (settings.minimap_villagers ? Bit(Element::kVillagers) : 0) |
                              (settings.minimap_enemies ? Bit(Element::kEnemies) : 0));

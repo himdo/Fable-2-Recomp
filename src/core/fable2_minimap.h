@@ -51,7 +51,7 @@ inline uint32_t Hero(uint8_t* base) {
 
 // The entity's component of a type, or 0. An entity has a word of presence bits per 32
 // types at +36 and {type, component} pairs, sorted by type, from *(+72) to *(+76).
-constexpr uint32_t kVillagerType = 26, kShopkeeperType = 27, kPlayerType = 33, kHealthType = 36, kShopType = 124,
+constexpr uint32_t kVillagerType = 26, kShopkeeperType = 27, kPlayerType = 33, kHealthType = 36,
                    kFactionType = 133, kTrailType = 162;
 inline uint32_t Component(uint8_t* base, uint32_t entity, uint32_t type) {
   if (!((pm::ld32(base, entity + 36 + 4 * (type >> 5)) >> (type & 31)) & 1)) return 0;
@@ -129,7 +129,7 @@ inline bool Dead(uint8_t* base, uint32_t entity) {
   return health && pm::ldf(base, health + 20) <= 0.0001f;
 }
 
-// The shops and living people to show. `sp` = the scratch frame, `hero` and `at` = the hero.
+// The living people to show. `sp` = the scratch frame, `hero` and `at` = the hero.
 inline std::vector<Mark> ReadMarks(PPCContext& ctx, uint8_t* base, uint32_t sp, uint32_t hero, Place at,
                                    uint32_t wanted) {
   constexpr float kNearby = 60.0f;  // people further away aren't shown
@@ -139,9 +139,8 @@ inline std::vector<Mark> ReadMarks(PPCContext& ctx, uint8_t* base, uint32_t sp, 
     const uint32_t faction = Component(base, entity, kFactionType);
     const bool keeper = Component(base, entity, kShopkeeperType) != 0;
     const bool villager = !keeper && Component(base, entity, kVillagerType) != 0;
-    const bool shop = !keeper && !villager && Component(base, entity, kShopType) != 0;
-    if (!faction && !keeper && !villager && !shop) continue;
-    if (!shop && Dead(base, entity)) continue;
+    if (!faction && !keeper && !villager) continue;
+    if (Dead(base, entity)) continue;
     const uint32_t mover = Follow(base, entity, 124);
     if (!mover) continue;
     ctx.r3.u64 = sp + kPosition;
@@ -149,7 +148,7 @@ inline std::vector<Mark> ReadMarks(PPCContext& ctx, uint8_t* base, uint32_t sp, 
     pm::call_guest(ctx, base, pm::ld32(base, pm::ld32(base, mover) + 64));
     const Place place{pm::ldf(base, sp + kPosition), pm::ldf(base, sp + kPosition + 4)};
     const bool nearby = Distance(place, at) <= kNearby;
-    Element kind = keeper ? Element::kMerchants : shop ? Element::kShops : Element::kVillagers;
+    Element kind = keeper ? Element::kMerchants : Element::kVillagers;
     if (faction && nearby && (wanted & Bit(Element::kEnemies))) {
       ctx.r3.u64 = faction;
       ctx.r4.u64 = hero;
@@ -234,7 +233,7 @@ inline void Check(PPCContext& ctx, uint8_t* base, uint32_t sp, const Snapshot& s
   const std::vector<Mark> marks = ReadMarks(ctx, base, sp, hero_entity, {s.x, s.y}, ~0u);
   const float ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - from).count();
   std::string text = std::to_string(Entities(base).size()) + " entities";
-  for (const Element e : {Element::kShops, Element::kMerchants, Element::kVillagers, Element::kEnemies}) {
+  for (const Element e : {Element::kMerchants, Element::kVillagers, Element::kEnemies}) {
     text += ", " + std::to_string(std::count_if(marks.begin(), marks.end(), [e](const Mark& m) { return m.kind == e; })) +
             " " + std::string(kElementNames[uint32_t(e)]);
     int shown = 0;
@@ -310,9 +309,8 @@ inline void OnWorldUpdate(PPCContext& ctx, uint8_t* base) {
       }
     }
     // Four times a second is enough for people walking.
-    constexpr uint32_t kPeopleAndShops =
-        Bit(Element::kShops) | Bit(Element::kMerchants) | Bit(Element::kVillagers) | Bit(Element::kEnemies);
-    const uint32_t wanted = shared.elements.load() & kPeopleAndShops;
+    constexpr uint32_t kPeople = Bit(Element::kMerchants) | Bit(Element::kVillagers) | Bit(Element::kEnemies);
+    const uint32_t wanted = shared.elements.load() & kPeople;
     if (!wanted || !map.has_map) {
       marks.clear();
       marks_at = {};

@@ -132,14 +132,13 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
     if (whole) dl->AddCircleFilled(line.back(), size * 0.012f, colour);
   }
 
-  // Shops as blue squares, people as dots: merchants green, villagers white, enemies red.
+  // People as dots: merchants green, villagers white, enemies red.
   static void Marks(ImDrawList* dl, const Snapshot& s, const Shared& shared, ImVec2 mid, float size, float fade) {
     const auto alpha = [fade](int a) { return int(float(a) * fade); };
     const ImU32 edge = IM_COL32(24, 16, 8, alpha(220));
-    for (const Element kind : {Element::kShops, Element::kVillagers, Element::kMerchants, Element::kEnemies}) {
+    for (const Element kind : {Element::kVillagers, Element::kMerchants, Element::kEnemies}) {
       if (!shared.Shows(kind)) continue;
-      const ImU32 colour = kind == Element::kShops       ? IM_COL32(92, 160, 255, alpha(255))
-                           : kind == Element::kMerchants ? IM_COL32(96, 220, 110, alpha(255))
+      const ImU32 colour = kind == Element::kMerchants ? IM_COL32(96, 220, 110, alpha(255))
                            : kind == Element::kEnemies   ? IM_COL32(235, 60, 48, alpha(255))
                                                          : IM_COL32(240, 240, 240, alpha(230));
       const float r = size * (kind == Element::kVillagers ? 0.007f : 0.011f), out = r + size * 0.004f;
@@ -148,13 +147,8 @@ class MinimapDialog final : public rex::ui::ImGuiDialog {
         const Spot spot = WorldToMap(s.level, mark.at.x, mark.at.y);
         if (std::hypot(spot.right, spot.up) > 0.48f) continue;
         const ImVec2 at(mid.x + spot.right * size, mid.y - spot.up * size);
-        if (kind == Element::kShops) {
-          dl->AddRectFilled(ImVec2(at.x - out, at.y - out), ImVec2(at.x + out, at.y + out), edge);
-          dl->AddRectFilled(ImVec2(at.x - r, at.y - r), ImVec2(at.x + r, at.y + r), colour);
-        } else {
-          dl->AddCircleFilled(at, out, edge);
-          dl->AddCircleFilled(at, r, colour);
-        }
+        dl->AddCircleFilled(at, out, edge);
+        dl->AddCircleFilled(at, r, colour);
       }
     }
   }

@@ -294,9 +294,6 @@
 [Launcher_DescriptionMinimapTrail]
   en = The glowing trail's route as a gold line, with a dot where it ends.
 
-[Launcher_DescriptionMinimapShops]
-  en = A blue square for each shop.
-
 [Launcher_DescriptionMinimapMerchants]
   en = A green dot for each shopkeeper and trader.
 
@@ -622,9 +619,6 @@
 
 [Launcher_LabelMinimapTrail]
   en = The quest trail
-
-[Launcher_LabelMinimapShops]
-  en = Shops
 
 [Launcher_LabelMinimapMerchants]
   en = Merchants

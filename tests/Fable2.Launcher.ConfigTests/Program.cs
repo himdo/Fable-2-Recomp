@@ -480,7 +480,6 @@ try
         ShowMinimap = true,
         MinimapArrow = false,
         MinimapTrail = false,
-        MinimapShops = false,
         MinimapMerchants = false,
         MinimapVillagers = true,
         MinimapEnemies = false,
@@ -544,7 +543,7 @@ try
         "[audio] output_channels was not written as a TOML string");
     Require(writtenAdv.Contains("[minimap]"), "[minimap] section was not written");
     Require(readBack.ShowMinimap, "minimap.show_minimap roundtrip failed");
-    Require(!readBack.MinimapArrow && !readBack.MinimapTrail && !readBack.MinimapShops && !readBack.MinimapMerchants
+    Require(!readBack.MinimapArrow && !readBack.MinimapTrail && !readBack.MinimapMerchants
         && readBack.MinimapVillagers && !readBack.MinimapEnemies, "the minimap's element switches roundtrip failed");
     Require(!new Fable2ConfigValues().ShowMinimap, "the minimap must be off by default");
     Require(writtenAdv.Contains("[photo_mode]"), "[photo_mode] section was not written");
