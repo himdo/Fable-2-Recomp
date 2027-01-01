@@ -22,7 +22,8 @@ The mouse was turned into a pretend controller stick, so it felt like one:
 Nothing; direct mode is the default. To change it:
 
 - **Launcher:** the Camera mode choice (Direct or Stick) and the mouse sensitivity slider.
-- **`fable2_config.toml`, `[input]` section:** `mouse_look_mode` (`direct` or `stick`), `mouse_look_sens_x` / `mouse_look_sens_y` (degrees per bit of movement, default 0.06), `mouse_look_invert_y`, `mouse_look_scale` (overall sensitivity).
+- **`fable2_config.toml`, `[input]` section:** `mouse_look_mode` (`direct` or `stick`), `mouse_look_sens_x` / `mouse_look_sens_y` (degrees per bit of movement, default 0.06), `mouse_look_invert_y` (up/down the other way than Invert Camera, for the mouse only), `mouse_look_scale` (overall sensitivity).
+- **In the game:** Options > Controls, Invert Camera ([details](../split_invert_options/overview.md)).
 - **In-game console:** `f2 mouse` shows the settings; `f2 mouse mode|sens|invert` change them live.
 
 The in-game camera sensitivity setting also scales the mouse.

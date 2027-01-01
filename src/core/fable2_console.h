@@ -58,6 +58,7 @@
 #include "fable2_fit_window.h"
 #include "fable2_gui_lua.h"
 #include "fable2_config.h"  // high_tick_rate (aim timeout in `mouse` status)
+#include "look_invert.h"  // Invert Camera for the direct mouse camera
 #include "mouse_aim.h"
 #include "mouse_diag.h"
 #include "mouse_direct.h"
@@ -1489,7 +1490,8 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     // mouse mode direct|stick      direct mouse camera, or the right stick
     //                              (cvar mouse_look_mode; src/input/mouse_direct.h)
     // mouse sens <x> [y]           direct mode: degrees per count (mouse_look_sens_x/_y)
-    // mouse invert on|off          direct mode: invert up/down (mouse_look_invert_y)
+    // mouse invert on|off          direct mode: turn up/down around once more, on top
+    //                              of Invert Camera (mouse_look_invert_y)
     // mouse smooth <0..0.9>        direct mode: share of the movement held back
     //                              for later camera updates (mouse_look_direct_smoothing)
     // mouse inject <dx> <dy> [ms] [even|ramp|flick]
@@ -1510,7 +1512,8 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     //                              (mouse_aim_sens, default 0.0007); up/down
     //                              follows the screen shape, times ratio
     //                              (mouse_aim_y_ratio, default 1 = same speed)
-    // mouse aiminvert on|off       direct aim: invert up/down (mouse_aim_invert_y)
+    // mouse aiminvert on|off       direct aim: turn up/down around once more, on top
+    //                              of Invert Aim (mouse_aim_invert_y)
     // mouse aimrelease on|off      direct aim: moving the mouse lets go of a
     //                              highlighted target (mouse_aim_release, on);
     //                              the wheel hops to the next target right/left
@@ -2867,7 +2870,10 @@ extern "C" void sub_82A19CD8(PPCContext& ctx, uint8_t* base) {
         st.sens_x_deg = fable2::Settings().mouse_look_sens_x.Get();
         st.sens_y_deg = fable2::Settings().mouse_look_sens_y.Get();
         st.scale = fable2::Settings().mouse_look_scale.Get();
-        st.invert_y = fable2::Settings().mouse_look_invert_y.Get();
+        const fable2::lookinvert::Flip flip = fable2::lookinvert::MouseCameraFlip(
+            fable2::Settings().mouse_look_invert_y.Get());
+        st.invert_x = flip.x;
+        st.invert_y = flip.y;
         const mdir::CameraDelta d = mdir::ToCamera(dx, dy, st);
         const float v[2] = {static_cast<float>(d.yaw), static_cast<float>(d.height)};
         push(v, 2);

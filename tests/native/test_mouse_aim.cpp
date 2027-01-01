@@ -687,6 +687,12 @@ static void TestToCursor() {
   s.invert_y = true;
   ma::ToCursor(10, 10, s, wide, cx, cy);
   CHECK(std::abs(cx - 0.007) < 1e-12 && std::abs(cy + 0.007 * wide * 0.5) < 1e-12);
+  // invert_x flips sideways only.
+  s.invert_x = true;
+  s.invert_y = false;
+  ma::ToCursor(10, 10, s, wide, cx, cy);
+  CHECK(std::abs(cx + 0.007) < 1e-12 && std::abs(cy - 0.007 * wide * 0.5) < 1e-12);
+  s.invert_x = false;
   // A NaN or infinite setting falls back to the default.
   s.x = std::numeric_limits<double>::quiet_NaN();
   s.y_ratio = std::numeric_limits<double>::infinity();

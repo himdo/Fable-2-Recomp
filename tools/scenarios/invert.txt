@@ -5,10 +5,13 @@
 #   python tools/run_scenario.py --root <game root> tools/scenarios/invert.txt
 #
 # Holds the right stick right, then up, and checks which way the camera turned
-# and whether it went up or down, for off, vertical, horizontal and both. A failed
+# and whether it went up or down, for off, vertical, horizontal and both. Then the
+# same with simulated mouse movement (mouse_look_mode = direct), and once with
+# mouse_look_invert_y on, which turns the mouse's up/down around once more. A failed
 # assert replies "[lua] error: ...", which fails the run.
-# Leaves invert_camera on "game" (the default), also in fable2_config.toml. About
-# 25 seconds. Not checked here: Invert Aim and the Options > Controls rows.
+# Leaves invert_camera on "game" (the default), also in fable2_config.toml, and
+# mouse_look_invert_y off. About 30 seconds. Not checked here: Invert Aim and the
+# Options > Controls rows.
 
 lua __iv_old = SACCamera.SearchForFoesIfNeeded
 lua SACCamera.SearchForFoesIfNeeded = function(s, ...) __iv_cam = s return __iv_old(s, ...) end
@@ -58,6 +61,71 @@ lua assert(__iv_rise() > 0.02, "both: stick up moved the camera the wrong way")
 pad rstick 0 -28000 10
 wait 1s
 
+# The mouse. Counts are positive to the right and down.
+mouse mode direct
+cvar mouse_look_invert_y false
+cvar invert_camera off
+lua __iv_mark()
+mouse inject 400 0 300
+wait 800ms
+lua assert(__iv_turn() < -3, "off: mouse right turned the camera the wrong way")
+lua __iv_mark()
+mouse inject 0 -150 300
+wait 400ms
+lua assert(__iv_rise() < -0.02, "off: mouse up moved the camera the wrong way")
+mouse inject 0 150 300
+wait 1s
+
+cvar invert_camera vertical
+lua __iv_mark()
+mouse inject 400 0 300
+wait 800ms
+lua assert(__iv_turn() < -3, "vertical: mouse right turned the camera the wrong way")
+lua __iv_mark()
+mouse inject 0 -150 300
+wait 400ms
+lua assert(__iv_rise() > 0.02, "vertical: mouse up moved the camera the wrong way")
+mouse inject 0 150 300
+wait 1s
+
+cvar invert_camera horizontal
+lua __iv_mark()
+mouse inject 400 0 300
+wait 800ms
+lua assert(__iv_turn() > 3, "horizontal: mouse right turned the camera the wrong way")
+lua __iv_mark()
+mouse inject 0 -150 300
+wait 400ms
+lua assert(__iv_rise() < -0.02, "horizontal: mouse up moved the camera the wrong way")
+mouse inject 0 150 300
+wait 1s
+
+cvar invert_camera both
+lua __iv_mark()
+mouse inject 400 0 300
+wait 800ms
+lua assert(__iv_turn() > 3, "both: mouse right turned the camera the wrong way")
+lua __iv_mark()
+mouse inject 0 -150 300
+wait 400ms
+lua assert(__iv_rise() > 0.02, "both: mouse up moved the camera the wrong way")
+mouse inject 0 150 300
+wait 1s
+
+cvar invert_camera both
+cvar mouse_look_invert_y true
+lua __iv_mark()
+mouse inject 400 0 300
+wait 800ms
+lua assert(__iv_turn() > 3, "both, mouse_look_invert_y: mouse right turned the camera the wrong way")
+lua __iv_mark()
+mouse inject 0 -150 300
+wait 400ms
+lua assert(__iv_rise() < -0.02, "both, mouse_look_invert_y: mouse up moved the camera the wrong way")
+mouse inject 0 150 300
+wait 1s
+
+cvar mouse_look_invert_y false
 cvar invert_camera game
 lua SACCamera.SearchForFoesIfNeeded = __iv_old
 lua __iv_old, __iv_cam, __iv_yaw, __iv_mark, __iv_turn, __iv_rise, __iv_y, __iv_h = nil

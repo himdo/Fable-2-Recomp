@@ -150,7 +150,11 @@ constexpr double kDefaultAspect = 16.0 / 9.0;
 struct AimSens {
   double x = 0.0007;      // horizontal cursor units per count (mouse_aim_sens)
   double y_ratio = 1.0;   // vertical on-screen speed against horizontal (mouse_aim_y_ratio)
-  bool invert_y = false;  // mouse_aim_invert_y
+  // Left/right and up/down turned around. The input poll publishes mouse_aim_invert_y in
+  // invert_y; the cursor hook puts Invert Aim (Options > Controls) on top
+  // (lookinvert::MouseAimFlip).
+  bool invert_x = false;
+  bool invert_y = false;
 };
 
 // Where the game's render aspect comes from: fable2::fitwindow::CurrentAspect,
@@ -180,7 +184,7 @@ inline double VerticalSens(const AimSens& s, double aspect) {
 }
 
 inline void ToCursor(double dx, double dy, const AimSens& s, double aspect, double& cx, double& cy) {
-  cx = dx * (std::isfinite(s.x) ? s.x : AimSens{}.x);
+  cx = dx * (std::isfinite(s.x) ? s.x : AimSens{}.x) * (s.invert_x ? -1.0 : 1.0);
   cy = dy * VerticalSens(s, aspect) * (s.invert_y ? -1.0 : 1.0);
 }
 

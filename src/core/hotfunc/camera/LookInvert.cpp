@@ -11,8 +11,8 @@
 // and the originals do exactly what they did.
 //
 // Player 2 in co-op keeps the game's own option. The direct mouse camera and direct mouse aim
-// don't come through here; they have their own settings (mouse_look_invert_y,
-// mouse_aim_invert_y).
+// don't use the stick, so they don't come through the overrides: they ask MouseCameraFlip and
+// MouseAimFlip below what to flip. The "stick" mouse modes do come through them.
 #include "fable_2_pch.h"
 
 #include <rex/ppc/context.h>
@@ -52,6 +52,18 @@ uint32_t Player1Component(uint32_t handle) {
   return Ptr(entity) && entity == Player1Entity() ? FindComponent(entity, kPlayerComponent) : 0;
 }
 
+// Player 1's saved Invert Aim (false without a hero, as on the title screen).
+bool Player1LookInverted() {
+  const uint32_t component = FindComponent(Player1Entity(), kPlayerComponent);
+  return Ptr(component) && U8(component + kLookInvertedOffset) != 0;
+}
+
+// The saved option only matters for "game", so only that looks it up.
+li::Flip MouseFlip(li::Axes setting, bool mouse_invert_y) {
+  const bool game_inverted = setting == li::Axes::kGame && Player1LookInverted();
+  return li::ForMouse(li::Resolve(setting, game_inverted), mouse_invert_y);
+}
+
 // Flips an action's stick for as long as it is in scope (the sign bit, as fneg does).
 class FlippedAction {
  public:
@@ -74,6 +86,17 @@ class FlippedAction {
 };
 
 }  // namespace
+
+// The direct mouse camera only drives the normal gameplay camera (mouse_direct.lua), never first
+// person: there the mouse is the stick and goes through the override below. So this is always
+// Invert Camera.
+fable2::lookinvert::Flip fable2::lookinvert::MouseCameraFlip(bool mouse_invert_y) {
+  return MouseFlip(Camera().load(), mouse_invert_y);
+}
+
+fable2::lookinvert::Flip fable2::lookinvert::MouseAimFlip(bool mouse_invert_y) {
+  return MouseFlip(Aim().load(), mouse_invert_y);
+}
 
 // r3 = the camera manager (its viewer at +4; the viewer's weak handle to the player entity at
 // +12), r4 = the action. First-person view follows Invert Aim, the other views Invert Camera.

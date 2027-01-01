@@ -1,6 +1,6 @@
 # Invert Camera and Invert Aim: technical notes
 
-**Status:** merged · **Commits:** d54421c (#297) · **Last checked against:** 5162170
+**Status:** merged; the mouse part isn't yet · **Commits:** d54421c (#297) · **Last checked against:** 85ff8f0
 
 Labels: **Verified** means read in the generated code or measured in the game. **Inference** means reasoned, not tested.
 
@@ -25,7 +25,8 @@ One saved byte, +42 of the player component (type 33; `Player_Serialize_823CA178
 `[input] invert_camera` and `invert_aim` in `fable2_config.toml`: `game` (default), `off`, `vertical`, `horizontal`, `both`.
 
 - **`game`** follows the hero's saved byte: On is Vertical. Until the player picks something, both overrides below pass straight through.
-- **Why not in the save:** extra fields in the hero's save risk breaking it for the original game. In the config file the launcher can show them too.
+- **Why not in the save:** extra fields in the hero's save risk breaking it for the original game.
+- **Not in the launcher.** They were in its Mouse panel and in `recomplauncher.json` at first; the game's own menu is the one place now. The launcher leaves the two lines in the file alone.
 - **They are player 1's.** In co-op, player 2 keeps the game's one option and its one-row page.
 
 The logic (names, what to flip, what the rows show, what Accept stores) is in `src/input/look_invert.h`, with no game code, so it is tested natively.
@@ -39,7 +40,19 @@ Overrides rather than mid-asm hooks, because left/right needs to ask the game fo
 - **Locked on** (mode 4): left/right on the look stick picks the next target, so it isn't flipped.
 - **First person** (mode 3): this view follows `invert_aim`, not `invert_camera` (`ForView` in `look_invert.h`), because looking around there is like aiming. The movement stick looks around too, so its left/right is flipped as well. The game already flips its up/down there.
 
-The mode check is the game's own `LuaPlayer_HasPlayerMode_821AA740`. The direct mouse camera and direct mouse aim don't pass through these functions and keep their own settings. The `stick` mouse modes do, as they always have for Invert Aim.
+The mode check is the game's own `LuaPlayer_HasPlayerMode_821AA740`.
+
+### The mouse
+
+The `stick` mouse modes pass through the functions above, as they always have for Invert Aim. The direct modes (the default) move the camera and the reticle themselves, so they ask `look_invert.h` what to flip:
+
+- **Camera:** the `cprint` handler in `src/core/fable2_console.h`, once per camera update, with `MouseCameraFlip`. It turns the yaw and the height change around in `mousedirect::ToCamera`.
+- **Ranged aiming:** the `AimCursorUpdate_827B80B0` hook, on a tick with mouse movement, with `MouseAimFlip`. It turns the reticle's movement around in `mouseaim::ToCursor`.
+- **First person, target lock and cutscenes** send the mouse to the pretend stick, so they follow the stick's rules: first person follows `invert_aim`, and left/right still picks the target on that side while locked on.
+
+Both functions are in `LookInvert.cpp`. They read player 1's saved byte for `game`, and only then, on a game thread. The mouse always belongs to player 1 in co-op. Nothing of the game's own flips the direct modes, so they use the wanted result (`Resolve`) as it is.
+
+`mouse_look_invert_y` and `mouse_aim_invert_y` were the direct modes' own up/down switches. They now turn up/down around once more **on top** (`ForMouse`). With the hero's option off and nothing chosen that is what they did before, and it lets one device be inverted without the other. As before, they don't count where the mouse is the pretend stick (first person).
 
 ### The menu rows
 
@@ -62,7 +75,7 @@ The mode check is the game's own `LuaPlayer_HasPlayerMode_821AA740`. The direct 
 - `src/core/hotfunc/options_row.h`: the general picker, label and string helpers, moved out of `OptionsDifficultyRow.cpp`; both pages use them. No change to the Difficulty row's behaviour.
 - `src/core/hotfunc/guest_entity.h`: guest memory access, `FindComponent` and `Player1Entity`, moved out of `Difficulty.cpp`.
 - `src/core/fable2_hooks.cpp`, `fable_2_manifest.toml`: the two Down hooks.
-- The settings: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable2_settings.h`, `src/core/fable_2_app.h` (like `disable_msaa`: the config file wins over `fable_2.toml`, and a change in the F4 menu or in the game is written back), the launcher's Mouse panel and `recomplauncher.json`.
+- The settings: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable2_settings.h`, `src/core/fable_2_app.h` (like `disable_msaa`: the config file wins over `fable_2.toml`, and a change in the F4 menu or in the game is written back).
 
 Functions named in the manifest:
 
@@ -106,15 +119,40 @@ In the game (Windows 10, Release build, D3D12, English, a separate copy of the g
 - **Aiming a pistol**, left stick to the right / up (reticle x, y): `off` +0.092 / -0.065, `vertical` +0.071 / +0.091, `horizontal` -0.080 / -0.062, `both` -0.144 / +0.091, `game` with the hero's option on +0.071 / +0.065.
 - **Reopening the menu:** leave the page with Accept and Invert Camera in focus, close the menu, overwrite the picker's GUI pointer (+4) as reused memory would, open the options again: a crash before the picker was unbound, fine after.
 - **First person** (LB): `invert_aim = both` turns both sticks around on both axes; `invert_camera = both` changes nothing there. **Locked on** (LT, no target): the stick doesn't turn the camera, with `off` or `both`.
-- **Direct mouse look** turns the same way and amount with `game` and `both`.
+- **Direct mouse camera** (`mouse inject`, mouse to the right / up, change of yaw and height):
 
-Automatic: `tests/native/test_look_invert.cpp` (what each setting flips, the rows, Accept), `tests/native/test_gui_auto_chunk.cpp` (the queue), and the scenario `tools/scenarios/invert.txt` (`invert_camera` on both axes in the running game), which passes.
+  | `invert_camera` | Hero's option | Right | Up |
+  | --- | --- | --- | --- |
+  | `game` | off | -23.5 | -0.09 |
+  | `game` | on | -23.4 | +0.10 |
+  | `off` | on | -22.2 | -0.10 |
+
+  The stick goes the same way up/down in all three. `invert.txt` checks `off`, `vertical`, `horizontal` and `both`, and `both` with `mouse_look_invert_y`. Both chosen in Options > Controls turned the mouse around right after Accept.
+- **Direct mouse aim**, pistol, a quick flick to the right / up (largest reticle move, x and y; up is negative):
+
+  | `invert_aim` | Right | Up |
+  | --- | --- | --- |
+  | `off` | +0.10 | -0.14 |
+  | `vertical` | +0.07 | +0.05 |
+  | `horizontal` | -0.09 | -0.10 |
+  | `both` | -0.13 | +0.18 |
+  | `both`, `mouse_aim_invert_y` | -0.09 | -0.13 |
+  | `game`, hero's option off | +0.10 | -0.10 |
+  | `game`, hero's option on | +0.15 | +0.15 |
+
+  Measured with `mouse_aim_mode = detect` (the console's pad can't hold the keyboard's aim button), without stickiness and magnetism. The size varies because the aim camera turns after the reticle.
+- **First person with the mouse:** follows `invert_aim` for `off`, `vertical`, `horizontal` and `both`, and ignores `invert_camera`.
+- **Switching targets while locked on** (sword drawn, five Hollow Men): stick and mouse pick the target on the side they're pushed to, with both options on `off` and on `both`.
+
+Automatic: `tests/native/test_look_invert.cpp` (what each setting flips for the stick and the mouse, the rows, Accept), `test_mouse_direct.cpp` and `test_mouse_aim.cpp` (turning the movement around), `tests/native/test_gui_auto_chunk.cpp` (the queue), and the scenario `tools/scenarios/invert.txt` (`invert_camera` on both axes in the running game, stick and mouse), which passes.
+
+Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): `tools/scenarios/invert.txt` and `settings.txt`, first person with the mouse and the stick, pistol aim with the mouse on every value of Invert Aim and with `mouse_aim_invert_y`, and both rows of Options > Controls. Switching targets while locked on was not repeated.
 
 ## Not tested
 
 - Linux and Vulkan.
 - A second player in co-op (player 2 keeps the game's own option).
-- Switching targets with the stick while locked on or aiming at enemies.
+- Switching targets while aiming a ranged weapon at enemies.
 - The `stick` mouse modes.
 - Languages other than English (the new texts fall back to English; Off is the game's own text).
-- The launcher's two new lists were built and their file handling is tested, but the panel wasn't looked at on screen.
+- The launcher's Mouse panel without the two lists was built, but not looked at on screen.

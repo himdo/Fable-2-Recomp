@@ -486,8 +486,6 @@ try
         MouseLookMode = "stick",
         MouseAimMode = "detect",
         MouseAimSens = 0.00125,
-        InvertCamera = "Both",
-        InvertAim = "horizontal",
         UnlockWebsite = true,
         UnlockCe = false,
         SkipIntroVideos = true,
@@ -534,10 +532,6 @@ try
     Require(writtenAdv.Contains("mouse_aim_mode = \"detect\""), "mouse_aim_mode is not a TOML string");
     Require(readBack.MouseAimSens == 0.00125, "mouse aim sensitivity roundtrip failed");
     Require(writtenAdv.Contains("mouse_aim_sens = 0.00125"), "mouse_aim_sens is not a TOML float");
-    Require(readBack.InvertCamera == "both", "invert camera roundtrip failed");
-    Require(readBack.InvertAim == "horizontal", "invert aim roundtrip failed");
-    Require(writtenAdv.Contains("invert_camera = \"both\""), "invert_camera is not a lower-case TOML string");
-    Require(Fable2ConfigFile.NormalizeInvertMode("sideways") == "game", "an unknown invert mode isn't \"game\"");
     Require(!readBack.UnlockCe, "unlock_ce roundtrip failed");
     Require(readBack.SkipIntroVideos, "skip_intro_videos roundtrip failed");
     Require(readBack.HardcoreSaving, "hardcore_saving roundtrip failed");
@@ -698,7 +692,7 @@ try
     // mouse_aim_mode: read in any case, like the game; unknown values fall back
     // to "both". The aim keys the launcher doesn't show are left alone.
     string aimPath = Path.Combine(testDirectory, "fable2_config_aim.toml");
-    File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"RMB\"\nmouse_aim_invert_y = true\n");
+    File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"RMB\"\nmouse_aim_invert_y = true\ninvert_camera = \"both\"\ninvert_aim = \"horizontal\"\n");
     var aimValues = Fable2ConfigFile.Read(aimPath);
     Require(aimValues.MouseAimMode == "rmb", "mouse_aim_mode was not read in any case");
     Require(aimValues.MouseAimSens == 0.0007, "a missing mouse_aim_sens did not keep its default");
@@ -707,6 +701,9 @@ try
     Require(aimContent.Contains("mouse_aim_mode = \"rmb\""), "mouse_aim_mode was not rewritten");
     Require(aimContent.Contains("mouse_aim_sens = 0.0007"), "a missing mouse_aim_sens was not added");
     Require(aimContent.Contains("mouse_aim_invert_y = true"), "the unmanaged mouse_aim_invert_y line was changed");
+    // Set in the game (Options > Controls): the launcher must not overwrite them.
+    Require(aimContent.Contains("invert_camera = \"both\""), "the unmanaged invert_camera line was changed");
+    Require(aimContent.Contains("invert_aim = \"horizontal\""), "the unmanaged invert_aim line was changed");
     File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"always\"\n");
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
     // [audio] output_channels: read in any case, like the game; unknown values

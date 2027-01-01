@@ -119,7 +119,8 @@ class GameSettings final : public rex::SettingOwner {
               "Disable MSAA (restart to apply): no 2x anti-aliasing, faster, jaggier edges",
               rex::kNoSave);
   REX_SETTING(bool, mouse_look_invert_y, false,
-              "Direct mouse camera: true = moving the mouse up makes the camera look down.");
+              "Direct mouse camera: true = up/down the other way than Invert Camera in "
+              "Options > Controls, for the mouse only.");
   REX_SETTING(f64, mouse_look_direct_smoothing, 0.0,
               "Direct mouse camera: share of the mouse movement held back at each "
               "camera update for the following ones (0 = none, up to 0.9).");
@@ -146,17 +147,18 @@ class GameSettings final : public rex::SettingOwner {
               "Up/down per count = mouse_aim_sens x the game's aspect ratio x this.",
               rex::Range{0.1, 10.0});
   REX_SETTING(bool, mouse_aim_invert_y, false,
-              "Direct aim: true = moving the mouse up moves the reticle down.");
+              "Direct aim: true = up/down the other way than Invert Aim in Options > "
+              "Controls, for the mouse only.");
   // Invert Camera / Invert Aim for player 1 (src/input/look_invert.h). Set from
   // fable2_config.toml, Options > Controls and the F4 settings menu, and saved
   // to fable2_config.toml only, like disable_msaa above.
   REX_SETTING(std::string, invert_camera, "game",
-              "Which stick directions are flipped for the camera: \"game\" (the hero's "
-              "own Invert Aim: up/down), \"off\", \"vertical\", \"horizontal\" or \"both\".",
+              "Which stick and mouse directions are flipped for the camera: \"game\" "
+              "(the hero's own Invert Aim: up/down), \"off\", \"vertical\", \"horizontal\" or \"both\".",
               rex::Allowed("game", "off", "vertical", "horizontal", "both"), rex::kNoSave);
   REX_SETTING(std::string, invert_aim, "game",
-              "Which stick directions are flipped while aiming a ranged weapon and in "
-              "first-person view: \"game\" "
+              "Which stick and mouse directions are flipped while aiming a ranged "
+              "weapon and in first-person view: \"game\" "
               "(the hero's own Invert Aim: up/down), \"off\", \"vertical\", "
               "\"horizontal\" or \"both\".",
               rex::Allowed("game", "off", "vertical", "horizontal", "both"), rex::kNoSave);

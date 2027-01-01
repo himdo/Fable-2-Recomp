@@ -239,7 +239,7 @@ The mouse turns the camera in one of two modes:
 | `--mouse_look_mode <direct\|stick>` | How the mouse turns the camera (default `direct`) |
 | `--mouse_look_scale <n>` | Overall sensitivity, the launcher's slider (default `256` = 1×; larger = more sensitive) |
 | `--mouse_look_sens_x <deg>` / `--mouse_look_sens_y <deg>` | Direct mode: degrees per count (default `0.06`, before `mouse_look_scale`) |
-| `--mouse_look_invert_y <bool>` | Direct mode: invert up/down (default `false`) |
+| `--mouse_look_invert_y <bool>` | Direct mode: up/down the other way than Invert Camera, for the mouse only (default `false`) |
 | `--mouse_look_smoothing <bool>` | Stick mode: smooth the stick over a camera update (default `true`) |
 
 The defaults come from the `[input]` section of `fable2_config.toml` (edit
@@ -263,7 +263,7 @@ A real controller aims as before.
 | `--mouse_aim_input <direct\|stick>` | `direct` (default) moves the reticle itself; `stick` drives the left stick, with its deadzone and top speed |
 | `--mouse_aim_sens <x>` | Direct aim: sideways reticle movement per count (default `0.0007`). Up/down follows the screen shape |
 | `--mouse_aim_y_ratio <r>` | Direct aim: up/down speed on screen against sideways (default `1` = the same) |
-| `--mouse_aim_invert_y <bool>` | Direct aim: invert up/down (default `false`) |
+| `--mouse_aim_invert_y <bool>` | Direct aim: up/down the other way than Invert Aim, for the mouse only (default `false`) |
 | `--mouse_aim_scale <n>` | Stick aim: sensitivity (default `256` = 1×) |
 
 These also come from `[input]` in `fable2_config.toml`, and the launcher's
@@ -274,13 +274,13 @@ aimsens|aiminvert|aimscale` change them live.
 
 | Argument | Effect |
 |---|---|
-| `--fable2.invert_camera <game\|off\|vertical\|horizontal\|both>` | Which stick directions are flipped for the camera (default `game`: the hero's own Invert Aim, up/down) |
+| `--fable2.invert_camera <game\|off\|vertical\|horizontal\|both>` | Which stick and mouse directions are flipped for the camera (default `game`: the hero's own Invert Aim, up/down) |
 | `--fable2.invert_aim <game\|off\|vertical\|horizontal\|both>` | The same while aiming a ranged weapon and in first-person view (default `game`) |
 
 These also come from `[input]` in `fable2_config.toml`, and both can be set in
-the game's Options > Controls. The direct mouse modes keep their own
-`mouse_look_invert_y` and `mouse_aim_invert_y`
-(`docs/feature/split_invert_options/`).
+the game's Options > Controls. They count for the controller and the mouse;
+`mouse_look_invert_y` and `mouse_aim_invert_y` turn up/down around once more for
+the mouse only (`docs/feature/split_invert_options/`).
 
 All cvars above are hot-reloadable, so they can also be changed from the in-game console.
 

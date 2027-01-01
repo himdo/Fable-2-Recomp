@@ -23,8 +23,10 @@ Nothing; it is on by default. To change it, use the launcher's Mouse panel (aim 
 | `mouse_aim_input` | `direct` | `direct` moves the reticle itself; `stick` uses the older controller-stick style |
 | `mouse_aim_sens` | `0.0007` | How far the reticle moves sideways per bit of mouse movement |
 | `mouse_aim_y_ratio` | `1` | Up/down speed compared with sideways |
-| `mouse_aim_invert_y` | `false` | Invert up/down |
+| `mouse_aim_invert_y` | `false` | Up/down the other way than Invert Aim, for the mouse only |
 | `mouse_aim_scale` | `256` | Sensitivity for the `stick` style |
+
+The mouse also follows Invert Aim in Options > Controls ([details](../split_invert_options/overview.md)).
 
 ## Known rough edges
 
