@@ -232,7 +232,7 @@
   pt-br = Mantém os tecidos (capas, casacos) em sincronia com o corpo desenhado. (credit: Matheus Lima)
 
 [Launcher_DescriptionPatchMenuLayoutCache]
-  en = On a window that is not 16:9, the menus remember what they move to the window's edges instead of searching every screen again on every update. Check the main menu, pause menu, shops and inventory books for parts in the wrong place, also after resizing the window. Also turns off the UI layout log.
+  en = Keeps the main menu, pause menu, shops and inventory books fast, most of all on a slower processor. Turn it off only if a part of a menu is in the wrong place.
 
 [Launcher_DescriptionPatchRealtimeTextureMorphing]
   en = Render the hero/dog morphed skin textures on the GPU (fixes the black hero/dog).

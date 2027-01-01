@@ -14,9 +14,9 @@ The goal: an opt-in setting that skips the repeated searches, without changing a
 
 ## Design
 
-One config key, `[perf] menu_layout_cache` (default `false`), read through `fable2::config::Get()` by `detail::MenuLayoutCache()`. `BuildScript` passes it to the chunk as `layoutCache` on the chunk's first line, next to `A`, `dx`, `moveHud` and `logTree`. The chunk is built when a presentation loads, so the setting takes effect for screens loaded after a change (in practice, at the next start).
+One config key, `[perf] menu_layout_cache` (default `false` in #310, `true` since [slow_menus](../../fix/slow_menus/technical.md)), read through `fable2::config::Get()` by `detail::MenuLayoutCache()`. `BuildScript` passes it to the chunk as `layoutCache` on the chunk's first line, next to `A`, `dx`, `moveHud` and `logTree`. The chunk is built when a presentation loads, so the setting takes effect for screens loaded after a change (in practice, at the next start).
 
-With `layoutCache` true (all **Verified** in the Lua tests, `tests/core/test_fit_window_ui.py`; nothing yet in the game):
+With `layoutCache` true (all **Verified** in the Lua tests, `tests/core/test_fit_window_ui.py`; in the game, see [slow_menus](../../fix/slow_menus/technical.md#verification)):
 
 - **16:9 shortcut.** A menu loaded at 16:9 (`|A - 16/9| < 0.00005`, which allows for `BuildScript`'s four decimals) makes one full pass and then returns early from `fixMenus` on later updates. It still sends the `[fitwin-menu]` marker every ten updates (`TickVideo` uses it to keep a menu's preview videos from letterboxing the screen) and still runs the pause-fade camera. The first update at another aspect ends the shortcut for good, so the full passes put everything back when the window returns to 16:9.
 - **Recorded moves.** A full pass records every `nudge` (element, key, attribute, delta) in `recording`, which becomes `plan` when the pass ends. Later updates replay the plan through `track()`, which still reads each value fresh, so the animation, settle and re-send logic is unchanged. `replay` makes a full pass instead when: there is no plan; the children of `Layer` changed (it then also finds `LeftFrame`, `RightFrame`, `ExpandableMenu`, `Pages` and the cards again); the children of `Pages`, the menu column or the right cover changed; an offset changed (aspect, `__fitwin_tune`, the cards waiting or not); `rebuild` is set (a read failed, or a value turned out to be driven by the game, so `childMove` has to go one level down); the tree log is on; or every 30th update, for nested page components.
@@ -69,6 +69,8 @@ On a Mac (no game files, no build), before and after the change:
 `python3 tools/locale_coverage.py`: `en` complete with the two new keys.
 
 ## Not tested
+
+As of #310. The build, the speed and most menus were tested later: [slow_menus](../../fix/slow_menus/technical.md#verification).
 
 - Any build: Windows, Linux, Release or Debug. The renamed override (`GuiPresentation_RunLoadScripts_823FE988`) needs codegen to run with the new manifest.
 - In the game: menus at 16:9 and at other aspects with the cache on, a resize away from 16:9 and back, a menu with a preview video (Abilities), the shop front page, the pause menu's map tokens, the main menu's character cards on New Game, and whether menus are faster.

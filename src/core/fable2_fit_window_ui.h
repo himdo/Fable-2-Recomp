@@ -916,8 +916,41 @@ inline void OnPresentationLoaded(PPCContext& ctx, uint8_t* base,
   ctx = saved;
 }
 
-// A message from Gameface's report callback (r3 = level, r4 = text).
 inline std::atomic<int64_t> g_menu_ms{0};  // last "[fitwin-menu]" report
+// How often the open menu updates, for `ws`. kScript reports every 10 updates;
+// a gap of 2 s or more starts a new count. The frame rate doesn't show this:
+// the picture keeps its rate while the menu's own updates fall behind.
+inline std::atomic<int64_t> g_menu_first_ms{0};
+inline std::atomic<uint32_t> g_menu_reports{0};  // since g_menu_first_ms
+inline constexpr int64_t kMenuGapMs = 2000;
+
+inline int64_t MenuNowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+
+inline void NoteMenuReport() {
+  const int64_t now = MenuNowMs();
+  if (now - g_menu_ms.load() >= kMenuGapMs) {
+    g_menu_first_ms.store(now);
+    g_menu_reports.store(0);
+  } else {
+    g_menu_reports.fetch_add(1);
+  }
+  g_menu_ms.store(now);
+}
+
+// Updates per second of the open menu, on average since it opened, or 0 when
+// no menu is open or it only just opened.
+inline double MenuUpdatesPerSecond() {
+  const int64_t last = g_menu_ms.load();
+  const int64_t span = last - g_menu_first_ms.load();
+  if (MenuNowMs() - last >= kMenuGapMs || span <= 0) return 0.0;
+  return 10.0 * 1000.0 * g_menu_reports.load() / double(span);
+}
+
+// A message from Gameface's report callback (r3 = level, r4 = text).
 
 inline void OnGamefaceMessage(uint32_t level, uint32_t text) {
   std::string message;
@@ -930,9 +963,7 @@ inline void OnGamefaceMessage(uint32_t level, uint32_t text) {
     return;
   }
   if (message.rfind("[fitwin-menu]", 0) == 0) {
-    g_menu_ms.store(std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now().time_since_epoch())
-                        .count());
+    NoteMenuReport();
     return;
   }
   if (!detail::LogLayout()) return;

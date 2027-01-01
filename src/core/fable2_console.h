@@ -1858,6 +1858,10 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       out("ws", std::string("hud ") + flag("fit_window_hud_to_edges") + ", native16x9 " +
                     flag("fit_window_native_16x9") + ", log " + flag("fit_window_ui_log") + ", letterbox " +
                     flag("present_letterbox"));
+      const double updates = fw::ui::MenuUpdatesPerSecond();
+      out("ws", std::string("menu layout cache ") + (fw::ui::detail::MenuLayoutCache() ? "true" : "false") +
+                    ", menu updates per second " +
+                    (updates > 0 ? fstr(static_cast<float>(updates)) : std::string("- (no menu open)")));
       return true;
     }
     if (sub == "on" || sub == "off") {

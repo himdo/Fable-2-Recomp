@@ -248,7 +248,7 @@ Controls the fit-window module (`src/core/fable2_fit_window.h`), which renders a
 
 | Command | Usage | What it does | Notes |
 |---|---|---|---|
-| `ws` | `ws` / `ws status` | Shows whether the fit is on, the window size, the aspect in use (window or forced), the two floats the camera reads (0x8209FE7C, 0x8209FDF4) and the UI cvars. | |
+| `ws` | `ws` / `ws status` | Shows whether the fit is on, the window size, the aspect in use (window or forced), the two floats the camera reads (0x8209FE7C, 0x8209FDF4), the UI cvars, whether the menu layout cache is on, and the open menu's updates per second (average since it opened; 30 is full speed). | |
 | `ws on` / `ws off` | `ws on\|off` | Turns the fit on or off while the game runs. Off writes the stock 16:9 and 4:3 back and returns `present_letterbox` and the safe area to their defaults. | `on` installs it if `fit_game_to_window` was false at startup. |
 | `ws aspect` | `ws aspect <w:h\|number\|auto>` | Forces an aspect (e.g. `21:9`, `32:9`, `2.39`) instead of the window's; `auto` follows the window again. | Clamped to 4:3..4:1. Not saved between runs; put it in `consoleutoexec.txt`. |
 | `ws hud` | `ws hud on\|off` | `fit_window_hud_to_edges`: moves the HUD and menus out to the window edges. | Takes effect when the next UI screen loads. |

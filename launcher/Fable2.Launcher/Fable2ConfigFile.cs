@@ -92,7 +92,7 @@ public class Fable2ConfigValues
     public int HotFuncYieldEvery { get; set; } = 1;  // 1 = original, 0 = never yield
     public bool NativeConstantPackets { get; set; } = false;
     public bool PreloadGameData { get; set; } = false;
-    public bool MenuLayoutCache { get; set; } = false;  // experimental
+    public bool MenuLayoutCache { get; set; } = true;
     public bool SessionLog { get; set; } = true;  // the performance session log
     public int SessionKeep { get; set; } = 50;
     public bool NativeStringDispatch { get; set; } = false;

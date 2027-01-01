@@ -54,6 +54,8 @@ Opt-in tools, all off by default:
 
 ### Slow inventory menus
 
+- **Found later:** on a slower processor the recomp's own menu script held the menus back, fixed in [slow_menus](../slow_menus/technical.md). The points below are from before that.
+
 - **Reported:** matches the most-cited 2008 complaint ([player_complaints](../../feature/player_complaints/technical.md#inventory-and-menus)).
 - **Verified:** the menus are Anark GameFace 4.0.5 presentations whose scripts run in GameFace's own Lua 5.1 state, separate from the game's Lua ([gui_lua_bridge](../../reference/gui_lua_bridge.md), code in `src/core/fable2_gui_lua.h`).
 - **Verified:** `GuiManager_Update_82286B40` is the front-end GUI manager's update (subtitles, HUD text). It is vtable[2] of the front-end object, called from `GameFrame_HfTickUpdate_82278C90`, and it times itself with `Timer_GetElapsed_822B6D70` (comments in `fable_2_manifest.toml`). `[patches] gui_every_hf_tick` (default true, `config/fable2_config.toml`) calls it on every HF tick instead of only on LF ticks. Because it measures elapsed time, calling it more often only refreshes the text more often.

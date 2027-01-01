@@ -14,13 +14,13 @@ The option also turns off a detailed menu and HUD log that test builds always wr
 
 ## What's different now
 
-Nothing, unless you turn the option on. With it off, the menus behave exactly as before.
+The menus respond faster on a slower processor. The option was off at first and is now on for everyone ([slow_menus](../../fix/slow_menus/overview.md)). With it off, the menus behave exactly as before.
 
 ## What players need to do
 
-Nothing. To try it: in the launcher, open **Advanced Options → Patches → Experimental**, turn on **Menu layout cache** and save, or set `menu_layout_cache = true` under `[perf]` in `fable2_config.toml`. It takes effect at the next start.
+Nothing. To turn it off: in the launcher, open **Advanced Options → Patches**, turn off **Menu layout cache** and save, or set `menu_layout_cache = false` under `[perf]` in `fable2_config.toml`. It takes effect at the next start.
 
 ## Known issues
 
-- Not yet tested in the game. If a menu looks wrong with it on (a cover, a page or the character cards in the wrong place), turn it off and report which screen and window shape.
+- If a menu looks wrong with it on (a cover, a page or the character cards in the wrong place), turn it off and report which screen and window shape.
 - With the option on, the detailed layout log is off. The developer console's `ws log on` turns it back on, and the cache then does less.

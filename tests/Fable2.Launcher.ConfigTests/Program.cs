@@ -485,7 +485,7 @@ try
         HotFuncYieldEvery = 4,
         NativeConstantPackets = true,
         PreloadGameData = true,
-        MenuLayoutCache = true,
+        MenuLayoutCache = false,
         SessionLog = false,
         SessionKeep = 12,
         NativeRefcount = true,
@@ -532,7 +532,7 @@ try
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
     Require(readBack.NativeConstantPackets, "native_constant_packets roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
-    Require(readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");
+    Require(!readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");
     Require(!readBack.SessionLog, "session_log roundtrip failed");
     Require(readBack.SessionKeep == 12, "session_keep roundtrip failed");
     Require(readBack.NativeRefcount, "native_refcount roundtrip failed");
@@ -699,19 +699,21 @@ try
     Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "unknown output_channels did not fall back to auto");
     File.WriteAllText(audioPath, "config_version = 1\n");
     Require(Fable2ConfigFile.Read(audioPath).OutputChannels == "auto", "a missing output_channels did not default to auto");
-    // The menu layout cache is opt-in. Read a manual edit, turn it off and re-enable it.
+    // The menu layout cache is on by default. Read a manual edit, turn it on and off again.
     string menuLayoutCachePath = Path.Combine(testDirectory, "menu_layout_cache.toml");
-    Require(!Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache must default to off");
-    File.WriteAllText(menuLayoutCachePath, "[perf]\nmenu_layout_cache = true\nother_option = 42\n");
+    Require(Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache must default to on");
+    File.WriteAllText(menuLayoutCachePath, "[perf]\nother_option = 42\n");
+    Require(Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "a missing menu_layout_cache did not default to on");
+    File.WriteAllText(menuLayoutCachePath, "[perf]\nmenu_layout_cache = false\nother_option = 42\n");
     var menuLayoutCacheValues = Fable2ConfigFile.Read(menuLayoutCachePath);
-    Require(menuLayoutCacheValues.MenuLayoutCache, "menu_layout_cache was not loaded");
-    menuLayoutCacheValues.MenuLayoutCache = false;
-    Fable2ConfigFile.Write(menuLayoutCachePath, menuLayoutCacheValues);
-    Require(!Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache stayed enabled");
-    Require(File.ReadAllText(menuLayoutCachePath).Contains("other_option = 42"), "unrelated perf setting lost");
+    Require(!menuLayoutCacheValues.MenuLayoutCache, "menu_layout_cache = false was not loaded");
     menuLayoutCacheValues.MenuLayoutCache = true;
     Fable2ConfigFile.Write(menuLayoutCachePath, menuLayoutCacheValues);
     Require(Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache was not saved");
+    Require(File.ReadAllText(menuLayoutCachePath).Contains("other_option = 42"), "unrelated perf setting lost");
+    menuLayoutCacheValues.MenuLayoutCache = false;
+    Fable2ConfigFile.Write(menuLayoutCachePath, menuLayoutCacheValues);
+    Require(!Fable2ConfigFile.Read(menuLayoutCachePath).MenuLayoutCache, "menu_layout_cache stayed enabled");
     Console.WriteLine("Advanced options (fable2_config.toml) roundtrip and preservation passed.");
 
     // Co-op keys: enable_coop, coop_join_in_game_only, coop_player2_profile,
