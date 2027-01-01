@@ -5,11 +5,11 @@ public sealed record RendererOption(string Value, string Label);
 public static class GraphicsOptions
 {
     // The renderer picker: the game's gpu_plugin cvar (fable_2.toml), which the
-    // game reads at startup and the SDK persists itself. "xenos" is the D3D12
-    // plugin on Windows and, on Linux, the only plugin the build ships -- a
-    // Vulkan-only one -- so it is labelled "Vulkan" there. "xenos-vulkan" is
-    // Windows-only: the dual-backend plugin staged as rexgpu-xenos-vulkan.dll,
-    // loaded with its Vulkan backend forced (Fable2App::OnPreSetup).
+    // game reads at startup and maps to the SDK's gpu.driver. "xenos" is the D3D12
+    // driver on Windows and, on Linux, the only driver the build ships -- the
+    // Vulkan one -- so it is labelled "Vulkan" there. "xenos-vulkan" is
+    // Windows-only: the Vulkan driver, rexgpu-xenos-vulkan.dll
+    // (BindLegacySettings, src/core/fable2_engine_settings.h).
     public static readonly RendererOption[] Renderers = OperatingSystem.IsWindows()
         ? [new("xenos", "D3D12"), new("xenos-vulkan", "Vulkan")]
         : [new("xenos", "Vulkan")];

@@ -168,7 +168,7 @@ Seven rows only fit closer together: 63 apart, with each value 28 below its labe
 | `src/core/hud_minimap.h` | new: the setting, the layout, the zoom maths and the grid cells to search, without game code |
 | `src/core/hotfunc/options_row.h`, `src/core/hotfunc/camera/OptionsControlsRows.cpp` | `AddGameChoice`, moved out of the invert rows |
 | `src/core/hotfunc/difficulty/OptionsDifficultyRow.cpp` | the Mini-Map row, the row spacing, `NextRow`, `RedrawAutoJoinable` |
-| `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h`, `src/main.cpp`, `config/fable2_config.toml` | `[patches] hud_minimap`, `hud_minimap_zoom_percent` and their cvars |
+| `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h`, `src/core/fable2_settings.h`, `src/core/fable2_engine_settings.h`, `config/fable2_config.toml` | `[patches] hud_minimap`, `hud_minimap_zoom_percent` and their cvars |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, `MainWindow.axaml`, `MainWindow.axaml.cs` | Mini-Map Zoom |
 | `locales.txt` | the texts of the row, of the legend and of the launcher's option |
 | `fable_2_manifest.toml` | names for the functions used here |

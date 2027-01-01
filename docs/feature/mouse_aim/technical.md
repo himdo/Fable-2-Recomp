@@ -50,7 +50,7 @@ The earlier approach, kept as an option: while aiming, the mouse drives the gues
 
 ### Settings, console, logging
 
-- `config/fable2_config.toml` `[input]`: `mouse_aim_mode`, `mouse_aim_input`, `mouse_aim_sens`, `mouse_aim_y_ratio`, `mouse_aim_invert_y`, `mouse_aim_scale`, read at start-up into cvars of the same names (`src/core/fable2_config.cpp`, `src/main.cpp`). The launcher's Mouse panel has an aim mode dropdown and a sensitivity box (`launcher/Fable2.Launcher/Fable2ConfigFile.cs`, `MainWindow.xaml`).
+- `config/fable2_config.toml` `[input]`: `mouse_aim_mode`, `mouse_aim_input`, `mouse_aim_sens`, `mouse_aim_y_ratio`, `mouse_aim_invert_y`, `mouse_aim_scale`, read at start-up into cvars of the same names (`src/core/fable2_config.cpp`, `src/core/fable2_settings.h`). The launcher's Mouse panel has an aim mode dropdown and a sensitivity box (`launcher/Fable2.Launcher/Fable2ConfigFile.cs`, `MainWindow.xaml`).
 - Console only: `f2 mouse aim`, `aiminput`, `aimsens`, `aiminvert`, `aimscale`, `aimassist`, `aimsticky`, `aimmagnet`, `aimhop`, `aimrelease`, and `f2 pad hold` for scripted aim tests.
 - `fable2_mouse.log` P lines record the reticle (`cur=`, `atk=`), target (`tgt`/`tf`) and the `mrel`/`msup`/`mhop`/`mmag` counters. `tools/mouse_stats.py` reports reticle movement per run.
 - Manifest names added for the aim chain: `AimTargetingUpdate_827B6228`, `AimCursorUpdate_827B80B0`, `AimTargetSearch_827B9CD0`, `AimTargetGetWorldPos_827BB550`, `AimProjectToCursor_827BB948`, `AimTargetingReset_827B5F60`, `AimStickFlickDetect_827B5888`, `AimStickShape_827B60C8`, `Vec2NormalizeGetLength_822A8EF8`, `WeakHandleAssign_82978470`, `WeakHandleRelease_821940C8`.

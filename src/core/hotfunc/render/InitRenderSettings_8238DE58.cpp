@@ -12,10 +12,9 @@
 // fable2_config.toml and listed in the F4 settings menu, decides it.
 #include "fable_2_pch.h"
 
-#include <rex/cvar.h>
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 
-REXCVAR_DECLARE(bool, disable_msaa);
+#include "fable2_settings.h"
 
 extern "C" void __imp__InitRenderSettings_8238DE58(PPCContext& ctx, uint8_t* base);
 
@@ -25,7 +24,7 @@ extern "C" void InitRenderSettings_8238DE58(PPCContext& __restrict ctx, uint8_t*
   const uint32_t mode = REX_LOAD_U32(settings + 156);
   const uint32_t width = REX_LOAD_U32(settings + 148);
   const uint32_t height = REX_LOAD_U32(settings + 152);
-  if (REXCVAR_GET(disable_msaa)) {
+  if (fable2::Settings().disable_msaa.Get()) {
     REX_STORE_U32(settings + 156, 1u);
   }
   static int logged = 0;

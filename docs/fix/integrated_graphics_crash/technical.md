@@ -11,7 +11,7 @@ On laptops and handhelds running on integrated graphics, the opening cutscene pl
 ## Two different cases
 
 1. **Hybrid laptops (fixed).** Windows started the game on the built-in chip although a discrete card was present (e.g. an RTX 4090 laptop running on Intel UHD). Forcing the discrete card fixed it for two reporters.
-   **What changed (#55, `4d58a5f`):** `src/main.cpp` exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, so the drivers pick the discrete GPU by themselves. A per-app Windows Graphics setting still takes priority. It does nothing on single-GPU machines.
+   **What changed (#55, `4d58a5f`):** `src/main.cpp` exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, so the drivers pick the discrete GPU by themselves. A per-app Windows Graphics setting still takes priority. Since SDK 0.15 the exports come from the SDK, which adds them to the exe (`rexglue_optimus.cpp.in`). It does nothing on single-GPU machines.
 2. **iGPU-only machines (not fixed).** Intel Iris Xe, Intel Arc in Core Ultra chips, AMD Vega 8. There is no other card. Even where it runs, the maintainer measured under 1 FPS after the transition on an i5-1135G7 with Iris Xe (3D engine at 100% on the character select screen).
 
 ## Log analysis (Verified unless marked)

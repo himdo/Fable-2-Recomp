@@ -1,6 +1,6 @@
 // fable2_deadbeef_overlay.h - host-side ImGui overlay that draws "DEADBEEF".
 //
-// This is a SEPARATE DRAW: an ImGuiDialog registered with the SDK presenter
+// This is a SEPARATE DRAW: a dialog registered with the SDK's UI system
 // that renders "DEADBEEF" as text on top of the guest frame. It proves the
 // rendering-pipeline hook + extra-draw mechanism without touching the guest's
 // text layout (which overflows the glyph buffer on in-place extension).
@@ -18,10 +18,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 
 #include <imgui.h>
-#include <rex/ui/imgui_dialog.h>
-#include <rex/ui/imgui_drawer.h>
+#include <rex/ui/ui_system.h>
 
 namespace fable2::deadbeef_overlay {
 
@@ -57,15 +57,13 @@ inline float scale() {
 
 // A persistent ImGui dialog that draws "DEADBEEF" as raw text (no window
 // frame) at the bottom-center of the render target.
-class DeadbeefDialog : public rex::ui::ImGuiDialog {
- public:
-  explicit DeadbeefDialog(rex::ui::ImGuiDrawer* drawer) : rex::ui::ImGuiDialog(drawer) {}
-
+class DeadbeefDialog : public rex::ui::DialogBase {
  protected:
-  void OnDraw(ImGuiIO& io) override {
-    if (!enabled()) return;
+  // Always true: false would remove the overlay for good.
+  bool Draw(ImGuiIO& io) override {
+    if (!enabled()) return true;
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    if (!dl) return;
+    if (!dl) return true;
     const float w = io.DisplaySize.x;
     const float h = io.DisplaySize.y;
     // Bottom-center, just below the prompt line.
@@ -73,12 +71,13 @@ class DeadbeefDialog : public rex::ui::ImGuiDialog {
     const float y = h * 0.78f;
     dl->AddText(ImGui::GetFont(), 16.0f * scale(), ImVec2(x, y),
                 IM_COL32(255, 255, 0, 255), "DEADBEEF");
+    return true;
   }
 };
 
-// Called from ReXApp::OnCreateDialogs to register the overlay.
-inline void register_overlay(rex::ui::ImGuiDrawer* drawer) {
-  (void)new DeadbeefDialog(drawer);  // dialog retains itself
+// Called from Fable2App::OnInit to register the overlay.
+inline void register_overlay(rex::ui::IUISystem& ui) {
+  ui.AddDialog(std::make_unique<DeadbeefDialog>());  // the UI system owns it
 }
 
 }  // namespace fable2::deadbeef_overlay

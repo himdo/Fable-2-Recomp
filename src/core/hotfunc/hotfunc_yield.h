@@ -1,7 +1,7 @@
 // hotfunc_yield.h - batched NtYieldExecution for hot-function overrides.
 //
 // Guest work loops (e.g. the ProcessGameFrame_82276C30 loop) call NtYieldExecution once
-// per iteration. The SDK implements it as rex::thread::MaybeYield() =
+// per iteration. The SDK implements it as rex::platform::MaybeYield() =
 // SwitchToThread() + MemoryBarrier(). SwitchToThread is a real scheduler
 // transition: when another guest thread (vblank worker, audio, ...) is ready
 // it runs to completion/block, and the whole duration is charged to the
@@ -29,14 +29,8 @@
 #include "fable2_config.h"
 #include "hotfunc_idle_sleep.h"
 
-// Forward declaration resolved against the rexruntime.dll export
-// (.?MaybeYield@thread@rex@@YAXXZ = rex::thread::MaybeYield(), void() -
-// verified in rexruntime.def).
-namespace rex {
-namespace thread {
-void MaybeYield();
-}  // namespace thread
-}  // namespace rex
+#include <rex/platform/thread.h>  // rex::platform::MaybeYield, rex::ThreadStop
+#include <rex/ppc/context.h>      // PPCContext
 
 namespace fable2::hotfunc {
 
@@ -72,7 +66,16 @@ inline bool IdleSpinBackoff(int32_t sleep_us) {
   return slept;
 }
 
-inline void BatchedYield() {
+// Ends the thread when the title is stopping, as a call into the kernel would. A wait
+// that polls without calling the kernel needs it, or closing the game hangs.
+inline void StopPoint(const PPCContext& ctx) {
+  if (ctx.stop_requested && ctx.stop_requested->load(std::memory_order_acquire)) {
+    throw rex::ThreadStop{};
+  }
+}
+
+inline void BatchedYield(const PPCContext& ctx) {
+  StopPoint(ctx);
   const int32_t idle_sleep_us = fable2::hotfunc::IdleYieldSleepUs();
   if (idle_sleep_us > 0 && IdleSpinBackoff(idle_sleep_us)) {
     std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -86,7 +89,7 @@ inline void BatchedYield() {
   static thread_local uint32_t n = 0;
   if (++n >= static_cast<uint32_t>(every)) {
     n = 0;
-    rex::thread::MaybeYield();  // SwitchToThread() + full MemoryBarrier()
+    rex::platform::MaybeYield();  // SwitchToThread() + full MemoryBarrier()
   } else {
     // Compiler-only barrier: no mfence on x86. TSO covers hardware ordering;
     // this just stops the optimizer reordering guest accesses across the point.

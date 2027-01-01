@@ -26,14 +26,10 @@
 #include <cmath>
 #include <cstring>
 
-#include <rex/cvar.h>
-#include <rex/input/input_system.h>
-#include <rex/runtime.h>
-
+#include "device_routing.h"  // ActiveDeviceIsKeyboard
+#include "fable2_settings.h"
 #include "pubgame_cursor.h"
 #include "pubgame_swf.h"
-
-REXCVAR_DECLARE(bool, pubgame_mouse_cursor);
 
 extern "C" void __imp__PubGame_SendPadToMovie_82EEAF60(PPCContext& ctx, uint8_t* base);
 extern "C" void ProcessLoopVcall_8221FC28(PPCContext& ctx, uint8_t* base);
@@ -102,7 +98,7 @@ void SendCursor(PPCContext& __restrict ctx, uint8_t* base, uint32_t game) {
   uint32_t flags = 0;
   if (pg::TakeMoved()) flags |= pg::kFlagMoved;
   const bool inside = s.inside.load(std::memory_order_relaxed);
-  if (REXCVAR_GET(pubgame_mouse_cursor) && inside) {
+  if (fable2::Settings().pubgame_mouse_cursor.Get() && inside) {
     flags |= pg::kFlagCursor;
     if (pg::PointerShown(inside, s.pointer_allowed.load(std::memory_order_relaxed),
                          s.last_move_us.load(std::memory_order_relaxed), pg::NowUs()))
@@ -110,11 +106,9 @@ void SendCursor(PPCContext& __restrict ctx, uint8_t* base, uint32_t game) {
     if (s.mouse_a.load(std::memory_order_relaxed)) flags |= pg::kFlagMouseA;
   }
   // Keycaps or Xbox art (the movie holds both), and words in dialogs.
-  auto* rt = rex::Runtime::instance();
-  auto* input = rt ? static_cast<rex::input::InputSystem*>(rt->input_system()) : nullptr;
-  const bool keyboard = input && input->ActiveDeviceIsSynthetic(0);
+  const bool keyboard = fable2::ActiveDeviceIsKeyboard(0);
   if (keyboard) flags |= pg::kFlagKeys;
-  if (pg::MouseWords(REXCVAR_GET(pubgame_mouse_cursor),
+  if (pg::MouseWords(fable2::Settings().pubgame_mouse_cursor.Get(),
                      s.pointer_allowed.load(std::memory_order_relaxed), keyboard,
                      s.last_move_us.load(std::memory_order_relaxed),
                      s.last_key_us.load(std::memory_order_relaxed)))

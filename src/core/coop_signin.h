@@ -3,7 +3,7 @@
 // Why any of this exists
 // ----------------------
 // The ReXGlue runtime hosts exactly one Xbox profile, so
-// XamUserGetSigninState (thirdparty/rexglue-sdk/src/kernel/xam/xam_user.cpp)
+// XamUserGetSigninState (thirdparty/rexglue-sdk/src/xam/xam_user.cpp)
 // answers "signed in" for guest user 0 and "not signed in" for every other
 // user, always. Fable 2 reads that for the player behind each controller:
 //

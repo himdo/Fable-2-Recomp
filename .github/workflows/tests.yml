@@ -49,13 +49,13 @@ jobs:
       - name: Launcher tests
         run: dotnet run --project tests/Fable2.Launcher.ConfigTests -c Release
       - name: Check out the SDK sources the native tests use
-        # Only the SDK, the three header libraries the tests include and Catch2,
-        # not the SDK's other submodules (FFmpeg, SDL, the Vulkan libraries...).
+        # Only the SDK, the three libraries whose headers the tests include and
+        # Catch2, not the SDK's other submodules (FFmpeg, SDL, the Vulkan libraries...).
         shell: bash
         run: |
           git submodule update --init --depth 1 thirdparty/rexglue-sdk
           git -C thirdparty/rexglue-sdk submodule update --init --depth 1 \
-            thirdparty/fmt thirdparty/simde thirdparty/spdlog thirdparty/catch2
+            thirdparty/simde thirdparty/spdlog thirdparty/sdl3 thirdparty/catch2
       - name: Install LLVM
         # The runner's own LLVM (C:\Program Files\LLVM) lags behind its Visual
         # Studio: the STL of MSVC 14.52 and later refuses Clang older than 22

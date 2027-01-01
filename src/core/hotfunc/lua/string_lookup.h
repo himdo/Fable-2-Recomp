@@ -32,14 +32,14 @@ inline void FindString(PPCContext& ctx, Load load) {
     const uint32_t node = ctx.r3.u32;
     if (load(node + 12) == kStringTag && load(node + 8) == key) {
       ctx.r11.u64 = key;
-      ctx.cr6.compare<uint32_t>(key, key, ctx.xer);
+      ctx.cr6.Compare<uint32_t>(key, key, ctx.xer);
       return;
     }
     ctx.r3.u64 = load(node + 16);
     if (!ctx.r3.u32) {
       // The last comparison was the null link, before loading the fixed
       // nil object. Preserve the sign-extended high half in r11 too.
-      ctx.cr6.compare<uint32_t>(0, 0, ctx.xer);
+      ctx.cr6.Compare<uint32_t>(0, 0, ctx.xer);
       ctx.r11.s64 = -0x7DF60000;
       ctx.r3.s64 = ctx.r11.s64 - 0x68A0;
       return;

@@ -13,8 +13,9 @@
 #include <atomic>
 #include <format>
 
-#include <rex/logging.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/heap.h>
+#include <rex/logging/log_category.h>
+#include <rex/memory/mapped_ptr.h>
 
 #include "fable2_config.h"
 
@@ -96,33 +97,33 @@ std::string ToBeHex(uint64_t value, size_t bytes) {
 }
 
 // The SDK marks XEX code/rodata pages read-only after loading (see
-// XexModule::LoadContinue's page-descriptor protection pass), so writing a
+// XEXModule::LoadContinue's page-descriptor protection pass), so writing a
 // patch to a read-only page faults. This guard flips the guest pages an op
 // touches to read/write and restores their original protection afterwards.
-// Safe at OnPostLoadXexImage time: the guest module has not launched yet.
+// Safe at OnTitleLaunch time: the guest module has not launched yet.
 class PageWriteGuard {
  public:
-  PageWriteGuard(rex::memory::BaseHeap* heap, uint32_t address, size_t bytes)
-      : heap_(heap), page_size_(heap->page_size()) {
-    uint32_t page = address & ~(page_size_ - 1);
+  PageWriteGuard(rex::kernel::GuestMemory& memory, uint32_t address, size_t bytes)
+      : memory_(memory) {
+    uint32_t page = address & ~(kPageSize - 1);
     const uint32_t end = address + bytes;  // exclusive
     while (page < end) {
-      const uint32_t next = page + page_size_;
+      const uint32_t next = page + kPageSize;
       const uint32_t hi = next < end ? next : end;
-      access_ = heap_->QueryRangeAccess(page, hi - 1);
-      if (access_ == rex::memory::PageAccess::kReadOnly) {
+      const bool readable = memory_.GetReadOnlySpan(page, hi - page).has_value();
+      const bool writable = memory_.GetWritableSpan(page, hi - page).has_value();
+      if (readable && !writable) {
         // Protect covers every page the range touches (partial ranges are
         // rounded up to whole pages, like the XEX section pass relies on).
         const uint32_t range = hi - page;
-        if (heap_->Protect(page, range, rex::memory::kMemoryProtectRead |
-                                            rex::memory::kMemoryProtectWrite)) {
+        if (memory_.Protect(page, range, rex::kernel::GuestProtect::kReadWrite)) {
           flipped_.push_back({page, range});
         } else {
           REXSYS_ERROR("[patches]   failed to make guest page 0x{:08X} writable; "
                        "op will be skipped", page);
           return;
         }
-      } else if (access_ != rex::memory::PageAccess::kReadWrite) {
+      } else if (!readable) {
         REXSYS_ERROR("[patches]   guest page 0x{:08X} is not readable/writable "
                      "(no-access); op will be skipped", page);
         return;
@@ -135,20 +136,21 @@ class PageWriteGuard {
   ~PageWriteGuard() {
     // Restore in reverse so a multi-page op unwinds cleanly.
     for (auto it = flipped_.rbegin(); it != flipped_.rend(); ++it) {
-      heap_->Protect(it->page, it->size, rex::memory::kMemoryProtectRead);
+      (void)memory_.Protect(it->page, it->size, rex::kernel::GuestProtect::kReadOnly);
     }
   }
 
   bool ok() const { return ok_; }
 
  private:
+  // The smallest guest page. On a heap with bigger pages a step after the first
+  // finds the page writable already.
+  static constexpr uint32_t kPageSize = rex::kernel::kPageSize4KiB;
   struct Flip {
     uint32_t page;
     uint32_t size;
   };
-  rex::memory::BaseHeap* heap_;
-  uint32_t page_size_;
-  rex::memory::PageAccess access_;
+  rex::kernel::GuestMemory& memory_;
   std::vector<Flip> flipped_;
   bool ok_ = false;
 };
@@ -156,8 +158,8 @@ class PageWriteGuard {
 }  // namespace
 
 const std::vector<Patch>& Patches() {
-  // Built on first use; the config is loaded (OnPostInitLogging) before the
-  // patches are applied (OnPostLoadXexImage).
+  // Built on first use; the config is loaded (OnConfigure) before the
+  // patches are applied (OnTitleLaunch).
   static const std::vector<Patch> patches = BuildPatches();
   return patches;
 }
@@ -168,12 +170,8 @@ std::atomic<uint8_t*> g_guest_base{nullptr};
 
 uint8_t* GuestBase() { return g_guest_base.load(std::memory_order_acquire); }
 
-size_t ApplyAll(rex::memory::Memory* memory, const rex::PPCImageInfo& image) {
-  if (!memory) {
-    REXSYS_ERROR("[patches] no guest memory available; not applying patches");
-    return 0;
-  }
-  g_guest_base.store(memory->virtual_membase(), std::memory_order_release);
+size_t ApplyAll(rex::kernel::TitleRuntime& title, const rex::ppc::PPCImage& image) {
+  g_guest_base.store(title.GetMembase().GetBase(), std::memory_order_release);
 
   size_t applied = 0;
   size_t skipped = 0;
@@ -207,20 +205,13 @@ size_t ApplyAll(rex::memory::Memory* memory, const rex::PPCImageInfo& image) {
         continue;
       }
 
-      auto* heap = memory->LookupHeap(op.address);
-      if (!heap) {
-        REXSYS_ERROR("[patches]   {} {} 0x{:08X} has no guest heap; skipped",
-                     p.name, WidthName(op.width), addr);
-        ++skipped;
-        continue;
-      }
-      PageWriteGuard guard(heap, op.address, n);
+      PageWriteGuard guard(title.GetGuestMemory(), op.address, n);
       if (!guard.ok()) {
         ++skipped;
         continue;
       }
 
-      uint8_t* host = memory->TranslateVirtual<uint8_t*>(op.address);
+      uint8_t* host = title.GetMembase().TranslateVirtual<uint8_t*>(op.address);
       uint64_t old_value = 0;
       for (size_t i = 0; i < n; ++i) {
         old_value = (old_value << 8) | host[i];  // big-endian in guest memory
@@ -270,19 +261,22 @@ constexpr ShadowBiasField kShadowBiasFields[] = {
 
 }  // namespace
 
-void ApplySunShadowBias(rex::memory::Memory* memory) {
+void ApplySunShadowBias(rex::kernel::GuestMemory& memory) {
   const auto& cfg = config::Get();
   // Check every field first, so another game build is left alone.
   for (const auto& field : kShadowBiasFields) {
-    if (rex::memory::load_and_swap<float>(memory->TranslateVirtual(field.address)) !=
-        field.game) {
+    const auto current = memory.Load<rex::be_f32>(field.address);
+    if (!current || current->Get() != field.game) {
       REXSYS_WARN("[shadow-bias] unexpected value at 0x{:08X}; not applied", field.address);
       return;
     }
   }
   for (const auto& field : kShadowBiasFields) {
     const float value = cfg.*field.setting;
-    rex::memory::store_and_swap<float>(memory->TranslateVirtual(field.address), value);
+    if (!memory.Store(field.address, rex::be_f32(value))) {
+      REXSYS_WARN("[shadow-bias] could not write 0x{:08X}", field.address);
+      return;
+    }
     REXSYS_INFO("[shadow-bias] 0x{:08X}: {} -> {}", field.address, field.game, value);
   }
 }

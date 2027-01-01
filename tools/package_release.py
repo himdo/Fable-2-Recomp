@@ -38,41 +38,48 @@ class Platform:
     launcher: str
     build_files: tuple[str, ...]
     symbol_files: tuple[str, ...]
+    tracy: str
     archive: str
     appimage: bool
 
 
-# Windows ships both renderers: rexruntime.dll and rexgpu-xenos.dll are built
-# from the SDK with D3D12 and Vulkan enabled (tools/build_runtime_sdk.cmd), and
-# rexgpu-xenos-vulkan.dll is that same dual-backend plugin under the name
-# --gpu_plugin=xenos-vulkan loads (a plain rexgpu-xenos.dll launch defaults to
-# D3D12). Linux ships the Vulkan-only pair, unchanged.
+# The SDK's libraries, modules and drivers, which its CMake copies next to the
+# game ("Runtime Files" in the SDK's reference/cmake.md). The game loads most of
+# them by name at startup and stops when one is missing. TracyClient is in
+# Platform.tracy: the other libraries need it only when the SDK was built with
+# Tracy, which build.sh and tools/build_runtime_sdk.cmd turn off.
+SDK_LIBRARIES = ("rexbase", "rexppc", "rexkernel", "rexapp", "rexfilesystem", "rexhid", "rexapu",
+                 "rexui", "rexgpu", "rexxam", "rexxbdm", "rexgpu-xenos-null", "rexgpu-xenos-vulkan",
+                 "rexapu-sdl3", "rexhid-sdl3", "rexui-sdl3")
+# Windows ships both renderers; gpu.driver picks one.
+WINDOWS_LIBRARIES = SDK_LIBRARIES + ("rexgpu-xenos-d3d12", "rexhid-xinput")
 WINDOWS = Platform(
     system="windows",
     build="out/build/win-amd64-release",
     launcher="out/tests/launcher-build/Fable2Launcher.exe",
-    build_files=("fable_2.exe", "rexruntime.dll", "rexgpu-xenos.dll",
-                 "rexgpu-xenos-vulkan.dll", BUILD_INFO),
-    symbol_files=("fable_2.pdb", "rexruntime.pdb", "rexgpu-xenos.pdb"),
+    build_files=("fable_2.exe", *(f"{name}.dll" for name in WINDOWS_LIBRARIES), "SDL3.dll", BUILD_INFO),
+    symbol_files=("fable_2.pdb", *(f"{name}.pdb" for name in WINDOWS_LIBRARIES)),
+    tracy="TracyClient.dll",
     archive=".zip",
     appimage=False,
 )
-# Linux shared objects are lib<name>.so, and the game finds librexruntime.so
-# through its $ORIGIN runpath (CMakeLists.txt stages it next to the exe). No
-# symbols archive: CMakeLists.txt adds -g for Windows Release only.
+# Linux shared objects are lib<name>.so, SDL3 has its soname, and the game finds
+# them through its $ORIGIN runpath. No symbols archive: CMakeLists.txt adds -g
+# for Windows Release only.
 LINUX = Platform(
     system="linux",
     build="out/build/linux-amd64-release",
     launcher="out/tests/launcher-build/Fable2Launcher",
-    build_files=("fable_2", "librexruntime.so", "librexgpu-xenos.so", BUILD_INFO),
+    build_files=("fable_2", *(f"lib{name}.so" for name in SDK_LIBRARIES), "libSDL3.so.0", BUILD_INFO),
     symbol_files=(),
+    tracy="libTracyClient.so",
     archive=".tar.gz",
     appimage=True,
 )
 PLATFORMS = {"windows": WINDOWS, "linux": LINUX}
 # Licences of third-party code that ships in the release, as <zip name>: <repo path>.
 # - XenosTiling: Xenia's tiling code, copied into src/gui/xenos_tiling.h (fable_2.exe).
-# - rexglue-sdk: rexruntime.dll and rexgpu-xenos.dll are built from it. It is
+# - rexglue-sdk: the rex* libraries are built from it. It is
 #   BSD-3-Clause (with the Xenia-derived code), which asks binary releases to
 #   reproduce the notice. It lives in the SDK submodule.
 # - toml++: compiled into fable_2.exe (src/core/fable2_config.cpp). MIT.
@@ -112,6 +119,8 @@ def font_files(root):
 
 def release_files(root, build, launcher, platform=WINDOWS):
     files = {name: require(build / name) for name in platform.build_files}
+    if (build / platform.tracy).is_file():
+        files[platform.tracy] = build / platform.tracy
     files[Path(launcher).name] = require(launcher)
     files["README.md"] = require(root / "README.md")
     for name, source in LICENSES.items():
@@ -219,7 +228,7 @@ def package(root, build, launcher, output, version, platform=WINDOWS):
 
 # RecompLauncher unpacks the AppImage and runs AppRun from a plain folder, so
 # everything is found beside the script: APPIMAGE is not set, and there is no
-# mount point to find. The game resolves librexruntime.so through its $ORIGIN
+# mount point to find. The game resolves the SDK's libraries through its $ORIGIN
 # runpath, so AppRun has nothing to put on LD_LIBRARY_PATH.
 APP_RUN = """#!/bin/sh
 # Runs the game from wherever this AppImage was unpacked (see RecompLauncher's

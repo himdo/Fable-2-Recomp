@@ -45,10 +45,10 @@
 #include <utility>
 #include <vector>
 
-#include <rex/cvar.h>
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
+#include "fable2_settings.h"
 #include "hotfunc/hud/hud_minimap_world.h"
 #include "hotfunc/hud/map_places.h"
 #include "hotfunc/hud/map_world.h"
@@ -57,8 +57,6 @@
 #include "hud_minimap_heroes.h"
 #include "hud_minimap_sellers.h"
 #include "hud_minimap_shops.h"
-
-REXCVAR_DECLARE(bool, fit_window_hud_to_edges);
 
 extern "C" void __imp__Hud_Update_82293568(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__MapScreen_ReadRegionInfo_82410740(PPCContext& ctx, uint8_t* base);
@@ -967,7 +965,7 @@ bool Draw(PPCContext& ctx, uint8_t* base, uint32_t gui, bool zoom, float rise) {
         hm::kCoinScale);
 
   const float shift =
-      REXCVAR_GET(fit_window_hud_to_edges) ? hm::EdgeShift(hm::Aspect()) : 0.0f;
+      fable2::Settings().fit_window_hud_to_edges.Get() ? hm::EdgeShift(hm::Aspect()) : 0.0f;
   SetVec(ctx, base, &__imp__GuiElement_SetPosition_823F7678, g.root, gui, hm::kCentre.x + shift,
          hm::kCentre.y + rise, 0);
   return true;

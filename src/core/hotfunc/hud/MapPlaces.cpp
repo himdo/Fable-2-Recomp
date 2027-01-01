@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include "game_locales.h"    // the legend's texts (locales.txt)

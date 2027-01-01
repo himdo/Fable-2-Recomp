@@ -37,7 +37,7 @@ extern "C" void Yield_82CBD098(PPCContext& __restrict ctx, uint8_t* base) {
 	// NtYieldExecution = MaybeYield() (SwitchToThread + barrier) and always
 	// returns X_STATUS_SUCCESS; the threshold math below is a constant as a
 	// result. Batch the real yield (config: [perf] hotfunc_yield_every).
-	fable2::hotfunc::BatchedYield();
+	fable2::hotfunc::BatchedYield(ctx);
 	ctx.r3.s64 = 0; // X_STATUS_SUCCESS
 	// lis r11,16384
 	ctx.r11.s64 = 1073741824;

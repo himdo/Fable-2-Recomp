@@ -48,7 +48,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include <rex/logging/macros.h>  // REXSYS_* logging
+#include <rex/logging/log_category.h>  // REXSYS_* logging
 
 namespace fable2::manifestheal {
 

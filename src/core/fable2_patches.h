@@ -1,7 +1,7 @@
 // fable2_patches - runtime guest-image patch system (Xenia patch.toml format).
 //
 // Patches are applied to the decrypted XEX image in the guest arena from
-// Fable2App::OnPostLoadXexImage() - after the SDK has loaded default.xex
+// Fable2App::OnTitleLaunch() - after the SDK has loaded default.xex
 // into guest memory, before the guest module launches (the SDK documents
 // this hook as the place for data patches).
 //
@@ -24,14 +24,11 @@
 #include <string>
 #include <vector>
 
-#include <rex/image_info.h>
-
-namespace rex::memory {
-class Memory;
-}
+#include <rex/kernel/title_runtime.h>
+#include <rex/ppc/image.h>
 
 // Defined by the codegen output (generated/default/fable_2_init.cpp).
-extern const rex::PPCImageInfo PPCImageConfig;
+extern const rex::ppc::PPCImage kPPCImageConfig;
 
 namespace fable2::patches {
 
@@ -59,18 +56,18 @@ struct Patch {
 const std::vector<Patch>& Patches();
 
 // Applies all enabled patches to the loaded guest image.
-//   memory - the runtime guest memory manager (ReXApp::runtime()->memory()).
+//   title  - the loaded title, before its launch (Fable2App::OnTitleLaunch).
 //   image  - image layout for bounds checks and code/data classification.
 // Logs every write (old -> new value) plus a summary. Returns the number of
 // ops applied (out-of-range ops are skipped with an error log).
-size_t ApplyAll(rex::memory::Memory* memory, const rex::PPCImageInfo& image);
+size_t ApplyAll(rex::kernel::TitleRuntime& title, const rex::ppc::PPCImage& image);
 
 // Writes the [patches] shadow_*_bias values into the game's sun shadow
 // cascade records, if they hold the game's values.
-void ApplySunShadowBias(rex::memory::Memory* memory);
+void ApplySunShadowBias(rex::kernel::GuestMemory& memory);
 
 // Host base of the guest arena, as recompiled code addresses it (base +
-// address, plus 0x1000 at 0xE0000000 and up). Recorded by ApplyAll, which runs
+// address + REX_PHYS_HOST_OFFSET(address)). Recorded by ApplyAll, which runs
 // before the game starts; null before that. For mid-asm hooks, which get
 // registers but not the base.
 uint8_t* GuestBase();

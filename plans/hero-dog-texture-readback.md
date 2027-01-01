@@ -170,7 +170,7 @@ App (`src/`):
   comma list, e.g. `0x12704000,0x12710000`, or extend the value seeded in `Fable2App::OnPostSetup`.
 
 ## 7. Verification
-1. Build SDK (`tools/build_sdk_vulkan.cmd`) + recompile (`build.cmd -release fable_2`).
+1. Recompile (`build.cmd -release fable_2`), which builds the SDK too.
 2. Load an affected save with the hero/dog black. Trigger a regeneration (change makeup,
    shift morality, or reload). Confirm hero + dog are no longer black.
 3. Toggle `[patches] hero_dog_texture_readback = false` → black returns (A/B check).

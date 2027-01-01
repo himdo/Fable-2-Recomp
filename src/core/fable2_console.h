@@ -41,6 +41,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -67,38 +68,15 @@
 #include "fable2_ui_events.h"
 
 // The SDK's `~` console (ImGui overlay) logs through REXLOG_* and can register
-// commands with REXCVAR_DEFINE_COMMAND_ARGS (rex/cvar.h). Both are optional here
-// so the file still builds against an older SDK; see the bottom of this file.
-#if __has_include(<rex/logging.h>)
-#include <rex/logging.h>
-#define FABLE2_CONSOLE_HAVE_REXLOG 1
-#endif
+// commands with rex::ConsoleCommand (rex/console_command.h); see the bottom of
+// this file.
+#include <rex/console_command.h>
+#include <rex/logging/log_category.h>
 
 #define FABLE2_CONSOLE_BUILD "console-v12"
 
-REXCVAR_DEFINE_BOOL(console_enabled, true, "Input",
-                    "Developer command file transport (console\\in.txt / out.txt / state.txt "
-                    "next to the game data). On by default; false or FABLE2_CONSOLE=0 turns it off.");
-
-// Mouse look settings, defined in main.cpp (see src/input/mouse_direct.h).
-REXCVAR_DECLARE(bool, mouse_look);
-REXCVAR_DECLARE(int32_t, mouse_look_scale);
-REXCVAR_DECLARE(std::string, mouse_look_mode);
-REXCVAR_DECLARE(double, mouse_look_sens_x);
-REXCVAR_DECLARE(double, mouse_look_sens_y);
-REXCVAR_DECLARE(bool, mouse_look_invert_y);
-REXCVAR_DECLARE(double, mouse_look_direct_smoothing);
-REXCVAR_DECLARE(std::string, mouse_aim_mode);
-REXCVAR_DECLARE(int32_t, mouse_aim_scale);
-REXCVAR_DECLARE(std::string, mouse_aim_input);
-REXCVAR_DECLARE(double, mouse_aim_sens);
-REXCVAR_DECLARE(double, mouse_aim_y_ratio);
-REXCVAR_DECLARE(bool, mouse_aim_invert_y);
-REXCVAR_DECLARE(bool, mouse_aim_release);
-REXCVAR_DECLARE(double, mouse_aim_assist);
-REXCVAR_DECLARE(double, mouse_aim_stickiness);
-REXCVAR_DECLARE(int32_t, mouse_aim_hop_ms);
-REXCVAR_DECLARE(double, mouse_aim_magnet_speed);
+// console_enabled, and the mouse look settings (see src/input/mouse_direct.h).
+#include "fable2_settings.h"
 
 namespace fable2::console {
 
@@ -223,6 +201,7 @@ struct State {
   std::atomic<uint64_t> shot_done{0};
   bool shot_wait = false;
   Clock::time_point shot_deadline{};
+  std::future<void> shot_task;  // that thread; JoinShot() waits for it
   uint64_t pad_frames = 0;      // `pad` releases its buttons when this reaches 0
   // `pad hold`: buttons and triggers kept held under every other `pad` input
   // until `pad off`, without holding up the queue (so a test can aim with Y
@@ -256,8 +235,8 @@ inline void PublishPad(fable2::remote::InputSnapshot snap) {
 // screen shape the game renders at (what the cursor hook uses).
 inline double AimVerticalSensNow() {
   fable2::mouseaim::AimSens s;
-  s.x = REXCVAR_GET(mouse_aim_sens);
-  s.y_ratio = REXCVAR_GET(mouse_aim_y_ratio);
+  s.x = fable2::Settings().mouse_aim_sens.Get();
+  s.y_ratio = fable2::Settings().mouse_aim_y_ratio.Get();
   return fable2::mouseaim::VerticalSens(s, fable2::fitwindow::CurrentAspect());
 }
 
@@ -279,7 +258,7 @@ inline bool enabled() {
     return e && *e ? (*e != '0' ? 1 : 0) : -1;  // -1 = not set
   }();
   if (env >= 0) return env == 1;
-  return REXCVAR_GET(console_enabled);
+  return fable2::Settings().console_enabled.Get();
 }
 
 //--- Output -----------------------------------------------------------------
@@ -365,9 +344,7 @@ inline void out(const std::string& tag, const std::string& msg, bool err = false
   const std::string line = "[" + tag + "] " + (err ? "ERR " : "") + msg;
   s.last = line;
   if (err) ++s.errors;
-#ifdef FABLE2_CONSOLE_HAVE_REXLOG
   REXLOG_INFO("{}", line);
-#endif
   std::error_code ec;
   fs::create_directories(s.root / "console", ec);
   std::ofstream f(s.root / "console" / "out.txt", std::ios::app);
@@ -961,12 +938,6 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   // builds and outside photo mode. Replies "saved <path> <w>x<h>", the form
   // tools/run_scenario.py lists; the queue holds until the file is written.
   if (name == "shot") {
-    auto provider = fable2::photomode::presenter_provider();
-    rex::ui::Presenter* presenter = provider ? provider() : nullptr;
-    if (!presenter) {
-      out("shot", "no renderer to capture from yet", true);
-      return true;
-    }
     const size_t p = line.find_first_of(" \t");
     std::string arg = p == std::string::npos ? "" : line.substr(p + 1);
     arg.erase(0, arg.find_first_not_of(" \t"));
@@ -995,8 +966,8 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     const uint64_t seq = ++s.shot_seq;
     s.shot_wait = true;
     s.shot_deadline = Clock::now() + std::chrono::seconds(15);
-    std::thread([presenter, file, seq]() {
-      const auto r = fable2::framecapture::CaptureGuestOutputToPng(presenter, file.string());
+    s.shot_task = std::async(std::launch::async, [file, seq] {
+      const auto r = fable2::framecapture::CaptureGuestOutputToPng(file.string());
       if (r.ok) {
         out("shot", "saved " + file.string() + " " + std::to_string(r.width) + "x" + std::to_string(r.height));
         if (r.looked_black) out("shot", "the frame looks black (a loading screen or a fade?)");
@@ -1004,7 +975,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
         out("shot", "capture failed: " + r.error, true);
       }
       S().shot_done.store(seq);  // last, so the reply is in out.txt before the queue moves on
-    }).detach();
+    });
     return true;
   }
   // f5: what the F5 key does (runs the F5 Lua file on the next world update).
@@ -1259,22 +1230,28 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     fs::create_directories(s.root / "console", ec);
     std::ofstream f(s.root / "console" / "cvars.txt", std::ios::trunc);
     size_t n = 0;
-    for (const auto& e : rex::cvar::GetRegistry()) {
-      std::string low = e.name + " " + e.category + " " + e.description;
+    const auto matches = [&](const std::string& entry, const std::string& help) {
+      std::string low = entry + " " + help;
       for (auto& c : low) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      if (!filter.empty() && low.find(filter) == std::string::npos) continue;
+      return filter.empty() || low.find(filter) != std::string::npos;
+    };
+    for (const rex::SettingBase* e : REX_SETTINGS().Enumerate()) {
+      if (!matches(e->GetName(), e->GetHelp())) continue;
       ++n;
-      f << e.name << " = ";
-      if (e.type == rex::cvar::FlagType::Command) f << "<command>";
-      else f << (e.getter ? e.getter() : std::string("?"));
-      f << "   [" << e.category << "] default=" << e.default_value;
-      if (e.constraints.min) f << " min=" << *e.constraints.min;
-      if (e.constraints.max) f << " max=" << *e.constraints.max;
-      if (!e.constraints.allowed_values.empty()) {
+      f << e->GetName() << " = " << e->GetText() << "   default=" << e->GetDefaultText();
+      const rex::SettingConstraints& limits = e->GetConstraints();
+      if (limits.min) f << " min=" << *limits.min;
+      if (limits.max) f << " max=" << *limits.max;
+      if (!limits.allowed.empty()) {
         f << " allowed=";
-        for (const auto& a : e.constraints.allowed_values) f << a << "|";
+        for (const auto& a : limits.allowed) f << a << "|";
       }
-      f << "  -- " << e.description << "\n";
+      f << "  -- " << e->GetHelp() << "\n";
+    }
+    for (const rex::ConsoleCommand* e : REX_SETTINGS().EnumerateCommands()) {
+      if (!matches(e->GetName(), e->GetHelp())) continue;
+      ++n;
+      f << e->GetName() << " = <command>  -- " << e->GetHelp() << "\n";
     }
     out("cvars", std::to_string(n) + " written to " + (s.root / "console" / "cvars.txt").string() +
                      ". Set one by typing its name and a value in the ~ console.");
@@ -1550,7 +1527,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     namespace md = fable2::mousediag;
     std::string sub = W.size() > 1 ? W[1] : "status";
     for (auto& c : sub) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    auto flag = [](const char* cvar) { return rex::cvar::GetFlagByName(cvar); };
+    auto flag = [](const char* cvar) { return fable2::SettingText(cvar); };
     auto on_off = [&](bool& v) {
       if (W.size() < 3) return false;
       if (W[2] == "on" || W[2] == "1" || W[2] == "true") return v = true, true;
@@ -1601,7 +1578,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (sub == "smoothing") {
       bool on = false;
       if (!on_off(on)) return out("mouse", "usage: mouse smoothing on|off", true), true;
-      rex::cvar::SetFlagByName("mouse_look_smoothing", on ? "true" : "false");
+      fable2::SetSetting("mouse_look_smoothing", on ? "true" : "false");
       md::Diag::Get().Note(std::string("smoothing ") + (on ? "on" : "off"));
       out("mouse", std::string("smoothing ") + (on ? "on" : "off (previous per-poll mapping)"));
       return true;
@@ -1610,7 +1587,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       std::string m = W.size() > 2 ? W[2] : "";
       for (auto& c : m) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
       if (m != "direct" && m != "stick") return out("mouse", "usage: mouse mode direct|stick", true), true;
-      rex::cvar::SetFlagByName("mouse_look_mode", m);
+      fable2::SetSetting("mouse_look_mode", m);
       md::Diag::Get().Note("mode " + m);
       out("mouse", m == "direct" ? "mode direct: the gameplay camera takes the mouse directly "
                                    "(lock-on, cutscenes and other cameras still use the stick)"
@@ -1623,8 +1600,8 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
           (W.size() > 3 && (!parse_f(W[3], y) || y <= 0 || y > 10)))
         return out("mouse", "usage: mouse sens <x> [y]  (degrees per count, default 0.06)", true), true;
       if (W.size() <= 3) y = x;
-      rex::cvar::SetFlagByName("mouse_look_sens_x", std::to_string(x));
-      rex::cvar::SetFlagByName("mouse_look_sens_y", std::to_string(y));
+      fable2::SetSetting("mouse_look_sens_x", std::to_string(x));
+      fable2::SetSetting("mouse_look_sens_y", std::to_string(y));
       md::Diag::Get().Note("sens x=" + flag("mouse_look_sens_x") + " y=" + flag("mouse_look_sens_y"));
       out("mouse", "sens " + flag("mouse_look_sens_x") + "," + flag("mouse_look_sens_y"));
       return true;
@@ -1632,7 +1609,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (sub == "invert") {
       bool on = false;
       if (!on_off(on)) return out("mouse", "usage: mouse invert on|off", true), true;
-      rex::cvar::SetFlagByName("mouse_look_invert_y", on ? "true" : "false");
+      fable2::SetSetting("mouse_look_invert_y", on ? "true" : "false");
       md::Diag::Get().Note(std::string("invert_y ") + (on ? "on" : "off"));
       out("mouse", std::string("invert_y ") + (on ? "on" : "off"));
       return true;
@@ -1641,7 +1618,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       double v = 0;
       if (W.size() < 3 || !parse_f(W[2], v) || v < 0 || v > 0.9)
         return out("mouse", "usage: mouse smooth <0..0.9>  (0 = off)", true), true;
-      rex::cvar::SetFlagByName("mouse_look_direct_smoothing", std::to_string(v));
+      fable2::SetSetting("mouse_look_direct_smoothing", std::to_string(v));
       md::Diag::Get().Note("direct_smoothing " + flag("mouse_look_direct_smoothing"));
       out("mouse", "direct smoothing " + flag("mouse_look_direct_smoothing"));
       return true;
@@ -1649,7 +1626,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (sub == "diag") {
       bool on = false;
       if (!on_off(on)) return out("mouse", "usage: mouse diag on|off", true), true;
-      rex::cvar::SetFlagByName("mouse_look_diag", on ? "true" : "false");
+      fable2::SetSetting("mouse_look_diag", on ? "true" : "false");
       if (on) {
         md::Diag::Get().Start();
         md::Diag::Get().Note("diag on");
@@ -1662,7 +1639,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       if (!on_off(on)) return out("mouse", "usage: mouse trace on|off", true), true;
       if (on) {
         // The trace only writes to the log, so turn the log on with it.
-        rex::cvar::SetFlagByName("mouse_look_diag", "true");
+        fable2::SetSetting("mouse_look_diag", "true");
         md::Diag::Get().Start();
       }
       md::Diag::Get().Note(std::string("trace ") + (on ? "on" : "off"));
@@ -1699,7 +1676,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       if (W.size() < 3 || !ma::ParseAimSwapMode(W[2], m))
         return out("mouse", "usage: mouse aim off|rmb|detect|both", true), true;
       const std::string name = ma::AimSwapModeName(m);
-      rex::cvar::SetFlagByName("mouse_aim_mode", name);
+      fable2::SetSetting("mouse_aim_mode", name);
       md::Diag::Get().Note("aim " + name);
       const char* what = m == ma::AimSwapMode::kOff      ? "off: the mouse never moves the aim reticle"
                          : m == ma::AimSwapMode::kRmb    ? "rmb: the mouse moves the aim reticle while the aim button is held"
@@ -1715,7 +1692,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       if (W.size() < 3 || !ma::ParseAimInput(W[2], in))
         return out("mouse", "usage: mouse aiminput direct|stick", true), true;
       const std::string name = ma::AimInputName(in);
-      rex::cvar::SetFlagByName("mouse_aim_input", name);
+      fable2::SetSetting("mouse_aim_input", name);
       md::Diag::Get().Note("aiminput " + name);
       out("mouse", in == ma::AimInput::kDirect
                        ? "aim input direct: the mouse moves the reticle straight (mouse aimsens)"
@@ -1731,8 +1708,8 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
           (W.size() > 3 && (!parse_f(W[3], ratio) || ratio < 0.1 || ratio > 10)))
         return out("mouse", "usage: mouse aimsens <sideways> [up/down ratio]  (sideways reticle units per "
                             "count, default 0.0007; ratio 0.1..10, 1 = same speed on screen)", true), true;
-      rex::cvar::SetFlagByName("mouse_aim_sens", std::to_string(x));
-      if (W.size() > 3) rex::cvar::SetFlagByName("mouse_aim_y_ratio", std::to_string(ratio));
+      fable2::SetSetting("mouse_aim_sens", std::to_string(x));
+      if (W.size() > 3) fable2::SetSetting("mouse_aim_y_ratio", std::to_string(ratio));
       md::Diag::Get().Note("aimsens x=" + flag("mouse_aim_sens") + " y_ratio=" + flag("mouse_aim_y_ratio"));
       out("mouse", "aim sens " + flag("mouse_aim_sens") + " sideways, up/down ratio " + flag("mouse_aim_y_ratio") +
                        " (up/down " + std::to_string(AimVerticalSensNow()) + " per count at this screen shape)");
@@ -1741,7 +1718,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (sub == "aiminvert") {
       bool on = false;
       if (!on_off(on)) return out("mouse", "usage: mouse aiminvert on|off", true), true;
-      rex::cvar::SetFlagByName("mouse_aim_invert_y", on ? "true" : "false");
+      fable2::SetSetting("mouse_aim_invert_y", on ? "true" : "false");
       md::Diag::Get().Note(std::string("aiminvert ") + (on ? "on" : "off"));
       out("mouse", std::string("aim invert_y ") + (on ? "on" : "off"));
       return true;
@@ -1749,7 +1726,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (sub == "aimrelease") {
       bool on = false;
       if (!on_off(on)) return out("mouse", "usage: mouse aimrelease on|off", true), true;
-      rex::cvar::SetFlagByName("mouse_aim_release", on ? "true" : "false");
+      fable2::SetSetting("mouse_aim_release", on ? "true" : "false");
       md::Diag::Get().Note(std::string("aimrelease ") + (on ? "on" : "off"));
       out("mouse", on ? "aim release on: moving the mouse lets go of a highlighted target"
                       : "aim release off: only the left stick lets go (the game's own behaviour)");
@@ -1761,7 +1738,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       if (W.size() < 3 || !parse_f(W[2], v) || !(v >= ma::kAimAssistMin && v <= ma::kAimAssistMax))
         return out("mouse", "usage: mouse aimassist <0.5..8>  (1 = the game's reach, default 1)", true),
                true;
-      rex::cvar::SetFlagByName("mouse_aim_assist", std::to_string(v));
+      fable2::SetSetting("mouse_aim_assist", std::to_string(v));
       md::Diag::Get().Note("aimassist " + std::to_string(v));
       out("mouse", "aim assist " + std::to_string(v) + "x the game's resting pick reach");
       return true;
@@ -1773,7 +1750,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
         return out("mouse", "usage: mouse aimsticky <0..0.5>  (cursor units the mouse pulls before a "
                             "highlight lets go; 0 = any movement, default 0.1)", true),
                true;
-      rex::cvar::SetFlagByName("mouse_aim_stickiness", std::to_string(v));
+      fable2::SetSetting("mouse_aim_stickiness", std::to_string(v));
       md::Diag::Get().Note("aimsticky " + std::to_string(v));
       out("mouse", "aim stickiness " + std::to_string(v) + " (pull before letting go)");
       return true;
@@ -1785,7 +1762,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
         return out("mouse", "usage: mouse aimmagnet <0..5>  (reticle speed in aim units per second below "
                             "which the game's moving pick runs; 0 = off, default 0.5)", true),
                true;
-      rex::cvar::SetFlagByName("mouse_aim_magnet_speed", std::to_string(v));
+      fable2::SetSetting("mouse_aim_magnet_speed", std::to_string(v));
       md::Diag::Get().Note("aimmagnet " + std::to_string(v));
       out("mouse", v > 0.0 ? "aim magnetism below " + std::to_string(v) + " units/s"
                            : std::string("aim magnetism off"));
@@ -1797,7 +1774,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
         return out("mouse", "usage: mouse aimhop <0..1000>  (ms between wheel target hops, default 100)",
                    true),
                true;
-      rex::cvar::SetFlagByName("mouse_aim_hop_ms", std::to_string(v));
+      fable2::SetSetting("mouse_aim_hop_ms", std::to_string(v));
       md::Diag::Get().Note("aimhop " + std::to_string(v));
       out("mouse", "wheel target hops at most every " + std::to_string(v) + " ms");
       return true;
@@ -1806,7 +1783,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       uint64_t v = 0;
       if (W.size() < 3 || !parse_u(W[2], v) || v < 1 || v > 4096)
         return out("mouse", "usage: mouse aimscale <1..4096>  (256 = 1x)", true), true;
-      rex::cvar::SetFlagByName("mouse_aim_scale", std::to_string(v));
+      fable2::SetSetting("mouse_aim_scale", std::to_string(v));
       md::Diag::Get().Note("aim_scale " + flag("mouse_aim_scale"));
       out("mouse", "aim scale " + flag("mouse_aim_scale"));
       return true;
@@ -1841,7 +1818,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     // fit-window module (fable2_fit_window.h) while the game runs.
     namespace fw = fable2::fitwindow;
     const std::string sub = W.size() > 1 ? W[1] : "status";
-    auto flag = [](const char* cvar) { return rex::cvar::GetFlagByName(cvar); };
+    auto flag = [](const char* cvar) { return fable2::SettingText(cvar); };
     auto on_off = [&](const std::string& w, bool& v) {
       if (w == "on" || w == "1" || w == "true") return v = true, true;
       if (w == "off" || w == "0" || w == "false") return v = false, true;
@@ -1857,7 +1834,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
                     ", guest 0x8209FE7C=" + fstr(fw::GuestAspect()) + " 0x8209FDF4=" + fstr(fw::GuestReference()));
       out("ws", std::string("hud ") + flag("fit_window_hud_to_edges") + ", native16x9 " +
                     flag("fit_window_native_16x9") + ", log " + flag("fit_window_ui_log") + ", letterbox " +
-                    flag("present_letterbox"));
+                    flag("gpu.xenos.present_letterbox"));
       return true;
     }
     if (sub == "on" || sub == "off") {
@@ -1883,13 +1860,13 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       if (a > 0 && (a < fw::kMinAspect || a > fw::kMaxAspect))
         out("ws", "clamped to " + fstr(fw::kMinAspect) + ".." + fstr(fw::kMaxAspect));
       fw::SetForcedAspect(static_cast<float>(a));
-      if (!REXCVAR_GET(fit_game_to_window)) out("ws", "saved; fit is off (ws on applies it)");
+      if (!fable2::Settings().fit_game_to_window.Get()) out("ws", "saved; fit is off (ws on applies it)");
       out("ws", a > 0 ? "aspect forced to " + fstr(fw::CurrentAspect()) : "aspect follows the window (" + fstr(fw::CurrentAspect()) + ")");
       return true;
     }
     if (sub == "apply") {
       fw::Reapply();
-      if (!fw::Installed() || !REXCVAR_GET(fit_game_to_window)) fable2::guilua::enqueue_all("fitwin_A",
+      if (!fw::Installed() || !fable2::Settings().fit_game_to_window.Get()) fable2::guilua::enqueue_all("fitwin_A",
           "__fitwin_A = " + fstr(fw::UiAspect()));
       out("ws", "re-applied, aspect " + fstr(fw::UiAspect()));
       return true;
@@ -1916,7 +1893,7 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (cvar) {
       bool v = false;
       if (W.size() < 3 || !on_off(W[2], v)) return out("ws", "usage: ws " + sub + " on|off", true), true;
-      rex::cvar::SetFlagByName(cvar, v ? "true" : "false");
+      fable2::SetSetting(cvar, v ? "true" : "false");
       out("ws", std::string(cvar) + " = " + flag(cvar) +
                     (sub == "hud" ? " (takes effect when the next UI screen loads)" : ""));
       return true;
@@ -1932,27 +1909,26 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
       out("cvar", "usage: cvar <name> [value]  (cvars [filter] lists them)", true);
       return true;
     }
-    const rex::cvar::FlagEntry* entry = nullptr;
-    for (const auto& e : rex::cvar::GetRegistry())
-      if (e.name == W[1]) entry = &e;
+    const auto entry = REX_SETTINGS().Find(fable2::detail::FullSettingName(W[1]));
     if (!entry) {
+      for (const rex::ConsoleCommand* e : REX_SETTINGS().EnumerateCommands()) {
+        if (e->GetName() != W[1]) continue;
+        out("cvar", W[1] + " is a command; type it in the ~ console", true);
+        return true;
+      }
       out("cvar", "unknown cvar " + W[1] + " (cvars " + W[1] + " searches)", true);
       return true;
     }
-    if (entry->type == rex::cvar::FlagType::Command) {
-      out("cvar", W[1] + " is a command; type it in the ~ console", true);
-      return true;
-    }
     if (W.size() == 2) {
-      out("cvar", W[1] + " = " + rex::cvar::GetFlagByName(W[1]) + "  (default " + entry->default_value + ")");
+      out("cvar", W[1] + " = " + (*entry)->GetText() + "  (default " + (*entry)->GetDefaultText() + ")");
       return true;
     }
     const std::string v = rest_after(line, 2);
-    if (!rex::cvar::SetFlagByName(W[1], v)) {
+    if (!fable2::SetSetting(W[1], v)) {
       out("cvar", "rejected: " + W[1] + " = " + v, true);
       return true;
     }
-    out("cvar", W[1] + " = " + rex::cvar::GetFlagByName(W[1]));
+    out("cvar", W[1] + " = " + fable2::SettingText(W[1]));
     return true;
   }
   if (name == "autoexec") {
@@ -2364,7 +2340,7 @@ inline void service_world_thread(PPCContext& ctx, uint8_t* base) {
 // whether or not the console is on, from service_world_thread(): like every
 // RunScript, it must run on the world's thread, not from MainRenderLoop.
 inline void poll_mouse_direct(PPCContext& ctx, uint8_t* base) {
-  if (!REXCVAR_GET(mouse_look) || REXCVAR_GET(mouse_look_mode) == "stick") return;
+  if (!fable2::Settings().mouse_look.Get() || fable2::Settings().mouse_look_mode.Get() == "stick") return;
   if (!fable2::mousedirect::BootState().ShouldTry(fable2::mousediag::NowUs())) return;
   fable2::mousediag::Diag::Get().Note("direct starting mouse_direct.lua");
   run_world_script(ctx, base, "scripts/recomp/mouse_direct.lua");
@@ -2886,12 +2862,12 @@ extern "C" void sub_82A19CD8(PPCContext& ctx, uint8_t* base) {
       };
       if (arg == "1" || arg == "0") {
         double dx = 0.0, dy = 0.0;
-        mdir::State().Drain(arg == "1", now, REXCVAR_GET(mouse_look_direct_smoothing), dx, dy);
+        mdir::State().Drain(arg == "1", now, fable2::Settings().mouse_look_direct_smoothing.Get(), dx, dy);
         mdir::Settings st;
-        st.sens_x_deg = REXCVAR_GET(mouse_look_sens_x);
-        st.sens_y_deg = REXCVAR_GET(mouse_look_sens_y);
-        st.scale = REXCVAR_GET(mouse_look_scale);
-        st.invert_y = REXCVAR_GET(mouse_look_invert_y);
+        st.sens_x_deg = fable2::Settings().mouse_look_sens_x.Get();
+        st.sens_y_deg = fable2::Settings().mouse_look_sens_y.Get();
+        st.scale = fable2::Settings().mouse_look_scale.Get();
+        st.invert_y = fable2::Settings().mouse_look_invert_y.Get();
         const mdir::CameraDelta d = mdir::ToCamera(dx, dy, st);
         const float v[2] = {static_cast<float>(d.yaw), static_cast<float>(d.height)};
         push(v, 2);
@@ -2951,18 +2927,27 @@ extern "C" void sub_82A19CD8(PPCContext& ctx, uint8_t* base) {
   __imp__sub_82A19CD8(ctx, base);
 }
 
-// `f2 <command>` in the SDK's `~` console. One registered name, so it cannot
-// collide with the SDK's own cvars and commands (echo, find, ...). Skipped when
-// the SDK has no argument-taking command macro.
-#if defined(REXCVAR_DEFINE_COMMAND_ARGS)
+// `f2 <command>` in the SDK's `~` console (its full name is fable2.f2). One registered
+// name, so it cannot collide with the SDK's own cvars and commands (echo, find, ...).
 namespace fable2::console {
-inline void f2_command(std::string_view args) {
+inline rex::Result<void> f2_command(std::string_view args) {
   S().active.store(true, std::memory_order_relaxed);
   std::string text(args);
   if (text.find_first_not_of(" \t") == std::string::npos) text = "help";
   enqueue_text(text);
+  return {};
+}
+
+// Adds the command to the game's settings. Call before they are registered.
+inline void AddOverlayCommand() {
+  static rex::ConsoleCommand command(
+      &fable2::Settings(), "f2",
+      "Fable 2 dev commands: f2 help | f2 warp <x> <y> <z> | f2 god on | f2 peek <addr>",
+      &f2_command);
+}
+
+// Waits for a `shot` still being written. Call before the app shuts down.
+inline void JoinShot() {
+  if (S().shot_task.valid()) S().shot_task.wait();
 }
 }  // namespace fable2::console
-REXCVAR_DEFINE_COMMAND_ARGS(f2, fable2::console::f2_command, "Fable2",
-                            "Fable 2 dev commands: f2 help | f2 warp <x> <y> <z> | f2 god on | f2 peek <addr>");
-#endif

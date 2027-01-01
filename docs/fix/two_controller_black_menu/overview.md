@@ -16,4 +16,6 @@ Whoever presses a button becomes player one. When a controller presses a button,
 
 ## What players need to do
 
-Nothing. For testing, `FABLE2_PRIMARY_SLOT_REMAP=0` switches the swap off and brings the old behaviour back.
+Nothing.
+
+Since SDK 0.15 the swap is gone, because it is no longer needed: without co-op every controller plays as player one.

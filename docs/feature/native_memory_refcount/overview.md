@@ -8,7 +8,7 @@ The game copies memory and counts references to shared objects thousands of time
 
 - It makes that fast copy more careful. The console can reach the same memory through more than one address, and the fast copy didn't know that. When a copy's source and destination are two names for the same bytes, the game now uses its original copy code, which handles that case the way the console does. This is always on.
 - It adds an experimental setting that also gives a faster path to one kind of copy whose source and destination overlap.
-- It adds an experimental setting that makes two of the game's busiest reference-counting functions take one lock where they used to take two.
+- It adds an experimental setting that makes two of the game's busiest reference-counting functions leave out steps that only the console needs.
 
 ## What's different now
 
