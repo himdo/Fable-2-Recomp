@@ -1,6 +1,6 @@
 # Quest Romance Gender Swap: technical
 
-**Status:** open PR #363 · **Commits:** 1318b16 · **Last checked against:** 1940984
+**Status:** open PR #363 · **Commits:** 1318b16 · **Last checked against:** 85ff8f0
 
 `[patches] quest_romance_gender_swap` (bool, default false, read at start-up). Code: `src/core/quest_romance.h` (no game needed, tested by `tests/native/test_quest_romance.cpp`), `src/core/hotfunc/lua/ScriptPatches.cpp` (the version) and `src/core/hotfunc/quest/QuestRomance.cpp` (Alex's preference).
 
@@ -37,5 +37,7 @@ In game, Windows, 2026-12-31, in a copy of the install; the hero is female unles
 | off | Save made with the option on, quest not accepted yet | back to Victoria; the female Alex refuses again |
 
 The swapped quest was played from the ghost to the end screen: look at the ghost, accept, Alex's two scenes, the choice of note or marriage, the wedding and Victor's last scene. Alex's love, the engagement, the wedding and the travelling were done from the console, and so was the quest's 7-second wait after accepting.
+
+Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): with the option on and a female hero, Victor is the ghost and the female Alex accepts the ring. The other rows were not repeated.
 
 Not tested: courting and the wedding by hand, the ending with the rejection note, co-op, the other language versions, Linux.
