@@ -51,6 +51,8 @@
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
 #include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
+#include "hud_minimap.h"  // hud_minimap
+#include "hotfunc/hud/hud_minimap_world.h"  // its enemies
 #include "look_invert.h"  // invert_camera / invert_aim
 #include "menu_items.h"
 #include "game_locales.h"
@@ -730,6 +732,39 @@ class Fable2App : public rex::ReXApp {
         });
       });
     }
+    // hud_minimap changes in the game too (Options > Game), so it works the same way.
+    {
+      namespace hm = fable2::hudminimap;
+      const auto source = rex::cvar::GetFlagSource("hud_minimap");
+      if (source != rex::cvar::Source::kCommandLine && source != rex::cvar::Source::kEnvironment) {
+        rex::cvar::SetFlagByName("hud_minimap", cfg.hud_minimap);
+      }
+      hm::Current().store(
+          hm::Parse(rex::cvar::GetFlagByName("hud_minimap")).value_or(hm::kDefaultMode));
+      hm::AspectSource() = &fable2::fitwindow::CurrentAspect;
+      rex::cvar::RegisterChangeCallback("hud_minimap", [this](std::string_view, std::string_view text) {
+        const auto mode = hm::Parse(text);
+        if (!mode) return;
+        hm::Current().store(*mode);
+        app_context().CallInUIThread([mode] { fable2::config::SaveHudMiniMap(hm::Name(*mode)); });
+      });
+      const auto zoom_source = rex::cvar::GetFlagSource("hud_minimap_zoom_percent");
+      if (zoom_source != rex::cvar::Source::kCommandLine && zoom_source != rex::cvar::Source::kEnvironment) {
+        rex::cvar::SetFlagByName("hud_minimap_zoom_percent", std::to_string(cfg.hud_minimap_zoom_percent));
+      }
+      hm::ZoomPercent().store(hm::ParseZoomPercent(rex::cvar::GetFlagByName("hud_minimap_zoom_percent"))
+                                  .value_or(hm::kDefaultZoomPercent));
+      rex::cvar::RegisterChangeCallback("hud_minimap_zoom_percent", [this](std::string_view, std::string_view text) {
+        const auto percent = hm::ParseZoomPercent(text);
+        if (!percent) return;
+        hm::ZoomPercent().store(*percent);
+        app_context().CallInUIThread([percent] { fable2::config::SaveHudMiniMapZoom(*percent); });
+      });
+      // Accept on Options > Game runs on a game thread; the setting is stored from here.
+      hm::SetSaver([this](hm::Mode mode) {
+        app_context().CallInUIThread([mode] { rex::cvar::SetFlagByName("hud_minimap", hm::Name(mode)); });
+      });
+    }
     // NOTE: the hero/dog readback fix (readback_resolve_force_addresses) is a
     // GPU-PLUGIN cvar, so it is seeded in OnPostSetup() (after the plugin is
     // loaded) rather than here - see plans/hero-dog-texture-readback.md.
@@ -891,6 +926,7 @@ class Fable2App : public rex::ReXApp {
       fable2::console::service_world_thread(c, b);
       // The difficulty chosen on the New Game cards or with F8 (no RunScript).
       fable2::difficulty::OnWorldUpdate(c, b);
+      fable2::hudminimap::OnWorldUpdate(c, b);  // the enemies on the HUD mini-map
     };
     fable2::photomode::game_command_busy() = [] {
       auto& c = fable2::console::S();

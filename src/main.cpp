@@ -143,6 +143,16 @@ REXCVAR_DEFINE_BOOL(mouse_controller_priority, true, "Input",
 REXCVAR_DEFINE_BOOL(disable_msaa, false, "Patches",
                     "Disable MSAA (restart to apply): no 2x anti-aliasing, faster, jaggier edges")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+// HUD mini-map ([patches] hud_minimap, seeded from fable2_config.toml in src/core/fable_2_app.h):
+// src/core/hotfunc/hud/HudMiniMap.cpp. Also a row on the game's Options > Game page.
+REXCVAR_DEFINE_STRING(hud_minimap, "off", "Patches",
+                      "Mini-map at the bottom right of the HUD (also in Options > Game): \"off\", "
+                      "\"standard\" (the whole region) or \"zoom\" (enlarged, follows the hero).")
+    .allowed({"off", "standard", "zoom"});
+REXCVAR_DEFINE_INT32(hud_minimap_zoom_percent, 130, "Patches",
+                     "How much larger the mini-map's \"zoom\" is than \"standard\", in percent "
+                     "(100 = twice as large).")
+    .range(1, 200);
 REXCVAR_DEFINE_BOOL(mouse_look_invert_y, false, "Input",
                     "Direct mouse camera: true = moving the mouse up makes the camera look down.");
 REXCVAR_DEFINE_DOUBLE(mouse_look_direct_smoothing, 0.0, "Input",

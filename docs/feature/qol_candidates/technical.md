@@ -19,13 +19,13 @@ Sort the [player complaints](../player_complaints/technical.md) into fixes a rec
 | R1 | Inventory/shop menu latency fix | Medium | Partly mitigated by `gui_every_hf_tick` and `high_tick_rate`; the cause isn't found |
 | R2 | "Cancel" that never casts a spell (KB/M and pad option) | Small | Not started; the launcher can already rebind keys |
 | R3 | Expression wheel usable with KB/M (#236) and a hold-timing fix (#216) | Small–Medium | Being worked on; console workarounds exist |
-| R4 | Map markers for owned houses, family members and shops | Medium | Not started; map and breadcrumb bindings exist |
+| R4 | Map markers for owned houses, family members and shops | Medium | Family members done with the HUD mini-map (`docs/feature/hud_minimap/`), the rest not started; map and breadcrumb bindings exist |
 | R5 | Property management menu (collect/set rent from anywhere) (#211) | Medium | Not started; the rent and property code is mapped on the difficulty branch |
 | R6 | Difficulty tiers (Easy/Medium/Hard/Hardcore) | Medium | In progress on `feature/game-difficulty` |
 | R7 | Optional knockout penalty (gold/XP loss) | Small | Not started; the knockout runs in the game's Lua |
 | R8 | Optional block on the rent-via-system-clock exploit | Small | Not started; how rent reads the clock isn't known |
 | R9 | Save backups, later more save slots | Small (backup) / Large (UI) | Not started; the save gate and files are mapped on the difficulty branch |
-| R10 | Collectibles tracker (gargoyles, silver keys, Demon Doors) | Small–Medium | Not started; the game already counts some per region |
+| R10 | Collectibles tracker (gargoyles, silver keys, Demon Doors) | Small–Medium | Demon Doors are on the map, locked or open (`docs/feature/hud_minimap/`), the rest not started; the game already counts some per region |
 | R11 | Breadcrumb trail colour/visibility options | Small | Not started; the game has a full breadcrumb API |
 | R12 | Achievements surfaced locally | Small (check only) | **Largely done by the SDK** (correction): overlay on F7, unlock pop-ups, saved unlocks |
 | R13 | Pub Games reward items, *if they're in the retail data* | Small–Medium | Not started; an unused `AddDebugPubItems` engine function exists |

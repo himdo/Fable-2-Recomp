@@ -237,6 +237,10 @@ with the hero's own option on and off (also after the game's own flip),
 left/right left alone while locked on, and what the Options > Controls rows
 show and Accept stores.
 
+`test_hud_minimap.cpp` covers the HUD mini-map (`src/core/hud_minimap*.h`): its
+settings, where things go on the map and in Zoom, the fade with the gestures, the
+grid cells to search, who keeps which icon, and the lists of shops, sellers and Heroes.
+
 `test_gui_auto_chunk.cpp` covers the queue of GUI Lua chunks that features post
 (`src/core/gui_auto_chunk.h`): two features waiting at once both get their turn,
 and one whose screen isn't up doesn't hold up the other.

@@ -371,6 +371,20 @@ disable_motion_blur = false
 # Default: false
 disable_msaa = false
 
+# HUD Mini-Map: shows the pause menu's round region map at the bottom right of
+# the screen while you play, with your hero, your dog and the quest markers.
+# Also in the game, under Options > Game.
+#   "off"       only in the pause menu, as in the original game
+#   "standard"  the whole region
+#   "zoom"      enlarged, and it moves with your hero in the middle
+# Default: "off"
+hud_minimap = "off"
+
+# HUD Mini-Map Zoom: how much larger "zoom" above draws the map than "standard",
+# in percent, from 1 to 200. 100 = twice as large, 200 = three times.
+# Default: 130
+hud_minimap_zoom_percent = 130
+
 # Realtime Texture Morphing (mid-asm hook fable2_hook_realtime_texture_morphing):
 # the hero's and dog's morphed skin textures are rendered straight into their
 # final texture on the GPU (the game's own RealTimeTextureMorphing mode)

@@ -482,6 +482,7 @@ try
         RealtimeTextureMorphing = true,
         HeroDogTextureReadback = false,
         NativeStringDispatch = true,
+        HudMiniMapZoomPercent = 75,
         HotFuncYieldEvery = 4,
         NativeConstantPackets = true,
         PreloadGameData = true,
@@ -530,6 +531,17 @@ try
     Require(!readBack.Interpolation, "interpolation roundtrip failed");
     Require(readBack.NativeStringDispatch, "native_string_dispatch roundtrip failed");
     Require(readBack.HotFuncYieldEvery == 4, "hotfunc_yield_every roundtrip failed");
+    Require(readBack.HudMiniMapZoomPercent == 75, "hud_minimap_zoom_percent roundtrip failed");
+    Require(writtenAdv.Contains("hud_minimap_zoom_percent = 75"), "hud_minimap_zoom_percent is not a TOML integer");
+    string zoomPath = Path.Combine(testDirectory, "mini-map-zoom.toml");
+    foreach ((string text, int percent) in new[] { ("0", 1), ("1", 1), ("200", 200), ("5000", 200), ("\"x\"", 130) })
+    {
+        File.WriteAllText(zoomPath, $"[patches]\nhud_minimap = \"zoom\"\nhud_minimap_zoom_percent = {text}\n");
+        Require(Fable2ConfigFile.Read(zoomPath).HudMiniMapZoomPercent == percent,
+            $"hud_minimap_zoom_percent = {text} should be read as {percent}");
+    }
+    Fable2ConfigFile.Write(zoomPath, new Fable2ConfigValues { HudMiniMapZoomPercent = 90 });
+    Require(File.ReadAllText(zoomPath).Contains("hud_minimap = \"zoom\""), "saving changed the mini-map's mode");
     Require(readBack.NativeConstantPackets, "native_constant_packets roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");
     Require(readBack.MenuLayoutCache, "menu_layout_cache roundtrip failed");

@@ -177,6 +177,9 @@
   en = Max distance limits how far the camera can fly from where photo mode started; 0 = no limit.
   pt-br = A distância máxima limita o quanto a câmera pode se afastar de onde o modo foto começou; 0 = sem limite. (credit: Matheus Lima)
 
+[Launcher_DescriptionMiniMapZoom]
+  en = How much larger the HUD mini-map's Zoom view is than Standard, from 1 to 200. 100 = twice as large. Turn the map on in the game: Options > Game > Mini-Map.
+
 [Launcher_DescriptionMouseLook]
   en = Turn the camera with the mouse. Disable to keep the cursor free.
   pt-br = Gire a câmera com o mouse. Desative para manter o cursor livre. (credit: Matheus Lima)
@@ -384,6 +387,9 @@
 
 [Launcher_FieldInvertCamera]
   en = INVERT CAMERA (CONTROLLER)
+
+[Launcher_FieldMiniMapZoom]
+  en = MINI-MAP ZOOM (%)
 
 [Launcher_FieldMouseSensitivity]
   en = MOUSE SENSITIVITY
@@ -1963,6 +1969,22 @@
   en = Horizontal
 [Game_Controls_InvertVertical]
   en = Vertical
+
+# Options > Game: the Mini-Map row.
+[Game_HudMiniMap_Title]
+  en = Mini-Map
+[Game_HudMiniMap_Standard]
+  en = Standard
+[Game_HudMiniMap_Zoom]
+  en = Zoom
+
+# The pause menu's map legend (docs/feature/hud_minimap).
+[Game_Map_LockedDemonDoor]
+  en = Demon Door (Locked)
+[Game_Map_OpenDemonDoor]
+  en = Demon Door (Open)
+[Game_Map_Family]
+  en = Family
 
 # Difficulty settings: the cards, the Options > Game row and the save slot label.
 [Game_Difficulty_Title]

@@ -15,6 +15,7 @@
 
 #include "../input/device_routing.h"  // ApplyDeviceOverrides (player1/2_device)
 #include "../input/look_invert.h"     // the invert_camera / invert_aim values
+#include "hud_minimap.h"              // the hud_minimap values
 
 #include <algorithm>
 #include <array>
@@ -411,6 +412,20 @@ disable_motion_blur = false
 # (Patches). false = original 2x MSAA.
 # Default: false
 disable_msaa = false
+
+# HUD Mini-Map: shows the pause menu's round region map at the bottom right of
+# the screen while you play, with your hero, your dog and the quest markers.
+# Also in the game, under Options > Game.
+#   "off"       only in the pause menu, as in the original game
+#   "standard"  the whole region
+#   "zoom"      enlarged, and it moves with your hero in the middle
+# Default: "off"
+hud_minimap = "off"
+
+# HUD Mini-Map Zoom: how much larger "zoom" above draws the map than "standard",
+# in percent, from 1 to 200. 100 = twice as large, 200 = three times.
+# Default: 130
+hud_minimap_zoom_percent = 130
 
 # Realtime Texture Morphing (mid-asm hook fable2_hook_realtime_texture_morphing):
 # the hero's and dog's morphed skin textures are rendered straight into their
@@ -986,6 +1001,15 @@ bool Load(const std::filesystem::path& path) {
                    values.disable_motion_blur);
     values.disable_msaa =
         Read<bool>(patches_table, "patches", "disable_msaa", "boolean", values.disable_msaa);
+    {
+      const std::string mode =
+          Read<std::string>(patches_table, "patches", "hud_minimap", "string", values.hud_minimap);
+      if (const auto parsed = hudminimap::Parse(mode)) values.hud_minimap = hudminimap::Name(*parsed);
+    }
+    values.hud_minimap_zoom_percent = static_cast<int32_t>(std::clamp<int64_t>(
+        Read<int64_t>(patches_table, "patches", "hud_minimap_zoom_percent", "integer",
+                      values.hud_minimap_zoom_percent),
+        hudminimap::kMinZoomPercent, hudminimap::kMaxZoomPercent));
     values.realtime_texture_morphing =
         Read<bool>(patches_table, "patches", "realtime_texture_morphing", "boolean",
                    values.realtime_texture_morphing);
@@ -1216,6 +1240,18 @@ bool SavePhotoModeGamepadToggle(const std::string& combo) {
 bool SaveDisableMsaa(bool disable) {
   g_values.disable_msaa = disable;
   return SaveSetting("patches", "disable_msaa", disable ? "true" : "false");
+}
+
+bool SaveHudMiniMap(const std::string& mode) {
+  if (g_values.hud_minimap == mode) return true;
+  g_values.hud_minimap = mode;
+  return SaveSetting("patches", "hud_minimap", "\"" + mode + "\"");
+}
+
+bool SaveHudMiniMapZoom(int32_t percent) {
+  if (g_values.hud_minimap_zoom_percent == percent) return true;
+  g_values.hud_minimap_zoom_percent = percent;
+  return SaveSetting("patches", "hud_minimap_zoom_percent", std::to_string(percent));
 }
 
 bool SaveInvertCamera(const std::string& axes) {

@@ -148,6 +148,9 @@ rem The game-side locales loader (src/menu/game_locales.h).
 rem Real-time variation for animated lights.
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_light_flicker.cpp" %CATCH_MAIN% -o "%OUT%\light-flicker.exe" || exit /b 1
 "%OUT%\light-flicker.exe" %RUN% || exit /b 1
+rem The HUD mini-map: saving the choice, the wide-window shift, markers at the edge.
+%CXX% -I"%ROOT%" "%~dp0native\test_hud_minimap.cpp" %CATCH_MAIN% -o "%OUT%\hud-minimap.exe" || exit /b 1
+"%OUT%\hud-minimap.exe" %RUN% || exit /b 1
 rem Title bar: the composed title (name + renderer + live fps meter) and the
 rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
 rem it gets the SDK includes like the other header tests.
