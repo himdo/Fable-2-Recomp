@@ -1,6 +1,6 @@
 # Same Sex Children: technical
 
-**Status:** open PR #363 · **Commits:** 1318b16 · **Last checked against:** 1940984
+**Status:** open PR #363 · **Commits:** 1318b16 · **Last checked against:** 85ff8f0
 
 `[patches] same_sex_children` (bool, default false, read at start-up). Code: `src/core/same_sex_children.h` (no game needed, tested by `tests/native/test_same_sex_children.cpp`) and `src/core/hotfunc/lua/ScriptPatches.cpp`, which changes the scripts in memory as they are loaded.
 
@@ -28,5 +28,7 @@ In game, Windows, 2026-12-31, in a copy of the install. The marriages, the homes
 | on | Bed's menu, two women | "protected" offered with a condom, greyed out without |
 | off | Save with the two husbands' baby | still there |
 | off | Female hero and wife | no baby, "protected" greyed out with a condom |
+
+Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): with the option on, a female hero and wife have a baby, and "protected" is offered with a condom and greyed out without. The other rows were not repeated.
 
 Not tested: the whole thing by hand from courting on, the child growing up over time, co-op, the other language versions, Linux.
