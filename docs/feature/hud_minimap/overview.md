@@ -1,6 +1,6 @@
 # HUD mini-map: overview
 
-**Status:** open PR · **Commits:** — · **Last checked against:** 1940984
+**Status:** open PR #365 · **Commits:** 0c69611 · **Last checked against:** 1940984
 
 ## What it does
 

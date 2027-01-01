@@ -1,6 +1,6 @@
 # HUD mini-map: technical notes
 
-**Status:** open PR · **Commits:** — · **Last checked against:** 1940984
+**Status:** open PR #365 · **Commits:** 0c69611 · **Last checked against:** 1940984
 
 Labels: **Verified** means read in the generated code or measured in the game. **Inference** means reasoned, not tested.
 
