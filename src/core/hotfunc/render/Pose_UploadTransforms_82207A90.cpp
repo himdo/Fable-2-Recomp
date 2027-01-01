@@ -19,7 +19,7 @@ void UploadRow(uint8_t* base, uint32_t src, uint32_t dst, PPCVRegister& input,
   const uint32_t aligned = src & ~15u;
   auto row = simde_mm_load_si128(reinterpret_cast<const simde__m128i*>(REX_RAW_ADDR(aligned)));
   row = simde_mm_shuffle_epi8(
-      row, simde_mm_load_si128(reinterpret_cast<const simde__m128i*>(VectorMaskL)));
+      row, simde_mm_load_si128(reinterpret_cast<const simde__m128i*>(kVectorMaskL)));
   simde_mm_store_si128(reinterpret_cast<simde__m128i*>(input.u8), row);
   fable2::pose::PackRow(packed.u16, input.u32);
   const auto halves = simde_mm_load_si128(reinterpret_cast<const simde__m128i*>(packed.u8));
@@ -60,10 +60,10 @@ extern "C" void Pose_UploadTransforms_82207A90(PPCContext& __restrict ctx, uint8
   ctx.r29.u64 = ctx.r4.u64 + 4;
   ctx.r30.u64 = ctx.r4.u64 + 8;
   ctx.r31.u64 = begin;
-  ctx.cr6.compare<uint32_t>(capacity, bytes / 2, ctx.xer);
+  ctx.cr6.Compare<uint32_t>(capacity, bytes / 2, ctx.xer);
   ctx.r7.u64 = ctx.r9.u64 = bytes;
   ctx.r8.u64 = bytes / 48;
-  ctx.cr0.compare<int32_t>(ctx.r8.s32, 0, ctx.xer);
+  ctx.cr0.Compare<int32_t>(ctx.r8.s32, 0, ctx.xer);
   ctx.r10.u64 = end;
   ctx.r11.u64 = begin;
   ctx.r3.u64 = ctx.r27.u64;
@@ -83,13 +83,13 @@ extern "C" void Pose_UploadTransforms_82207A90(PPCContext& __restrict ctx, uint8
   ctx.r8.u64 = ctx.r11.u64 - ctx.r9.u64;
   ctx.r10.u64 = 0;
   ctx.r7.u64 = uint32_t(ctx.r8.s32 / 48);
-  ctx.cr0.compare<int32_t>(ctx.r7.s32, 0, ctx.xer);
+  ctx.cr0.Compare<int32_t>(ctx.r7.s32, 0, ctx.xer);
   if (ctx.r7.u32) {
     ctx.v0 = {};
     ctx.r7.u64 = 16;
     ctx.r8.u64 = 32;
     ctx.r9.u64 = 4;
-    ctx.fpscr.enableFlushMode();
+    ctx.fpscr.SetFlushMode(ctx.vscr.nj);
     do {
       const uint32_t src = ctx.r31.u32, dst = ctx.r3.u32;
       UploadRow(base, src, dst, ctx.v12, ctx.v13, ctx.v9, ctx.v8);
@@ -99,7 +99,7 @@ extern "C" void Pose_UploadTransforms_82207A90(PPCContext& __restrict ctx, uint8
       ctx.r3.u64 += 24;
       ++ctx.r10.u64;
       ctx.r6.u64 = count();
-      ctx.cr6.compare<uint32_t>(ctx.r10.u32, ctx.r6.u32, ctx.xer);
+      ctx.cr6.Compare<uint32_t>(ctx.r10.u32, ctx.r6.u32, ctx.xer);
     } while (ctx.cr6.lt);
   }
   const uint32_t buffer = REX_LOAD_U32(ctx.r27.u32);

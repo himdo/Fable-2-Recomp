@@ -8,7 +8,7 @@
 // button does the same read before it starts the game; a second pass over
 // cached files is quick. Started from Fable2App::OnPreSetup.
 
-#include <rex/logging/macros.h>  // REXSYS_* logging
+#include <rex/logging/log_category.h>  // REXSYS_* logging
 
 #include <chrono>
 #include <cstdint>

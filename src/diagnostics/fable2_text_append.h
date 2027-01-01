@@ -173,7 +173,7 @@ inline void log_line(const char* fmt, ...) {
 // ---------------------------------------------------------------------------
 
 inline uint64_t host_addr(const uint8_t* base, uint32_t a) {
-  return (uint64_t)(base + (a >= 0xE0000000u ? a + 0x1000u : a));
+  return (uint64_t)(base + a + REX_PHYS_HOST_OFFSET(a));
 }
 
 inline bool wr(uint64_t h, size_t n) {
@@ -231,7 +231,7 @@ inline bool wr2(const uint8_t* base, uint32_t a, size_t n) {
 
 inline uint32_t load_be(const uint8_t* base, uint32_t a) {
   uint32_t w = 0;
-  std::memcpy(&w, base + (a >= 0xE0000000u ? a + 0x1000u : a), 4);
+  std::memcpy(&w, base + a + REX_PHYS_HOST_OFFSET(a), 4);
   return __builtin_bswap32(w);
 }
 
@@ -474,17 +474,17 @@ inline void write_f32_be(uint8_t* base, uint32_t a, float f) {
   uint32_t w;
   std::memcpy(&w, &f, 4);
   w = __builtin_bswap32(w);
-  std::memcpy(base + (a >= 0xE0000000u ? a + 0x1000u : a), &w, 4);
+  std::memcpy(base + a + REX_PHYS_HOST_OFFSET(a), &w, 4);
 }
 
 inline void write_u16_be(uint8_t* base, uint32_t a, uint16_t v) {
   uint16_t w = (uint16_t)((v >> 8) | (v << 8));
-  std::memcpy(base + (a >= 0xE0000000u ? a + 0x1000u : a), &w, 2);
+  std::memcpy(base + a + REX_PHYS_HOST_OFFSET(a), &w, 2);
 }
 
 inline void write_ptr_be(uint8_t* base, uint32_t a, uint32_t v) {
   uint32_t w = __builtin_bswap32(v);
-  std::memcpy(base + (a >= 0xE0000000u ? a + 0x1000u : a), &w, 4);
+  std::memcpy(base + a + REX_PHYS_HOST_OFFSET(a), &w, 4);
 }
 
 // The element's draw object must be a committed object whose vtable lives in

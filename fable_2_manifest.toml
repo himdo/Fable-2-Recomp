@@ -21,7 +21,7 @@
 
 [project]
 name = "fable_2"
-sdk_version = "0.10.0"
+sdk_version = "0.15.0"
 game_root = "."
 
 [entrypoint]
@@ -57,8 +57,8 @@ setjmp_address = 0x83000200
 #     violation.
 #   - The other six pass a short play test, alone and together. Together they
 #     make fable_2.exe about 21 % smaller. No FPS change was measured.
-# A short play test does not reach rare paths. skip_msr removes the global lock
-# the hand-written function overrides still take, and skip_lr changes what
+# A short play test does not reach rare paths. skip_msr removes the writes of the
+# interrupt-enable bit of ctx.msr, and skip_lr changes what
 # setjmp/longjmp and unwinding see, so give either one a long play test before
 # a release. Changing a flag rewrites fable_2_pch.h; if the build then stops on
 # a precompiled header that is out of date, run it again.
@@ -148,7 +148,7 @@ after_instruction = true
 [[entrypoint.midasm_hook]]
 address = 0x82EE65BC
 name = "fable2_hook_pubgame_movie_path"
-registers = ["r1"]
+registers = ["ctx"]
 after_instruction = true
 
 # Unlock Collectors Edition Content (Xenia "Unlock Collectors Edition Content"
@@ -272,22 +272,22 @@ jump_address_on_true = 0x82278D40
 [[entrypoint.midasm_hook]]
 address = 0x82A8965C
 name = "fable2_hook_cloth_collider_bone"
-registers = ["r1", "r11", "r30"]
+registers = ["ctx", "r11", "r30"]
 after_instruction = true
 [[entrypoint.midasm_hook]]
 address = 0x82A89770
 name = "fable2_hook_cloth_collider_bone"
-registers = ["r1", "r11", "r30"]
+registers = ["ctx", "r11", "r30"]
 after_instruction = true
 [[entrypoint.midasm_hook]]
 address = 0x82A898A8
 name = "fable2_hook_cloth_collider_bone"
-registers = ["r1", "r11", "r30"]
+registers = ["ctx", "r11", "r30"]
 after_instruction = true
 [[entrypoint.midasm_hook]]
 address = 0x82A899E4
 name = "fable2_hook_cloth_collider_bone"
-registers = ["r1", "r11", "r30"]
+registers = ["ctx", "r11", "r30"]
 after_instruction = true
 
 # Cloth world transform: Cloth_Step_8219ADD8 hands the cloth (r30) its world
@@ -533,14 +533,14 @@ name = "GuildChest_ProcessItems_822DE008"
 #
 # WARNING on the _Guest suffix: do NOT name these bare "KeWaitForSingleObject"
 # / "KeWaitForMultipleObjects". Codegen emits the body as
-# __imp__<name>, and rexruntimed.dll also exports __imp__KeWaitForSingleObject
+# __imp__<name>, and rexkerneld.dll also exports __imp__KeWaitForSingleObject
 # / __imp__KeWaitForMultipleObjects (the real xboxkrnl XAPI hooks). A local
 # definition silently shadows the DLL import, so the XAPI import thunks
 # (0x832B28AC / 0x832B2CDC, registered in fable_2_register.cpp) would resolve
 # to the guest wrapper instead of the SDK kernel hook. The wrapper expects
 # millisecond timeouts in the LpWakeTime field while XAPI callers pass kernel
 # 100ns LARGE_INTEGERs (0 = infinite there!), which broke all audio/video
-# worker-thread waits. Any future name must not collide with a rexruntimed.dll
+# worker-thread waits. Any future name must not collide with a rexkerneld.dll
 # export (strip the __imp__ prefix and compare; see tools/check_manifest_collisions.py).
 # Fills the NTAPI_WAIT_ENTRY LpWakeTime from a millisecond timeout:
 # -1 (INFINITE) -> 0, otherwise timeoutMs * -10000 (relative, 100ns units).
@@ -799,7 +799,7 @@ name = "ToLower_Ascii_821EE9E8"
 # gate: sub_83205F58 sets up (r3=*(obj+16), r4, r6, r7) then "cmpwi r3,1;
 # bne" to choose between (byte & 0x1F) and a fallback value (so it always
 # takes the & 0x1F path); four 0x8304-region callers (sub_83040418,
-# Func_83040FEC, Func_8304100C, Func_8304101C) share an identical
+# 0x83040FEC, 0x8304100C, 0x8304101C) share an identical
 # "lwz r3,192(r31); li r5,0; li r6,0; bl" shape; sub_8301D688 gates on a
 # byte == 118 ('v') before the call. The call shape (this + args, result
 # used as yes/no) suggests a query method the compiler folded to a constant
@@ -1611,7 +1611,7 @@ name = "BinarySearch_82C0BC08"
 # in between; together with the live-count increment that makes it act as a copy
 # constructor on a fresh slot (Inference; a rename would need the generated body
 # and the callers checked). Override: src/core/hotfunc/refcount/NativeRefcount.cpp,
-# behind [perf] native_refcount (one global-lock cycle fewer per update).
+# behind [perf] native_refcount (no MSR sequence around each update).
 [entrypoint.functions."0x821F0108"]
 name = "CopyAssign_RefCounted_821F0108"
 
@@ -48820,6 +48820,10 @@ size = 0x0018  # was 0x08D4 in XenonRecomp; trimmed to avoid overlap with 0x82BE
 name = "VtableSlotX1_82BE9680"
 size = 0x08BC
 
+# The branch at the end of 0x82BE9680 lands on this one instruction, between two functions.
+[entrypoint.functions."0x82BE9F3C"]
+size = 4
+
 [entrypoint.functions."0x82C56828"]
 name = "SwitchDispatch_82C56828"
 size = 0x0078
@@ -49059,16 +49063,8 @@ name = "Func_82CA4814"
 name = "Func_82CA4A64"
 [entrypoint.functions."0x82CA4A70"]
 name = "Func_82CA4A70"
-[entrypoint.functions."0x82CA4DE4"]
-name = "Func_82CA4DE4"
-[entrypoint.functions."0x82CA4DFC"]
-name = "TailCall_82CA4DFC"
 [entrypoint.functions."0x82CA4FB0"]
 name = "Func_82CA4FB0"
-[entrypoint.functions."0x82CA5004"]
-name = "Func_82CA5004"
-[entrypoint.functions."0x82CA5064"]
-name = "TailCall_82CA5064"
 [entrypoint.functions."0x82CA507C"]
 name = "Func_82CA507C"
 [entrypoint.functions."0x82CA51C0"]
@@ -49099,8 +49095,6 @@ name = "Func_82CA8038"
 name = "TailCall_82CA8060"
 [entrypoint.functions."0x82CA806C"]
 name = "TailCall_82CA806C"
-[entrypoint.functions."0x82CA8128"]
-name = "Func_82CA8128"
 [entrypoint.functions."0x82CA8154"]
 name = "TailCall_82CA8154"
 [entrypoint.functions."0x82CA8248"]
@@ -49119,10 +49113,6 @@ name = "TailCall_82CA91E8"
 name = "BugCheck_82CA9660"
 [entrypoint.functions."0x82CA9710"]
 name = "BugCheck_82CA9710"
-[entrypoint.functions."0x82CAB2B8"]
-name = "Func_82CAB2B8"
-[entrypoint.functions."0x82CAB2D4"]
-name = "TailCall_82CAB2D4"
 [entrypoint.functions."0x82CAF2C0"]
 name = "Sync_82CAF2C0"
 [entrypoint.functions."0x82CAF40C"]
@@ -49155,14 +49145,6 @@ name = "Func_82CB1040"
 name = "Func_82CB1390"
 [entrypoint.functions."0x82CB13EC"]
 name = "Func_82CB13EC"
-[entrypoint.functions."0x82CB4938"]
-name = "Func_82CB4938"
-[entrypoint.functions."0x82CB4974"]
-name = "Func_82CB4974"
-[entrypoint.functions."0x82CB49B0"]
-name = "TailCall_82CB49B0"
-[entrypoint.functions."0x82CB49C0"]
-name = "Func_82CB49C0"
 [entrypoint.functions."0x82CB49DC"]
 name = "Func_82CB49DC"
 [entrypoint.functions."0x82CB4B1C"]
@@ -49229,10 +49211,6 @@ name = "Sync_82CB8D48"
 name = "Sync_82CB8D7C"
 [entrypoint.functions."0x82CB8E64"]
 name = "Sync_82CB8E64"
-[entrypoint.functions."0x82CB8ECC"]
-name = "Sync_82CB8ECC"
-[entrypoint.functions."0x82CB8F00"]
-name = "Sync_82CB8F00"
 [entrypoint.functions."0x82CB9018"]
 name = "TailCall_82CB9018"
 [entrypoint.functions."0x82CBA360"]
@@ -49335,22 +49313,12 @@ name = "Func_83002E84"
 name = "TailCall_83002F18"
 [entrypoint.functions."0x8300338C"]
 name = "Func_8300338C"
-[entrypoint.functions."0x830033E0"]
-name = "Func_830033E0"
-[entrypoint.functions."0x83003414"]
-name = "TailCall_83003414"
 [entrypoint.functions."0x8300342C"]
 name = "TailCall_8300342C"
 [entrypoint.functions."0x830046B4"]
 name = "Func_830046B4"
 [entrypoint.functions."0x830046C0"]
 name = "Func_830046C0"
-[entrypoint.functions."0x83040FEC"]
-name = "Func_83040FEC"
-[entrypoint.functions."0x8304100C"]
-name = "Func_8304100C"
-[entrypoint.functions."0x8304101C"]
-name = "Func_8304101C"
 [entrypoint.functions."0x830F07A8"]
 name = "Func_830F07A8"
 [entrypoint.functions."0x830F07F8"]

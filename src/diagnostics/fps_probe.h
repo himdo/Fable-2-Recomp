@@ -27,8 +27,8 @@
 #include <fstream>
 #include <mutex>
 
-#include <rex/logging.h>
-#include <rex/ppc/func.h>
+#include <rex/logging/log_category.h>
+#include <rex/ppc/hook.h>
 
 #include <windows.h>
 
@@ -297,7 +297,7 @@ extern "C" void FrameLimiterWait_82242628(PPCContext& ctx, uint8_t* base) {
 }
 #endif  // FPS_PROBE_OVERRIDDEN_FUNCS
 
-// NOTE: the 30 fps cap is lifted at runtime with REX_VSYNC=0 (see
+// NOTE: the 30 fps cap is lifted at runtime with REX_GPU_VSYNC=0 (see
 // tools/fable2-uncapped.cmd); no guest code patch is needed or applied here.
 // This file is measurement-only. An earlier experiment patched the frame
 // limiter's start deadline (set in D3DDevice_SetRingBufferParameters_82B9BA58)

@@ -10,7 +10,7 @@ On a hybrid Intel CPU under Windows 10 (no Thread Director), the game's busiest 
 
 - `GetSystemCpuSetInformation` lists the logical processors with their `EfficiencyClass`. On hybrid Intel CPUs the performance cores have the highest class (1) and the efficiency cores the lowest (0).
 - If processor group 0 has more than one class, the process affinity is set to the logical processors of the highest class (intersected with the current process mask, so a mask set by `start /affinity` or a tool is respected). Otherwise nothing changes.
-- It runs at the start of `Fable2App::OnPreSetup`, after the config is loaded (`OnPostInitLogging`) and before the runtime creates its threads, so every thread inherits the mask. A process affinity mask also applies to threads created later.
+- It runs at the end of `Fable2App::OnConfigure`, after the config is loaded and before the runtime creates its threads, so every thread inherits the mask. A process affinity mask also applies to threads created later.
 - Only group 0 is considered: an affinity mask covers one processor group, and the process starts in group 0. Machines with more than 64 logical processors are not hybrid desktop CPUs today.
 - Non-Windows builds get an empty function.
 
@@ -18,7 +18,7 @@ On a hybrid Intel CPU under Windows 10 (no Thread Director), the game's busiest 
 
 - `config/fable2_config.toml`, `src/core/fable2_config.cpp` (template and reader), `src/core/fable2_config.h`: `[perf] prefer_performance_cores`, default false.
 - `src/core/fable2_cpu_affinity.h` (new): `fable2::ApplyPerformanceCoreAffinity()`.
-- `src/core/fable_2_app.h`: the call in `OnPreSetup`.
+- `src/core/fable_2_app.h`: the call in `OnConfigure`.
 - No game functions are called, hooked or overridden, so no manifest names.
 - Not added to the launcher, like `idle_yield_sleep_us`.
 

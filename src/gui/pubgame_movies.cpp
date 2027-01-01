@@ -2,7 +2,7 @@
 
 #include "pubgame_movies.h"
 
-#include <rex/logging.h>
+#include <rex/logging/log_category.h>
 
 #include <array>
 #include <cctype>

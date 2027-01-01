@@ -2,6 +2,8 @@
 
 **Status:** merged, not measured in game · **Commits:** SDK 85f457f, a467f23, 25f513e, 0067a19, 21cba4a, 0ab3467, 82c19dc, 1c917cb (rexglue-sdk#71–#78), pin in e6f81a1 (#350) · **Last checked against:** c9b4832 (SDK main 22d2ca4)
 
+The text describes SDK 0.10. The names in SDK 0.15, and the settings it doesn't have, are in the [settings map](../engine_0_15/technical.md#settings-map).
+
 Ported from NSA88's original [#301](https://github.com/himdo/Fable-2-Recomp/pull/301) ("N7"), whose SDK part was a `.patch` file. NSA88 agreed that anyone may use the work. Two of the changes are darokk's: the constant updates of [853644b](https://github.com/darokk/rexglue-sdk/commit/853644bda28992543247320754177fb3ca2da55b) ("Skip unchanged Vulkan constants", its constant half) and the residency half of [d6e72d4](https://github.com/darokk/rexglue-sdk/commit/d6e72d494613105bcb26b4cc6a3f609dddd4de42) ("vectorize fetch constant writes and residency invalidation"). Neither was on SDK main or in an open SDK PR (**Verified**: `git grep` of SDK main and of the open PR branches, `gh pr list`).
 
 ## Goal

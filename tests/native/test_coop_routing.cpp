@@ -5,26 +5,16 @@
 // player 2 sign-in helpers that keep the co-op join screen from freezing
 // (src/core/coop_signin.h). No game, GPU, SDL or audio device needed.
 //
-// src/input/device_routing.h needs two symbols it does not own: the
-// device_assignment cvar's storage (defined in src/main.cpp) and
+// src/input/device_routing.h needs one symbol it does not own:
 // fable2::config::Get() (src/core/fable2_config.cpp, which would drag in toml++
-// and the SDK runtime). Both are stubbed below, which also gives the test a way
+// and the SDK runtime). It is stubbed below, which also gives the test a way
 // to flip enable_coop / coop_join_in_game_only, something the real read-only
-// config cannot do.
+// config cannot do. It links the SDK's rexbase for the device_assignment setting.
 
-#include <rex/cvar.h>  // FlagEntry (needed for the stub below)
-
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "src/core/fable2_config.h"
-
-// The single SDK symbol rex/cvar.h users reference. The test registers no
-// cvars, so an empty stub satisfies the linker.
-namespace rex::cvar {
-std::optional<size_t> RegisterFlag(FlagEntry) { return {}; }
-}  // namespace rex::cvar
 
 // Stand-in for the read-only config the game loads from fable2_config.toml.
 namespace fable2::config {
@@ -35,13 +25,6 @@ Values& TestValues() {
 const Values& Get() { return TestValues(); }
 }  // namespace fable2::config
 
-// Stand-in for the cvar src/main.cpp defines. REXCVAR_DECLARE in
-// device_routing.h declares exactly this signature at global scope.
-std::string& FLAGS_device_assignment_storage_() {
-  static std::string value = "P1:keyboard,P2:gamepad1";
-  return value;
-}
-
 #include "src/input/device_routing.h"
 #include "src/core/coop_signin.h"
 
@@ -51,17 +34,17 @@ using fable2::ApplyDeviceOverrides;
 using fable2::Assignment;
 using fable2::CoopDeviceAssignment;
 using fable2::DescribeDevice;
+using fable2::DeviceInfo;
 using fable2::kKeyboardDeviceIdP1;
 using fable2::kKeyboardDeviceIdP2;
 using fable2::ParseAssignment;
 using fable2::ParsePlayerDevice;
 using fable2::WriteAssignment;
-using rex::input::DeviceId;
-using rex::input::DeviceInfo;
+using rex::hid::PadDeviceID;
 
 namespace {
 
-DeviceInfo Synthetic(DeviceId id) {
+DeviceInfo Synthetic(PadDeviceID id) {
   DeviceInfo info;
   info.id = id;
   info.synthetic = true;
@@ -71,10 +54,14 @@ DeviceInfo Synthetic(DeviceId id) {
 
 DeviceInfo Pad(uint64_t id, uint32_t ordinal) {
   DeviceInfo info;
-  info.id = static_cast<DeviceId>(id);
+  info.id = PadDeviceID{id};
   info.synthetic = false;
   info.ordinal = ordinal;
   return info;
+}
+
+void SetAssignment(const std::string& assignment) {
+  REQUIRE(fable2::Settings().device_assignment.SetText(rex::SettingLayer::kRuntime, assignment));
 }
 
 // Put the config and the gate in a known state: co-op on, player 2 gated, and
@@ -83,13 +70,13 @@ void ResetState(const std::string& assignment) {
   fable2::config::TestValues().enable_coop = true;
   fable2::config::TestValues().coop_join_in_game_only = true;
   fable2::config::TestValues().coop_player2_profile = true;
-  FLAGS_device_assignment_storage_() = assignment;
+  SetAssignment(assignment);
   fable2::coop::Reset();
   fable2::coop::ResetSystemUiPulse();
 }
 
-std::vector<DeviceId> For(const CoopDeviceAssignment& policy, uint32_t user) {
-  std::vector<DeviceId> out;
+std::vector<PadDeviceID> For(const CoopDeviceAssignment& policy, uint32_t user) {
+  std::vector<PadDeviceID> out;
   policy.DevicesForUser(user, out);
   return out;
 }
@@ -352,8 +339,8 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
-    CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
-    CHECK(For(policy, 1) == std::vector<DeviceId>{static_cast<DeviceId>(0x22)});
+    CHECK(For(policy, 0) == std::vector<PadDeviceID>{kKeyboardDeviceIdP1});
+    CHECK(For(policy, 1) == std::vector<PadDeviceID>{PadDeviceID{0x22}});
   }
 
   SECTION("two players on one keyboard get the two different synthetic pads") {
@@ -361,8 +348,8 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged(devices);
 
-    CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
-    CHECK(For(policy, 1) == std::vector<DeviceId>{kKeyboardDeviceIdP2});
+    CHECK(For(policy, 0) == std::vector<PadDeviceID>{kKeyboardDeviceIdP1});
+    CHECK(For(policy, 1) == std::vector<PadDeviceID>{kKeyboardDeviceIdP2});
   }
 
   SECTION("exactly one device per player, so nothing has to be merged") {
@@ -399,7 +386,7 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
     policy.OnDevicesChanged({Synthetic(kKeyboardDeviceIdP1), Pad(0x11, 0)});
 
-    CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
+    CHECK(For(policy, 0) == std::vector<PadDeviceID>{kKeyboardDeviceIdP1});
     CHECK(For(policy, 1).empty());
   }
 
@@ -411,27 +398,27 @@ TEST_CASE("CoopDeviceAssignment routes one device per player") {
     ResetState("P1:gamepad1,P2:keyboard");
     fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());  // player 2 connected
     // The console's pad: src/core/fable_2_app.h gives it 1 << 62.
-    const DeviceId console_pad = static_cast<DeviceId>(1ull << 62);
+    const PadDeviceID console_pad = PadDeviceID{1ull << 62};
     policy.OnDevicesChanged({Synthetic(console_pad),
                              Synthetic(kKeyboardDeviceIdP2), Pad(0x11, 0)});
 
-    const std::vector<DeviceId> p1 = For(policy, 0);
+    const std::vector<PadDeviceID> p1 = For(policy, 0);
     REQUIRE(p1.size() == 2);
     CHECK(p1[0] == console_pad);  // first, so it is merged in
-    CHECK(p1[1] == static_cast<DeviceId>(0x11));
+    CHECK(p1[1] == PadDeviceID{0x11});
     // Never player 2's: one console, one player driving it.
-    CHECK(For(policy, 1) == std::vector<DeviceId>{kKeyboardDeviceIdP2});
+    CHECK(For(policy, 1) == std::vector<PadDeviceID>{kKeyboardDeviceIdP2});
   }
 
   SECTION("no console pad in the list changes nothing") {
     ResetState("P1:keyboard,P2:gamepad1");
     policy.OnDevicesChanged({Synthetic(kKeyboardDeviceIdP1), Pad(0x11, 0)});
 
-    CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
+    CHECK(For(policy, 0) == std::vector<PadDeviceID>{kKeyboardDeviceIdP1});
   }
 
   SECTION("a synthetic device never answers a gamepad ordinal") {
-    // Synthetic devices all share ordinal 0 (InputSystem::kSyntheticOrdinal), so
+    // Synthetic devices all share ordinal 0 (fable2::DeviceInfo), so
     // matching on the ordinal alone would hand player 2 the keyboard when they
     // asked for gamepad1.
     ResetState("P1:keyboard,P2:gamepad1");
@@ -454,10 +441,10 @@ TEST_CASE("CoopDeviceAssignment keeps player 2 off the front end") {
     // black, so player 2 must not exist yet.
     CHECK(For(policy, 1).empty());
     // Player 1 is never gated -- they drive the menu.
-    CHECK(For(policy, 0) == std::vector<DeviceId>{kKeyboardDeviceIdP1});
+    CHECK(For(policy, 0) == std::vector<PadDeviceID>{kKeyboardDeviceIdP1});
 
     fable2::coop::NoteWorldSample(true, fable2::coop::NowMs());
-    CHECK(For(policy, 1) == std::vector<DeviceId>{static_cast<DeviceId>(0x11)});
+    CHECK(For(policy, 1) == std::vector<PadDeviceID>{PadDeviceID{0x11}});
   }
 
   SECTION("coop_join_in_game_only = false opts out of the gate") {
@@ -465,7 +452,7 @@ TEST_CASE("CoopDeviceAssignment keeps player 2 off the front end") {
     fable2::config::TestValues().coop_join_in_game_only = false;
     policy.OnDevicesChanged(devices);
 
-    CHECK(For(policy, 1) == std::vector<DeviceId>{static_cast<DeviceId>(0x11)});
+    CHECK(For(policy, 1) == std::vector<PadDeviceID>{PadDeviceID{0x11}});
   }
 }
 
@@ -474,7 +461,7 @@ TEST_CASE("the assignment cache follows the cvar") {
     ResetState("P1:keyboard,P2:gamepad1");
     CHECK(fable2::CurrentAssignment().player[0].keyboard);
 
-    FLAGS_device_assignment_storage_() = "P1:gamepad2,P2:keyboard";
+    SetAssignment("P1:gamepad2,P2:keyboard");
     CHECK_FALSE(fable2::CurrentAssignment().player[0].keyboard);
     CHECK(fable2::CurrentAssignment().player[0].gamepad_ordinal == 1);
     CHECK(fable2::CurrentAssignment().player[1].keyboard);
@@ -487,17 +474,17 @@ TEST_CASE("the assignment cache follows the cvar") {
     CHECK(fable2::KeyboardIsShared());
     CHECK(fable2::KeyboardP2IsRouted());
 
-    FLAGS_device_assignment_storage_() = "P1:gamepad1,P2:keyboard";
+    SetAssignment("P1:gamepad1,P2:keyboard");
     CHECK_FALSE(fable2::KeyboardIsShared());
     CHECK(fable2::KeyboardP2IsRouted());
     CHECK_FALSE(fable2::KeyboardP1IsRouted());
 
-    FLAGS_device_assignment_storage_() = "P1:keyboard,P2:gamepad1";
+    SetAssignment("P1:keyboard,P2:gamepad1");
     CHECK_FALSE(fable2::KeyboardIsShared());
     CHECK_FALSE(fable2::KeyboardP2IsRouted());
     CHECK(fable2::KeyboardP1IsRouted());
 
-    FLAGS_device_assignment_storage_() = "P1:gamepad1,P2:gamepad2";
+    SetAssignment("P1:gamepad1,P2:gamepad2");
     CHECK_FALSE(fable2::KeyboardIsShared());
     CHECK_FALSE(fable2::KeyboardP2IsRouted());
   }
@@ -510,8 +497,8 @@ TEST_CASE("the assignment cache follows the cvar") {
   }
 
   SECTION("KeyboardP1IsRouted is always true outside co-op") {
-    // Single-player keeps the SDK's SlotAssignment, which sends every synthetic
-    // device to user 0, so the keyboard pad is always in use there.
+    // Single-player sends every device to user 0, so the keyboard pad is always
+    // in use there.
     ResetState("P1:gamepad1,P2:gamepad2");
     fable2::config::TestValues().enable_coop = false;
     CHECK(fable2::KeyboardP1IsRouted());
@@ -519,7 +506,7 @@ TEST_CASE("the assignment cache follows the cvar") {
     fable2::config::TestValues().enable_coop = true;
     CHECK_FALSE(fable2::KeyboardP1IsRouted());
 
-    FLAGS_device_assignment_storage_() = "P1:keyboard,P2:gamepad1";
+    SetAssignment("P1:keyboard,P2:gamepad1");
     CHECK(fable2::KeyboardP1IsRouted());
   }
 }
@@ -543,7 +530,7 @@ TEST_CASE("the guest user the prompts follow") {
   SECTION("is player 1 whenever player 1 has the keyboard, shared or not") {
     ResetState("P1:keyboard,P2:gamepad1");
     CHECK(fable2::PromptPlayerIndex() == 0u);
-    FLAGS_device_assignment_storage_() = "P1:keyboard,P2:keyboard";
+    SetAssignment("P1:keyboard,P2:keyboard");
     CHECK(fable2::PromptPlayerIndex() == 0u);
   }
 

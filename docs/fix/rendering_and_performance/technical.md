@@ -46,7 +46,7 @@ Reported while this batch landed: Oakfield, probably the most tree-heavy area, s
 |---|---|---|---|
 | `terrain_tess_cpu` | `[patches]` | `true` | `terrain_tess_cpu` |
 | `skinning_cpu` | `[patches]` | `true` | `skinning_cpu`; with both on, `readback_memexport_fast = false` (the fast path would hand moving geometry stale data) |
-| `faster_render_targets` | `[patches]` | `true` | `execute_unclipped_draw_vs_on_cpu`, `skip_depth_clear_transfers` |
+| `faster_render_targets` | `[patches]` | `true` | `execute_unclipped_draw_vs_on_cpu`, `skip_depth_clear_transfers` (`gpu.xenos.skip_overwritten_depth_transfers` since SDK 0.15) |
 | `refresh_gpu_memory_each_frame` | `[perf]` | `false` | `clear_memory_page_state = false` when `false` |
 
 - Seeded in `src/core/fable_2_app.h` (around lines 196–230 at `e0c69c0`). The app only seeds a cvar whose source is still `kDefault`, so `fable_2.toml`, `REX_*` environment variables and the command line win.

@@ -19,7 +19,7 @@ The console had no way to take one.
 
 A new host command, `shot [file]`, in `run_host_command` (`src/core/fable2_console.h`).
 
-- **The capture:** it uses the same `fable2::framecapture::CaptureGuestOutputToPng` as photo mode and the server (`src/diagnostics/fable2_frame_capture.h`). That code reads the game's own rendered frame back from the GPU at the game's resolution, so covering windows never show up, and it works with D3D12 and Vulkan (Verified in the header's comments). The renderer comes from `fable2::photomode::presenter_provider()` (`src/input/photo_mode_state.h`), which `src/core/fable_2_app.h` sets at start-up for every build type. So `shot` works in Release builds and without photo mode on.
+- **The capture:** it uses the same `fable2::framecapture::CaptureGuestOutputToPng` as photo mode and the server (`src/diagnostics/fable2_frame_capture.h`). That code reads the game's own rendered frame back from the GPU at the game's resolution, so covering windows never show up, and it works with D3D12 and Vulkan (Verified in the header's comments). The renderer comes from the SDK (`REX_GRAPHICS()`), which has it in every build type. So `shot` works in Release builds and without photo mode on.
 - **Where the file goes:**
   - With no argument, it goes to `<game root>\console\shots\shot_<YYYYMMDD>_<HHMMSS>.png`, with `_2`, `_3` and so on added when that name is taken. This matches photo mode's naming.
   - A relative `<file>` is relative to `console\`, like `exec`. The rest of the line is the name, so it may contain spaces.

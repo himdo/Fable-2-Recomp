@@ -39,6 +39,7 @@ class RunState {
  public:
   std::atomic<bool> running{false};
   std::atomic<bool> stop{false};
+  std::atomic<bool> leaving{false};        // the app shuts down: the run ends where it is
   std::atomic<bool> camera{false};         // the runner wants photo mode's camera
   std::atomic<bool> frozen{true};          // and the world to stand still
   std::atomic<bool> script_wanted{false};  // bench_stage.lua should run

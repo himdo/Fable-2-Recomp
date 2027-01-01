@@ -20,7 +20,7 @@
 #include <cstdint>
 #include <cstring>
 
-#include <rex/system/xmemory.h>  // rex::memory::Memory (guest address -> host pointer)
+#include <rex/memory/mapped_ptr.h>  // rex::memory::GuestPtr (guest address -> host pointer)
 
 namespace fable2::mouselook {
 
@@ -48,42 +48,43 @@ inline void take_delta(int32_t& out_dx, int32_t& out_dy) {
   out_dy = dy_acc().exchange(0, std::memory_order_relaxed);
 }
 
-// Guest memory, set once at image load (Fable2App::OnPostLoadXexImage) so the
+// Guest memory, set once at image load (Fable2App::OnTitleLaunch) so the
 // camera hook can translate the camera object's guest address to a host
-// pointer. Null until set; the hook no-ops while it is null.
-inline std::atomic<rex::memory::Memory*>& memory_ref() {
-  static std::atomic<rex::memory::Memory*> m{nullptr};
+// pointer. It is the host base of guest memory. Null until set; the hook no-ops
+// while it is null.
+inline std::atomic<uint8_t*>& memory_ref() {
+  static std::atomic<uint8_t*> m{nullptr};
   return m;
 }
-inline void set_memory(rex::memory::Memory* mem) { memory_ref().store(mem, std::memory_order_release); }
+inline void set_memory(uint8_t* mem) { memory_ref().store(mem, std::memory_order_release); }
 
 // --- Big-endian guest float access (matches REX_LOAD_U32 / REX_STORE_U32) ----
-inline float read_guest_float(rex::memory::Memory* mem, uint32_t guest_addr) {
-  const uint32_t* p = mem->TranslateVirtual<const uint32_t*>(guest_addr);
+inline float read_guest_float(uint8_t* mem, uint32_t guest_addr) {
+  const uint32_t* p = rex::memory::GuestPtr<const uint32_t*>(mem, guest_addr);
   uint32_t bits = __builtin_bswap32(*p);
   float f;
   std::memcpy(&f, &bits, 4);
   return f;
 }
-inline void write_guest_float(rex::memory::Memory* mem, uint32_t guest_addr, float value) {
+inline void write_guest_float(uint8_t* mem, uint32_t guest_addr, float value) {
   uint32_t bits;
   std::memcpy(&bits, &value, 4);
-  uint32_t* p = mem->TranslateVirtual<uint32_t*>(guest_addr);
+  uint32_t* p = rex::memory::GuestPtr<uint32_t*>(mem, guest_addr);
   *p = __builtin_bswap32(bits);
 }
-inline uint32_t read_guest_u32(rex::memory::Memory* mem, uint32_t guest_addr) {
-  const uint32_t* p = mem->TranslateVirtual<const uint32_t*>(guest_addr);
+inline uint32_t read_guest_u32(uint8_t* mem, uint32_t guest_addr) {
+  const uint32_t* p = rex::memory::GuestPtr<const uint32_t*>(mem, guest_addr);
   return __builtin_bswap32(*p);
 }
 // Big-endian guest u16 access (matches REX_LOAD_U16 / REX_STORE_U16). The game's
 // XINPUT_STATE right-stick axes (RX at +12, RY at +10) are stored as big-endian
 // u16 values centered at 0x4000 (16384).
-inline uint16_t read_guest_u16(rex::memory::Memory* mem, uint32_t guest_addr) {
-  const uint16_t* p = mem->TranslateVirtual<const uint16_t*>(guest_addr);
+inline uint16_t read_guest_u16(uint8_t* mem, uint32_t guest_addr) {
+  const uint16_t* p = rex::memory::GuestPtr<const uint16_t*>(mem, guest_addr);
   return static_cast<uint16_t>(__builtin_bswap16(*p));
 }
-inline void write_guest_u16(rex::memory::Memory* mem, uint32_t guest_addr, uint16_t value) {
-  uint16_t* p = mem->TranslateVirtual<uint16_t*>(guest_addr);
+inline void write_guest_u16(uint8_t* mem, uint32_t guest_addr, uint16_t value) {
+  uint16_t* p = rex::memory::GuestPtr<uint16_t*>(mem, guest_addr);
   *p = static_cast<uint16_t>(__builtin_bswap16(value));
 }
 // True if guest_addr points into a plausibly-valid guest region. Two ranges
@@ -97,7 +98,7 @@ inline bool is_plausible_guest_ptr(uint32_t a) {
 }
 // Bounds-checked u32 read: returns ok=false (and leaves *out=0) if the address
 // is not a plausible guest pointer. Never dereferences an out-of-range address.
-inline bool try_read_guest_u32(rex::memory::Memory* mem, uint32_t guest_addr,
+inline bool try_read_guest_u32(uint8_t* mem, uint32_t guest_addr,
                                uint32_t* out) {
   if (!is_plausible_guest_ptr(guest_addr)) { *out = 0; return false; }
   *out = read_guest_u32(mem, guest_addr);
@@ -111,7 +112,7 @@ struct Quat {
   float x = 0, y = 0, z = 0, w = 1;
 };
 
-inline Quat read_guest_quat(rex::memory::Memory* mem, uint32_t guest_addr) {
+inline Quat read_guest_quat(uint8_t* mem, uint32_t guest_addr) {
   Quat q;
   q.x = read_guest_float(mem, guest_addr + 0);
   q.y = read_guest_float(mem, guest_addr + 4);
@@ -119,7 +120,7 @@ inline Quat read_guest_quat(rex::memory::Memory* mem, uint32_t guest_addr) {
   q.w = read_guest_float(mem, guest_addr + 12);
   return q;
 }
-inline void write_guest_quat(rex::memory::Memory* mem, uint32_t guest_addr, const Quat& q) {
+inline void write_guest_quat(uint8_t* mem, uint32_t guest_addr, const Quat& q) {
   write_guest_float(mem, guest_addr + 0, q.x);
   write_guest_float(mem, guest_addr + 4, q.y);
   write_guest_float(mem, guest_addr + 8, q.z);
@@ -150,7 +151,7 @@ inline Quat axis_quat(int axis, float angle) {
 // Rotate a guest quaternion in place by a yaw around `yaw_axis` and a pitch
 // around `pitch_axis` (each 0=X, 1=Y, 2=Z), applied in the camera's local frame
 // (post-multiply), then renormalized.
-inline void rotate_guest_quat(rex::memory::Memory* mem, uint32_t guest_addr, float yaw,
+inline void rotate_guest_quat(uint8_t* mem, uint32_t guest_addr, float yaw,
                               float pitch, int yaw_axis = 1, int pitch_axis = 0) {
   Quat q = read_guest_quat(mem, guest_addr);
   if (std::abs(q.x) < 1e-9f && std::abs(q.y) < 1e-9f && std::abs(q.z) < 1e-9f &&
@@ -170,12 +171,12 @@ inline void rotate_guest_quat(rex::memory::Memory* mem, uint32_t guest_addr, flo
 struct Vec3 {
   float x = 0, y = 0, z = 0;
 };
-inline Vec3 read_guest_vec3(rex::memory::Memory* mem, uint32_t guest_addr) {
+inline Vec3 read_guest_vec3(uint8_t* mem, uint32_t guest_addr) {
   return Vec3{read_guest_float(mem, guest_addr + 0),
               read_guest_float(mem, guest_addr + 4),
               read_guest_float(mem, guest_addr + 8)};
 }
-inline void write_guest_vec3(rex::memory::Memory* mem, uint32_t guest_addr, const Vec3& v) {
+inline void write_guest_vec3(uint8_t* mem, uint32_t guest_addr, const Vec3& v) {
   write_guest_float(mem, guest_addr + 0, v.x);
   write_guest_float(mem, guest_addr + 4, v.y);
   write_guest_float(mem, guest_addr + 8, v.z);

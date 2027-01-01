@@ -24,10 +24,6 @@
 
 struct PPCContext;
 
-namespace rex::ui {
-class Presenter;
-}
-
 namespace fable2::photomode {
 
 // Startup log tag: makes a stale exe obvious in the log.
@@ -535,13 +531,6 @@ inline std::function<void(const std::string&)>& pad_toggle_saver() {
 inline void set_pad_toggle(uint16_t mask) {
   pad_toggle_mask().store(mask);
   if (pad_toggle_saver()) pad_toggle_saver()(PadComboName(mask));
-}
-
-// Presenter for screenshots (set by Fable2App; the presenter may not exist yet
-// at startup, so it is queried when a screenshot is taken).
-inline std::function<rex::ui::Presenter*()>& presenter_provider() {
-  static std::function<rex::ui::Presenter*()> f;
-  return f;
 }
 
 // --- Status shown in the panel -----------------------------------------------

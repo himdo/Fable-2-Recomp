@@ -196,7 +196,7 @@ A scene with `living` set keeps its people and never freezes. `f2 bench run` tak
 
 ### The launcher's button
 
-It starts the game with `--benchmark=true`. The first time `FrontMenu_Populate` fills the main menu, the list of tests opens. The cvar goes back to `false` as soon as the game has read it (`OnPostInitLogging`), so saving the settings from the F4 menu can't keep it.
+It starts the game with `--benchmark=true`. The first time `FrontMenu_Populate` fills the main menu, the list of tests opens. The F4 menu never saves a value from the command line.
 
 ### `tools/run_benchmark.py`
 
@@ -236,7 +236,7 @@ A local build had nothing that said which code it was. `tools/stamp_build_info.p
 - It isn't the `version` key, because the launcher treats a build with a version as a release.
 - CMake configures the file in `build_info/` in the build folder. The exe's folder is CMake's own output folder, so a reconfigure would otherwise put the file back without its commit.
 - Without git the key is left out, and the build goes on.
-- A file whose line endings alone changed doesn't count. Codegen writes `fable_2_manifest.toml` and `generated/rexglue.cmake` back with other line endings, so the first full build called itself `-dirty` straight after a commit. (Verified) That is why the script asks `git diff` and not `git status`.
+- A file whose line endings alone changed doesn't count. Codegen writes `fable_2_manifest.toml` back with other line endings (up to SDK 0.10 also `generated/rexglue.cmake`), so the first full build called itself `-dirty` straight after a commit. (Verified) That is why the script asks `git diff` and not `git status`.
 
 ### What the living part can hide
 
@@ -256,12 +256,12 @@ So the **frozen part is the one to trust for small differences**, and the result
 - `src/core/fable2_bench_metrics.h` and `tests/native/test_bench_metrics.cpp`, added to `tests/run_native_tests.cmd`.
 - `src/core/fable2_bench_path.h` and `src/core/fable2_bench_route.h`, each with a native test. The route tool is called from photo mode (`step_bench_route` in `fable2_photo_mode.h`), its keys are in `keyboard_gamepad.h`, its commands in `fable2_console.h` and its messages in `locales.txt` (`Game_Benchmark_Route_*`).
 - The files of [the run](#the-run), `tests/native/test_bench_run.cpp`, and an empty `src/lua/bench_run.lua`, which has to exist when the game starts. `recomp_scripts.h` leaves the game folder's copy of it alone, as it does for the console's.
-- Hooks for the run: `fable2_photo_mode.h` (camera and pad), `keyboard_gamepad.h` (keys), `fable2_console.h` (script, answers, `bench run` and `bench cancel`), `photo_mode_dialog.h` (no panel) and `fable_2_app.h` (the text, the SDK's shortcuts).
+- Hooks for the run: `fable2_photo_mode.h` (camera and pad), `keyboard_gamepad.h` (keys), `fable2_console.h` (script, answers, `bench run` and `bench cancel`), `photo_mode_dialog.h` (no panel), `fable_2_app.h` (the text) and `host_keys.h` (the SDK's shortcuts).
 - `tools/stamp_build_info.py` and `tests/tools/test_stamp_build_info.py`, called from `CMakeLists.txt`.
 - `src/core/fable2_perf_session.h`: `BuildVersion` became `BuildInfo(folder, key)`, and `session.json` has `build.commit`.
 - The living scenes: `living` in `fable2_bench_run.h`, the scenes in `fable2_bench_scenes.h` and `fable2_bench_films.h`, `src/lua/bench_stage.lua`, the load time in `fable2_bench_metrics.h` and `fable2_bench_view.h`, the scrolling list in `bench_dialog.h`, and their texts in `locales.txt`.
 - `tools/run_benchmark.py`, `tools/scenarios/benchmark.txt` and `tests/tools/test_run_benchmark.py`. In `tools/run_scenario.py`, handing a scenario to the game is a function of its own (`hand_over`).
-- The launcher's button: `MainWindow.axaml`, `MainWindow.axaml.cs`, `GameLaunchPlan.cs`, the cvar `benchmark` in `src/main.cpp`, `OnPostInitLogging` in `src/core/fable_2_app.h` and `FrontMenu_Populate` in `src/menu/main_menu.cpp`.
+- The launcher's button: `MainWindow.axaml`, `MainWindow.axaml.cs`, `GameLaunchPlan.cs`, the setting `benchmark` in `src/core/fable2_settings.h`, `OnPostInitLogging` in `src/core/fable_2_app.h` and `FrontMenu_Populate` in `src/menu/main_menu.cpp`.
 
 ## Verification
 

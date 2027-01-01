@@ -38,7 +38,7 @@ things, in order:
    (company / product / version), preserving the manifest, so a large unsigned
    DLL reads as a real product rather than a dropped payload. Applied post-hoc,
    so it works on the prebuilt DLLs without rebuilding the SDK.
-2. **Trims the `rexruntime.dll` export table** to the curated set — every
+2. **Trims the `rexruntime.dll` export table** (SDK 0.10; 0.15 has no such DLL, so nothing is trimmed) to the curated set — every
    symbol a consumer actually imports (`fable_2.exe`, the GPU plugins) plus the
    whole `rex::` public API. That drops ~6,200 of the ~10,140 exports that
    `WINDOWS_EXPORT_ALL_SYMBOLS` leaks (std, RTTI, operator, unused `__imp_`),
@@ -68,11 +68,11 @@ It is idempotent, size-preserving, and skips files that aren't present. The
 Run it manually on any PE:
 
 ```
-python tools/repro/normalize_pe.py fable_2.exe rexruntime.dll [--stamp 0x6554B000]
+python tools/repro/normalize_pe.py fable_2.exe rexbase.dll [--stamp 0x6554B000]
 ```
 
 ### Build integration (`CMakeLists.txt`)
-- `fable_2` (and `fable_2_recomp`) compile with
+- `fable_2` (and `fable_2_recompiled`) compile with
   `-ffile-prefix-map=<sourcedir>= -fdebug-prefix-map=...` so embedded paths are
   relative to the repo root.
 - A `VS_VERSION_INFO` resource (`fable2_version.rc`) is added to `fable_2.exe`
@@ -81,17 +81,16 @@ python tools/repro/normalize_pe.py fable_2.exe rexruntime.dll [--stamp 0x6554B00
   so each `build.cmd -release fable_2` leaves a stable-hash, profile-clean set
   of files (trimmed exports + pinned PE) in `out/build/win-amd64-release/`.
 
-The DLLs (`rexruntime.dll`, `rexgpu-xenos.dll`) may be prebuilt from the SDK;
-the normalizer works on their final bytes regardless of how they were built.
+The normalizer works on the final bytes of the DLLs, regardless of how they were built.
 
 ## Verifying reproducibility
 
 ```
 build.cmd -r fable_2
-sha256sum out/build/win-amd64-release/fable_2.exe out/build/win-amd64-release/rexruntime.dll
+sha256sum out/build/win-amd64-release/fable_2.exe out/build/win-amd64-release/rexbase.dll
 # touch a source or force a relink, rebuild:
 build.cmd -r fable_2
-sha256sum out/build/win-amd64-release/fable_2.exe out/build/win-amd64-release/rexruntime.dll
+sha256sum out/build/win-amd64-release/fable_2.exe out/build/win-amd64-release/rexbase.dll
 # -> identical hashes for identical source
 ```
 

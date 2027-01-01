@@ -138,9 +138,9 @@ inline void log_line(const char* fmt, ...) {
 }
 
 // ---- guest memory (big-endian arena, commit-on-fault) ---------------------
-// host = base + guest_addr (guest >= 0xE0000000 uses base + guest + 0x1000).
+// host = base + guest_addr + REX_PHYS_HOST_OFFSET(guest_addr).
 inline uint64_t host_addr(const uint8_t* base, uint32_t a) {
-  const uint64_t off = (a >= 0xE0000000u) ? (a + 0x1000u) : (uint64_t)a;
+  const uint64_t off = (uint64_t)a + REX_PHYS_HOST_OFFSET(a);
   return reinterpret_cast<uintptr_t>(base) + off;
 }
 

@@ -11,7 +11,7 @@
 
 #include <cstring>
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include "fable2_config.h"

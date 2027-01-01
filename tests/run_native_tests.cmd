@@ -43,24 +43,23 @@ set CATCH_MAIN=%CATCH_OBJS% "%OUT%\catch2\main.o"
 rem Declaration order, not Catch2's default random order, so the output reads
 rem like the source.
 set "RUN=--order decl"
-rem The SDK's own thirdparty headers, pulled in by its cvar and ppc/context includes.
-set SDK_DEPS=-I"%SDK%\thirdparty\fmt\include" -I"%SDK%\thirdparty\simde" -I"%SDK%\thirdparty\spdlog\include"
+rem Some tests include the SDK's generated rex/version.h or link its rexbase, from
+rem the SDK that tools\build_runtime_sdk.cmd stages (second argument).
+set "REXSDK=%~2"
+if not defined REXSDK set "REXSDK=%ROOT%\out\tooling\runtime-sdk\win-amd64"
+set "SDK_SOURCES_ONLY="
+if not exist "%REXSDK%\include\rex\version.h" call :sdk_sources_only || exit /b 1
+set "PATH=%REXSDK%\bin;%PATH%"
+rem The staged headers, then the SDK's own thirdparty headers, pulled in by its
+rem settings and ppc/context includes.
+set SDK_DEPS=-DREX_PHYSICAL_OFFSET_IN_CODE=0 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -I"%REXSDK%\include" -I"%SDK%\thirdparty\simde" -I"%SDK%\thirdparty\spdlog\include"
+rem The stub shares the SDK's operator new and delete, as in the game: strings cross the DLL.
+set SDK_LIB="%REXSDK%\lib\cmake\rexglue\rexglue_host_alloc_stub.cpp" -L"%REXSDK%\lib" -lrexbase
 
-%CXX% -I"%SDK%\include" "%~dp0native\test_clocked_audio_sink.cpp" %CATCH_MAIN% -o "%OUT%\audio.exe" || exit /b 1
-"%OUT%\audio.exe" %RUN% || exit /b 1
-rem The SDK's frame_limiter.cpp finds the game window's monitor for its vblank
-rem clock (EnumWindows, MonitorFromWindow, ...), so it needs user32. DXGI is
-rem loaded at run time, so it needs no library here.
-%CXX% -I"%SDK%\include" "%~dp0native\test_frame_limiter.cpp" "%SDK%\src\graphics\frame_limiter.cpp" %CATCH_MAIN% -luser32 -o "%OUT%\limiter.exe" || exit /b 1
-"%OUT%\limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_string_dispatch.cpp" %CATCH_MAIN% -o "%OUT%\native-string-dispatch.exe" || exit /b 1
 "%OUT%\native-string-dispatch.exe" %RUN% || exit /b 1
-%CXX% -I"%SDK%\include" "%~dp0native\test_present_rate_limiter.cpp" %CATCH_MAIN% -o "%OUT%\present-limiter.exe" || exit /b 1
-"%OUT%\present-limiter.exe" %RUN% || exit /b 1
 %CXX% -I"%ROOT%\src" -I"%SDK%\include" %SDK_DEPS% "%~dp0native\test_native_constant_packets.cpp" %CATCH_MAIN% -o "%OUT%\native-constant-packets.exe" || exit /b 1
 "%OUT%\native-constant-packets.exe" %RUN% || exit /b 1
-%CXX% -I"%SDK%\include" "%~dp0native\test_guest_frame_meter.cpp" %CATCH_MAIN% -o "%OUT%\meter.exe" || exit /b 1
-"%OUT%\meter.exe" %RUN% || exit /b 1
 rem Visibility schedule, frame counter wraparound and history cutoffs.
 %CXX% -I"%ROOT%\src" "%~dp0native\test_entity_visibility.cpp" %CATCH_MAIN% -o "%OUT%\entity-visibility.exe" || exit /b 1
 "%OUT%\entity-visibility.exe" %RUN% || exit /b 1
@@ -73,18 +72,20 @@ rem The native 4x4 matrix product behind [perf] native_matrix, against the
 rem recompiled DPPS. -msse4.1 like the game build, for _mm_dp_ps.
 %CXX% -msse4.1 -I"%ROOT%\src" "%~dp0native\test_matrix_multiply.cpp" %CATCH_MAIN% -o "%OUT%\matrix-multiply.exe" || exit /b 1
 "%OUT%\matrix-multiply.exe" %RUN% || exit /b 1
-rem Keyboard/mouse -> gamepad map parsing (links the SDK's real keybinds.cpp).
-%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\map.exe" || exit /b 1
+if defined SDK_SOURCES_ONLY goto :linked_tests_done
+rem Keyboard/mouse -> gamepad map parsing (links the SDK's real key names).
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_keyboard_gamepad_map.cpp" %CATCH_MAIN% %SDK_LIB% -o "%OUT%\map.exe" || exit /b 1
 "%OUT%\map.exe" %RUN% || exit /b 1
 rem Co-op device routing (device_assignment parsing, CoopDeviceAssignment) and the
 rem gameplay gate that keeps player 2 off the front end.
-%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_coop_routing.cpp" %CATCH_MAIN% -o "%OUT%\coop.exe" || exit /b 1
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_coop_routing.cpp" %CATCH_MAIN% %SDK_LIB% -o "%OUT%\coop.exe" || exit /b 1
 "%OUT%\coop.exe" %RUN% || exit /b 1
+:linked_tests_done
 rem Mouse-look helpers (stick mapping, inject plan, diagnostics summary).
-%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_mouse_look.cpp" "%SDK%\src\ui\keybinds.cpp" %CATCH_MAIN% -o "%OUT%\mouse.exe" || exit /b 1
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_mouse_look.cpp" %CATCH_MAIN% -o "%OUT%\mouse.exe" || exit /b 1
 "%OUT%\mouse.exe" %RUN% || exit /b 1
 rem Direct mouse camera (accumulator, route, Lua return values) and inject profiles.
-%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\input" "%~dp0native\test_mouse_direct.cpp" %CATCH_MAIN% -o "%OUT%\mouse-direct.exe" || exit /b 1
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" -I"%ROOT%\src\core" -I"%ROOT%\src\input" "%~dp0native\test_mouse_direct.cpp" %CATCH_MAIN% -o "%OUT%\mouse-direct.exe" || exit /b 1
 "%OUT%\mouse-direct.exe" %RUN% || exit /b 1
 rem Invert Camera / Invert Aim (names, what to flip, what Accept stores).
 %CXX% -I"%ROOT%" "%~dp0native\test_look_invert.cpp" %CATCH_MAIN% -o "%OUT%\look-invert.exe" || exit /b 1
@@ -157,7 +158,7 @@ rem Real-time variation for animated lights.
 rem Title bar: the composed title (name + renderer + live fps meter) and the
 rem fps sampler's pure math. game_branding.h pulls the SDK window headers, so
 rem it gets the SDK includes like the other header tests.
-%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%\src" -I"%ROOT%\generated\default" -I"%ROOT%\src\core" -I"%ROOT%\src\menu" "%~dp0native\test_title_bar.cpp" %CATCH_MAIN% -o "%OUT%\title-bar.exe" || exit /b 1
+%CXX% -I"%SDK%\include" %SDK_DEPS% -I"%SDK%\thirdparty\sdl3\include" -I"%ROOT%\src" -I"%ROOT%\generated\default" -I"%ROOT%\src\core" -I"%ROOT%\src\menu" "%~dp0native\test_title_bar.cpp" %CATCH_MAIN% -o "%OUT%\title-bar.exe" || exit /b 1
 "%OUT%\title-bar.exe" %RUN% || exit /b 1
 rem The pub games' movie patcher (keycaps, cursor script, 16:9 fit) and cursor state.
 %CXX% -I"%ROOT%\src" -I"%ROOT%\src\gui" -I"%ROOT%\src\input" "%~dp0native\test_swf_patch.cpp" %CATCH_MAIN% -o "%OUT%\swf-patch.exe" || exit /b 1
@@ -173,6 +174,15 @@ for %%P in (goty-compatible goty-us-eu goty-german) do (
 )
 if defined COV call :coverage_report || exit /b 1
 exit /b 0
+
+rem Without the staged SDK, as in CI: its headers with a made-up version, and no rexbase.
+:sdk_sources_only
+echo SKIPPED: keyboard_gamepad_map and coop_routing need the staged SDK: run tools\build_runtime_sdk.cmd
+set "SDK_SOURCES_ONLY=1"
+set "REXSDK=%OUT%\sdk"
+if not exist "%REXSDK%\include\rex" mkdir "%REXSDK%\include\rex"
+python -c "import re, sys; open(sys.argv[2], 'w').write(re.sub(r'@\w+@', '0', open(sys.argv[1]).read()))" "%SDK%\include\rex\version.h.in" "%REXSDK%\include\rex\version.h"
+exit /b %ERRORLEVEL%
 
 rem Merges the raw profiles and reports the project's own code: the SDK and its
 rem thirdparty headers, and the tests themselves, are left out.

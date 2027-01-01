@@ -29,7 +29,7 @@
 #include <fstream>
 #include <vector>
 
-#include <rex/ppc/func.h>
+#include <rex/ppc/hook.h>
 
 #include "fable2_func_trace.h"
 #include "fable2_f5_lua.h"  // F5 external-Lua run (polled per frame)

@@ -16,7 +16,7 @@ Nothing else from #301 is in this branch. Its environment-variable switches beca
 
 ### Guest memory views (always on)
 
-The guest's 4 GB address space is a set of views onto one host mapping (**Verified** in the SDK at the pinned commit bc85af4, `src/system/xmemory.cpp`, `map_info`):
+The guest's 4 GB address space is a set of views onto one host mapping (**Verified** in SDK 0.15, `src/kernel/memory.cpp`, `kViewRanges`):
 
 | Guest range | What | Backing |
 | --- | --- | --- |
@@ -42,43 +42,41 @@ The override in `NativeMemory.cpp` now runs the original code for any call that 
 
 ### Overlapping memcpy (`[perf] native_overlapping_copy`, default off)
 
-The guest memcpy copies forward. When the destination is below the source, each source byte is read before the copy writes over it, so the result is the same as `memmove` (**Inference**). That holds as long as the copy loop doesn't clear a destination cache line (`dcbz`, which the recompiler turns into `memset(..., 0, 32)`; `dcbzl` clears 128 bytes) before it has read the source bytes in it. #301's model of the copy (its `FinishForward`, below) aligns the destination to 128 bytes before a 128-byte block loop, which is where a `dcbz` would sit, so this has to be read in the generated body of `MemCpy_SdkRuntime_82CA2C60` before the setting is turned on.
+The guest memcpy copies forward. When the destination is below the source, each source byte is read before the copy writes over it, so the result is the same as `memmove` (**Inference**). That holds as long as the copy loop doesn't clear a destination cache line (`dcbz` or `dcbzl`, which the recompiler both turns into `memset(..., 0, 128)`) before it has read the source bytes in it. #301's model of the copy (its `FinishForward`, below) aligns the destination to 128 bytes before a 128-byte block loop, which is where a `dcbz` would sit, so this has to be read in the generated body of `MemCpy_SdkRuntime_82CA2C60` before the setting is turned on.
 
 With the setting on, an overlapping memcpy is one host `memmove` when dst < src, dst ≥ 4096, n ≥ 64 and it is not a short copy (n < 128) whose distance is a multiple of 8. Those limits are the ones #301 used; the last one is a speed choice (the generated code is already quick there). Everything else runs the original.
 
 #301 also had `FinishForward`, which set `r4`–`r12`, `ctr`, `cr0`/`cr1`/`cr6`/`cr7` and `XER[CA]` to the values the guest loops would have left. It is not ported: those are volatile registers that callers don't read after a call, master's native path has never reproduced them for non-overlapping copies either, and the values could not be checked without the generated body. In #301's own build `cr_as_local`, `ctr_as_local` and `xer_as_local` were on, so most of those writes went to context fields the generated code no longer read.
 
-### One lock instead of two (`[perf] native_refcount`, default off)
+### No MSR sequence around the updates (`[perf] native_refcount`, default off)
 
-`DestructRefCounted_82214F08` decrements and `CopyAssign_RefCounted_821F0108` increments the global live-object count at `0x83496EB8`, and `CopyAssign_RefCounted_821F0108` also increments the referenced object's own count at object + 12. Each update runs under the guest's "interrupt lock", which the recompiler emits as (**Verified** in the SDK at bc85af4, `src/codegen/builders/system.cpp` and `resources/templates/codegen/pch_h.inja`):
+`DestructRefCounted_82214F08` decrements and `CopyAssign_RefCounted_821F0108` increments the global live-object count at `0x83496EB8`, and `CopyAssign_RefCounted_821F0108` also increments the referenced object's own count at object + 12. Each update runs under the guest's "interrupt lock", which the recompiler emits as (**Verified** in SDK 0.15, `src/codegen/builder/system.cpp`, `src/codegen/builder/memory.cpp` and `resources/templates/codegen/pch_h.inja`):
 
-1. `mfmsr`: a fence, then `REX_CHECK_GLOBAL_LOCK()`: lock the mutex, read the depth counter, unlock;
-2. `mtmsrd r13`: a fence, an `msr` write, then `REX_ENTER_GLOBAL_LOCK()`: lock the mutex, depth + 1;
-3. `lwarx` / `addi` / `stwcx.`;
-4. `mtmsrd r9`: a fence, an `msr` write, then `REX_LEAVE_GLOBAL_LOCK()`: depth − 1, unlock.
+1. `mfmsr`: reads `ctx.msr`;
+2. `mtmsrd r13`: clears the interrupt-enable bit (`0x8000`) of `ctx.msr`;
+3. `lwarx` / `addi` / `stwcx.`: a load, and a host compare and swap against the loaded value;
+4. `mtmsrd r9`: puts the bit back; the loop starts again if the compare and swap failed.
 
-`REX_CHECK_GLOBAL_LOCK` and `REX_ENTER_GLOBAL_LOCK` take the same recursive mutex, `rex::thread::global_critical_region::mutex()` (a function static in the SDK's `src/core/mutex.cpp`, exported from the runtime DLL), and `ppc_global_lock_count_()` is an inline function in the generated `fable_2_pch.h` (both **Verified** at bc85af4). A thread that has entered the lock keeps the mutex until it leaves. So once this thread holds the mutex, the depth can only be this thread's own nesting, which no other thread can change, and the value before our increment is exactly what step 1 would have read. The override (`src/core/hotfunc/refcount/NativeRefcount.cpp`) therefore locks once, computes `r9` from that value, and keeps everything else: the three fences, the `msr` writes, the reservation, the CAS retry and `cr0`. It saves one mutex lock and unlock per update.
+SDK 0.10 took a global lock in steps 1, 2 and 4, and #301's override saved one of its two rounds. SDK 0.15 keeps no lock there: `ctx.msr` belongs to the thread and is the same after the sequence, so only the compare and swap keeps two writers apart. The override (`src/core/hotfunc/refcount/NativeRefcount.cpp`) therefore drops steps 1, 2 and 4, as `ConstructRefCounted_8222CF18` and `Release_RefCounted_821C67D8` do, and keeps the reservation, the compare and swap with its retry, and `cr0`. A plain read-modify-write would lose the update of another thread. What is left to save is small, and nobody has measured it.
 
-`ConstructRefCounted_8222CF18` and `Release_RefCounted_821C67D8` (already hand-tuned on master) go further and drop the `msr` writes and fences. This override doesn't, so the only difference from the generated code is the lock count.
-
-**The register model.** On master the eight codegen register flags are all `false` (since [#232](https://github.com/himdo/Fable-2-Recomp/pull/232) they sit in `[entrypoint]`, where codegen reads them; before, they were never read), so CR, XER, CTR, the reservation and MSR all live in `PPCContext`. If a later change turns on `cr_as_local`, `xer_as_local` or `reserved_as_local` (#232's notes say six flags pass a short play test on their own), these overrides must be rechecked: they read and write `ctx.cr0`, `ctx.xer` and `ctx.reserved`. The override writes `ctx.cr0`, `ctx.cr6`, `ctx.xer`, `ctx.reserved` and `ctx.msr`, the same way the other refcount overrides do, which is right for master. #301 turned four of the flags on in its manifest (`cr_as_local`, `ctr_as_local`, `xer_as_local`, `reserved_as_local`) and that change is not taken here.
+**The register model.** On master the eight codegen register flags are all `false` (since [#232](https://github.com/himdo/Fable-2-Recomp/pull/232) they sit in `[entrypoint]`, where codegen reads them; before, they were never read), so CR, XER, CTR and the reservation all live in `PPCContext`. If a later change turns on `cr_as_local`, `xer_as_local` or `reserved_as_local` (#232's notes say six flags pass a short play test on their own), these overrides must be rechecked: they read and write `ctx.cr0`, `ctx.xer` and `ctx.reserved`. The override writes `ctx.cr0`, `ctx.cr6` and `ctx.reserved`, the same way the other refcount overrides do, which is right for master. #301 turned four of the flags on in its manifest (`cr_as_local`, `ctr_as_local`, `xer_as_local`, `reserved_as_local`) and that change is not taken here.
 
 **Where the function bodies come from.** The two overrides were transcribed in #301 from the generated code. This branch has no generated code, so the transcription was not re-checked against it. What was checked: the return addresses (`0x82214F20`, `0x821F016C`) match the instruction count from each entry point, the frame sizes match the registers saved, `lis r11,-31927; addi 28344` is `0x83496EB8`, the address `ConstructRefCounted_8222CF18.cpp` already uses for the same counter, and the control flow matches the manifest's description of both functions.
 
-The setting is read once into a function-local static; the config is loaded in `OnPostInitLogging`, before any guest code runs. With it off, both overrides call `__imp__<name>`, the generated code.
+The setting is read once into a function-local static; the config is loaded in `OnConfigure`, before any guest code runs. With it off, both overrides call `__imp__<name>`, the generated code.
 
 ### NativeRelease.h: not ported
 
 In #301 the decrement loop of `Release_RefCounted_829FF648` is replaced by text-patching the generated `fable_2_recomp.135.cpp` from `tools/apply_recomp_patches.py` (`apply_n1`, guarded by SHA-256 hashes of the generated function and of `fable_2_pch.h`). That mechanism is not acceptable here. It also could not work on master: the hashes are of code generated with #301's register flags, and the patched call passes the local variables `xer`, `cr0` and `reserved`, which only exist when those flags are on.
 
-The right port is a hand-tuned override of the whole function (`/hotfunc Release_RefCounted_829FF648` on Windows, which needs the generated body). The header on its own would have no caller, so it is left out. When the override is written, its decrement loop is exactly `UpdateUnderGlobalLock<-1>` in `NativeRefcount.cpp` (with the counter address in `r11`), so that helper can move to a shared header then.
+The right port is a hand-tuned override of the whole function (`/hotfunc Release_RefCounted_829FF648` on Windows, which needs the generated body). The header on its own would have no caller, so it is left out. When the override is written, its decrement loop is exactly `UpdateAtomically<-1>` in `NativeRefcount.cpp` (with the counter address in `r11`), so that helper can move to a shared header then.
 
 ## What changed
 
 - `src/core/hotfunc/memory/guest_memory_views.h` (new): the view, alias and overlap helpers.
 - `src/core/hotfunc/memory/NativeMemory.cpp`: uses them; the spill and length checks; the gated overlapping memcpy.
 - `src/core/hotfunc/refcount/NativeRefcount.cpp` (new, first line `// Hand-tuned override`): the two gated overrides. Neither function is in `tools/make_hotfunc_overrides.py`'s table, so the generator never writes a second definition.
-- `src/core/hotfunc/refcount/ConstructRefCounted_8222CF18.cpp`: comment only. `CopyAssign_RefCounted_821F0108` also increments the live-object count, so the list of writers was incomplete (the reasoning still holds: all writers take the same lock).
+- `src/core/hotfunc/refcount/ConstructRefCounted_8222CF18.cpp`: comment only. `CopyAssign_RefCounted_821F0108` also increments the live-object count, so the list of writers was incomplete (the reasoning still holds: all writers use a compare and swap).
 - `[perf] native_refcount` and `[perf] native_overlapping_copy`, both default false, in `config/fable2_config.toml`, the `kTemplate` and `Load()` in `src/core/fable2_config.cpp`, `Values` in `src/core/fable2_config.h`, and `launcher/Fable2.Launcher/Fable2ConfigFile.cs` (read and written, so the launcher keeps them). Two keys because they change two unrelated functions that can go wrong independently. The launcher shows both in a red Experimental section under Advanced Options > Patches (`MainWindow.axaml`, `MainWindow.axaml.cs`; the same section as in PRs #313 to #315 and #325 to #327), with their names and descriptions in `locales.txt` (`en` only). No `recomplauncher.json` setting and no cvar: they are experimental, and the game reads them directly (no SDK cvar to seed).
 - `tests/native/test_guest_memory_views.cpp` (new) and its two lines in `tests/run_native_tests.cmd`; `tests/README.md`.
 - `tests/Fable2.Launcher.ConfigTests/Program.cs`: round trip and defaults of the two keys.
@@ -104,7 +102,7 @@ On a Mac (no game files, no generated code, so no build):
 | `python tools/locale_coverage.py` | — | unchanged (no strings added) |
 
 - `tests/native/test_guest_memory_views.cpp` built with Apple clang 21 against the SDK's Catch2, the same way `tests/run_native_tests.cmd` builds it: 6 test cases, 62 assertions, all pass.
-- `NativeMemory.cpp` and `NativeRefcount.cpp` compile with `-Wall -Wextra` and no warnings (`-fsyntax-only`, x86-64) against a stand-in `fable_2_pch.h` made of the SDK's real `rex/ppc/context.h` and `rex/thread/mutex.h` plus the memory and lock macros copied from `pch_h.inja`. That checks the names and types (`ctx.msr`, `ctx.reserved`, `ctx.cr0`, `ctx.xer`, `ppc_global_lock_count_()`, `global_critical_region::mutex()`), not the real build.
+- `NativeMemory.cpp` and `NativeRefcount.cpp` compile with `-Wall -Wextra` and no warnings (`-fsyntax-only`, x86-64) against a stand-in `fable_2_pch.h` made of the SDK's real `rex/ppc/context.h` and `rex/thread/mutex.h` plus the memory and lock macros copied from `pch_h.inja`. That checks the names and types (`ctx.msr`, `ctx.reserved`, `ctx.cr0`, `ctx.xer`, `ppc_global_lock_count_()`, `global_critical_region::mutex()`), not the real build. That was on SDK 0.10, before `NativeRefcount.cpp` lost the lock.
 
 ## Not tested
 
@@ -119,9 +117,9 @@ On a Mac (no game files, no generated code, so no build):
 
 On Windows, before either setting is turned on by default:
 
-1. `build.cmd -release fable_2`, then read `MemCpy_SdkRuntime_82CA2C60` in `generated/default/`: is there a `dcbz`/`dcbzl` (`memset(..., 0, 32)` / `128`) on the destination in the copy loop, and does it end with `ld r3,-8(r1)`? If it clears lines before reading them, the overlapping path needs `s - d` of at least the distance it clears ahead.
+1. `build.cmd -release fable_2`, then read `MemCpy_SdkRuntime_82CA2C60` in `generated/default/`: is there a `dcbz`/`dcbzl` (`memset(..., 0, 128)`) on the destination in the copy loop, and does it end with `ld r3,-8(r1)`? If it clears lines before reading them, the overlapping path needs `s - d` of at least the distance it clears ahead.
 2. Compare `NativeRefcount.cpp` line by line with the generated `DestructRefCounted_82214F08` and `CopyAssign_RefCounted_821F0108`.
 3. `tests\run_native_tests.cmd`.
 4. Play with each setting on in turn (load a save, walk Bowerstone, fight, travel, save and reload) and compare the frame rate with it off.
-5. `/hotfunc Release_RefCounted_829FF648`, then give it the same one-lock loop (what #301's `NativeRelease.h` did), behind `native_refcount`.
+5. `/hotfunc Release_RefCounted_829FF648`, then give it the same loop (what #301's `NativeRelease.h` did), behind `native_refcount`.
 6. If the generated body confirms it, rename `CopyAssign_RefCounted_821F0108` (for example `CopyConstructRefCounted_821F0108`).
