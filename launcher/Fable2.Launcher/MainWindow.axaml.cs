@@ -1657,6 +1657,7 @@ public partial class MainWindow : Window
             MinimapMerchantsCheck.IsChecked = _advanced.MinimapMerchants;
             MinimapVillagersCheck.IsChecked = _advanced.MinimapVillagers;
             MinimapEnemiesCheck.IsChecked = _advanced.MinimapEnemies;
+            UpdateMinimapElements();  // no change event when the box was already unticked
             LoadPhotoMode();
             LoadDeviceAssignment();
             _binds1 ??= new KeybindEditor(KeybindList);
@@ -2250,6 +2251,18 @@ public partial class MainWindow : Window
         }
         PubgameKeysPanel.IsEnabled = on;
         PubgameKeysPanel.Opacity = on ? 1.0 : 0.5;
+    }
+
+    private void ShowMinimapChanged(object? sender, RoutedEventArgs e) => UpdateMinimapElements();
+
+    // What the minimap shows only matters with the minimap on: grey those options out when it is off.
+    // They keep their values.
+    private void UpdateMinimapElements()
+    {
+        if (MinimapElementsPanel == null) return;  // raised while the XAML is still loading
+        bool on = ShowMinimapCheck.IsChecked == true;
+        MinimapElementsPanel.IsEnabled = on;
+        MinimapElementsPanel.Opacity = on ? 1.0 : 0.5;
     }
 
     private static string CollectKeybinds(KeybindEditor? editor)

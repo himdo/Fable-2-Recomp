@@ -39,4 +39,4 @@ Nothing is planned right now. What hasn't been tried is listed at the end of [te
 
 Nothing: it's off by default. To turn it on, choose **Advanced options → Minimap → Show a minimap** in the launcher and save, or set `show_minimap = true` under `[minimap]` in `fable2_config.toml`. It takes effect the next time the game starts. While playing, the console commands `minimap overlay on` and `minimap overlay off` change it until you quit.
 
-The switches for what it shows are in the same places: under the minimap's own switch in the launcher, and as `minimap_arrow`, `minimap_trail`, `minimap_merchants`, `minimap_villagers` and `minimap_enemies` in the file. In the console, for example `minimap trail off`.
+The switches for what it shows are in the same places: under the minimap's own switch in the launcher (greyed out while the minimap is off), and as `minimap_arrow`, `minimap_trail`, `minimap_merchants`, `minimap_villagers` and `minimap_enemies` in the file. In the console, for example `minimap trail off`.
