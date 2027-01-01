@@ -461,12 +461,12 @@ shadow_far_receiver_uv = true
 smooth_light_flicker = false
 
 # Family Protection: quests delete villagers by their job while they need a
-# region empty (guards, sheriffs, prostitutes, coach drivers, ship captains and
-# travellers), even one who is your spouse, and "Till Death Do Us Part" kills
-# Alex at low health even after your wedding. true = your spouses and children
-# are left out of both. Babies also always move along to a new home, and family
-# you live with stays listed there when you move in. They can still leave you,
-# and the other dangers of Albion stay. Restart to apply.
+# region empty (prostitutes, coach drivers, travellers and monks), even one who
+# is your spouse, and "Till Death Do Us Part" kills Alex at low health even
+# after your wedding. true = your spouses and children are left out of both.
+# Babies also always move along to a new home, and family you live with stays
+# listed there when you move in. They can still leave you, and the other dangers
+# of Albion stay. Restart to apply.
 # Default: true
 family_protection = true
 

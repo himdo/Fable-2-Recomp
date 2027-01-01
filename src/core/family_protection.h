@@ -1,17 +1,20 @@
 // Family Protection ([patches] family_protection): the game's scripts can't delete or kill the hero's
 // family by mistake (docs/fix/family_protection/).
 //
-// 1. Quests switch off a region's guards, prostitutes, coach drivers, ship captains or travellers
-//    while they need it empty. The villagers of that job are deleted, at once or the next time the
-//    region loads, and nobody asks whether one of them is the hero's spouse or child:
+// 1. Quests switch off a region's prostitutes, coach drivers or travellers while they need it empty.
+//    The villagers of that job are deleted, at once or the next time the region loads, and nobody asks
+//    whether one of them is the hero's spouse or child:
 //
 //      for i, villager in pairs(villagers) do
-//        if Villager.GetOccupation(villager) == EJobType.JOB_GUARD ... then
+//        if Villager.GetOccupation(villager) == EJobType.JOB_WHORE ... then
 //          villager:Destroy()
 //
 //    FindCleanupLoops finds those loops, and each turn of the loop then starts with
 //
 //      if PlayerFamily.IsFamilyMember(GetPlayerHero(), villager) then (next villager)
+//
+//    The clean-ups of only guards and sheriffs, or only ship captains, stay as they are: the game never
+//    lets the hero marry one of those.
 //
 // 2. "Till Death Do Us Part" (QO240_HauntedShore) keeps Alex from dying and instead kills them once
 //    they are below 20% of their health, whoever did it: the ending where the hero killed Alex. It
@@ -78,13 +81,14 @@ struct Check {
 inline constexpr uint32_t kScratchRegisters = 3;
 inline constexpr uint32_t kCheckLength = 8;
 
-// Whether a function is one of the clean-ups, by the names it uses: `uses(name)`. They are
-// TurnOff...InLevel, AIManager.OnLevelLoad and QO400_Derek.DestroyAllSheriffs, which is the short one.
+// Whether a function is one of the clean-ups that can delete somebody the hero can marry, by the names
+// it uses: `uses(name)`. They are TurnOff{Transients,Whores,CoachDrivers}InLevel and
+// AIManager.OnLevelLoad, which does it for every job.
 template <typename Uses>
-bool IsCleanup(uint32_t count, Uses uses) {
-  if (!uses("Destroy") || !uses("GetSearchResults")) return false;
-  if (uses("AmbientPopulationManager")) return true;
-  return count <= 40 && uses("FilterWithScriptFilter") && uses("FindAllAvailableEntities");
+bool IsCleanup(Uses uses) {
+  if (!uses("Destroy") || !uses("GetSearchResults") || !uses("AmbientPopulationManager")) return false;
+  return uses("DisableAmbientPopulationInLevel") || uses("DisableWhoresInLevel") ||
+         uses("DisableCoachDriversInLevel") || uses("AreWhoresDisabled");
 }
 
 // The loops over villagers that delete them, last one first.

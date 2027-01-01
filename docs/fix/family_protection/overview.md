@@ -6,7 +6,7 @@
 
 Spouses vanished or died for no visible reason:
 
-- a husband or wife who was a **guard or sheriff** (or a prostitute, coach driver, ship captain or traveller) was gone after a quest had cleared their region;
+- a husband or wife who was a **prostitute, coach driver or traveller** was gone after a quest had cleared their region;
 - a husband who was a **monk** in Oakfield was gone after the second monk quest;
 - **Alex**, married at the end of "Till Death Do Us Part", dropped dead after being hurt;
 - a villager who had been **evicted** before the wedding walked out of the region and never came back;

@@ -94,10 +94,20 @@ TEST_CASE("Family protection: villager clean-ups") {
     const auto uses = [](std::vector<std::string> names) {
       return [names](const char* name) { return std::find(names.begin(), names.end(), name) != names.end(); };
     };
-    CHECK(IsCleanup(300, uses({"Destroy", "GetSearchResults", "AmbientPopulationManager"})));
-    CHECK(IsCleanup(36, uses({"Destroy", "GetSearchResults", "FilterWithScriptFilter", "FindAllAvailableEntities"})));
-    CHECK_FALSE(IsCleanup(300, uses({"Destroy", "GetSearchResults", "FilterWithScriptFilter", "FindAllAvailableEntities"})));
-    CHECK_FALSE(IsCleanup(36, uses({"GetSearchResults", "AmbientPopulationManager"})));
+    for (const char* name : {"DisableAmbientPopulationInLevel", "DisableWhoresInLevel",
+                             "DisableCoachDriversInLevel", "AreWhoresDisabled"}) {
+      CHECK(IsCleanup(uses({"Destroy", "GetSearchResults", "AmbientPopulationManager", name})));
+      CHECK_FALSE(IsCleanup(uses({"GetSearchResults", "AmbientPopulationManager", name})));
+    }
+  }
+  SECTION("leaves the clean-ups of jobs alone that nobody can marry") {
+    const auto uses = [](std::vector<std::string> names) {
+      return [names](const char* name) { return std::find(names.begin(), names.end(), name) != names.end(); };
+    };
+    for (const char* name : {"DisableGuardsInLevel", "DisableShipCaptainsInLevel"})
+      CHECK_FALSE(IsCleanup(uses({"Destroy", "GetSearchResults", "AmbientPopulationManager", name})));
+    // QO400_Derek.DestroyAllSheriffs
+    CHECK_FALSE(IsCleanup(uses({"Destroy", "GetSearchResults", "FilterWithScriptFilter", "FindAllAvailableEntities"})));
   }
 }
 

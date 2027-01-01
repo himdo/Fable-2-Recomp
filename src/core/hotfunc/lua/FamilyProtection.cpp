@@ -169,7 +169,7 @@ void PatchFunction(PPCContext& ctx, uint8_t* base, uint32_t lua, uint32_t proto)
   const auto is_constant = [&](uint32_t n, const char* text) { return function.IsConstant(n, text); };
   const auto uses = [&](const char* text) { return function.Uses(text); };
 
-  if (IsCleanup(function.CodeCount(), uses)) {
+  if (IsCleanup(uses)) {
     uint32_t done = 0;
     for (const Check& check : FindCleanupLoops(function.CodeCount(), instruction, is_constant))
       done += Apply(function, check) ? 1 : 0;
