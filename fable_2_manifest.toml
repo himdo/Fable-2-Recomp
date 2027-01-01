@@ -121,6 +121,16 @@ name = "fable2_hook_light_flicker_brightness"
 registers = ["f8"]
 after_instruction = false
 
+# [patches] family_protection: a baby moves along with the family. 0x8281DCB0 is the branch right after
+# PlayerFamily_MoveHousehold_8281CF60 asked for a clear-floor spot (r3) because the new house has no
+# free cot or bed; the game drops the answer. True puts the baby (r29) on that spot (r30). Hook in
+# src/core/hotfunc/family/FamilyHousing.cpp.
+[[entrypoint.midasm_hook]]
+address = 0x8281DCB0
+name = "fable2_hook_family_move_baby"
+registers = ["r3", "r29", "r30"]
+jump_address_on_true = 0x8281DCB4
+
 # Unlock Website Items (Xenia "Unlock Website Items" by Guy). GuildChest_GetWebsiteItem_8256E368 is
 # the "is a website/Guild-chest item available" check. It is gated by the
 # player's website-registration flags on the chest object (r4): GATE 1 = bit6
@@ -25962,158 +25972,13 @@ name = "ProcessField_82B51380"
 # particular state / a
 # particular result).
 
-# Args: a (r3, r28, ->16 = a field, a value, a
-# particular object), b (r5, r29, a value, a
-# particular value, a
-# particular size / a
-# particular allocation), c (r6, r30, a value, a
-# particular value, a
-# particular size / a
-# particular allocation), (more). It does a process (a
-# process, a
-# particular process, a particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result). In the check, it checks a value (a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, r3, a
-# particular value, a
-# particular state / a
-# particular result). In the call, it calls a function (a
-# call, a
-# particular call / a
-# particular function, a particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result, via an indirect call, bctrl, on a
-# value (r11, a value, a
-# particular value, a
-# particular size / a
-# particular allocation), a particular call / a
-# particular function, a
-# particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result). In the store, it stores a value (a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, r31->68 = r10, a store, a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, a
-# particular state / a
-# particular result). So it's a "process (a
-# process, with a
-# check and a
-# call: do a process (a process, a
-# particular process, a particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result), and (in a check) check a value (a value, a
-# particular value, a
-# particular size / a
-# particular allocation, r3, a
-# particular value, a
-# particular state / a
-# particular result), and (in a call) call a function (a
-# call, a
-# particular call / a
-# particular function, a particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result, via an indirect call, bctrl, on a
-# value (r11, a value, a
-# particular value, a
-# particular size / a
-# particular allocation), a particular call / a
-# particular function, a
-# particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result), and (in a store) store a value (a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, r31->68 = r10, a store, a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, a
-# particular state / a
-# particular result))" routine (a process routine, part of the 0x82227 cluster, a sibling of
-# ProcessVirtual_821E51D0 and ProcessField_82B51380, a caller of sub_821E51D0). 60
-# lines, 1 callee (sub_821E51D0). 10 callers: sub_82A2DEA8, sub_821EC538, sub_822A0F58, sub_82A30568, sub_82BF51D8,
-# sub_82A36648, sub_82A2D408, sub_82A2C600, sub_8222B4C0, sub_82A2F750 (processes, which
-# call this to do the process, a
-# particular size / a
-# particular allocation, a
-# particular operation). The object's class (a, r28, ->16 = a field, a value, a
-# particular object, a
-# particular value /
-# a particular state) and the value's meaning (b, r29, a value, a
-# particular value, a
-# particular size / a
-# particular allocation; c, r30, a value, a
-# particular value, a
-# particular size / a
-# particular allocation) aren't resolvable, so the name states the mechanism: a process (with a
-# check and a
-# call) (do a process (a process, a
-# particular process, a particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result), and (in a check) check a value (a value, a
-# particular value, a
-# particular size / a
-# particular allocation, r3, a
-# particular value, a
-# particular state / a
-# particular result), and (in a call) call a function (a
-# call, a
-# particular call / a
-# particular function, a particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result, via an indirect call, bctrl, on a
-# value (r11, a value, a
-# particular value, a
-# particular size / a
-# particular allocation), a particular call / a
-# particular function, a
-# particular size / a
-# particular allocation, a
-# particular operation, a
-# particular state / a
-# particular result), and (in a store) store a value (a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, r31->68 = r10, a store, a
-# value, a
-# particular value, a
-# particular size / a
-# particular allocation, a
-# particular state / a
-# particular result)). The "82227940" refers to the address (a
-# particular address, a
-# particular size / a
-# particular allocation).
+# Lua 5.1's luaM_realloc_ (lmem.c): every block Lua allocates, resizes or frees. r3 = the Lua state,
+# r4 = the block, r5 = its old size, r6 = the new size. Returns the new block. Verified in the generated
+# code (callers such as LuaUndump_LoadFunction_82A36D00 size their arrays with it) and in game.
 [entrypoint.functions."0x82227940"]
-name = "ProcessVirtual_82227940"
+name = "LuaMemory_Realloc_82227940"
 
-# A process (a process, with a check and a call, the sibling of ProcessError_822F2020 / ProcessVirtual_82227940, the
+# A process (a process, with a check and a call, the sibling of ProcessError_822F2020 / LuaMemory_Realloc_82227940, the
 # caller of SetString_822F2020 / sub_826C3EF0 / sub_822F1F00): do a process (a process, a particular process, a
 # particular size / a
 # particular allocation, a
@@ -26228,7 +26093,7 @@ name = "ProcessVirtual_82227940"
 # particular allocation, a
 # particular state / a
 # particular result))" routine (a process routine, part of the 0x82A0F cluster, a sibling of
-# ProcessError_822F2020 and ProcessVirtual_82227940, a caller of SetString_822F2020, sub_826C3EF0, and sub_822F1F00).
+# ProcessError_822F2020 and LuaMemory_Realloc_82227940, a caller of SetString_822F2020, sub_826C3EF0, and sub_822F1F00).
 # 81 lines, 5
 # callees (SetString_822F2020, sub_82171810, sub_822F1F00, sub_826C3EF0, sub_826C3FA8). 2 callers: sub_82A0F528,
 # sub_82A0F328 (processes, which call this to do the process, a
@@ -27872,10 +27737,10 @@ name = "GetGlobalField_8221EE38"
 # (obj->4 - 4), and range-checks it (out-of-range jumps to a default handler at loc_82A2D578). The valid
 # range (0..6) selects one of seven case handlers, each routed through a method-pointer table (a .data
 # jump table indexed by tag) with a bctr indirect call; the inline cases then forward to the per-type
-# processors (ProcessVirtual_82227940 / sub_8222B4C0 / sub_82A20130 / sub_82A2DEA8). This is the
+# processors (LuaMemory_Realloc_82227940 / sub_8222B4C0 / sub_82A20130 / sub_82A2DEA8). This is the
 # "interpret one typed value by kind" dispatcher for the 0x82A2D value cluster, called only by
 # sub_82A2D590. Part of the 0x82A2D type-dispatch cluster (sibling of SwitchDispatch_82A2F3E8).
-# 224 lines, 4 callees (ProcessVirtual_82227940, sub_8222B4C0, sub_82A20130, sub_82A2DEA8). 1 caller:
+# 224 lines, 4 callees (LuaMemory_Realloc_82227940, sub_8222B4C0, sub_82A20130, sub_82A2DEA8). 1 caller:
 # sub_82A2D590.
 [entrypoint.functions."0x82A2D408"]
 name = "DispatchTypeTag_82A2D408"
@@ -28375,18 +28240,11 @@ name = "InitializeSubsystems_83232BB8"
 [entrypoint.functions."0x822F21B8"]
 name = "ConstructStringObject_822F21B8"
 
-# Computes a 32-bit hash over a word array. It takes an output slot (a), a source buffer (b), and a byte
-# length (n). It folds a fixed hash prime (a .data constant OR'd with 0xE8D5, giving the game's FNV-style
-# mixing constant) into a running hash: for each 4-byte word of the buffer it multiplies by the prime,
-# rotates one byte to the high end (value << 8), XORs the byte back in, multiplies again, and XORs the
-# result into the accumulator (a classic Jenkins / FNV-multiply-mix). When the length is a multiple of four
-# the whole buffer is processed; the leftover trailing bytes are handled through sub_82A2DCC8. This is the
-# "hash a byte buffer into a 32-bit key" routine for the 0x82227 hash cluster, used by 10 callers (the
-# 0x82A1E/0x82A20/0x82A24/0x82A28/0x82A2B/0x82A2E/0x82A36/0x82BF4 range). Part of the 0x82227 hash cluster
-# (sibling of ComputeHash_8227BA30 / HashNamedEntry_82188B88). 217 lines, 1 callee (sub_82A2DCC8). 10
-# callers.
+# Lua 5.1's luaS_newlstr (lstring.c): returns the Lua string for a text, the existing one if there is
+# one. r3 = the Lua state, r4 = the text, r5 = its length. Verified in the generated code (the hash and
+# the string table) and in game.
 [entrypoint.functions."0x82227EA0"]
-name = "ComputeStringHash_82227EA0"
+name = "LuaString_New_82227EA0"
 
 # Destructs (clears) a range of 36-byte elements, freeing any that carry a heap payload. It takes a start
 # (a) and an end (b) that delimit a contiguous array of 36-byte elements. It walks the range element by
@@ -28996,7 +28854,7 @@ name = "DecrementRefAndDestroy_8237AF30"
 # 0x01000193 (16777619) FNV prime and XORs in the byte (hash = (hash * prime) ^ byte), iterating over the
 # prefix. The resulting hash is returned in r3. This is the "hash this string's bytes with an FNV-style
 # multiply-xor fold" routine for the 0x82C81 hash cluster, called only by sub_82C822D8. Part of the 0x82C81
-# hash cluster (sibling of ComputeStringHash_82227EA0 / StringCompare_82CA3920). 46 lines, 0 direct callees
+# hash cluster (sibling of LuaString_New_82227EA0 / StringCompare_82CA3920). 46 lines, 0 direct callees
 # (pure hash math). 1 caller: sub_82C822D8.
 [entrypoint.functions."0x82C81DF8"]
 name = "ComputeFNVHash_82C81DF8"
@@ -29497,11 +29355,11 @@ name = "SelectConstantPointer2_82C20CA0"
 # a context (a), a value (b), a bound (c), and another value (d). It first checks the bound: when c + 1 is below
 # the threshold (c + 1 <= -19) it skips the pre-pass. Otherwise it runs the pre-pass (sub_82A2C520) using a .data
 # descriptor (a .data base + 11760). It then computes the working index (c + 17) and drives the main
-# per-virtual processing (ProcessVirtual_82227940(a, 0, 0, c + 17)), copying payloads (MemCpy_SdkRuntime_82CA2C60)
+# per-virtual processing (LuaMemory_Realloc_82227940(a, 0, 0, c + 17)), copying payloads (MemCpy_SdkRuntime_82CA2C60)
 # and running the supporting virtual operations (sub_822A0F58 / sub_82A2C520). This is the "check this bound,
 # run the pre-pass, and process the virtual object" routine for the 0x82A2D virtual cluster, called only by
-# ComputeStringHash_82227EA0. Part of the 0x82A2D virtual cluster (sibling of ProcessTreeRecursive_82A2D590 /
-# ProcessVirtual_82227940). 139 lines, 4 callees. 1 caller: ComputeStringHash_82227EA0.
+# LuaString_New_82227EA0. Part of the 0x82A2D virtual cluster (sibling of ProcessTreeRecursive_82A2D590 /
+# LuaMemory_Realloc_82227940). 139 lines, 4 callees. 1 caller: LuaString_New_82227EA0.
 [entrypoint.functions."0x82A2DCC8"]
 name = "ProcessVirtualBound_82A2DCC8"
 
@@ -29793,11 +29651,11 @@ name = "CreateEvent_SdkRuntime_82CBC4B8"
 # A processor that measures a null-terminated string, hashes it, and sets up the result. It takes a context (a),
 # a value (b), and a byte string (c). It first accesses the element (AccessElement8_82A1E620). It then scans the
 # string (c), advancing byte-by-byte until it finds the terminating null, computing the length (the distance to
-# the null, minus one). It hashes the string (ComputeStringHash_82227EA0(a, c, length)) and stages the result (a
+# the null, minus one). It hashes the string (LuaString_New_82227EA0(a, c, length)) and stages the result (a
 # 4-byte descriptor at r1 + 80 / r1 + 84). It then drives the per-type dispatch (ProcessDispatchByType_82228E28).
 # This is the "measure this string, compute its hash, and dispatch on it" routine for the 0x82A1E string cluster,
 # used by 10 callers (the 0x823B1/0x823F6/0x824B1/0x824EF/0x8253E/0x82690/0x82790/0x828BB/0x828BC/0x8296A range).
-# Part of the 0x82A1E string cluster (sibling of ComputeStringHash_82227EA0 / AccessElement8_82A1E620 / Process
+# Part of the 0x82A1E string cluster (sibling of LuaString_New_82227EA0 / AccessElement8_82A1E620 / Process
 # DispatchByType_82228E28). 85 lines, 3 callees. 10 callers.
 [entrypoint.functions."0x82A1EC08"]
 name = "ProcessAndHashString_82A1EC08"
@@ -31390,11 +31248,11 @@ name = "ProcessAndConstructWithCsInit_82C6FF50"
 # A processor that, when the condition is met, performs the processing, computes the string hash, and appends the node.
 # It takes a structure (a: a node pointer at a->8, a structure at a->16, with two values at a->16->64 and a->16->68), a
 # value (b), and a value (c). It reads the two values (a->16->68, a->16->64) and, when the condition is met (a->16->68 >=
-# a->16->64), performs the processing (sub_82179350). It then computes the string hash (ComputeStringHash_82227EA0) and
+# a->16->64), performs the processing (sub_82179350). It then computes the string hash (LuaString_New_82227EA0) and
 # appends the node (a->8->0 = a, a->8->4 = 4, the type tag, advancing a->8 += 8). This is the "when this condition is met,
 # perform the processing, compute the string hash, and append the node (with type 4)" routine for the 0x82A1E append-node
 # cluster, used by 10 callers (the 0x8244F/0x825D0/0x82608/0x82759/0x82765/0x828B3/0x82903/0x82A1E/0x82A28/0x82A2B range).
-# Part of the 0x82A1E append-node cluster (sibling of ComputeStringHash_82227EA0 / ProcessAndAppendNode_82BC5CD8). 62
+# Part of the 0x82A1E append-node cluster (sibling of LuaString_New_82227EA0 / ProcessAndAppendNode_82BC5CD8). 62
 # lines, 2 callees. 10 callers.
 [entrypoint.functions."0x82A1EA18"]
 name = "ProcessAndAppendStringNode_82A1EA18"
@@ -32931,7 +32789,7 @@ name = "ProcessAndAllocateFields_82A1DC28"
 # A processor that computes a size and processes. It takes a value, a structure (a: a field at a->20), and another value. When the second value
 # is zero it stores a .data descriptor into a->20 and takes one path. Otherwise it computes a size by right-shifting the second value minus 1
 # until it is less than 256 (tracking the shift amount), and uses that to determine the processing. It then performs further processing using
-# ProcessVirtual_82227940 and sub_82A2C520. This is the "compute this size and process" routine, part of the 0x82A2F size cluster. 172 lines.
+# LuaMemory_Realloc_82227940 and sub_82A2C520. This is the "compute this size and process" routine, part of the 0x82A2F size cluster. 172 lines.
 # 2 callees (ProcessVirtual, sub_82A2C520). 2 callers.
 [entrypoint.functions."0x82A2F750"]
 name = "ProcessAndComputeSize_82A2F750"
@@ -34133,7 +33991,7 @@ name = "ProcessAndDecrementAndProcess_8323C0C0"
 # A processor that computes and grows the data. It takes a value (a), a structure (b: fields at b->8, b->20, and b->32), a value (c), and a value (d). It reads b->32 (a
 # count); when c is greater than the count it calls sub_82A2F6C0 (with a and b). It then computes the size (ProcessAndComputeSize_82A2F750, with a, b, and d). When c is
 # less than the count it stores c into b->32, computes an element offset (ProcessAndComputeElementOffset_82229260), dispatches by size (ProcessDispatchSize_82A2FBE0) and
-# value (ProcessDispatchValue_82228D98), and performs a virtual call (ProcessVirtual_82227940). It then performs further processing (sub_82A2C520). This is the "compute
+# value (ProcessDispatchValue_82228D98), and performs a virtual call (LuaMemory_Realloc_82227940). It then performs further processing (sub_82A2C520). This is the "compute
 # and grow this data" routine, part of the 0x82A2F compute-grow cluster. 249 lines. 7 callees. 2 callers (including GuildChest_ProcessItems_822DE008).
 [entrypoint.functions."0x82A2F880"]
 name = "ProcessAndComputeAndGrow_82A2F880"
@@ -35180,7 +35038,7 @@ name = "ProcessAndRangeUpdate_82C6F2E0"
 name = "ProcessAndDispatchAndProcess_82C8A988"
 
 # A processor that performs a virtual operation and stores the data. It takes a value (a) and a structure (b: fields at b->16 and b->32). It computes a plus 1. When the result is at most a specific .data
-# constant it performs a virtual operation (ProcessVirtual_82227940, with a, b->16, b->32 times 8, and a times 8). When the result is greater it performs further processing (sub_82A2C520, with a .data pointer).
+# constant it performs a virtual operation (LuaMemory_Realloc_82227940, with a, b->16, b->32 times 8, and a times 8). When the result is greater it performs further processing (sub_82A2C520, with a .data pointer).
 # It then stores the result into b->16. This is the "perform a virtual operation and store this data" routine, part of the 0x82A2F process cluster. 89 lines. 2 callees (ProcessVirtual and sub_82A2C520).
 # 2 callers (ProcessAndComputeAndGrow_82A2F880 and sub_822277C0).
 [entrypoint.functions."0x82A2F6C0"]
@@ -35264,7 +35122,7 @@ name = "ProcessAndConstructAndProcess_82C67C70"
 [entrypoint.functions."0x82C87A68"]
 name = "DestructAndFree_82C87A68"
 
-# A processor that performs a virtual operation and processes the data. It takes a structure (a: field at a->16), a value (b), and a value (c). It performs a virtual operation (ProcessVirtual_82227940,
+# A processor that performs a virtual operation and processes the data. It takes a structure (a: field at a->16), a value (b), and a value (c). It performs a virtual operation (LuaMemory_Realloc_82227940,
 # with a, 0, 0, and 36). It then reads a->16 (a pointer) and the pointer's +20 and +28 fields, stores the +28 field into the result's +0, and stores the result into the pointer's +28. It then performs further
 # processing (ProcessAndVirtualAndStore_82A2F6C0). This is the "perform a virtual operation and process this data" routine, part of the 0x82227 process cluster. 94 lines. 3 callees (including ProcessVirtual
 # and ProcessAndVirtualAndStore). 12 callers (sub_82A298E8, sub_82A1FA08, sub_825DCA40, sub_82852140, sub_82A20198, sub_82A2B578, sub_821E1768, sub_82A32F40, sub_8284CE60, GuildChest_ProcessItems_822DE008,
@@ -35368,7 +35226,7 @@ name = "ProcessAndConstructAndProcess2_82C67878"
 name = "ProcessAndConstructAndProcess3_82C680F8"
 
 # A processor that hashes and dispatches the data. It takes a value (a) and a value (b). It accesses an element (AccessElement8_82A1E620, with a). It then finds the first zero byte in b (a NUL-terminated
-# string) and computes a hash (ComputeStringHash_82227EA0, with a, b, and the string's length minus 1). It then dispatches a typed value (LuaTable_GetValue_822286D0). This is the "hash and
+# string) and computes a hash (LuaString_New_82227EA0, with a, b, and the string's length minus 1). It then dispatches a typed value (LuaTable_GetValue_822286D0). This is the "hash and
 # dispatch this data" routine, part of the 0x82228 process cluster. 83 lines. 3 callees (AccessElement8, ComputeStringHash, and ProcessAndDispatchTypedValue). 12 callers (sub_825BCED0, sub_827F1DA0,
 # sub_82A28EB0, sub_824EEE50, sub_824EF558, sub_8260C260, sub_82433400, sub_82BFA208, sub_82A294B0, sub_82902EC0, sub_822A28A0, and sub_82844750).
 [entrypoint.functions."0x82228488"]
@@ -35458,7 +35316,7 @@ name = "ProcessAndSpliceAndProcess_82377340"
 name = "ProcessAndVcallAndProcess3_825F4E30"
 
 # A processor that dispatches and processes the data (third form). It takes a structure (a: field at a->8), a value (b), and a value (c). It accesses an element (AccessElement8_82A1E620, with a). It
-# then reads the element's +0 and +4 fields and stores them into a->8's +0 and +4. It then searches for a character (FindChar_82CA3980, with b and 46), computes a hash (ComputeStringHash_82227EA0),
+# then reads the element's +0 and +4 fields and stores them into a->8's +0 and +4. It then searches for a character (FindChar_82CA3980, with b and 46), computes a hash (LuaString_New_82227EA0),
 # dispatches a value type (DispatchValueType_822285D8), and processes and dispatches by type (ProcessDispatchByType_82228E28). This is the "dispatch and process this data" routine (third form), part
 # of the 0x82A1F process cluster. 319 lines. 8 callees (including AccessElement8, FindChar, and ProcessDispatchByType). 3 callers (sub_82A1F740, sub_82A298E8, and sub_82A294B0).
 [entrypoint.functions."0x82A1FA08"]
@@ -36667,7 +36525,7 @@ name = "ProcessAndDestructAndProcess25_82CC16C0"
 [entrypoint.functions."0x8323FA78"]
 name = "ConstructAndInitialize26_8323FA78"
 
-# A processor that grows and processes the data (fifth form). It takes a structure (a: fields at a->0 and a->8) and a value (b). When b is greater than a->8 it grows the buffer (sub_82A2C520, with a and b) and processes (ProcessVirtual_82227940, with a and b). This is the "grow and process this data" routine (fifth form), part of the 0x821B2 process cluster. 81 lines. 2 callees (ProcessVirtual and sub_82A2C520). 3 callers (sub_821CC868, sub_82A36910, and sub_82A365D0).
+# A processor that grows and processes the data (fifth form). It takes a structure (a: fields at a->0 and a->8) and a value (b). When b is greater than a->8 it grows the buffer (sub_82A2C520, with a and b) and processes (LuaMemory_Realloc_82227940, with a and b). This is the "grow and process this data" routine (fifth form), part of the 0x821B2 process cluster. 81 lines. 2 callees (ProcessVirtual and sub_82A2C520). 3 callers (sub_821CC868, sub_82A36910, and sub_82A365D0).
 [entrypoint.functions."0x821B2788"]
 name = "ProcessAndGrowAndProcess5_821B2788"
 
@@ -36779,7 +36637,7 @@ name = "ProcessAndCheckAndProcess10_8222D580"
 [entrypoint.functions."0x82242490"]
 name = "ProcessAndSearchAndProcess7_82242490"
 
-# A processor that grows and processes the data (seventh form). It takes a structure (a: field at a->16) and a value (b). It reads a->16 (a pointer) and the pointer's +21 field (a value). When the value is 2 it processes (ProcessVirtual_82227940, with other values). This is the "grow and process this data" routine (seventh form), part of the 0x822A0 process cluster. 162 lines. 2 callees (ProcessVirtual and sub_82A2C520). 3 callers (sub_82A2DAC0, sub_82A20198, and ProcessVirtualBound).
+# A processor that grows and processes the data (seventh form). It takes a structure (a: field at a->16) and a value (b). It reads a->16 (a pointer) and the pointer's +21 field (a value). When the value is 2 it processes (LuaMemory_Realloc_82227940, with other values). This is the "grow and process this data" routine (seventh form), part of the 0x822A0 process cluster. 162 lines. 2 callees (ProcessVirtual and sub_82A2C520). 3 callers (sub_82A2DAC0, sub_82A20198, and ProcessVirtualBound).
 [entrypoint.functions."0x822A0F58"]
 name = "ProcessAndGrowAndProcess7_822A0F58"
 
@@ -38380,25 +38238,37 @@ name = "ProcessAndProcessAndProcess305_82A2DEA8"
 [entrypoint.functions."0x82A2E630"]
 name = "ProcessAndProcessAndProcess306_82A2E630"
 
-# A processor that processes the data (three hundred and seventh form). It takes a structure (a: field at a->0) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and seventh form), part of the 0x82A36 process cluster. 413 lines. 8 callees (ProcessAndQueryAndDispatch, ProcessVirtual, sub_821E51D0, sub_82A2C520, sub_82A2ED28, sub_82A36560, sub_82A365D0, and sub_82A36D00). 1 caller (sub_82A36D00).
+# Lua 5.1's LoadConstants (lundump.c): reads a compiled function's constants and the functions inside
+# it. r3 = the load state, r4 = the function (Proto) to fill in: +8 the constants, +40 how many.
+# Called by LuaUndump_LoadFunction_82A36D00, which it calls for the inner functions. Verified in the
+# generated code.
 [entrypoint.functions."0x82A36648"]
-name = "ProcessAndProcessAndProcess307_82A36648"
+name = "LuaUndump_LoadConstants_82A36648"
 
 # A processor that processes the data (three hundred and eighth form). It takes a structure (a: field at a->0) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and eighth form), part of the 0x82A36 process cluster. 570 lines. 9 callees (ComputeStringHash, ProcessAndQueryAndDispatch, ProcessAndQueryAndProcess, ProcessVirtual, sub_821B2788, sub_821E51D0, sub_82A2C520, sub_82A2ED28, and sub_82A36560). 1 caller (sub_82A36D00).
 [entrypoint.functions."0x82A36910"]
 name = "ProcessAndProcessAndProcess308_82A36910"
 
-# A processor that processes the data (three hundred and ninth form). It takes a structure (a: fields at a->0 and a->12) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and ninth form), part of the 0x82A36 process cluster. 324 lines. 12 callees (ProcessAndQueryAndDispatch, ProcessVirtual, sub_821E51D0, ProcessAndProcessAndProcess302, sub_82A2C520, ProcessAndProcessAndProcess304, sub_82A2E140, sub_82A2ED28, sub_82A36560, sub_82A365D0, ProcessAndProcessAndProcess307, and ProcessAndProcessAndProcess308). 2 callers (sub_82A37030 and ProcessAndProcessAndProcess307).
+# Lua 5.1's LoadFunction (lundump.c): reads one compiled function from a script's bytecode. r3 = the
+# load state (+0 the Lua state, +4 the stream, +12 the chunk's name), r4 = the source name to use
+# when the chunk has none. Returns the new function (Proto): +8 its constants (8 bytes each: value,
+# type), +12 the code, +32 the source, +40 number of constants, +44 number of instructions, +60 and
+# +64 the first and last source line. Callers: LuaUndump_Undump_82A37030 for the whole chunk, and
+# LuaUndump_LoadConstants_82A36648 for the functions inside one. Verified in the generated code
+# ("%s: %s in precompiled chunk", "code too deep") and in game.
 [entrypoint.functions."0x82A36D00"]
-name = "ProcessAndProcessAndProcess309_82A36D00"
+name = "LuaUndump_LoadFunction_82A36D00"
 
 # A processor that processes the data (three hundred and tenth form). It takes a value (a). It processes the data (a). This is the "process this data" routine (three hundred and tenth form), part of the 0x82A36 process cluster. 132 lines. 3 callees (ProcessAndQueryAndProcess2, sub_821E51D0, and sub_82A2ED28). 1 caller (sub_82A37030).
 [entrypoint.functions."0x82A36F40"]
 name = "ProcessAndProcessAndProcess310_82A36F40"
 
-# A processor that processes the data (three hundred and eleventh form). It takes a value (a), a value (b), and a structure (c: field at c->0). It processes the data (a, b, and c). This is the "process this data" routine (three hundred and eleventh form), part of the 0x82A37 process cluster. 91 lines. 3 callees (ComputeStringHash, ProcessAndProcessAndProcess309, and ProcessAndProcessAndProcess310). 0 callers (unresolved — body is recovered but no callers found; likely a vtable method or indirect entry).
+# Lua 5.1's luaU_undump (lundump.c): reads a whole precompiled chunk. r3 = the Lua state, r4 = the
+# stream, r5 = its buffer, r6 = the chunk's name ("@" and "=" in front are dropped, a binary chunk is
+# called "binary string"). Checks the header, then returns LuaUndump_LoadFunction_82A36D00's function.
+# Verified in the generated code.
 [entrypoint.functions."0x82A37030"]
-name = "ProcessAndProcessAndProcess311_82A37030"
+name = "LuaUndump_Undump_82A37030"
 
 # A processor that processes the data (three hundred and twelfth form). It takes a value (a) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and twelfth form), part of the 0x82A48 process cluster. 211 lines. 9 callees (Allocate_OrDbgBreak, DestructRefCounted, ProcessConstructString, ProcessToLower, sub_82A4A6F8, sub_82B80D70, sub_82B820A8, sub_82B82248, and sub_82C65310). 1 caller (ProcessAndProcessAndProcess214).
 [entrypoint.functions."0x82A48B68"]
@@ -51446,3 +51316,120 @@ name = "LuaLayers_DeactivateLayer_82340440"
 # the registration.
 [entrypoint.functions."0x82340768"]
 name = "LuaLayers_IsLayerActive_82340768"
+
+# Lua OpinionReaction.DoesPlayerFitGenderPreference: could this person like player 1, going by
+# gender? r3 = their opinion component (+4 the entity, +512 EGenderPreference: 0 opposite sex,
+# 1 same sex, 2 either, 3 asexual). False for children; otherwise compares the two gender components
+# (type 12, EGender at +12). It has 14 native callers, so every part of
+# courting and marrying asks it. Verified in the generated code and in game.
+[entrypoint.functions."0x8226B098"]
+name = "LuaOpinionReaction_DoesPlayerFitGenderPreference_8226B098"
+
+# OpinionReaction.SetGenderPreference in Lua. r3 = a person's opinion component, r4 = the
+# EGenderPreference (0 opposite sex, 1 same sex, 2 either, 3 none): stored at +512, with the byte at
+# +516 set to 1. Verified in the generated code, and by its Lua registration.
+[entrypoint.functions."0x82755E98"]
+name = "LuaOpinionReaction_SetGenderPreference_82755E98"
+
+# Age.GetAgeGroup in Lua. r3 = an age component; its age (float, +12) gives EAgeGroup, 0 = baby.
+# Verified in the generated code, and by its Lua registration.
+[entrypoint.functions."0x821C2C18"]
+name = "LuaAge_GetAgeGroup_821C2C18"
+
+# Whether none of a spouse's children is a baby. r3 = the spouse's entry in the hero's family (a list
+# of children at +8, their number at +16). Returns 0 as soon as LuaAge_GetAgeGroup_821C2C18 says baby
+# for a living child. Called by LuaPlayerFamily_CanHaveChildWithThisEntityOnThisLevel_8282A0F0.
+# Verified in the generated code and in game.
+[entrypoint.functions."0x8281F818"]
+name = "PlayerFamily_SpouseHasNoBaby_8281F818"
+
+# PlayerFamily.CanHaveChildWithThisEntityOnThisLevel in Lua. r3 = the hero's family component (its
+# list of spouses at +16), r4 = the other entity. Returns 1 when that entity is alive and one of the
+# spouses, the byte at +84 of the spouse's entry is 0 (meaning unknown),
+# PlayerFamily_SpouseHasNoBaby_8281F818 agrees, and the spouse has a home. Gender doesn't matter.
+# Verified in the generated code and by its Lua registration; that the last check is the home was
+# seen in game.
+[entrypoint.functions."0x8282A0F0"]
+name = "LuaPlayerFamily_CanHaveChildWithThisEntityOnThisLevel_8282A0F0"
+
+# --- The hero's family: marriage, home and eviction ([patches] family_protection) ---
+
+# Lua Villager.SetEvicted(villager, evicted). r3 = the villager component, r4 = evicted (byte).
+# False clears the evicted flag at +165; true goes on to Villager_Evict_827A0BB0, which sets it. Registered by
+# LuaVillager_Register_827A8998 (at 0x827A8B7C) with an address built in code (lis/addi), so the scan for
+# function pointers in data never saw it, and the dispatcher stopped the game: "Call to invalid or
+# unregistered function at guest address 0x827A0DE0". The only caller is the Lady Grey quest
+# (QO570_FrankenBride), which takes her eviction back. Verified in the image and in game.
+[entrypoint.functions."0x827A0DE0"]
+name = "LuaVillager_SetEvicted_827A0DE0"
+
+# Evicts a villager: takes their home away and, if they have no work, sets the evicted flag at +165
+# of the villager component (r3). BehaviourEvicted then walks them out of the region and deletes
+# them. Does nothing for the hero's family (PlayerFamily_IsFamilyMember_828259A0). Verified in the
+# generated code, and in game with a spouse.
+[entrypoint.functions."0x827A0BB0"]
+name = "Villager_Evict_827A0BB0"
+
+# Whether an entity (r4) is a spouse or child in the hero's family component (r3): compares its id
+# with the households in the list at +16. Lua's PlayerFamily.IsFamilyMember. Verified in the
+# generated code.
+[entrypoint.functions."0x828259A0"]
+name = "PlayerFamily_IsFamilyMember_828259A0"
+
+# Moves a household of the hero's family into a house. r3 = the household (+0 the spouse's id, +8 the
+# list of children), r4 = the house. Fetches members from other regions and puts them next to the house,
+# sets everybody's home, and carries babies to a free cot (location type 48), else a bed (27), else clear
+# floor (11). Verified in the generated code and in game.
+[entrypoint.functions."0x8281CF60"]
+name = "PlayerFamily_MoveHousehold_8281CF60"
+
+# Evicts everybody who lives in a building. r3 = the building component (+4 its entity, +120 the list of
+# residents, +128 their number). Takes each one off the list, then calls Villager_Evict_827A0BB0, which
+# refuses family members. Verified in the generated code and in game.
+[entrypoint.functions."0x8274E050"]
+name = "Building_EvictAll_8274E050"
+
+# Adds a villager to a building's list of residents. r3 = the building component, r4 = the villager. The
+# first resident of a rental also marks it as let. Verified in the generated code and in game.
+[entrypoint.functions."0x8274BBF0"]
+name = "Building_AddOccupant_8274BBF0"
+
+# Puts a creature next to another entity. r3 = the creature, r4 = the other entity, f1 = the distance.
+# Returns 1 if it found room. Verified in the generated code and in game.
+[entrypoint.functions."0x8256B730"]
+name = "Entity_PlaceNear_8256B730"
+
+# Marries the hero to a villager: r3 = the hero's family component, r4 = the villager, r5 = a flag
+# that Lua's PlayerFamily.Marry passes as 0. The wedding in the game (HouseSign_Marry_82598A10) ends up here
+# too. Verified in the generated code, and in game through Lua.
+[entrypoint.functions."0x82824C38"]
+name = "PlayerFamily_Marry_82824C38"
+
+# Registers the functions of Lua's Villager table, among them LuaVillager_SetEvicted_827A0DE0 (at
+# 0x827A8B7C). Verified for that one in the image; that it registers the others is inferred.
+[entrypoint.functions."0x827A8998"]
+name = "LuaVillager_Register_827A8998"
+
+# Picks one of a building's free spots of a type at random. r3 = the managed-locations component, r4 = the
+# type (ELocationType: 48 a cot, 27 a bed, 11 clear floor). Returns the spot's id, 0 if none is free.
+# Callers: PlayerFamily_MoveHousehold_8281CF60 and the code that puts the family back when a region loads. Verified in the generated code.
+[entrypoint.functions."0x829229C0"]
+name = "ManagedLocations_PickFreeSpot_829229C0"
+
+# The house sign's "Move In", also after "Buy and Move In": evicts everybody
+# (Building_EvictAll_8274E050) and ends the letting. r3 = the sign's menu (+144 the hero, +148 the
+# ownership component, +164 the house). Verified in the generated code and in game.
+[entrypoint.functions."0x825984F0"]
+name = "HouseSign_MoveIn_825984F0"
+
+# The house sign's choice to make the house a family home: evicts everybody, then weds the hero's
+# fiance there (HouseSign_Marry_82598A10) or moves the family in (PlayerFamily_MoveHousehold_8281CF60).
+# r3 = the sign's menu, as in HouseSign_MoveIn_825984F0. Verified in the generated code.
+[entrypoint.functions."0x82598850"]
+name = "HouseSign_MakeFamilyHome_82598850"
+
+# The wedding at the house sign: gives the spouse the house as home and calls
+# PlayerFamily_Marry_82824C38. Only caller: HouseSign_MakeFamilyHome_82598850. Verified in the
+# generated code.
+[entrypoint.functions."0x82598A10"]
+name = "HouseSign_Marry_82598A10"

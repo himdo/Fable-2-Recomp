@@ -310,6 +310,21 @@ exponent and mantissa boundaries.
 both swings around the authored value are halved, and each light's targets
 follow a steady clock and join without jumps.
 
+`test_family_protection.cpp` covers the scripts' half of `[patches] family_protection`
+(`src/core/family_protection.h`): the clean-up loops, the monk quest's filter and
+the check on Alex's health are found and get the question whether the villager is
+family in front of them, jumps still land where they did, and other loops stay as
+they are.
+
+`test_quest_romance.cpp` covers `[patches] quest_romance_gender_swap`
+(`src/core/quest_romance.h`): the quest's gender check is found wherever it is,
+only when it is whole and there once, turning it round changes nothing else, and
+only Alex's preference is changed, only when it is needed.
+
+`test_same_sex_children.cpp` covers `[patches] same_sex_children`
+(`src/core/same_sex_children.h`): the same for the gender check before a child
+and for the bed menu's protection, and the two aren't mixed up.
+
 They use [Catch2](https://github.com/catchorg/Catch2) v3, from the SDK's own
 `thirdparty/catch2`, and read like the Python specs:
 
