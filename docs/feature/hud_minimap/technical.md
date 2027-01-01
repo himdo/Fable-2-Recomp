@@ -1,6 +1,6 @@
 # HUD mini-map: technical notes
 
-**Status:** open PR #365 · **Commits:** 0c69611 · **Last checked against:** 1940984
+**Status:** open PR #365 · **Commits:** 0c69611 · **Last checked against:** 85ff8f0
 
 Labels: **Verified** means read in the generated code or measured in the game. **Inference** means reasoned, not tested.
 
@@ -199,6 +199,8 @@ In game (Windows, release build, 2026-12-31), one save:
 - Family: a family made with `quick family` shows on both maps and moves with its members; one killed with the console goes. The three legend rows show after scrolling down.
 - Saving in the launcher keeps the choice made in the game.
 - The zoom percentage, in Bowerstone Market: 1, 130 and 200 against Standard, changed while playing; 201 is refused. In the launcher: 500 is saved as 200, 0 as 1, and text leaves the last number.
+
+Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): in Bowerstone Market, Off, Standard and Zoom from the console and from Options > Game (Accept and Cancel), saving to `fable2_config.toml`, zoom at 130 and 200 percent with 201 refused, hiding with `ui hud off`, and the orbs of two hollow men coming and going. The other regions, sizes and markers were not repeated.
 
 Automated: the native layout tests, the launcher config tests, the Python tests and the manifest name check.
 
