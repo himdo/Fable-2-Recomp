@@ -90,6 +90,12 @@ rem Direct mouse camera (accumulator, route, Lua return values) and inject profi
 rem Invert Camera / Invert Aim (names, what to flip, what Accept stores).
 %CXX% -I"%ROOT%" "%~dp0native\test_look_invert.cpp" %CATCH_MAIN% -o "%OUT%\look-invert.exe" || exit /b 1
 "%OUT%\look-invert.exe" %RUN% || exit /b 1
+rem Quest Romance Gender Swap: the quest's gender check and Alex's preference.
+%CXX% -I"%ROOT%" "%~dp0native\test_quest_romance.cpp" %CATCH_MAIN% -o "%OUT%\quest-romance.exe" || exit /b 1
+"%OUT%\quest-romance.exe" %RUN% || exit /b 1
+rem Same Sex Children: the birth's gender check and the bed menu's protection.
+%CXX% -I"%ROOT%" "%~dp0native\test_same_sex_children.cpp" %CATCH_MAIN% -o "%OUT%\same-sex-children.exe" || exit /b 1
+"%OUT%\same-sex-children.exe" %RUN% || exit /b 1
 rem GUI Lua chunks posted by features (the queue, not the Lua).
 %CXX% -I"%SDK%\include" %SDK_DEPS% -I"%ROOT%" "%~dp0native\test_gui_auto_chunk.cpp" %CATCH_MAIN% -o "%OUT%\gui-auto-chunk.exe" || exit /b 1
 "%OUT%\gui-auto-chunk.exe" %RUN% || exit /b 1

@@ -419,6 +419,23 @@ shadow_far_receiver_uv = true
 # Default: false
 smooth_light_flicker = false
 
+# Quest Romance Gender Swap: the quest "Till Death Do Us Part" has two versions.
+# A male hero meets Victor's ghost and is sent to a female Alex, a female hero
+# meets Victoria's ghost and is sent to a male Alex. true = your hero gets the
+# other one, and Alex can fall in love with them. A quest you have already
+# accepted keeps its version. Leave it on until you have met Alex. Restart to
+# apply.
+# Default: false
+quest_romance_gender_swap = false
+
+# Same Sex Children: in the original game only a hero and a spouse of different
+# genders can have children. true = every married couple can, by the same rules:
+# your spouse has a home, you don't use protection, and there is no baby yet.
+# Two women can then choose protected sex too, which the game doesn't offer them.
+# Restart to apply.
+# Default: false
+same_sex_children = false
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
