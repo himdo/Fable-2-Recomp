@@ -38380,25 +38380,37 @@ name = "ProcessAndProcessAndProcess305_82A2DEA8"
 [entrypoint.functions."0x82A2E630"]
 name = "ProcessAndProcessAndProcess306_82A2E630"
 
-# A processor that processes the data (three hundred and seventh form). It takes a structure (a: field at a->0) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and seventh form), part of the 0x82A36 process cluster. 413 lines. 8 callees (ProcessAndQueryAndDispatch, ProcessVirtual, sub_821E51D0, sub_82A2C520, sub_82A2ED28, sub_82A36560, sub_82A365D0, and sub_82A36D00). 1 caller (sub_82A36D00).
+# Lua 5.1's LoadConstants (lundump.c): reads a compiled function's constants and the functions inside
+# it. r3 = the load state, r4 = the function (Proto) to fill in: +8 the constants, +40 how many.
+# Called by LuaUndump_LoadFunction_82A36D00, which it calls for the inner functions. Verified in the
+# generated code.
 [entrypoint.functions."0x82A36648"]
-name = "ProcessAndProcessAndProcess307_82A36648"
+name = "LuaUndump_LoadConstants_82A36648"
 
 # A processor that processes the data (three hundred and eighth form). It takes a structure (a: field at a->0) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and eighth form), part of the 0x82A36 process cluster. 570 lines. 9 callees (ComputeStringHash, ProcessAndQueryAndDispatch, ProcessAndQueryAndProcess, ProcessVirtual, sub_821B2788, sub_821E51D0, sub_82A2C520, sub_82A2ED28, and sub_82A36560). 1 caller (sub_82A36D00).
 [entrypoint.functions."0x82A36910"]
 name = "ProcessAndProcessAndProcess308_82A36910"
 
-# A processor that processes the data (three hundred and ninth form). It takes a structure (a: fields at a->0 and a->12) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and ninth form), part of the 0x82A36 process cluster. 324 lines. 12 callees (ProcessAndQueryAndDispatch, ProcessVirtual, sub_821E51D0, ProcessAndProcessAndProcess302, sub_82A2C520, ProcessAndProcessAndProcess304, sub_82A2E140, sub_82A2ED28, sub_82A36560, sub_82A365D0, ProcessAndProcessAndProcess307, and ProcessAndProcessAndProcess308). 2 callers (sub_82A37030 and ProcessAndProcessAndProcess307).
+# Lua 5.1's LoadFunction (lundump.c): reads one compiled function from a script's bytecode. r3 = the
+# load state (+0 the Lua state, +4 the stream, +12 the chunk's name), r4 = the source name to use
+# when the chunk has none. Returns the new function (Proto): +8 its constants (8 bytes each: value,
+# type), +12 the code, +32 the source, +40 number of constants, +44 number of instructions, +60 and
+# +64 the first and last source line. Callers: LuaUndump_Undump_82A37030 for the whole chunk, and
+# LuaUndump_LoadConstants_82A36648 for the functions inside one. Verified in the generated code
+# ("%s: %s in precompiled chunk", "code too deep") and in game.
 [entrypoint.functions."0x82A36D00"]
-name = "ProcessAndProcessAndProcess309_82A36D00"
+name = "LuaUndump_LoadFunction_82A36D00"
 
 # A processor that processes the data (three hundred and tenth form). It takes a value (a). It processes the data (a). This is the "process this data" routine (three hundred and tenth form), part of the 0x82A36 process cluster. 132 lines. 3 callees (ProcessAndQueryAndProcess2, sub_821E51D0, and sub_82A2ED28). 1 caller (sub_82A37030).
 [entrypoint.functions."0x82A36F40"]
 name = "ProcessAndProcessAndProcess310_82A36F40"
 
-# A processor that processes the data (three hundred and eleventh form). It takes a value (a), a value (b), and a structure (c: field at c->0). It processes the data (a, b, and c). This is the "process this data" routine (three hundred and eleventh form), part of the 0x82A37 process cluster. 91 lines. 3 callees (ComputeStringHash, ProcessAndProcessAndProcess309, and ProcessAndProcessAndProcess310). 0 callers (unresolved — body is recovered but no callers found; likely a vtable method or indirect entry).
+# Lua 5.1's luaU_undump (lundump.c): reads a whole precompiled chunk. r3 = the Lua state, r4 = the
+# stream, r5 = its buffer, r6 = the chunk's name ("@" and "=" in front are dropped, a binary chunk is
+# called "binary string"). Checks the header, then returns LuaUndump_LoadFunction_82A36D00's function.
+# Verified in the generated code.
 [entrypoint.functions."0x82A37030"]
-name = "ProcessAndProcessAndProcess311_82A37030"
+name = "LuaUndump_Undump_82A37030"
 
 # A processor that processes the data (three hundred and twelfth form). It takes a value (a) and a value (b). It processes the data (a and b). This is the "process this data" routine (three hundred and twelfth form), part of the 0x82A48 process cluster. 211 lines. 9 callees (Allocate_OrDbgBreak, DestructRefCounted, ProcessConstructString, ProcessToLower, sub_82A4A6F8, sub_82B80D70, sub_82B820A8, sub_82B82248, and sub_82C65310). 1 caller (ProcessAndProcessAndProcess214).
 [entrypoint.functions."0x82A48B68"]
@@ -51478,3 +51490,38 @@ name = "LuaLayers_DeactivateLayer_82340440"
 # the registration.
 [entrypoint.functions."0x82340768"]
 name = "LuaLayers_IsLayerActive_82340768"
+
+# Lua OpinionReaction.DoesPlayerFitGenderPreference: could this person like player 1, going by
+# gender? r3 = their opinion component (+4 the entity, +512 EGenderPreference: 0 opposite sex,
+# 1 same sex, 2 either, 3 asexual). False for children; otherwise compares the two gender components
+# (type 12, EGender at +12). It has 14 native callers, so every part of
+# courting and marrying asks it. Verified in the generated code and in game.
+[entrypoint.functions."0x8226B098"]
+name = "LuaOpinionReaction_DoesPlayerFitGenderPreference_8226B098"
+
+# OpinionReaction.SetGenderPreference in Lua. r3 = a person's opinion component, r4 = the
+# EGenderPreference (0 opposite sex, 1 same sex, 2 either, 3 none): stored at +512, with the byte at
+# +516 set to 1. Verified in the generated code, and by its Lua registration.
+[entrypoint.functions."0x82755E98"]
+name = "LuaOpinionReaction_SetGenderPreference_82755E98"
+
+# Age.GetAgeGroup in Lua. r3 = an age component; its age (float, +12) gives EAgeGroup, 0 = baby.
+# Verified in the generated code, and by its Lua registration.
+[entrypoint.functions."0x821C2C18"]
+name = "LuaAge_GetAgeGroup_821C2C18"
+
+# Whether none of a spouse's children is a baby. r3 = the spouse's entry in the hero's family (a list
+# of children at +8, their number at +16). Returns 0 as soon as LuaAge_GetAgeGroup_821C2C18 says baby
+# for a living child. Called by LuaPlayerFamily_CanHaveChildWithThisEntityOnThisLevel_8282A0F0.
+# Verified in the generated code and in game.
+[entrypoint.functions."0x8281F818"]
+name = "PlayerFamily_SpouseHasNoBaby_8281F818"
+
+# PlayerFamily.CanHaveChildWithThisEntityOnThisLevel in Lua. r3 = the hero's family component (its
+# list of spouses at +16), r4 = the other entity. Returns 1 when that entity is alive and one of the
+# spouses, the byte at +84 of the spouse's entry is 0 (meaning unknown),
+# PlayerFamily_SpouseHasNoBaby_8281F818 agrees, and the spouse has a home. Gender doesn't matter.
+# Verified in the generated code and by its Lua registration; that the last check is the home was
+# seen in game.
+[entrypoint.functions."0x8282A0F0"]
+name = "LuaPlayerFamily_CanHaveChildWithThisEntityOnThisLevel_8282A0F0"

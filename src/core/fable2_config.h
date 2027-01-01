@@ -294,6 +294,12 @@ struct Values {
 
   // [patches] smooth_light_flicker: ease animated light output in real time.
   bool smooth_light_flicker = false;
+  // [patches] Quest_Romance_Gender_Swap: "Till Death Do Us Part" in the other gender's version
+  // (src/core/quest_romance.h). Read when the quest's script loads.
+  bool Quest_Romance_Gender_Swap = false;
+  // [patches] Same_Sex_Children: a hero and a spouse of the same gender can have children
+  // (src/core/same_sex_children.h). Read when the scripts load.
+  bool Same_Sex_Children = false;
 
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel

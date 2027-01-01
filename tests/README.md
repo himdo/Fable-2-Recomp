@@ -312,6 +312,15 @@ exponent and mantissa boundaries.
 both swings around the authored value are halved, and each light's targets
 follow a steady clock and join without jumps.
 
+`test_quest_romance.cpp` covers `[patches] Quest_Romance_Gender_Swap`
+(`src/core/quest_romance.h`): the quest's gender check is found wherever it is,
+only when it is whole and there once, turning it round changes nothing else, and
+only Alex's preference is changed, only when it is needed.
+
+`test_same_sex_children.cpp` covers `[patches] Same_Sex_Children`
+(`src/core/same_sex_children.h`): the same for the gender check before a child
+and for the bed menu's protection, and the two aren't mixed up.
+
 They use [Catch2](https://github.com/catchorg/Catch2) v3, from the SDK's own
 `thirdparty/catch2`, and read like the Python specs:
 

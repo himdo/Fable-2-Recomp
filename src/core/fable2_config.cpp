@@ -460,6 +460,23 @@ shadow_far_receiver_uv = true
 # Default: false
 smooth_light_flicker = false
 
+# Quest Romance Gender Swap: the quest "Till Death Do Us Part" has two versions.
+# A male hero meets Victor's ghost and is sent to a female Alex, a female hero
+# meets Victoria's ghost and is sent to a male Alex. true = your hero gets the
+# other one, and Alex can fall in love with them. A quest you have already
+# accepted keeps its version. Leave it on until you have met Alex. Restart to
+# apply.
+# Default: false
+Quest_Romance_Gender_Swap = false
+
+# Same Sex Children: in the original game only a hero and a spouse of different
+# genders can have children. true = every married couple can, by the same rules:
+# your spouse has a home, you don't use protection, and there is no baby yet.
+# Two women can then choose protected sex too, which the game doesn't offer them.
+# Restart to apply.
+# Default: false
+Same_Sex_Children = false
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -1004,6 +1021,11 @@ bool Load(const std::filesystem::path& path) {
     values.smooth_light_flicker =
         Read<bool>(patches_table, "patches", "smooth_light_flicker", "boolean",
                    values.smooth_light_flicker);
+    values.Quest_Romance_Gender_Swap =
+        Read<bool>(patches_table, "patches", "Quest_Romance_Gender_Swap", "boolean",
+                   values.Quest_Romance_Gender_Swap);
+    values.Same_Sex_Children = Read<bool>(patches_table, "patches", "Same_Sex_Children", "boolean",
+                                          values.Same_Sex_Children);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);
