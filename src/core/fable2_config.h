@@ -294,6 +294,10 @@ struct Values {
 
   // [patches] smooth_light_flicker: ease animated light output in real time.
   bool smooth_light_flicker = false;
+  // [patches] family_protection: the scripts' clean-ups spare the hero's spouses and children
+  // (src/core/family_protection.h), and the family moves house as a whole
+  // (src/core/hotfunc/family/FamilyHousing.cpp). Read when the scripts load.
+  bool family_protection = true;
   // [patches] quest_romance_gender_swap: "Till Death Do Us Part" in the other gender's version
   // (src/core/quest_romance.h). Read when the quest's script loads.
   bool quest_romance_gender_swap = false;

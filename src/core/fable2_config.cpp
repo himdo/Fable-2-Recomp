@@ -460,6 +460,16 @@ shadow_far_receiver_uv = true
 # Default: false
 smooth_light_flicker = false
 
+# Family Protection: quests delete villagers by their job while they need a
+# region empty (guards, sheriffs, prostitutes, coach drivers, ship captains and
+# travellers), even one who is your spouse, and "Till Death Do Us Part" kills
+# Alex at low health even after your wedding. true = your spouses and children
+# are left out of both. Babies also always move along to a new home, and family
+# you live with stays listed there when you move in. They can still leave you,
+# and the other dangers of Albion stay. Restart to apply.
+# Default: true
+family_protection = true
+
 # Quest Romance Gender Swap: the quest "Till Death Do Us Part" has two versions.
 # A male hero meets Victor's ghost and is sent to a female Alex, a female hero
 # meets Victoria's ghost and is sent to a male Alex. true = your hero gets the
@@ -1021,6 +1031,8 @@ bool Load(const std::filesystem::path& path) {
     values.smooth_light_flicker =
         Read<bool>(patches_table, "patches", "smooth_light_flicker", "boolean",
                    values.smooth_light_flicker);
+    values.family_protection = Read<bool>(patches_table, "patches", "family_protection", "boolean",
+                                          values.family_protection);
     values.quest_romance_gender_swap =
         Read<bool>(patches_table, "patches", "quest_romance_gender_swap", "boolean",
                    values.quest_romance_gender_swap);

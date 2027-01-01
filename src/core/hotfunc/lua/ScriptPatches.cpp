@@ -5,6 +5,7 @@
 // is found by what it does, not by its position. Nothing happens while the options are off.
 //   - [patches] quest_romance_gender_swap (src/core/quest_romance.h): turns the gender check of the
 //     quest "Till Death Do Us Part" around. The quest keeps the outcome once it has been accepted.
+//   - [patches] family_protection (FamilyProtection.cpp): villager clean-ups spare the hero's family.
 //   - [patches] same_sex_children (src/core/same_sex_children.h): no gender check before a child,
 //     and the bed's menu offers "protected" to a female couple too.
 #include "fable_2_pch.h"
@@ -15,6 +16,7 @@
 #include <rex/ppc/context.h>
 
 #include "fable2_config.h"
+#include "family_protection_patch.h"
 #include "hotfunc/guest_entity.h"
 #include "quest_romance.h"
 #include "same_sex_children.h"
@@ -82,10 +84,13 @@ void PatchFunction(uint32_t proto, bool swap_quest, bool same_sex_children) {
 
 // r3 = the load state, r4 = the source name. Returns the new function, after the functions inside it.
 extern "C" void LuaUndump_LoadFunction_82A36D00(PPCContext& __restrict ctx, uint8_t* base) {
+  const uint32_t lua = U32(ctx.r3.u32);
   __imp__LuaUndump_LoadFunction_82A36D00(ctx, base);
   const auto& config = fable2::config::Get();
   const bool swap_quest = config.quest_romance_gender_swap;
   const bool same_sex_children = config.same_sex_children;
   if ((swap_quest || same_sex_children) && Ptr(ctx.r3.u32))
     PatchFunction(ctx.r3.u32, swap_quest, same_sex_children);
+  if (config.family_protection && Ptr(ctx.r3.u32))
+    fable2::familyprotection::PatchFunction(ctx, base, lua, ctx.r3.u32);
 }

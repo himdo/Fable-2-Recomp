@@ -89,6 +89,9 @@ rem Direct mouse camera (accumulator, route, Lua return values) and inject profi
 rem Invert Camera / Invert Aim (names, what to flip, what Accept stores).
 %CXX% -I"%ROOT%" "%~dp0native\test_look_invert.cpp" %CATCH_MAIN% -o "%OUT%\look-invert.exe" || exit /b 1
 "%OUT%\look-invert.exe" %RUN% || exit /b 1
+rem Family Protection: the villager clean-ups and the quest's check on Alex.
+%CXX% -I"%ROOT%" "%~dp0native\test_family_protection.cpp" %CATCH_MAIN% -o "%OUT%\family-protection.exe" || exit /b 1
+"%OUT%\family-protection.exe" %RUN% || exit /b 1
 rem Quest Romance Gender Swap: the quest's gender check and Alex's preference.
 %CXX% -I"%ROOT%" "%~dp0native\test_quest_romance.cpp" %CATCH_MAIN% -o "%OUT%\quest-romance.exe" || exit /b 1
 "%OUT%\quest-romance.exe" %RUN% || exit /b 1
