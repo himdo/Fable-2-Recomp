@@ -54,7 +54,7 @@ Every field is optional to a reader; the ones set here and where each value came
 | `maintainers` | `himdo` | The repository owner, so the board's Maintainer column stops being empty |
 | `links` | Discord | The project's Discord, from `README.md`. The spec rules out a game file or a download page here |
 | `launchers` | `fable2_build.json` in the release | The one machine-readable setup file the package ships: the supported disc profiles and the version and checksums the launcher's in-place upgrade checks (`tools/package_release.py`, `stamped_build_info`) |
-| `help` | Five phrases | The README's unchecked feature list and `locales.txt` coverage: function naming (5,226 of the 60,462 guest functions have a name in `fable_2_manifest.toml`; `FUNCTION_NAMES.md`'s "520" is the older first pass), higher resolution, Vulkan parity, a Linux release package, translations |
+| `help` | Five phrases | The README's unchecked feature list and `locales.txt` coverage: function naming (5,226 of the 60,462 guest functions have a name in `fable_2_manifest.toml`; `FUNCTION_NAMES.md` counts the older first pass), higher resolution, Vulkan parity, a Linux release package, translations |
 | `notes` | two sentences | What works today and what is next, kept in step with the README |
 
 ### Choices worth recording

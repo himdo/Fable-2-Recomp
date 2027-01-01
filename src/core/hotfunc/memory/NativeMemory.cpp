@@ -59,7 +59,7 @@ inline uint32_t FillWord(uint32_t v) {
 }
 
 // [perf] native_overlapping_copy, read once. The config is loaded in
-// OnPostInitLogging, before any guest code runs; caching it keeps this a
+// OnConfigure, before any guest code runs; caching it keeps this a
 // plain load on the guest thread.
 bool NativeOverlappingCopyEnabled() {
   static const bool enabled = fable2::config::Get().native_overlapping_copy;

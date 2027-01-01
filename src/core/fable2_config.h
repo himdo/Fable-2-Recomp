@@ -17,7 +17,7 @@ namespace fable2::config {
 // It lives here, in the config layer, so the mapping is editable in
 // fable2_config.toml instead of being baked into the binary; the
 // keyboard_gamepad_map cvar itself defaults to empty and is seeded from
-// here at startup (see Fable2App::OnPostInitLogging).
+// here at startup (see Fable2App::OnConfigure).
 inline constexpr std::string_view kDefaultKeyboardGamepadMap =
     "LMB:X,RMB:Y,MMB:B,Shift:A,E:A,"
     "Q:LT,Tab:RB,R:RT,Z:LB,B:B,"
@@ -56,7 +56,7 @@ struct Values {
   // without the key keeps device_assignment as it wrote it (see Load).
   std::string player1_device = "keyboard";
   std::string player2_device = "gamepad1";
-  // Keep in sync with the cvar defaults in main.cpp (mouse_look,
+  // Keep in sync with the cvar defaults in fable2_settings.h (mouse_look,
   // mouse_look_scale); the cvar keeps its compiled default as a fallback so
   // an empty/missing config can never wedge input.
   bool mouse_look = true;
@@ -312,7 +312,7 @@ struct Values {
   bool terrain_tess_cpu = true;
   // [patches] skinning_cpu: Memexport skinning on the CPU (SDK cvar skinning_cpu).
   bool skinning_cpu = true;
-  // [patches] faster_render_targets: Narrower EDRAM transfers (SDK cvars execute_unclipped_draw_vs_on_cpu, skip_depth_clear_transfers).
+  // [patches] faster_render_targets: Narrower EDRAM transfers (SDK cvars execute_unclipped_draw_vs_on_cpu, skip_overwritten_depth_transfers).
   bool faster_render_targets = true;
   // [patches] gpu_frame_sync: Keep the GPU at most one frame behind (SDK cvar gpu_sync_at_frame_start).
   bool gpu_frame_sync = true;
@@ -372,7 +372,7 @@ struct Values {
   // [perf] session_keep: sessions kept in perf/sessions, the newest first.
   int32_t session_keep = 50;
   // [perf] native_refcount: DestructRefCounted_82214F08 and
-  // CopyAssign_RefCounted_821F0108 take the global lock once per update
+  // CopyAssign_RefCounted_821F0108 without the MSR sequence around each update
   // (src/core/hotfunc/refcount/NativeRefcount.cpp). Experimental.
   bool native_refcount = false;
   // [perf] native_overlapping_copy: an overlapping memcpy with dst below src
@@ -387,7 +387,7 @@ struct Values {
   // (src/core/hotfunc/render/Matrix_Multiply4x4_8221ACC0.cpp). Experimental.
   bool native_matrix = false;
   // [audio] output_channels: "auto", "stereo" or "surround" (SDK cvar
-  // audio_output_channels; docs/fix/prologue_dialogue_silent/). Anything else
+  // apu.force_stereo, apu.sdl.force_surround; docs/fix/prologue_dialogue_silent/). Anything else
   // keeps "auto".
   std::string output_channels = "auto";
 };
@@ -398,7 +398,7 @@ struct Values {
 //   - Parse failure -> logs the error, shows a dialog, falls back to the
 //                      in-memory defaults (returns false).
 // Unknown top-level sections log a warning; everything is otherwise ignored.
-// Safe to call only after the SDK logging is initialized (OnPostInitLogging).
+// Safe to call only after the SDK logging is initialized (Fable2App::OnConfigure).
 bool Load(const std::filesystem::path& path);
 
 // Parsed values (in-memory defaults until Load() succeeds).

@@ -113,10 +113,10 @@ inline bool valid_state(const uint8_t* base, uint32_t L) {
 }
 
 inline bool functions_resolve() {
-  static const bool ok = rex::runtime::ResolveIndirectFunction(kLuaLoad) &&
-                         rex::runtime::ResolveIndirectFunction(kLuaDPcall) &&
-                         rex::runtime::ResolveIndirectFunction(kFCall) &&
-                         rex::runtime::ResolveIndirectFunction(kGetS);
+  static const bool ok = REX_RUNTIME()->FindFunction(kLuaLoad) &&
+                         REX_RUNTIME()->FindFunction(kLuaDPcall) &&
+                         REX_RUNTIME()->FindFunction(kFCall) &&
+                         REX_RUNTIME()->FindFunction(kGetS);
   return ok;
 }
 

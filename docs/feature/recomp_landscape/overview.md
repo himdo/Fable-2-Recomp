@@ -29,7 +29,7 @@ A look at the other Xbox 360 games being turned into PC versions the same way as
 
 ## What the project builds on
 
-- **The toolkit:** the project uses its own copy of the toolkit, version 0.10.0, and fixes graphics bugs in that copy.
+- **The toolkit:** the project uses its own copy of the toolkit, version 0.15.0, and fixes graphics bugs in that copy.
 - **Earlier community fixes:** several fixes people made for the Fable II emulator years ago are now built in. Among them are faster game updates, unlocked bonus items, skipping intro videos and turning off edge smoothing.
 - **Modders' work:** the tool that reads the game's script archives is based on what Fable II modders worked out. A popular Fable II mod manager isn't supported yet, though players have asked for it.
 

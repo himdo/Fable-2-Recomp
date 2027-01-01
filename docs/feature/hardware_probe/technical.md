@@ -60,9 +60,9 @@ Phase 2a of the performance project (`docs/feature/performance_settings/`). The 
 
 **Verified** in the code:
 
-- The D3D12 provider takes the first hardware adapter from `IDXGIFactory::EnumAdapters1` (`thirdparty/rexglue-sdk/src/ui/d3d12/d3d12_provider.cpp`, unless the `d3d12_adapter` cvar says otherwise).
-- The Vulkan provider takes the first physical device unless the feature scores differ (`vulkan_provider.cpp`, cvar `vulkan_device`).
-- `fable_2.exe` exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` (`src/main.cpp`; also the SDK's `graphics_system.cpp`). That is the fix from #55 in `docs/fix/integrated_graphics_crash/`.
+- The D3D12 provider takes the first hardware adapter from `IDXGIFactory::EnumAdapters1` (`thirdparty/rexglue-sdk/src/gpu/xenos/host/d3d12/d3d12_provider.cpp`, unless the setting `gpu.d3d12.adapter` says otherwise).
+- The Vulkan provider takes the first physical device unless the feature scores differ (setting `gpu.vulkan.device`).
+- `fable_2.exe` exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` (from the SDK's `cmake/rexglue_optimus.cpp.in`). That is the fix from #55 in `docs/fix/integrated_graphics_crash/`.
 
 **Inference:** on Windows the game gets the fast GPU, so `ChooseGameGpu` picks the first in high-performance order. The exception is a per-app setting of power saving, which overrides the exports; then it picks the integrated GPU and the panel warns. On Linux nothing tells the game which device to use, and the loader often lists the integrated GPU first. So a hybrid Linux machine gets a hint (prime-run / `DRI_PRIME=1`) rather than a claim.
 

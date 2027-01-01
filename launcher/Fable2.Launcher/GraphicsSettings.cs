@@ -17,6 +17,39 @@ public static class GraphicsSettings
         "gpu_plugin"
     ];
 
+    /// <summary>
+    /// The scoped names the ReXGlue SDK saves these settings under in fable_2.toml.
+    /// The launcher writes the short names above, which the game maps to them
+    /// (AddOldNames and BindLegacySettings, src/core/fable2_engine_settings.h).
+    /// guest_vblank_pacing has no control of its own, so it isn't read back.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> EngineNames = new Dictionary<string, string>
+    {
+        ["ui.resolution"] = "resolution",
+        ["ui.window_width"] = "window_width",
+        ["ui.window_height"] = "window_height",
+        ["gpu.resolution_scale_x"] = "resolution_scale",
+        ["gpu.anisotropic_override"] = "anisotropic_override",
+        ["gpu.xenos.swap_post_effect"] = "swap_post_effect",
+        ["gpu.vsync"] = "vsync",
+        ["ui.fullscreen"] = "fullscreen",
+        ["ui.fullscreen_exclusive"] = "fullscreen_exclusive",
+        ["gpu.xenos.guest_frame_limit"] = "frame_limit",
+        ["gpu.frame_limit"] = "host_frame_limit",
+        ["gpu.driver"] = "gpu_plugin"
+    };
+
+    /// <summary>A value the SDK saved, as the launcher writes the same setting.</summary>
+    public static string FromEngine(string key, string value) => key switch
+    {
+        // The SDK's limits are floats (60.0), the launcher's whole numbers.
+        "frame_limit" or "host_frame_limit" =>
+            double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double limit)
+                ? limit.ToString(CultureInfo.InvariantCulture) : value,
+        "gpu_plugin" => value.Trim('"', '\'') == "vulkan" ? "\"xenos-vulkan\"" : "\"xenos\"",
+        _ => value
+    };
+
     public static Dictionary<string, string> Create(string resolution, string scale,
         string anisotropic, string antiAliasing, string displayMode, bool vsync,
         string frameLimit = "0", string hostFrameLimit = "0")

@@ -75,7 +75,7 @@ Both functions are in `LookInvert.cpp`. They read player 1's saved byte for `gam
 - `src/core/hotfunc/options_row.h`: the general picker, label and string helpers, moved out of `OptionsDifficultyRow.cpp`; both pages use them. No change to the Difficulty row's behaviour.
 - `src/core/hotfunc/guest_entity.h`: guest memory access, `FindComponent` and `Player1Entity`, moved out of `Difficulty.cpp`.
 - `src/core/fable2_hooks.cpp`, `fable_2_manifest.toml`: the two Down hooks.
-- The settings: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/main.cpp`, `src/core/fable_2_app.h` (like `disable_msaa`: the config file wins over `fable_2.toml`, and a change in the F4 menu or in the game is written back).
+- The settings: `config/fable2_config.toml`, `src/core/fable2_config.{h,cpp}`, `src/core/fable2_settings.h`, `src/core/fable_2_app.h` (like `disable_msaa`: the config file wins over `fable_2.toml`, and a change in the F4 menu or in the game is written back).
 
 Functions named in the manifest:
 

@@ -25,9 +25,8 @@
 #include <vector>
 
 #include <imgui.h>
-#include <rex/logging/macros.h>
-#include <rex/ui/imgui_dialog.h>
-#include <rex/ui/imgui_drawer.h>
+#include <rex/logging/log_category.h>
+#include <rex/ui/ui_system.h>
 
 #include "fable2_bench_state.h"
 #include "fable2_config.h"
@@ -444,10 +443,9 @@ inline std::vector<Page> BuildPages() {
 
 }  // namespace menu
 
-class PhotoModeDialog final : public rex::ui::ImGuiDialog {
+class PhotoModeDialog final : public rex::ui::DialogBase {
  public:
-  explicit PhotoModeDialog(rex::ui::ImGuiDrawer* drawer)
-      : rex::ui::ImGuiDialog(drawer), pages_(menu::BuildPages()) {}
+  PhotoModeDialog() : pages_(menu::BuildPages()) {}
 
   // Re-resolves every localized string in the menu (page tabs, item labels and
   // descriptions, option names, prompts). Called from the locale-change path
@@ -456,7 +454,11 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
   void RefreshLocales() { pages_ = menu::BuildPages(); }
 
  protected:
-  void OnDraw(ImGuiIO& io) override {
+  // Only while it shows, so that a hidden panel does not keep the window repainting.
+  bool NeedsContinuousPaint() const override { return active(); }
+
+  // Always true: false would remove the panel for good.
+  bool Draw(ImGuiIO& io) override {
     const bool on = active() && !fable2::bench::Running();  // a benchmark shows its own text
     if (on && !was_on_) {
       // Fresh each time: first page, first line, nothing queued.
@@ -475,7 +477,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
     if (!on) {
       ui_wants_mouse().store(false, std::memory_order_relaxed);
       ui_wants_keyboard().store(false, std::memory_order_relaxed);
-      return;
+      return true;
     }
     k_ = std::max(0.5f, io.DisplaySize.y / 720.0f);
     dl_ = ImGui::GetForegroundDrawList();
@@ -515,6 +517,7 @@ class PhotoModeDialog final : public rex::ui::ImGuiDialog {
       while (!wheel_acc().compare_exchange_weak(w, w + io.MouseWheel)) {
       }
     }
+    return true;
   }
 
  private:

@@ -42,7 +42,7 @@ enum Field : uint32_t {
 // The guest vector units align down and reverse the 16 bytes.
 inline simde__m128i reverse(simde__m128i v) {
   return simde_mm_shuffle_epi8(v, simde_mm_load_si128(
-      reinterpret_cast<const simde__m128i*>(VectorMaskL)));
+      reinterpret_cast<const simde__m128i*>(kVectorMaskL)));
 }
 inline void readVector(uint8_t* base, uint32_t address, void* dest) {
   const auto* src = reinterpret_cast<const simde__m128i*>(REX_RAW_ADDR(address & ~15u));
@@ -70,7 +70,7 @@ inline bool phaseDue(PPCContext& c, uint32_t high, uint32_t low) {
   c.r10.u64 = phase.mixed - phase.offset;
   c.r11.u64 = phase.offset;
   c.xer.ca = c.r7.u32 < c.r8.u32;
-  c.cr0.compare<int32_t>(c.r5.s32, 0, c.xer);
+  c.cr0.Compare<int32_t>(c.r5.s32, 0, c.xer);
   return phase.Due(c.r30.u32);
 }
 
@@ -79,7 +79,7 @@ inline bool needsRefresh(PPCContext& c, uint8_t* base) {
   c.r11.s64 = kFrameDataPage;
   c.r10.u64 = REX_LOAD_U32(self + LastCheck);
   c.r30.u64 = REX_LOAD_U32(kWorldTick);
-  c.cr6.compare<int32_t>(c.r30.s32, c.r10.s32, c.xer);
+  c.cr6.Compare<int32_t>(c.r30.s32, c.r10.s32, c.xer);
   if (!c.cr6.gt) return false;
 
   const uint32_t previous = c.r10.u32;
@@ -87,7 +87,7 @@ inline bool needsRefresh(PPCContext& c, uint8_t* base) {
   c.r11.u64 = REX_LOAD_U32(self + Actor);
   c.r9.u64 = c.r30.u64 - c.r10.u64;
   REX_STORE_U32(self + LastCheck, c.r30.u32);
-  c.cr6.compare<int32_t>(c.r9.s32, 5, c.xer);
+  c.cr6.Compare<int32_t>(c.r9.s32, 5, c.xer);
   if (NextCheck(c.r30.u32, previous, c.r10.u32) == Check::Refresh) return true;
   const uint32_t high = REX_LOAD_U32(c.r11.u32 + 24);
   const uint32_t low = REX_LOAD_U32(c.r11.u32 + 20);
@@ -97,7 +97,7 @@ inline bool needsRefresh(PPCContext& c, uint8_t* base) {
 inline void refresh(PPCContext& ctx, uint8_t* base) {
   // A non-null second argument supplies a view position. Otherwise request
   // the current one from the world, including the original stack result.
-  ctx.cr6.compare<uint32_t>(ctx.r29.u32, 0, ctx.xer);
+  ctx.cr6.Compare<uint32_t>(ctx.r29.u32, 0, ctx.xer);
   if (ctx.r29.u32) {
     readVector(base, ctx.r29.u32, ctx.v127.u8);
   } else {
@@ -128,17 +128,17 @@ inline void refresh(PPCContext& ctx, uint8_t* base) {
   ctx.r7.u64 = ctx.r1.u64 + 80;
   ctx.r3.u64 = REX_LOAD_U32(ctx.r31.u32 + Actor);
   ctx.r11.s64 = static_cast<int32_t>(0x820a0000u);
-  ctx.cr6.compare<uint32_t>(ctx.r29.u32, 0, ctx.xer);
+  ctx.cr6.Compare<uint32_t>(ctx.r29.u32, 0, ctx.xer);
   readVector(base, ctx.r8.u32, ctx.v0.u8);
-  ctx.fpscr.enableFlushMode();
+  ctx.fpscr.SetFlushMode(ctx.vscr.nj);
   const auto delta = simde_mm_sub_ps(simde_mm_load_ps(ctx.v127.f32), simde_mm_load_ps(ctx.v0.f32));
   simde_mm_store_ps(ctx.v13.f32, delta);
-  ctx.fpscr.disableFlushModeUnconditional();
+  ctx.fpscr.DisableFlushModeUnconditional();
   ctx.f1.f64 = std::bit_cast<float>(uint32_t(REX_LOAD_U32(kVisibilityArgument)));
-  ctx.fpscr.enableFlushModeUnconditional();
+  ctx.fpscr.SetFlushMode(ctx.vscr.nj);
   simde_mm_store_ps(ctx.v12.f32, simde_mm_dp_ps(delta, delta, 0xef));
   writeVector(base, ctx.r7.u32, ctx.v12.u8);
-  ctx.fpscr.disableFlushModeUnconditional();
+  ctx.fpscr.DisableFlushModeUnconditional();
   ctx.f0.f64 = std::bit_cast<float>(uint32_t(REX_LOAD_U32(ctx.r1.u32 + 80)));
   REX_STORE_U32(ctx.r31.u32 + DistanceSquared, std::bit_cast<uint32_t>(float(ctx.f0.f64)));
 
@@ -157,10 +157,10 @@ inline void refresh(PPCContext& ctx, uint8_t* base) {
 inline Decision renderDecision(PPCContext& ctx, uint8_t* base) {
   ctx.r10.s64 = kFrameDataPage;
   ctx.r9.u64 = REX_LOAD_U8(kHistoryEnabled);
-  ctx.cr6.compare<uint32_t>(ctx.r9.u32, 0, ctx.xer);
+  ctx.cr6.Compare<uint32_t>(ctx.r9.u32, 0, ctx.xer);
   if (!ctx.r9.u32) return Decision::UseCached;
   ctx.r11.u64 = REX_LOAD_U32(ctx.r31.u32 + History);
-  ctx.cr6.compare<uint32_t>(ctx.r11.u32, 0, ctx.xer);
+  ctx.cr6.Compare<uint32_t>(ctx.r11.u32, 0, ctx.xer);
   if (!ctx.r11.u32) return Decision::UseCached;
 
   ctx.r11.s64 = static_cast<int32_t>(kGame & 0xffff0000u);
@@ -177,22 +177,22 @@ inline Decision renderDecision(PPCContext& ctx, uint8_t* base) {
   ctx.r7.u64 = REX_LOAD_U32(ctx.r11.u32 + 8);
   ctx.r11.u64 = ctx.r8.u64 - ctx.r7.u64;
   const auto decision = RenderHistory(ctx.r11.s32, ctx.r30.u8 != 0);
-  if (decision == Decision::Reject) ctx.cr6.compare<int32_t>(ctx.r11.s32, 30, ctx.xer);
+  if (decision == Decision::Reject) ctx.cr6.Compare<int32_t>(ctx.r11.s32, 30, ctx.xer);
   return decision;
 }
 
 inline bool testRange(PPCContext& ctx, uint8_t* base) {
   ctx.r11.u64 = REX_LOAD_U8(ctx.r31.u32 + AlwaysVisible);
-  ctx.cr6.compare<uint32_t>(ctx.r11.u32, 0, ctx.xer);
+  ctx.cr6.Compare<uint32_t>(ctx.r11.u32, 0, ctx.xer);
   if (ctx.r11.u32) return true;
   ctx.r4.u64 = ctx.r5.u64;
   ctx.r3.u64 = ctx.r31.u64;
   ctx.lr = 0x82214460;
   EntityVisibility_Refresh_822142E0(ctx, base);
-  ctx.fpscr.disableFlushMode();
+  ctx.fpscr.DisableFlushMode();
   ctx.f0.f64 = float(ctx.f31.f64 * ctx.f31.f64);
   ctx.f13.f64 = std::bit_cast<float>(uint32_t(REX_LOAD_U32(ctx.r31.u32 + DistanceSquared)));
-  ctx.cr6.compare(ctx.f13.f64, ctx.f0.f64);
+  ctx.cr6.Compare(ctx.f13.f64, ctx.f0.f64);
   ctx.r11.u64 = ctx.cr6.lt;
   ctx.r30.u64 = ctx.r11.u64;
 
@@ -201,11 +201,11 @@ inline bool testRange(PPCContext& ctx, uint8_t* base) {
       return false;
     case Decision::Accept:
       ctx.r11.u64 = 1;
-      ctx.cr6.compare<uint32_t>(1, 0, ctx.xer);
+      ctx.cr6.Compare<uint32_t>(1, 0, ctx.xer);
       return true;
     case Decision::UseCached:
       ctx.r11.u64 = REX_LOAD_U8(ctx.r31.u32 + WasVisible) && ctx.r30.u8;
-      ctx.cr6.compare<uint32_t>(ctx.r11.u32, 0, ctx.xer);
+      ctx.cr6.Compare<uint32_t>(ctx.r11.u32, 0, ctx.xer);
       return ctx.r11.u32 != 0;
   }
   return false;
@@ -239,7 +239,7 @@ extern "C" void EntityVisibility_InRange_82214420(PPCContext& __restrict ctx, ui
   REX_STORE_U32(ctx.r1.u32 - 8, ctx.r12.u32);
   REX_STORE_U64(ctx.r1.u32 - 24, ctx.r30.u64);
   REX_STORE_U64(ctx.r1.u32 - 16, ctx.r31.u64);
-  ctx.fpscr.disableFlushMode();
+  ctx.fpscr.DisableFlushMode();
   REX_STORE_U64(ctx.r1.u32 - 32, ctx.f31.u64);
   REX_STORE_U32(ctx.r1.u32 - 112, ctx.r1.u32);
   ctx.r1.u32 -= 112;
@@ -248,7 +248,7 @@ extern "C" void EntityVisibility_InRange_82214420(PPCContext& __restrict ctx, ui
   ctx.r3.u64 = fable2::visibility::testRange(ctx, base);
   ctx.r1.u64 += 112;
   ctx.lr = ctx.r12.u64 = REX_LOAD_U32(ctx.r1.u32 - 8);
-  ctx.fpscr.disableFlushMode();
+  ctx.fpscr.DisableFlushMode();
   ctx.f31.u64 = REX_LOAD_U64(ctx.r1.u32 - 32);
   ctx.r30.u64 = REX_LOAD_U64(ctx.r1.u32 - 24);
   ctx.r31.u64 = REX_LOAD_U64(ctx.r1.u32 - 16);

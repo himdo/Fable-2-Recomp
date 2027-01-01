@@ -2,48 +2,56 @@
 //
 // The keyboard-gamepad driver (src/input/keyboard_gamepad.h) and the host-side
 // keys (the F5 Lua runner, the F9 pause toggle, the photo-mode hotkeys) read
-// the host keyboard, the mouse and the window focus once per poll. On Windows
-// that is plain Win32: GetAsyncKeyState, GetForegroundWindow, GetCursorPos /
-// SetCursorPos. On Linux the same reads go through SDL3, which is what the
-// SDK's window runs on:
+// the host keyboard, the mouse and the window focus once per poll. The window
+// belongs to the SDK's UI system on every platform, so the reads go through it:
 //
-//   - keys: SDL_GetKeyboardState, translated to the Win32-style VirtualKey
-//     with rex::ui::TranslateSDLScancode (the SDK's own scancode table, the
-//     same one the input-listener path uses), cached once per poll by
-//     Refresh().
-//   - mouse buttons: SDL_GetMouseState's button mask (VK_LBUTTON/...).
-//   - focus: rex::ui::Window::HasFocus (Windows: the foreground check).
-//   - cursor: SDL_GetMouseState's window-relative position plus the window's
-//     actual size; recentering via Window::WarpMouseToCenter.
+//   - keys: the window's key events, which carry the Win32-style VirtualKey,
+//     cached by the Listener below. The events name a key by its place on a US
+//     keyboard and the launcher by the player's layout, so on Windows the key
+//     itself is read with GetAsyncKeyState.
+//   - mouse buttons: the window's button events, in the same cache
+//     (VK_LBUTTON/...).
+//   - focus: rex::ui::IUISystem::IsFocused.
+//   - cursor: rex::hid::IInputSystem::GetPointer's window-relative position plus
+//     the window's actual size. Mouse look takes TakeMotion instead, because the
+//     cursor does not move while the window has it locked.
 //
-// KeyHeld is a live read on Windows and a pure read of Refresh()'s cache on
-// Linux; the driver refreshes at the top of every poll (PollHostHotkeys and
-// GetDeviceState), so both platforms behave the same. The map cvars name keys
-// through rex::ui::ParseVirtualKey, which is platform-independent, so a
+// IInputSystem::IsKeyDown is not enough for the keys: the UI system keeps a key
+// that is also an overlay hotkey (F4) from it, while a listener sees that key
+// first. Neither sees a key or button press that ImGui wants (typing in a
+// field, the mouse over a panel).
+//
+// KeyHeld is a read without side effects, from any thread. The map settings name
+// keys through rex::ParseVirtualKey, which is platform-independent, so a
 // keyboard_gamepad_map written for Windows works here unchanged.
 
 #pragma once
 
+#include <algorithm>
+#include <atomic>
 #include <cstdint>
+#include <iterator>
 
-#include <rex/runtime.h>
-#include <rex/ui/window.h>
+#include <rex/hid/input_system.h>
+#include <rex/input_keys.h>
+#include <rex/ui/ui_event.h>
+#include <rex/ui/ui_system.h>
+#include <rex/utility.h>
+
+#include "../core/fable2_bench_state.h"  // a running benchmark keeps the overlays shut
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#else
-#include <SDL3/SDL.h>
-#include <rex/ui/sdl_virtual_key.h>
 #endif
 
 #ifndef _WIN32
 // The Win32 VK codes the input bridge uses, where windows.h is not included.
-// rex::ui::VirtualKey is the same enumeration (a cast of the Win32 values),
-// and TranslateSDLScancode produces exactly these, so a host key name parsed
-// by rex::ui::ParseVirtualKey and an SDL scancode land on the same number.
+// rex::VirtualKey is the same enumeration (a cast of the Win32 values),
+// and the window's key events carry exactly these, so a host key name parsed
+// by rex::ParseVirtualKey and a key event land on the same number.
 namespace fable2 {
 constexpr uint16_t VK_LBUTTON = 0x01;
 constexpr uint16_t VK_RBUTTON = 0x02;
@@ -80,172 +88,102 @@ constexpr uint16_t VK_F9 = 0x78;
 
 namespace fable2::hostkeys {
 
-#ifdef _WIN32
-
-// Live Win32 read.
-inline bool KeyHeld(uint16_t vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
-
-// No cache on Windows; GetAsyncKeyState is live.
-inline void Refresh() {}
-
-// The game window (from the runtime's display window).
-inline rex::ui::Window* GameWindow() {
-  auto* rt = rex::Runtime::instance();
-  return rt ? rt->display_window() : nullptr;
-}
-
-inline HWND NativeHandle(rex::ui::Window* win) {
-  return win ? reinterpret_cast<HWND>(win->GetNativeWindowHandle()) : nullptr;
-}
-
-// The game window is the foreground (top-level) window.
-inline bool WindowFocused(rex::ui::Window* win) {
-  HWND hwnd = NativeHandle(win);
-  return hwnd != nullptr && GetForegroundWindow() == GetAncestor(hwnd, GA_ROOT);
-}
-
-// The foreground window belongs to this process (the F9 pause gate).
-inline bool AppFocused() {
-  DWORD pid = 0;
-  GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-  return pid != 0 && pid == GetCurrentProcessId();
-}
-
-#else  // Linux / SDL3
-
 namespace detail {
-// Cached by Refresh(): pressed keys indexed by VirtualKey (the largest VK the
-// SDK translates is kPacket = 0xE7; 512 is headroom), and the mouse-button
-// mask.
-inline bool pressed_vk[512] = {};
-inline uint32_t mouse_buttons = 0;
+// Cached by the Listener: pressed keys and mouse buttons indexed by VirtualKey
+// (the largest VK the SDK translates is kPacket = 0xE7; 512 is headroom).
+inline std::atomic<bool> pressed_vk[512] = {};
+
+inline void SetPressed(rex::VirtualKey key, bool down) {
+  const uint16_t vk = static_cast<uint16_t>(key);
+  if (vk != 0 && vk < 512) pressed_vk[vk].store(down, std::memory_order_relaxed);
+}
+
+inline rex::VirtualKey ButtonKey(rex::MouseButton button) {
+  switch (button) {
+    case rex::MouseButton::kLeft: return rex::VirtualKey::kLButton;
+    case rex::MouseButton::kRight: return rex::VirtualKey::kRButton;
+    case rex::MouseButton::kMiddle: return rex::VirtualKey::kMButton;
+    case rex::MouseButton::kX1: return rex::VirtualKey::kXButton1;
+    case rex::MouseButton::kX2: return rex::VirtualKey::kXButton2;
+    default: return rex::VirtualKey::kNone;
+  }
+}
 }  // namespace detail
 
-// Rescan the host keyboard and the mouse buttons into the cache. Call once
-// per poll before the reads (the driver does this at the top of every poll).
-inline void Refresh() {
-  int num_scancodes = 0;
-  const bool* state = SDL_GetKeyboardState(&num_scancodes);
-  for (int i = 0; i < 512; ++i) detail::pressed_vk[i] = false;
-  for (int s = 0; s < num_scancodes && s < SDL_SCANCODE_COUNT; ++s) {
-    if (!state[s]) continue;
-    const uint16_t vk = static_cast<uint16_t>(
-        rex::ui::TranslateSDLScancode(static_cast<SDL_Scancode>(s)));
-    if (vk != 0 && vk < 512) detail::pressed_vk[vk] = true;
-  }
-  float mx = 0.0f;
-  float my = 0.0f;
-  detail::mouse_buttons = SDL_GetMouseState(&mx, &my);
-}
-
-// A held key or mouse button, from Refresh()'s cache.
+// A held key or mouse button that the window got.
 inline bool KeyHeld(uint16_t vk) {
-  if (vk < 512 && detail::pressed_vk[vk]) return true;
-  switch (vk) {
-    case VK_LBUTTON: return (detail::mouse_buttons & SDL_BUTTON_LMASK) != 0;
-    case VK_RBUTTON: return (detail::mouse_buttons & SDL_BUTTON_RMASK) != 0;
-    case VK_MBUTTON: return (detail::mouse_buttons & SDL_BUTTON_MMASK) != 0;
-    case VK_XBUTTON1: return (detail::mouse_buttons & SDL_BUTTON_X1MASK) != 0;
-    case VK_XBUTTON2: return (detail::mouse_buttons & SDL_BUTTON_X2MASK) != 0;
-    default: return false;
+#ifdef _WIN32
+  if (vk > VK_XBUTTON2) {
+    return (GetAsyncKeyState(vk) & 0x8000) != 0 &&
+           std::any_of(std::begin(detail::pressed_vk) + VK_XBUTTON2 + 1, std::end(detail::pressed_vk),
+                       [](const auto& pressed) { return pressed.load(std::memory_order_relaxed); });
   }
+#endif
+  return vk < 512 && detail::pressed_vk[vk].load(std::memory_order_relaxed);
 }
 
-// The game window (from the runtime's display window).
-inline rex::ui::Window* GameWindow() {
-  auto* rt = rex::Runtime::instance();
-  return rt ? rt->display_window() : nullptr;
-}
+// The game window (the SDK's UI system owns it).
+inline rex::ui::IUISystem* GameWindow() { return REX_UI(); }
 
-// The SDL window reports its focus through the SDK's Window.
-inline bool WindowFocused(rex::ui::Window* win) {
-  return win != nullptr && win->HasFocus();
+// The window reports its focus through the SDK's UI system.
+inline bool WindowFocused(rex::ui::IUISystem* win) {
+  return win != nullptr && win->IsFocused();
 }
 
 inline bool AppFocused() { return WindowFocused(GameWindow()); }
 
-#endif  // _WIN32
+class Listener final : public rex::ui::IUIEventListener {
+ public:
+  // The key-up of a key released in another window never arrives.
+  void OnUIEvent(const rex::ui::UIEvent& e) override {
+    if (e.GetType() != rex::ui::UIEvent::Type::kFocus || AppFocused()) return;
+    for (auto& pressed : detail::pressed_vk) pressed.store(false, std::memory_order_relaxed);
+  }
 
-// One read of the cursor position and the client area, in the coordinate
-// spaces the driver needs:
+  void OnInputEvent(rex::InputEvent& e) override {
+    using Type = rex::InputEvent::Type;
+    switch (e.type) {
+      case Type::kKeyDown:
+      case Type::kKeyUp:
+        detail::SetPressed(e.key, e.type == Type::kKeyDown);
+        // The SDK's shortcuts (its overlays) stay shut while a benchmark runs.
+        if (e.type == Type::kKeyDown && fable2::bench::Running()) e.handled = true;
+        break;
+      case Type::kButtonDown:
+      case Type::kButtonUp:
+        detail::SetPressed(detail::ButtonKey(e.button), e.type == Type::kButtonDown);
+        break;
+      default: break;
+    }
+  }
+};
+
+// The listener stays installed as long as the returned guard lives.
+[[nodiscard]] inline rex::ScopeGuard InstallListener(rex::ui::IUISystem& ui) {
+  static Listener listener;
+  return ui.AddEventListener(listener);
+}
+
+// One read of the cursor position and the client area:
 //   - x/y: the cursor in client (window) coordinates -- the pub-game cursor.
-//   - screen_x/screen_y: the cursor in screen coordinates -- the mouse-look
-//     delta against the centre (on Linux these equal x/y; the window-relative
-//     coordinates are all there is, and window moves do not shift them).
-//   - centre_x/centre_y: the client centre in the same space as screen_x/y.
-//     Windows: it moves when the window moves or resizes, which is how the
-//     driver tells a window move from real cursor movement. Linux: window
-//     coordinates, so it only changes on resize (a move never shifts the
-//     window-relative cursor, so no reset is needed there).
-//   - width/height: the client size (physical pixels on Windows, logical
-//     pixels on Linux -- the only space SDL's mouse coordinates share).
+//   - width/height: the client size (physical pixels, like x/y).
+//   - ok: the cursor has a position; false until it first moves unlocked.
 struct CursorSample {
-  int32_t x = 0, y = 0;
-  int32_t screen_x = 0, screen_y = 0;
-  int32_t centre_x = 0, centre_y = 0;
+  float x = 0, y = 0;
   int32_t width = 0, height = 0;
   bool ok = false;
 };
 
-#ifdef _WIN32
-inline CursorSample SampleCursor(rex::ui::Window* win) {
+inline CursorSample SampleCursor(rex::hid::IInputSystem* input) {
   CursorSample s;
-  HWND hwnd = NativeHandle(win);
-  if (!hwnd) return s;
-  RECT rc;
-  POINT p;
-  if (!GetClientRect(hwnd, &rc) || !GetCursorPos(&p)) return s;
-  POINT c = p;
-  ScreenToClient(hwnd, &c);
-  s.x = c.x;
-  s.y = c.y;
-  s.screen_x = p.x;
-  s.screen_y = p.y;
-  s.centre_x = rc.left + rc.right / 2;
-  s.centre_y = rc.top + rc.bottom / 2;
-  s.width = rc.right - rc.left;
-  s.height = rc.bottom - rc.top;
-  s.ok = true;
+  if (!input) return s;
+  const rex::PointerState p = input->GetPointer();
+  s.x = p.x;
+  s.y = p.y;
+  s.width = static_cast<int32_t>(p.window_width);
+  s.height = static_cast<int32_t>(p.window_height);
+  s.ok = p.has_position;
   return s;
 }
-
-// Move the cursor to the client centre (consumes this frame's movement).
-inline void WarpCursorToCenter(rex::ui::Window* win, const CursorSample& s) {
-  (void)win;
-  if (NativeHandle(win)) SetCursorPos(s.centre_x, s.centre_y);
-}
-#else
-inline CursorSample SampleCursor(rex::ui::Window* win) {
-  CursorSample s;
-  if (!win) return s;
-  const uint32_t w = win->GetActualLogicalWidth();
-  const uint32_t h = win->GetActualLogicalHeight();
-  if (w == 0 || h == 0) return s;
-  float fx = 0.0f;
-  float fy = 0.0f;
-  SDL_GetMouseState(&fx, &fy);  // window-relative, the same space as the size
-  s.x = static_cast<int32_t>(fx);
-  s.y = static_cast<int32_t>(fy);
-  s.screen_x = s.x;
-  s.screen_y = s.y;
-  s.centre_x = static_cast<int32_t>(w) / 2;
-  s.centre_y = static_cast<int32_t>(h) / 2;
-  s.width = static_cast<int32_t>(w);
-  s.height = static_cast<int32_t>(h);
-  s.ok = true;
-  return s;
-}
-
-// Move the cursor to the client centre through the SDK window (it validates
-// the warp, since compositors may drop it; a dropped warp just means the next
-// poll reads a larger delta, which the velocity window absorbs).
-inline void WarpCursorToCenter(rex::ui::Window* win, const CursorSample& s) {
-  (void)s;
-  if (!win) return;
-  int32_t x = 0;
-  int32_t y = 0;
-  win->WarpMouseToCenter(x, y);
-}
-#endif
 
 }  // namespace fable2::hostkeys

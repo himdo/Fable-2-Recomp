@@ -40,9 +40,9 @@ Players have told us the game runs slower than it should, and for at least one o
 If the game runs badly for you, we'd love numbers from your PC. Before the history screen exists, the test steps are in [the technical notes](technical.md#test-protocol). In short:
 
 1. Note your processor, graphics card, memory, screen, and whether the game is on an SSD or a hard disk.
-2. Open the console with `~` and type `log_guest_fps true`.
+2. Start the game. Versions after 1.7.0 record every session by themselves. On 1.7.0 and older, open the console with `~` and type `log_guest_fps true`.
 3. Stand and walk for a minute in Bowerstone Market, in a tavern and out in the countryside.
-4. Send us the newest file from the `logs` folder.
+4. Close the game and send us the newest folder in `perf\sessions`, or on 1.7.0 and older the newest file from the `logs` folder.
 
 If 1.7.0 was not faster for you than 1.6.1, the same steps on both versions help most of all.
 

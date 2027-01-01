@@ -16,7 +16,7 @@ These notes record what the test suite knows that the test code doesn't say out 
 
 None of them need game files. CI (`.github/workflows/tests.yml`) runs all five on `windows-latest` for every PR and every push to master.
 
-Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 skipped, 15 xfailed** on Windows (run by hand on 26 Nov 2026). The symlink test in `tests/tools/test_prepare_renderer_mspack.py` is the only one skipped on Windows. On the same Windows machine, the launcher tests all passed.
+Baseline at c2a9d12: **494 passed, 15 xfailed** on macOS, and **493 passed, 1 skipped, 15 xfailed** on Windows (run by hand on 26 Nov 2026). The symlink test in `tests/tools/test_prepare_renderer_mspack.py` was the only one skipped on Windows; it went with SDK 0.15. On the same Windows machine, the launcher tests all passed.
 
 Baseline on 31 Dec 2026, on Windows, for master 3d3e8ef plus this branch (`feature/test-coverage`): **982 passed, 3 skipped, 9 xfailed**, and the launcher and native tests all passed. The strict xfails went from 15 to 9 because the six tests for `add_version_resource`, `normalize_pe` and `fable2_control` became normal ones when those bugs were fixed.
 
@@ -69,7 +69,7 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 - **normalize_pe:** the PE32 (32-bit) header branch; non-CodeView debug entries; CodeView data too small or without `RSDS`; the non-quiet output.
 - **make_hotfunc_overrides:** CRLF handling in `extract_body`; `transform_hoist`, which only works on the real `ProcessGameFrame_82276C30` and would need a large copy of generated code to test.
 - **manifest_collisions:** DLLs in default locations (unreachable because of the known bug).
-- **prepare_runtime_sdk:** the "has no commits" failure (unreachable because of known bug 1); running `prepare_renderer_mspack.py` after a real submodule update (needs network).
+- **prepare_runtime_sdk:** the "has no commits" failure (unreachable because of known bug 1).
 - **fable2_control:** the real socket in `conn()`; every test replaces it.
 - **config_template:** value ranges (e.g. a negative scale), and whether the launcher reads every staged key.
 - **Launcher:** no window or code-behind (`*.axaml.cs`) is tested, only the linked logic classes. `HardwareProbe.Linux.cs` only runs on Linux, so CI never runs it. Setting up from an accepted disc image needs a real `default.xex`.
@@ -80,10 +80,9 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 
 ## Quirks
 
-- **`tests/config/test_config_template.py` parses C++ and C# with regexes.** A code-style change can break it without any behaviour change. Two guards make that fail loudly: the read-call count and the launcher property-set comparison. It checks that four places agree on every setting: `config/fable2_config.toml`, the `kTemplate` in `src/core/fable2_config.cpp`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` and the cvar defaults in `src/main.cpp`.
+- **`tests/config/test_config_template.py` parses C++ and C# with regexes.** A code-style change can break it without any behaviour change. Two guards make that fail loudly: the read-call count and the launcher property-set comparison. It checks that four places agree on every setting: `config/fable2_config.toml`, the `kTemplate` in `src/core/fable2_config.cpp`, `launcher/Fable2.Launcher/Fable2ConfigFile.cs` and the cvar defaults in `src/core/fable2_settings.h`.
 - **`test_should_match_the_committed_generated_files`** fails if the game-version catalogue is edited without regenerating. That's intended.
 - **`make_hotfunc_overrides` tests patch `ROOT`**, because `os.path.relpath` fails across drives on Windows.
-- **One `prepare_renderer_mspack` test is skipped on Windows** (it needs symlinks).
 - **The launcher test program stops at the first failing `Require`**, so one failure hides later ones. Its output lines don't map one to one to its 14 groups: group 8's checks print under "Extraction hash gate", group 3's anti-aliasing checks under the frame-rate line.
 - **Bad-flow tests in `game_versions`** assert `ValueError` without `match=`, so a different validation firing first would still pass.
 - **`tests/test_tracked_files.py` skips its real check outside a git checkout** (a source zip, for example), since there is no `git ls-files` to read. CI always has a checkout.
@@ -94,7 +93,6 @@ This table is the original list of 15 xfail tests. The bugs of `add_version_reso
 
 - `clean_pe` crashes on a consumer with no import table, and reports a non-PE file as "already normalized".
 - Are `tools/repro/gen_def.py` and `tools/repro/trim_exports.py` still used, now that `clean_pe.py` does both jobs?
-- `prepare_renderer_mspack`: a folder that isn't a git repo ends in a `CalledProcessError` traceback, and there's no rollback when one symlink target is invalid.
 - `fable2_control`: `script --file` with a missing file and invalid JSON passed to `raw` end in tracebacks; should they print a JSON error? Whether `RT` works as a trigger name is decided in C++ (`HandleState`), which a Python test can't reach.
 - `add_version_resource`: `read_sections` reads `SectionAlignment` (offset 32) where it means `FileAlignment` (offset 36); no `VS_FIXEDFILEINFO` block is written; two `open(...)` calls are never closed (`ResourceWarning`).
 - `apply_recomp_patches`: a failed patch keeps the earlier ones (no rollback). The test documents this; it doesn't say it's desired.

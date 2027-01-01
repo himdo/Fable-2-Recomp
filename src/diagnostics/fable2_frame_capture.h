@@ -17,9 +17,9 @@
 // HOW IT WORKS
 // We ask the renderer's presenter to read back the guest output texture - the
 // exact frame the game just rendered, still in GPU memory - via
-// Presenter::CaptureGuestOutput(). The SDK performs a device-side
-// CopyTextureRegion into a readback buffer, awaits the fence, and hands us the
-// pixels as an 8-bit R8G8B8X8 image (see rex::ui::RawImage). We drop the
+// IGraphicsSystem::CaptureFrame(). The SDK performs a device-side
+// copy into a readback buffer, awaits the fence, and hands us the
+// pixels as an 8-bit R8G8B8X8 image (see rex::gpu::FrameImage). We drop the
 // unused alpha lane and encode the result as a PNG with a small self-contained
 // writer (stored / uncompressed zlib deflate blocks, so there is no dependency
 // on GDI+, libpng, or any codec DLL).
@@ -30,9 +30,7 @@
 //    taskbar, and other monitors never appear in the picture. This is the
 //    robust behavior we want from a screenshot, and it holds even while other
 //    windows cover the game.
-//  - It is backend-agnostic: both the D3D12 and Vulkan presenters implement
-//    CaptureGuestOutput, so it works for --gpu_plugin=xenos and
-//    --gpu_plugin=xenos-vulkan alike.
+//  - Both presenters implement CaptureGuestOutput.
 //  - It is reliable in this (virtualized / headless) environment: it never
 //    touches the display or DWM, whose redirection-surface readback is
 //    flaky there (foreground windows come back black). Reading the guest
@@ -56,7 +54,7 @@
 #include <string>
 #include <vector>
 
-#include <rex/ui/presenter.h>
+#include <rex/gpu/graphics_system.h>
 
 #include "fable2_frame_aspect.h"
 
@@ -216,14 +214,12 @@ inline bool WritePngRgb(const std::string& utf8_path, int w, int h,
 }  // namespace detail
 
 // Captures the game's currently rendered frame (the guest output, at the
-// guest's native resolution) from `presenter` and writes it as a PNG to
+// guest's native resolution) and writes it as a PNG to
 // `utf8_path` (UTF-8; parent directories are created).
 //
-// `presenter` is the renderer presenter attached to the game window (either
-// the D3D12 or Vulkan presenter). Pass nullptr to report "no presenter". The
-// call blocks until the GPU readback completes (well under a second).
-inline Result CaptureGuestOutputToPng(rex::ui::Presenter* presenter,
-                                      const std::string& utf8_path) {
+// The call blocks until the GPU readback completes (well under a second). It
+// must end before the app shuts down, because it uses the graphics system.
+inline Result CaptureGuestOutputToPng(const std::string& utf8_path) {
   Result r;
   auto fail = [&](std::string err) -> Result {
     r.ok = false;
@@ -231,12 +227,14 @@ inline Result CaptureGuestOutputToPng(rex::ui::Presenter* presenter,
     return r;
   };
 
-  if (!presenter)
-    return fail("no graphics presenter available (game not running?)");
+  rex::gpu::IGraphicsSystem* graphics = REX_GRAPHICS();
+  if (!graphics)
+    return fail("no graphics system available (game not running?)");
 
-  rex::ui::RawImage image;
-  if (!presenter->CaptureGuestOutput(image) || image.data.empty())
-    return fail("could not read the game's rendered frame (no frame captured yet)");
+  const rex::Result<rex::gpu::FrameImage> captured = graphics->CaptureFrame();
+  if (!captured)
+    return fail("could not read the game's rendered frame: " + captured.error().message);
+  const rex::gpu::FrameImage& image = *captured;
   const int w = static_cast<int>(image.width);
   const int h = static_cast<int>(image.height);
   if (w < 4 || h < 4)
@@ -245,7 +243,7 @@ inline Result CaptureGuestOutputToPng(rex::ui::Presenter* presenter,
   // 1) Convert R8G8B8X8 (stride = width*4) to 24-bit RGB.
   std::vector<uint8_t> rgb(static_cast<size_t>(w) * static_cast<size_t>(h) * 3);
   for (int y = 0; y < h; ++y) {
-    const uint8_t* s = image.data.data() + static_cast<size_t>(y) * image.stride;
+    const uint8_t* s = image.pixels.data() + static_cast<size_t>(y) * w * 4;
     uint8_t* d = rgb.data() + static_cast<size_t>(y) * w * 3;
     for (int x = 0; x < w; ++x) {
       d[x * 3 + 0] = s[x * 4 + 0];  // R

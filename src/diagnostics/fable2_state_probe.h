@@ -82,7 +82,7 @@
 #include <vector>
 
 #include <rex/ppc/context.h>
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN

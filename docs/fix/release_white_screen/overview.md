@@ -21,9 +21,10 @@ it was inlining in two of the runtime's libraries.
 
 ## What's different now
 
-Those two libraries (`rexcore`, `rexruntime`) now build with `-O3` but without
-inlining, on clang. The Release build starts its first video in 1-6 seconds,
+On SDK 0.10 those two libraries (`rexcore`, `rexruntime`) are built with `-O3` but
+without inlining, on clang. The Release build starts its first video in 1-6 seconds,
 like the Debug build, and the window shows content right away.
+SDK 0.15 doesn't have this delay, so there the libraries are built as usual.
 
 A follow-up removed the last white flash: while the game boots it hands the
 host blank (not-yet-drawn) frames, and on NVIDIA those read back white, so the

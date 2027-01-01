@@ -23,11 +23,10 @@ def main():
     source, output = args.source.resolve(), args.output.resolve()
     native = source / "out/win-amd64"
     suffix = "d" if args.configuration == "Debug" else ""
-    runtime = f"rexruntime{suffix}"
-    plugin = f"rexgpu-xenos{suffix}"
-    required = [output / "bin" / f"{runtime}.dll", output / "bin" / f"{plugin}.dll",
-                output / "lib" / f"{runtime}.lib", output / "lib" / f"{plugin}.lib",
-                output / "include/rex/version.h", output / "lib/cmake/rexglue/rexglueConfig.cmake"]
+    required = [output / "bin" / f"{name}{suffix}.dll"
+                for name in ("rexbase", "rexkernel", "rexgpu-xenos-d3d12", "rexgpu-xenos-vulkan")]
+    required += [output / "lib" / f"rexbase{suffix}.lib", output / "lib" / f"rexkernel{suffix}.lib",
+                 output / "include/rex/version.h", output / "lib/cmake/rexglue/rexglueConfig.cmake"]
     # Only Release installs the codegen tool.
     if args.configuration == "Release":
         required.append(output / "bin/rexglue.exe")
@@ -36,16 +35,17 @@ def main():
             raise SystemExit(f"Missing build input: {path}")
     # Carry the PDBs (when present) so the host build can stage them next to
     # the exe for debugger/profiler symbolization.
-    for name in (f"{runtime}.pdb", f"{plugin}.pdb"):
-        if (native / name).is_file():
-            shutil.copy2(native / name, output / "bin" / name)
+    libraries = sorted((output / "bin").glob("rex*.dll"))
+    for library in libraries:
+        pdb = native / f"{library.stem}.pdb"
+        if pdb.is_file():
+            shutil.copy2(pdb, output / "bin" / pdb.name)
     revision = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     provenance = {
         "configuration": args.configuration,
         "sdk_commit": revision,
         "note": "Native headers, integration sources and DLLs must stay matched.",
-        "runtime_sha256": hashlib.sha256((output / "bin" / f"{runtime}.dll").read_bytes()).hexdigest(),
-        "plugin_sha256": hashlib.sha256((output / "bin" / f"{plugin}.dll").read_bytes()).hexdigest(),
+        "library_sha256": {library.name: hashlib.sha256(library.read_bytes()).hexdigest() for library in libraries},
     }
     provenance_path = output / "renderer-sdk-provenance.json"
     if args.configuration == "Release":

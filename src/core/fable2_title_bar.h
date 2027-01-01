@@ -4,12 +4,11 @@
 // live rate pair (composed in game_branding.h::ComposeTitle):
 //   Fable 2 Recompiled - Vulkan - FPS/Host: 60/30
 // The first number ("FPS") is the real system's rate: host presents per
-// second, counted by the presenter (rex::ui::Presenter::present_count,
-// "guest output and UI repaints"). The second ("Host") is the guest's
-// internal frame rate: the GPU plugin's per-guest-swap frame time in the
-// perf registry (rex::perf kFrameTimeUs), the same source the F3 overlay's
-// "Guest: X FPS" line reads. With the present pacer off (its default) a
-// 30 FPS guest on a 60 Hz display therefore reads 60/30.
+// second, counted by the graphics system (rex::gpu::FrameStats::present_count,
+// "with or without a new frame"). The second ("Host") is the guest's
+// internal frame rate: the average time between guest frames over the last
+// second (rex::gpu::FrameStats::frame_time_ms). A 30 FPS guest on a 60 Hz
+// display therefore reads 60/30.
 //
 // A background thread samples both once a second, stores them as whole fps
 // in fable2::branding (TitleRealFps / TitleGuestFps) and calls the app's
@@ -26,16 +25,14 @@
 #include <functional>
 #include <thread>
 
-#include <rex/perf/counter.h>
-#include <rex/ui/presenter.h>
+#include <rex/gpu/graphics_system.h>
 
 #include "game_branding.h"
 
 namespace fable2::titlebar {
 
 // One sample interval. A second keeps the numbers readable (a faster tick
-// flickers) and matches the presenter's own rate-diagnostic window
-// (presenter.cpp's "once per second" pacer log).
+// flickers) and matches the window FrameStats averages over.
 inline constexpr int kIntervalMs = 1000;
 
 // The sampling math, kept pure for the native tests (test_title_bar.cpp):
@@ -62,12 +59,9 @@ inline std::thread& Worker() {
 // Starts the sampler thread (a no-op when one is already running).
 // on_refresh runs on the sampler thread after every sample and must be safe
 // from it (the app posts the title rebuild to the UI thread).
-// presenter_provider is queried per sample and may return null until the
-// renderer's presenter exists.
-inline void Start(std::function<void()> on_refresh,
-                  std::function<rex::ui::Presenter*()> presenter_provider) {
+inline void Start(std::function<void()> on_refresh) {
   if (Running().exchange(true)) return;
-  Worker() = std::thread([on_refresh, presenter_provider] {
+  Worker() = std::thread([on_refresh] {
     uint64_t last_present = 0;
     bool have_last = false;
     auto last = std::chrono::steady_clock::now();
@@ -79,8 +73,10 @@ inline void Start(std::function<void()> on_refresh,
       last = now;
       // The real system's rate: host presents per second. The first sample
       // only establishes the baseline; the rate needs two.
-      if (rex::ui::Presenter* presenter = presenter_provider()) {
-        const uint64_t presents = presenter->present_count();
+      rex::gpu::FrameStats stats;
+      if (rex::gpu::IGraphicsSystem* graphics = REX_GRAPHICS()) {
+        stats = graphics->GetFrameStats();
+        const uint64_t presents = stats.present_count;
         if (have_last)
           branding::TitleRealFps().store(
               HostFpsFromPresents(presents - last_present, elapsed_s),
@@ -88,11 +84,10 @@ inline void Start(std::function<void()> on_refresh,
         last_present = presents;
         have_last = true;
       }
-      // The guest's internal rate: the GPU plugin's per-guest-swap frame
+      // The guest's internal rate: the graphics system's average frame
       // time. -1 (no frame yet) keeps the meter out of the title.
       branding::TitleGuestFps().store(
-          GuestFpsFromFrameUs(rex::perf::GetSnapshotCounter(
-              rex::perf::CounterId::kFrameTimeUs)),
+          GuestFpsFromFrameUs(std::llround(stats.frame_time_ms * 1000.0)),
           std::memory_order_relaxed);
       on_refresh();
     }

@@ -38,7 +38,7 @@ These are the rules `tools/run_scenario.py` applies to `console\out.txt` on PR #
 
 ### How it runs (Verified in the code)
 
-- **Fable2App connects the server to the console** (`SetConsoleRunner` in `src/core/fable_2_app.h`, inside the `FABLE2_REMOTE_CONTROL` block). So the server header still doesn't include the console header. This is the same arrangement as `SetPresenterProvider`.
+- **Fable2App connects the server to the console** (`SetConsoleRunner` in `src/core/fable_2_app.h`, inside the `FABLE2_REMOTE_CONTROL` block). So the server header still doesn't include the console header.
 - **`fable2::console::run_remote` (in `src/core/fable2_console.h`):**
   - registers a **capture** for this request, with a numbered start and end marker;
   - sets `active`, as typing `f2` does, so the queue runs even with the file transport off;

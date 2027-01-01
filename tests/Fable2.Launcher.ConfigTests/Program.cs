@@ -134,6 +134,25 @@ try
     Require(LauncherConfigFile.ReadValues(tablePath)["vsync"] == "false", "root value not loaded");
     Console.WriteLine("Graphics options, anti-aliasing and table preservation passed.");
 
+    // fable_2.toml as the game's F4 menu saves it: the SDK's scoped names in tables
+    // (toml++ indents nested ones), limits as floats. A root key still wins.
+    string scopedPath = Path.Combine(testDirectory, "scoped.toml");
+    File.WriteAllText(scopedPath,
+        "custom_mod = true\nvsync = true\n\n" +
+        "[fable2]\nresolution_scale = 4\n\n" +
+        "[gpu]\ndriver = 'vulkan'\nframe_limit = 144.0\nresolution_scale_x = 3\nvsync = false\n\n" +
+        "    [gpu.xenos]\n    guest_frame_limit = 120.0 # mine\n    swap_post_effect = 'fxaa'\n\n" +
+        "[ui]\nwindow_width = 1280\n");
+    var savedByGame = LauncherConfigFile.ReadGameValues(scopedPath);
+    Require(savedByGame["frame_limit"] == "120" && savedByGame["host_frame_limit"] == "144", "the SDK's frame limits were not read");
+    Require(savedByGame["gpu_plugin"] == "\"xenos-vulkan\"", "gpu.driver was not read as the renderer");
+    Require(savedByGame["resolution_scale"] == "3" && savedByGame["window_width"] == "1280", "a scoped setting was not read");
+    Require(savedByGame["swap_post_effect"] == "'fxaa'", "a nested table was not read");
+    Require(savedByGame["vsync"] == "true" && savedByGame["custom_mod"] == "true", "a root key did not win");
+    Require(GraphicsSettings.EngineNames.Values.Append("guest_vblank_pacing").ToHashSet().SetEquals(GraphicsSettings.ManagedKeys),
+        "a managed key has no scoped name");
+    Console.WriteLine("fable_2.toml in the SDK's tables passed.");
+
     // The launcher's theme (App.axaml): the dropdown contrast styles must
     // stay, and no global TextBlock style may force a foreground (that would
     // override the dropdowns' own colours, the regression the WPF test caught).
@@ -789,9 +808,9 @@ try
     Console.WriteLine("Co-op settings (device assignment, player 2 map, gameplay gate) passed.");
 
     // LauncherConfigFile.RemoveKeys: clears a cvar the ReXGlue SDK pinned into
-    // fable_2.toml (any cvar whose value ever differed from its compiled
-    // default gets persisted there, and reloaded before fable2_config.toml is
-    // seeded into the same cvar -- see Fable2ConfigFile.SeededCvarKeys), so a
+    // fable_2.toml (any cvar changed in the F4 menu gets persisted there, and
+    // outranks the default fable2_config.toml is seeded into for the same
+    // cvar -- see Fable2ConfigFile.SeededCvarKeys), so a
     // launcher save of fable2_config.toml always wins on the next launch.
     string rexPath = Path.Combine(testDirectory, "fable_2.toml");
     File.WriteAllText(rexPath,

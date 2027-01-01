@@ -43,8 +43,8 @@ Opt-in tools, all off by default:
 - **Reported:** another recomp confirmed exactly this CPU fails on AVX2 builds (illegal instruction 0xC000001D), and shipped a `*_SSE4.exe` that the normal executable launches on non-AVX2 CPUs. The LCS recomp moved to an AVX1 baseline.\[2\] LASRecomp kept AVX2 for speed.\[3\]
 - **Verified: master's build doesn't ask the compiler for AVX or AVX2, apart from zlib-ng.**
   - The project's `windows-base` preset in `CMakePresets.json` sets no `-march`. The only `-march` values there are `armv8-a`, for the ARM64 presets.
-  - The recompiled game code (`fable_2_recomp`) gets `-msse4.1` and nothing wider, from `rexglue_apply_target_settings` in the SDK's `cmake/rexglue_helpers.cmake`, applied by `rexglue_setup_target` in `generated/rexglue.cmake`.
-  - The runtime and the D3D12 plugin are built by `tools/build_runtime_sdk.cmd` with `-march=x86-64-v2` (SSE4.2 and POPCNT, no AVX). So are the Vulkan plugin (`tools/build_sdk_vulkan.cmd`) and the Linux SDK build in `build.sh`.
+  - The recompiled game code (`fable_2_recompiled`) gets `-msse4.1` and nothing wider, from `rexglue_apply_target_settings` in the SDK's `cmake/rexglue_target.cmake`, applied by `rexglue_setup_target` of the same package.
+  - The runtime and both GPU drivers are built by `tools/build_runtime_sdk.cmd` with `-march=x86-64-v2` (SSE4.2 and POPCNT, no AVX). So is the Linux SDK build in `build.sh`.
   - The SDK's own presets use `x86-64-v2` on Windows and Linux. Only its `mac-base` preset uses `x86-64-v3` (AVX2), and this project doesn't build that one.
   - `include/rex/ppc/intrinsics.h` in the SDK includes SIMDe's `avx.h` and `avx2.h`. **Inference:** SIMDe falls back to SSE code when the compiler isn't allowed AVX2, so this doesn't add AVX2 instructions on its own.
   - No CPUID or CPU-feature check exists in `src/` or in the SDK's `src/` and `include/` (no `cpuid`, `__builtin_cpu_supports` or `IsProcessorFeaturePresent`).

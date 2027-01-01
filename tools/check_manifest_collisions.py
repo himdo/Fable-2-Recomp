@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """check_manifest_collisions.py - guard against guest function names that
-shadow rexruntimed.dll exports.
+shadow rexkerneld.dll exports.
 
 Why this matters
 ----------------
 Codegen emits each recompiled guest function body as the C symbol
-__imp__<manifest name>. The SDK runtime (rexruntimed.dll) exports
+__imp__<manifest name>. The SDK's kernel library (rexkerneld.dll) exports
 __imp__<XAPI name> for every xboxkrnl/xam import hook. If a manifest name
 equals an XAPI name, the local definition SILENTLY shadows the DLL import
 at link time (no linker error), and the generated import-thunk
@@ -19,7 +19,7 @@ redirected the xboxkrnl import thunks 0x832B28AC/0x832B2CDC into the guest
 wrappers, which expect millisecond timeouts where XAPI callers pass kernel
 100ns LARGE_INTEGERs (0 means "infinite" there).
 
-Usage: python tools/check_manifest_collisions.py [manifest.toml] [rexruntimed.dll]
+Usage: python tools/check_manifest_collisions.py [manifest.toml] [rexkerneld.dll]
 Exit code 0 = clean, 1 = collision(s) found, 2 = usage/IO error.
 """
 
@@ -96,9 +96,9 @@ def main() -> int:
     if len(args) > 1:
         candidates = [Path(args[1])]
     else:
-        for base in (ROOT / "thirdparty/rexglue-sdk", ROOT.parent / "rexglue-sdk-0.10.0-win-amd64"):
+        for base in (ROOT / "thirdparty/rexglue-sdk", ROOT.parent / "rexglue-sdk-0.15.0-win-amd64"):
             for cfg in ("win-amd64",):
-                for dll in ("rexruntimed.dll", "rexruntimedd.dll"):
+                for dll in ("rexkernel.dll", "rexkerneld.dll"):
                     p = base / cfg / "bin" / dll
                     if p.exists():
                         candidates.append(p)
@@ -106,7 +106,7 @@ def main() -> int:
         print(f"error: manifest not found: {manifest}")
         return 2
     if not candidates:
-        print("error: no rexruntimed*.dll found; pass the path as 2nd argument")
+        print("error: no rexkernel*.dll found; pass the path as 2nd argument")
         return 2
 
     names = manifest_names(manifest)
@@ -138,7 +138,7 @@ def main() -> int:
         for n, why in bad:
             print(f"  {n}: {why}")
         return 1
-    print("OK - no manifest name collides with a rexruntimed DLL export")
+    print("OK - no manifest name collides with a rexkerneld DLL export")
     return 0
 
 

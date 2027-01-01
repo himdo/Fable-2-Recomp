@@ -5,7 +5,7 @@
 // own.
 //
 // The guest's 4 GB address space is a set of views onto one host mapping
-// (rexglue-sdk src/system/xmemory.cpp, map_info):
+// (rexglue-sdk src/kernel/memory.cpp, kViewRanges):
 //
 //   0x00000000-0x3FFFFFFF  virtual heap (4 KB pages)    own backing
 //   0x40000000-0x7EFFFFFF  virtual heap (64 KB pages)   own backing
@@ -16,9 +16,9 @@
 //   0xC0000000-0xDFFFFFFF  physical memory (16 MB)       | three views of the
 //   0xE0000000-0xFFFFFFFF  physical memory (4 KB)       /  same 512 MB
 //
-// The 0xE0000000 view starts 4 KB into physical memory (map_info's target
-// 0x100001000: on Windows and Apple arm64 REX_PHYS_HOST_OFFSET adds the 0x1000,
-// elsewhere the view is mapped at that file offset), so 0xE0000000 + x is
+// The 0xE0000000 view starts 4 KB into physical memory (its target there is
+// 0x100001000: on Apple arm64 REX_PHYS_HOST_OFFSET adds the 0x1000, on Windows
+// and x86-64 the view is mapped at that file offset), so 0xE0000000 + x is
 // physical x + 0x1000 and its last 4 KB runs past the end of physical memory.
 //
 // Within one view a guest address maps to one host address plus a constant, so

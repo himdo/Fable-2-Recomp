@@ -8,7 +8,7 @@
 // with numbers rather than by feel. tools/mouse_stats.py summarises the file.
 //
 // Off by default: [input] mouse_look_diag in fable2_config.toml, the
-// mouse_look_diag cvar, or `f2 mouse diag on`. When on, the file
+// mouse_look_diag setting, or `f2 mouse diag on`. When on, the file
 // fable2_mouse.log is created next to the exe (truncated once per run) with:
 //   P  one line per input poll of the keyboard/mouse pad (input driver); sm=1
 //      means the velocity-window path (mouse_look_smoothing) chose the stick,
@@ -42,14 +42,11 @@
 #include <string_view>
 #include <thread>
 
-#include <rex/cvar.h>
+#include "fable2_settings.h"
 
 #ifdef _WIN32
 #include <share.h>
 #endif
-
-// Defined in main.cpp, seeded from fable2_config.toml [input] mouse_look_diag.
-REXCVAR_DECLARE(bool, mouse_look_diag);
 
 namespace fable2::mousediag {
 
@@ -63,7 +60,7 @@ inline int64_t NowUs() {
   return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - Epoch()).count();
 }
 
-inline bool Enabled() { return REXCVAR_GET(mouse_look_diag); }
+inline bool Enabled() { return fable2::Settings().mouse_look_diag.Get(); }
 
 // What one poll of the keyboard/mouse pad saw and reported.
 struct PollRecord {

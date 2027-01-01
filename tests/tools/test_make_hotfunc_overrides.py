@@ -16,11 +16,7 @@ NAME = "Sample_82000000"
 SOURCE_FILE = "fable_2_recomp.0.cpp"
 BODY = "\tif (ctx.r3.u32) {\n\t\tctx.r4.u64 = 0;\n\t}\n\tHelper_82000010(ctx, base);\n\tctx.r3.u64 = 1;"
 GENERATED = f"// generated\nDEFINE_REX_FUNC({NAME}) {{\n{BODY}\n}}\n"
-ENTER = "\tREX_ENTER_GLOBAL_LOCK();\n"
-LEAVE = "\tREX_LEAVE_GLOBAL_LOCK();\n"
 YIELD_CALL = "\t__imp__NtYieldExecution(ctx, base);\n"
-MFMSR = ("\tstd::atomic_thread_fence(std::memory_order_seq_cst);\n"
-         "\tctx.r9.u64 = REX_CHECK_GLOBAL_LOCK();\n")
 
 
 @pytest.fixture
@@ -142,12 +138,6 @@ def describe_emit():
         emit({"batchyield": True})
         assert "hotfunc_yield.h" in folders.output.read_text(encoding="utf-8")
 
-    def test_should_include_the_lock_helper_only_when_used(folders):
-        emit()
-        assert "hotfunc_gcr_mutex" not in folders.output.read_text(encoding="utf-8")
-        emit({"glock": True})
-        assert "hotfunc_gcr_mutex" in folders.output.read_text(encoding="utf-8")
-
 
 def describe_transform_nv():
     def test_should_replace_loads_and_stores():
@@ -176,42 +166,12 @@ def describe_transform_gt():
         assert hotfunc.GT in result
 
 
-def describe_transform_mfmsr():
-    def test_should_keep_the_original_register():
-        result = hotfunc.transform_mfmsr(MFMSR, NAME)
-        assert "= REX_CHECK_GLOBAL_LOCK()" not in result
-        assert "ctx.r9.u64 = ppc_global_lock_count_().load(std::memory_order_acquire)" in result
-
-    def test_should_leave_other_code_alone():
-        assert hotfunc.transform_mfmsr("\tctx.r9.u64 = 1;\n", NAME) == "\tctx.r9.u64 = 1;\n"
-
-
-def describe_transform_glock():
-    def test_should_replace_a_balanced_lock():
-        result, used = hotfunc.transform_glock(ENTER + LEAVE, NAME)
-        assert used
-        assert "hotfunc_gcr_mutex().lock();" in result
-        assert "ppc_global_lock_count_().fetch_add(1);" in result
-        assert "ppc_global_lock_count_().fetch_sub(1);" in result
-        assert "hotfunc_gcr_mutex().unlock();" in result
-        assert "REX_ENTER_GLOBAL_LOCK" not in result
-        assert "REX_LEAVE_GLOBAL_LOCK" not in result
-
-    def test_should_reject_an_unbalanced_lock():
-        with pytest.raises(AssertionError):
-            hotfunc.transform_glock(ENTER, NAME)
-
-    def test_should_report_when_there_is_no_lock():
-        code = "\tctx.r3.u64 = 1;\n"
-        assert hotfunc.transform_glock(code, NAME) == (code, False)
-
-
 def describe_transform_batchyield():
     def test_should_replace_the_yield_and_keep_its_return_value():
         result, used = hotfunc.transform_batchyield(YIELD_CALL, NAME)
         assert used
         assert "__imp__NtYieldExecution" not in result
-        assert "fable2::hotfunc::BatchedYield();" in result
+        assert "fable2::hotfunc::BatchedYield(ctx);" in result
         assert "ctx.r3.s64 = 0;" in result
 
     def test_should_report_when_there_is_no_yield():
@@ -238,18 +198,9 @@ def describe_main():
         assert hotfunc.GT in text
         assert "GetTimebase_8221EB58(ctx, base);" not in text
 
-    def test_should_apply_the_mfmsr_transform(folders):
-        text = generate(folders, MFMSR, mfmsr=True)
-        assert "ctx.r9.u64 = ppc_global_lock_count_().load(std::memory_order_acquire)" in text
-
-    def test_should_apply_the_glock_transform_and_add_its_helper(folders):
-        text = generate(folders, ENTER + LEAVE, glock=True)
-        assert "\thotfunc_gcr_mutex().lock();" in text
-        assert "static inline std::recursive_mutex& hotfunc_gcr_mutex()" in text
-
     def test_should_apply_the_batchyield_transform_and_add_its_header(folders):
         text = generate(folders, YIELD_CALL, batchyield=True)
-        assert "fable2::hotfunc::BatchedYield();" in text
+        assert "fable2::hotfunc::BatchedYield(ctx);" in text
         assert '#include "hotfunc/hotfunc_yield.h"' in text
 
     # --- Edge cases -------------------------------------------------------

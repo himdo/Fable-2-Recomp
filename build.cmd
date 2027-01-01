@@ -19,7 +19,7 @@ rem   build.cmd <other target>   build any other CMake target
 rem   build.cmd -release [t]     build as Release (-O3) instead of Debug
 rem   build.cmd -r [t]           (same, short form)
 rem                              (out\build\win-amd64-release; stages the
-rem                              release rexruntime/rexgpu-xenos plugins)
+rem                              release SDK libraries and GPU drivers)
 rem   build.cmd -clean [t]       wipe the build dir for the config instead of
 rem   build.cmd -c [t]             building. E.g. "build.cmd -clean
 rem                                fable_2_profiler" deletes
@@ -135,18 +135,9 @@ set "REXSDK=%~dp0out\tooling\%RUNTIMEDIR%\win-amd64"
 rem The codegen tool only ships in the Release SDK, whichever config is built.
 set "CODEGENTOOL=%~dp0out\tooling\runtime-sdk\win-amd64\bin\rexglue.exe"
 
-rem Bootstrap CMake integration from the existing manifest on a fresh clone.
+rem On a fresh clone the build runs codegen first, then configures again by itself.
 rem Do not run rexglue init: that would replace the project's authored files.
-if not exist "generated\rexglue.cmake" (
-    "%CODEGENTOOL%" codegen fable_2_manifest.toml || exit /b 1
-)
-
 rem (inline -D with quotes at the call site: cmd cannot carry a quoted value
 rem in a variable for paths with spaces)
-cmake --preset %CONFIG% -DCMAKE_PREFIX_PATH="%REXSDK%" -Drexglue_DIR="%REXSDK%\lib\cmake\rexglue" -DREXGLUE_SDK_ROOT="%REXSDK%" -DREXGLUE_SDK_SOURCE="%SDKSRC%" -DFABLE2_CODEGEN_TOOL="%CODEGENTOOL%" || exit /b 1
-rem CMake can only list the generated sources once codegen has written them.
-if not exist "generated\default\sources.cmake" (
-    cmake --build out\build\%CONFIG% --target fable_2_codegen || exit /b 1
-    cmake out\build\%CONFIG% || exit /b 1
-)
+cmake --preset %CONFIG% -DCMAKE_PREFIX_PATH="%REXSDK%" -Drexglue_DIR="%REXSDK%\lib\cmake\rexglue" -DFABLE2_CODEGEN_TOOL="%CODEGENTOOL%" || exit /b 1
 cmake --build out\build\%CONFIG% --target %TARGET%
