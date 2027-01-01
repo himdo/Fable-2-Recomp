@@ -1,6 +1,6 @@
 # Fix: family members deleted or killed by scripts
 
-**Status:** open PR #364 · **Commits:** 9b75594 · **Last checked against:** 1940984
+**Status:** open PR #364 · **Commits:** 9b75594 · **Last checked against:** 85ff8f0
 
 **Option:** `[patches] family_protection` (default `true`, read when the scripts load)
 
@@ -68,6 +68,8 @@ In game (Windows, save started from a test copy, villagers married through the c
 | Babies already in the region, to Brightwood Tower / the Gravekeeper's Mansion | one baby: stays | six babies: all next to the house, the hero can walk to them |
 
 The housing rows ran the sign menu's own functions through a temporary console hook, not the menu itself.
+
+Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): the prostitute and coach driver spouses, the villager married after being evicted, `Villager.SetEvicted`, moving in where the spouse lives, and a baby already in the region moving to a house without a spot. The log shows the changes for Alex and the monks; those two were not played again.
 
 Not tested: the quests played from start to end (also those that sell the Tower, the Mansion and Castle Fairfax), Lady Grey herself being evicted, a left-behind baby growing up or being fetched by another move, and saving and loading after a move.
 
