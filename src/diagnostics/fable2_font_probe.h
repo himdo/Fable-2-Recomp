@@ -32,6 +32,8 @@
 
 #include <rex/ppc/context.h>
 
+#include "host_memory.h"
+
 namespace fable2::fontprobe {
 
 inline bool enabled() {
@@ -97,8 +99,7 @@ inline bool wr(uint64_t h, size_t n) {
   }
   return true;
 #else
-  (void)h; (void)n;
-  return true;
+  return hostmem::Readable(h, n);
 #endif
 }
 
@@ -117,8 +118,7 @@ inline bool page_rw(uint64_t h) {
   return m.State == MEM_COMMIT &&
          (m.Protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE)) != 0;
 #else
-  (void)h;
-  return true;
+  return hostmem::Readable(h, 1);
 #endif
 }
 

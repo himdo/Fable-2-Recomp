@@ -48,6 +48,7 @@
 #include <windows.h>
 #endif
 
+#include "host_memory.h"
 #include "fable2_state_probe.h"  // CurrentState() / kMainMenu gating
 
 namespace fable2::modmenu {
@@ -155,8 +156,7 @@ inline bool page_ok_read(const void* p) {
          (m.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY |
                        PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)) != 0;
 #else
-  (void)p;
-  return true;
+  return hostmem::Readable(reinterpret_cast<uintptr_t>(p), 1);
 #endif
 }
 inline bool page_ok_write(const void* p) {
@@ -166,8 +166,7 @@ inline bool page_ok_write(const void* p) {
   return m.State == MEM_COMMIT &&
          (m.Protect & (PAGE_READWRITE | PAGE_WRITECOPY)) != 0;
 #else
-  (void)p;
-  return true;
+  return hostmem::Readable(reinterpret_cast<uintptr_t>(p), 1);
 #endif
 }
 // Region-aligned guest read (faster than the state probe's per-page aread):
@@ -197,8 +196,7 @@ inline bool read_g(const uint8_t* base, uint32_t a, void* dst, size_t n) {
   }
   return true;
 #else
-  (void)base; (void)a;
-  return true;
+  return hostmem::Read(dst, reinterpret_cast<const void*>(host_addr(base, a)), n);
 #endif
 }
 

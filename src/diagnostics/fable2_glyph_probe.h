@@ -25,6 +25,7 @@
 #include <rex/ppc/context.h>
 
 #include "fable2_font_probe.h"
+#include "host_memory.h"
 
 namespace fable2::glyphprobe {
 
@@ -98,9 +99,7 @@ inline bool wr(uint64_t h, size_t n) {
   }
   return true;
 #else
-  (void)h;
-  (void)n;
-  return true;
+  return hostmem::Readable(h, n);
 #endif
 }
 
