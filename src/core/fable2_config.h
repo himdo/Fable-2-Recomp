@@ -365,7 +365,7 @@ struct Values {
   // (src/core/fable2_fit_window_ui.h) replays the moves it recorded instead
   // of searching the element tree on every update, and stops after the first
   // update at 16:9. Also lets fit_window_ui_log alone decide the layout log.
-  bool menu_layout_cache = false;
+  bool menu_layout_cache = true;
   // [perf] session_log: write the performance session log
   // (src/core/fable2_perf_session.h) and turn on the frame recorder for it.
   bool session_log = true;

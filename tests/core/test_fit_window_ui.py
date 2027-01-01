@@ -48,6 +48,16 @@ def describe_the_host_side():
     def test_should_read_the_cache_from_the_config_file():
         assert "fable2::config::Get().menu_layout_cache" in body("MenuLayoutCache")
 
+    def test_should_have_the_cache_on_by_default():
+        """Off, the script searches every menu on every update and slows the menus down (#299)."""
+        config = (ROOT / "src/core/fable2_config.h").read_text(encoding="utf-8")
+        assert "bool menu_layout_cache = true;" in config
+
+    def test_should_count_menu_updates_in_the_steps_the_script_reports():
+        """`ws` shows the menu's updates per second; it must match the script's report interval."""
+        assert 'if fixTick % 10 == 0 then pcall(output, "[fitwin-menu]") end' in SCRIPT
+        assert "10.0 * 1000.0 * g_menu_reports.load()" in body("MenuUpdatesPerSecond")
+
     def test_should_pass_the_setting_to_the_script():
         assert "MenuLayoutCache()" in body("BuildScript")
         assert "local A, dx, moveHud, logTree, layoutCache = " in HEADER
@@ -61,7 +71,7 @@ def describe_the_host_side():
         code = body("OnGamefaceMessage")
         gate = code.index("LogLayout(")
         assert code.index("uievents::OnMessage(") < gate
-        assert code.index("g_menu_ms.store(") < gate
+        assert code.index("NoteMenuReport(") < gate
 
     def test_should_fit_the_script_in_its_guest_buffer():
         """OnPresentationLoaded refuses a script that does not fit: the menus would stop moving."""

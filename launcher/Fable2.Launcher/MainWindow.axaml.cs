@@ -2341,7 +2341,7 @@ public partial class MainWindow : Window
         AddPatchRow("Launcher_PatchSkipIntroVideos", "skip_intro_videos",
             "Launcher_DescriptionPatchSkipIntroVideos", _advanced.SkipIntroVideos);
         AddPatchRow("Launcher_PatchMenuLayoutCache", "menu_layout_cache",
-            "Launcher_DescriptionPatchMenuLayoutCache", _advanced.MenuLayoutCache, experimental: true);
+            "Launcher_DescriptionPatchMenuLayoutCache", _advanced.MenuLayoutCache);
         AddPatchRow("Launcher_PatchHighTickRate", "high_tick_rate",
             "Launcher_DescriptionPatchHighTickRate",
             _advanced.HighTickRate, unstable: true,
