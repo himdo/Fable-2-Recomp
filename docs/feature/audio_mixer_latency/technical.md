@@ -4,6 +4,8 @@
 
 Ported from the audio part of NSA88's PR [#301](https://github.com/himdo/Fable-2-Recomp/pull/301), which shipped its SDK changes as a `.patch` file. That PR describes this area as "Remove an extra mixer wait, adjust the SDL buffer and XMA paths". The SDK changes here are real commits on an SDK branch instead; the game side needed only a submodule bump, which came with #318 (779aa24).
 
+The text describes SDK 0.10. In SDK 0.15 the device callback mixes all streams, so there is no frame pipe (5), and the permit returns when the mix takes a frame (6). The rest is carried over. The fade (8) follows the mix: a stream that misses a frame while another plays does not fade. The three switches are `runtime.audio_worker_high_priority`, `runtime.audio_volume_mask_yield` and `runtime.xma_kick_wakes_worker`, without old names.
+
 ## Goal
 
 Fewer audio dropouts and less output latency, without changing the default timing until it has been measured on Windows and Linux. The guest mixes one 5.1 frame of 256 samples (5.3 ms at 48 kHz) per permit; the SDK queues up to `audio_maxqframes` (default 8, about 43 ms) of them for SDL.
@@ -72,7 +74,7 @@ Game repo: these docs only. No manifest entries were added or renamed; the two g
 
 Everything in the running game, on Windows and on Linux:
 
-- A listening test on a crowded route (a busy town at midday, a fight with many enemies) with the defaults, then with `audio_volume_mask_yield = false`, `xma_kick_wakes_worker = false` and `audio_worker_high_priority = true`, one at a time.
+- A listening test on a crowded route (a busy town at midday, a fight with many enemies) with the defaults, then with `runtime.audio_volume_mask_yield=false`, `runtime.xma_kick_wakes_worker=false` and `runtime.audio_worker_high_priority=true`, one at a time.
 - A dropout and latency measurement: count underruns (callbacks that found the pipe empty) per minute and the pipe depth, before and after. The removed statistics code is one way to get them; a perf counter is another.
 - Both XMA music (streamed, long) and short SFX (combat, footsteps), stereo and 5.1 endpoints.
 - Alt-tab, the pause menu, loading screens and a save load: no stuck or silent audio afterwards, no click storm when audio comes back.

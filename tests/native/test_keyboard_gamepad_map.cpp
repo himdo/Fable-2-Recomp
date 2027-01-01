@@ -1,15 +1,6 @@
 // Synthetic standalone test for the keyboard/mouse -> guest gamepad map
 // parsing (src/input/keyboard_gamepad.h). No game, GPU, SDL or audio device
-// needed: it links the SDK's real keybinds.cpp (rex::ui::ParseVirtualKey)
-// plus a stub for the one SDK cvar symbol that keybinds.cpp references.
-
-#include <rex/cvar.h>  // FlagEntry (needed for the stub below)
-
-// The single SDK symbol the real keybinds.cpp references. The test never
-// registers a cvar, so an empty stub is enough to satisfy the linker.
-namespace rex::cvar {
-std::optional<size_t> RegisterFlag(FlagEntry) { return {}; }
-}
+// needed: it links the SDK's real key names (rex::ParseVirtualKey, in rexbase).
 
 // src/input/keyboard_gamepad.h calls fable2::f5lua::poll_f5() from the
 // driver's per-frame poll (real declaration: src/core/fable2_f5_lua.h).
@@ -28,9 +19,8 @@ void poll_f5(bool focused);
 
 #include "catch_amalgamated.hpp"
 
-using B = rex::input::X_INPUT_GAMEPAD_BUTTON;
 using M = fable2::input_detail::Mapping;
-using V = rex::ui::VirtualKey;
+using V = rex::VirtualKey;
 using fable2::input_detail::FillGuestTarget;
 using fable2::input_detail::ParseKey;
 using fable2::input_detail::ParseMap;
@@ -62,46 +52,46 @@ TEST_CASE("ParseMap", "[input]") {
         "Up:Up,Down:Down,Left:Left,Right:Right,F1:Up,F2:Down,F3:Left");
     CHECK(map.size() == 24);  // every entry valid (duplicate targets are fine)
     // Mouse buttons -> guest face buttons.
-    CheckBinding(map, V::kLButton, B::X_INPUT_GAMEPAD_X);
-    CheckBinding(map, V::kRButton, B::X_INPUT_GAMEPAD_Y);
-    CheckBinding(map, V::kMButton, B::X_INPUT_GAMEPAD_B);
+    CheckBinding(map, V::kLButton, rex::hid::kPadX);
+    CheckBinding(map, V::kRButton, rex::hid::kPadY);
+    CheckBinding(map, V::kMButton, rex::hid::kPadB);
     // Keyboard keys.
-    CheckBinding(map, V::kShift, B::X_INPUT_GAMEPAD_A);
-    CheckBinding(map, V::kSpace, B::X_INPUT_GAMEPAD_A);
-    CheckBinding(map, V::kE, B::X_INPUT_GAMEPAD_A);
+    CheckBinding(map, V::kShift, rex::hid::kPadA);
+    CheckBinding(map, V::kSpace, rex::hid::kPadA);
+    CheckBinding(map, V::kE, rex::hid::kPadA);
     CheckBinding(map, V::kQ, 0, 'L');
-    CheckBinding(map, V::kTab, B::X_INPUT_GAMEPAD_RIGHT_SHOULDER);
+    CheckBinding(map, V::kTab, rex::hid::kPadRightShoulder);
     CheckBinding(map, V::kR, 0, 'R');
-    CheckBinding(map, V::kZ, B::X_INPUT_GAMEPAD_LEFT_SHOULDER);
-    CheckBinding(map, V::kB, B::X_INPUT_GAMEPAD_B);
+    CheckBinding(map, V::kZ, rex::hid::kPadLeftShoulder);
+    CheckBinding(map, V::kB, rex::hid::kPadB);
     // Left stick axes (signs match the driver's convention).
     CheckBinding(map, V::kW, 0, 0, 2, 1);
     CheckBinding(map, V::kS, 0, 0, 2, -1);
     CheckBinding(map, V::kA, 0, 0, 1, -1);
     CheckBinding(map, V::kD, 0, 0, 1, 1);
     // Dpad / menu / back.
-    CheckBinding(map, V::kEscape, B::X_INPUT_GAMEPAD_START);
-    CheckBinding(map, V::kM, B::X_INPUT_GAMEPAD_BACK);
-    CheckBinding(map, V::kUp, B::X_INPUT_GAMEPAD_DPAD_UP);
-    CheckBinding(map, V::kDown, B::X_INPUT_GAMEPAD_DPAD_DOWN);
-    CheckBinding(map, V::kLeft, B::X_INPUT_GAMEPAD_DPAD_LEFT);
-    CheckBinding(map, V::kRight, B::X_INPUT_GAMEPAD_DPAD_RIGHT);
-    CheckBinding(map, V::kF1, B::X_INPUT_GAMEPAD_DPAD_UP);
-    CheckBinding(map, V::kF2, B::X_INPUT_GAMEPAD_DPAD_DOWN);
-    CheckBinding(map, V::kF3, B::X_INPUT_GAMEPAD_DPAD_LEFT);
+    CheckBinding(map, V::kEscape, rex::hid::kPadStart);
+    CheckBinding(map, V::kM, rex::hid::kPadBack);
+    CheckBinding(map, V::kUp, rex::hid::kPadDPadUp);
+    CheckBinding(map, V::kDown, rex::hid::kPadDPadDown);
+    CheckBinding(map, V::kLeft, rex::hid::kPadDPadLeft);
+    CheckBinding(map, V::kRight, rex::hid::kPadDPadRight);
+    CheckBinding(map, V::kF1, rex::hid::kPadDPadUp);
+    CheckBinding(map, V::kF2, rex::hid::kPadDPadDown);
+    CheckBinding(map, V::kF3, rex::hid::kPadDPadLeft);
   }
 
   SECTION("binds the mouse side buttons") {
     const auto side = ParseMap("XMB1:A,XMB2:LT");
     CHECK(side.size() == 2);
-    CheckBinding(side, V::kXButton1, B::X_INPUT_GAMEPAD_A);
+    CheckBinding(side, V::kXButton1, rex::hid::kPadA);
     CheckBinding(side, V::kXButton2, 0, 'L');
   }
 
   SECTION("skips malformed and unknown entries and keeps the rest") {
     const auto bad = ParseMap("NotAKey:A,LMB:NotAButton,,E:A,Space:");
     CHECK(bad.size() == 1);
-    CheckBinding(bad, V::kE, B::X_INPUT_GAMEPAD_A);
+    CheckBinding(bad, V::kE, rex::hid::kPadA);
     CHECK(ParseMap("").empty());
     CHECK(ParseMap(",,,").empty());
   }
@@ -109,26 +99,26 @@ TEST_CASE("ParseMap", "[input]") {
   SECTION("parses the built-in default map in full") {
     const auto def = ParseMap(fable2::config::kDefaultKeyboardGamepadMap);
     CHECK(def.size() == 20);
-    CheckBinding(def, V::kLButton, B::X_INPUT_GAMEPAD_X);
-    CheckBinding(def, V::kRButton, B::X_INPUT_GAMEPAD_Y);
-    CheckBinding(def, V::kMButton, B::X_INPUT_GAMEPAD_B);
-    CheckBinding(def, V::kShift, B::X_INPUT_GAMEPAD_A);
-    CheckBinding(def, V::kE, B::X_INPUT_GAMEPAD_A);
-    CheckBinding(def, V::kB, B::X_INPUT_GAMEPAD_B);
+    CheckBinding(def, V::kLButton, rex::hid::kPadX);
+    CheckBinding(def, V::kRButton, rex::hid::kPadY);
+    CheckBinding(def, V::kMButton, rex::hid::kPadB);
+    CheckBinding(def, V::kShift, rex::hid::kPadA);
+    CheckBinding(def, V::kE, rex::hid::kPadA);
+    CheckBinding(def, V::kB, rex::hid::kPadB);
     CheckBinding(def, V::kQ, 0, 'L');
-    CheckBinding(def, V::kTab, B::X_INPUT_GAMEPAD_RIGHT_SHOULDER);
+    CheckBinding(def, V::kTab, rex::hid::kPadRightShoulder);
     CheckBinding(def, V::kR, 0, 'R');
-    CheckBinding(def, V::kZ, B::X_INPUT_GAMEPAD_LEFT_SHOULDER);
+    CheckBinding(def, V::kZ, rex::hid::kPadLeftShoulder);
     CheckBinding(def, V::kW, 0, 0, 2, 1);
     CheckBinding(def, V::kS, 0, 0, 2, -1);
     CheckBinding(def, V::kA, 0, 0, 1, -1);
     CheckBinding(def, V::kD, 0, 0, 1, 1);
-    CheckBinding(def, V::kEscape, B::X_INPUT_GAMEPAD_START);
-    CheckBinding(def, V::kM, B::X_INPUT_GAMEPAD_BACK);
-    CheckBinding(def, V::kUp, B::X_INPUT_GAMEPAD_DPAD_UP);
-    CheckBinding(def, V::kDown, B::X_INPUT_GAMEPAD_DPAD_DOWN);
-    CheckBinding(def, V::kLeft, B::X_INPUT_GAMEPAD_DPAD_LEFT);
-    CheckBinding(def, V::kRight, B::X_INPUT_GAMEPAD_DPAD_RIGHT);
+    CheckBinding(def, V::kEscape, rex::hid::kPadStart);
+    CheckBinding(def, V::kM, rex::hid::kPadBack);
+    CheckBinding(def, V::kUp, rex::hid::kPadDPadUp);
+    CheckBinding(def, V::kDown, rex::hid::kPadDPadDown);
+    CheckBinding(def, V::kLeft, rex::hid::kPadDPadLeft);
+    CheckBinding(def, V::kRight, rex::hid::kPadDPadRight);
   }
 }
 
@@ -158,9 +148,9 @@ TEST_CASE("FillGuestTarget", "[input]") {
 
   SECTION("resolves button aliases in any case") {
     FillGuestTarget(m, "lShoulder");
-    CHECK(m.button == B::X_INPUT_GAMEPAD_LEFT_SHOULDER);
+    CHECK(m.button == rex::hid::kPadLeftShoulder);
     FillGuestTarget(m, "VIEW");
-    CHECK(m.button == B::X_INPUT_GAMEPAD_BACK);
+    CHECK(m.button == rex::hid::kPadBack);
   }
 
   SECTION("resolves trigger and stick aliases") {

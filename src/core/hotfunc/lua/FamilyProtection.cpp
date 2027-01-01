@@ -14,7 +14,7 @@
 #include <cstring>
 #include <vector>
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 
 #include "family_protection.h"
 #include "fable2_config.h"

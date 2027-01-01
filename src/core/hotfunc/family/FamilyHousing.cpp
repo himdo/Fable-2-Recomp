@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 
 #include "fable2_config.h"
 #include "hotfunc/guest_entity.h"

@@ -4,25 +4,23 @@
 // skip this file; re-run that script to regenerate the literal reference copy.
 //
 // Behavior-identical to the generated copy: same guest RAM reads/writes (same
-// addresses, same order), same global critical-region lock + lock-count side
-// effects, same callee targets and guest return addresses, same r1/r3/r12/
+// addresses, same order), same atomic refcount update, same
+// callee targets and guest return addresses, same r1/r3/r12/
 // r30/r31/cr0/cr6 side effects at every call site and on return.
 //
 // Optimizations versus the generated copy (both safe, both documented):
-//   1. The mfmsr/mtmsrd/mtmsrd MSR "interrupt-lock" sequence and its three
-//      std::memory_order_seq_cst fences are dropped. No code in the recompiled
-//      binary ever *reads* ctx.msr (every mtmsrd write is the self-preserving
-//      (REG & 0x8020) | (ctx.msr & ~0x8020) form, and the mfmsr fast path reads
-//      the lock count, not ctx.msr), and the mfmsr result (r9) only fed the
-//      mtmsrd. The recursive mutex lock()/unlock() already supplies the
-//      acquire/release ordering the fences provided. (Same reasoning as
-//      ConstructRefCounted_8222CF18, note 1.)
+//   1. The mfmsr/mtmsrd/mtmsrd MSR "interrupt-lock" sequence is dropped. The
+//      SDK keeps no lock behind it (every mtmsrd write is the self-preserving
+//      (REG & 0x8002) | (ctx.msr & ~0x8002) form, so the second one puts back
+//      what the first one cleared), and the mfmsr result (r9) only fed the
+//      mtmsrd. The compare and swap already supplies the ordering. (Same
+//      reasoning as ConstructRefCounted_8222CF18, note 1.)
 //   2. The lwarx/stwcx retry is kept (structured as a do-loop rather than a
-//      goto). It is NOT reduced to a plain RMW the way ConstructRefCounted does:
+//      goto). Unlike the counter in ConstructRefCounted,
 //      this increments a *per-object* refcount at [r4]+12 that is also written
 //      by Release_RefCounted_821C67D8, so the reserve/CAS is the faithful,
-//      self-synchronizing form. Under the held mutex it succeeds on the first
-//      pass, so the loop body runs exactly once in practice.
+//      self-synchronizing form. The loop body runs again only when another
+//      thread wrote in between.
 // (Volatile non-argument registers r8-r11 may end up holding different values
 // than in the generated copy; under the PPC32 ABI they are caller-saved. r2,
 // r13-r30, r1, and the argument registers are preserved exactly. cr0 is left
@@ -42,7 +40,7 @@
 //     }
 //     if (src != dst && *src) {
 //       *dst = *src;                         // stw
-//       global_critical_region {             // mfmsr/mtmsrd + SDK global lock
+//       atomic {                             // no SDK lock behind mfmsr/mtmsrd
 //         for (;;) {                         // lwarx/stwcx retry
 //           ++(**src + 3);                   //   r11 = *src + 12 (refcount)
 //           break if stwcx succeeded;
@@ -85,15 +83,6 @@ HOTFUNC_ALWAYS_INLINE void gstore64(u32 addr, u8* base, u64 v) {
   *reinterpret_cast<u64*>(gaddr(addr, base)) = __builtin_bswap64(v);
 }
 
-// Cached reference to the SDK's global critical region mutex: same mutex and
-// same lock/unlock order as REX_ENTER/LEAVE_GLOBAL_LOCK, without the
-// per-use DLL call to global_critical_region::mutex().
-inline std::recursive_mutex& hotfunc_gcr_mutex() {
-  static thread_local std::recursive_mutex& cached =
-      rex::thread::global_critical_region::mutex();
-  return cached;
-}
-
 }  // namespace
 
 extern "C" void ProcessGrowBitArray_821EC668(PPCContext& __restrict ctx, uint8_t* base) {
@@ -117,13 +106,13 @@ extern "C" void ProcessGrowBitArray_821EC668(PPCContext& __restrict ctx, uint8_t
   const u32 src = ctx.r4.u32;
 
   const u32 dst_ref = gload32(dst, base);    // lwz r11,0(r31)
-  ctx.cr6.compare<u32>(dst_ref, 0, ctx.xer); // cmplwi cr6,r11,0
+  ctx.cr6.Compare<u32>(dst_ref, 0, ctx.xer); // cmplwi cr6,r11,0
   if (dst_ref != 0) {
     // dst is already set: bump it, then grow from src.
     ctx.lr = 0x821EC694;                     // bl 0x8222e840 (r3 = dst, unchanged)
     AtomicIncrement5_8222E840(ctx, base);
     const u32 src_ref = gload32(src, base);  // lwz r11,0(r30)
-    ctx.cr6.compare<u32>(src_ref, 0, ctx.xer); // cmplwi cr6,r11,0
+    ctx.cr6.Compare<u32>(src_ref, 0, ctx.xer); // cmplwi cr6,r11,0
     if (src_ref != 0) {
       // (guest 0x821EC6B4) grow from the source's pointee.
       ctx.r4.u64 = gload32(src_ref, base);   // lwz r4,0(r11)
@@ -139,18 +128,16 @@ extern "C" void ProcessGrowBitArray_821EC668(PPCContext& __restrict ctx, uint8_t
     }
   } else {
     // dst is empty: copy src's reference and bump its refcount. (guest 0x821EC6C4)
-    ctx.cr6.compare<u32>(src, dst, ctx.xer); // cmplw cr6,r30,r31
+    ctx.cr6.Compare<u32>(src, dst, ctx.xer); // cmplw cr6,r30,r31
     if (src != dst) {
       const u32 src_ref = gload32(src, base); // lwz r11,0(r30)
-      ctx.cr6.compare<u32>(src_ref, 0, ctx.xer); // cmplwi cr6,r11,0
+      ctx.cr6.Compare<u32>(src_ref, 0, ctx.xer); // cmplwi cr6,r11,0
       if (src_ref != 0) {
         gstore32(dst, base, src_ref);        // stw r11,0(r31)
-        // Atomically increment the copied object's refcount (*src + 12) under
-        // the global critical region. See header note 1 (MSR/fences dropped)
-        // and note 2 (retry kept as a do-loop).
+        // Atomically increment the copied object's refcount (*src + 12).
+        // See header note 1 (MSR sequence dropped) and note 2 (retry kept as a do-loop).
         u32* refcount = reinterpret_cast<u32*>(gaddr(src_ref + 12, base)); // addi r11,r11,12
         do {
-          hotfunc_gcr_mutex().lock(); ppc_global_lock_count_().fetch_add(1);
           ctx.reserved.u32 = *refcount;      // lwarx r10,0,r11
           ctx.r10.u64 = __builtin_bswap32(ctx.reserved.u32);
           ctx.r10.s64 += 1;                  // addi r10,r10,1
@@ -159,8 +146,6 @@ extern "C" void ProcessGrowBitArray_821EC668(PPCContext& __restrict ctx, uint8_t
           ctx.cr0.eq = __sync_bool_compare_and_swap(
               refcount, ctx.reserved.s32, __builtin_bswap32(ctx.r10.s32));
           ctx.cr0.so = ctx.xer.so;
-          { auto old_ = ppc_global_lock_count_().fetch_sub(1); assert(old_ >= 1); }
-          hotfunc_gcr_mutex().unlock();
         } while (!ctx.cr0.eq);               // bne 0x821ec6e0
       }
     }

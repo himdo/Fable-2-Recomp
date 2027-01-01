@@ -11,19 +11,19 @@ Vulkan, D3D12 default; Linux: Vulkan only).
 ## Design
 
 No game-side code changed. The game already chooses its backend from the
-ReXGlue SDK's `gpu_plugin` cvar (`REXCVAR_DEFINE_STRING(gpu_plugin, "", "GPU", ...)`
-in the SDK's `src/ui/rex_app.cpp`), which the SDK loads from `fable_2.toml` at
-startup and persists itself. `Fable2App::OnPreSetup` (src/core/fable_2_app.h)
-maps the value: `xenos-vulkan` loads the dual-backend plugin with its Vulkan
-backend forced; anything else goes through `LoadGpuPlugin("xenos", "any")` —
-D3D12 on Windows, and on Linux the `xenos` plugin is Vulkan-only (the Linux SDK
-build forces D3D12 off). The launcher therefore only has to write the cvar,
+`gpu_plugin` cvar (`src/core/fable2_settings.h`), which the SDK loads from
+`fable_2.toml` at startup. `BindLegacySettings`
+(src/core/fable2_engine_settings.h) maps the value to the SDK's `gpu.driver`:
+`xenos-vulkan` forces the Vulkan driver; anything else is `any` —
+D3D12 on Windows, and on Linux Vulkan, the only driver the build has. The F4
+menu saves the choice as `gpu.driver`, which the launcher reads back
+(`GraphicsSettings.EngineNames`). The launcher therefore only has to write the cvar,
 which is exactly what its existing managed-keys path does for the other
 graphics settings.
 
 - `launcher/Fable2.Launcher/Constants/GraphicsOptions.cs`: `RendererOption` +
   `Renderers` (Windows: `xenos` = "D3D12", `xenos-vulkan` = "Vulkan"; Linux:
-  `xenos` = "Vulkan", there being no separate Vulkan plugin file there) and
+  `xenos` = "Vulkan", there being no other driver there) and
   `DefaultRenderer = "xenos"`.
 - `launcher/Fable2.Launcher/GraphicsSettings.cs`: `ManagedKeys` gains
   `gpu_plugin`, so `SaveConfiguration()` persists it to `fable_2.toml` and
@@ -38,9 +38,8 @@ graphics settings.
   the combo's tag verbatim (the cvar takes no formatting).
 - `locales.txt`: `Launcher_Renderer` and `Launcher_TooltipRenderer`. The item
   labels "D3D12"/"Vulkan" are proper nouns and stay English literals.
-- `src/core/fable_2_app.h`: only the comments — both plugin files are the same
-  dual-backend build now (see the d3d12+Vulkan packaging change), and the
-  cvar, not just `--gpu_plugin`, drives the choice.
+- `src/core/fable_2_app.h`: only the comments — the cvar, not just `--gpu_plugin`,
+  drives the choice.
 
 ## Verification
 

@@ -75,7 +75,7 @@ public sealed record HardwareReport(
         {
             var keys = new List<string>();
             // The game exports NvOptimusEnablement / AmdPowerXpressRequestHighPerformance
-            // (src/main.cpp), so it asks for the dedicated GPU. Only the player's
+            // (the SDK adds them), so it asks for the dedicated GPU. Only the player's
             // own Windows setting can send it to the integrated one.
             if (IsWindows && HybridGraphics && GamePreference == GpuPreference.PowerSaving)
                 keys.Add("Launcher_HwWarnPowerSaving");

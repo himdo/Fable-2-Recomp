@@ -8,7 +8,7 @@
 //
 // Used by src/core/hotfunc/camera/LookInvert.cpp (the stick) and
 // src/core/hotfunc/camera/OptionsControlsRows.cpp (Options > Controls). The settings are
-// atomics because the game's threads read them on every stick event; the cvars of the same
+// atomics because the game's threads read them on every stick event; the settings of the same
 // names set them (src/core/fable_2_app.h). Only this header's logic is here, so it can be
 // tested without the game (tests/native/test_look_invert.cpp).
 #pragma once
@@ -125,7 +125,7 @@ inline std::atomic<uint32_t>& RowPage() {
 
 // --- Saving ---------------------------------------------------------------------------
 // The page applies its choice at once (on a game thread) and hands the saving to the app,
-// which sets the cvars, and through them fable2_config.toml, on the UI thread.
+// which sets the settings, and through them fable2_config.toml, on the UI thread.
 
 struct Saver {
   std::mutex mu;

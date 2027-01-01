@@ -7,6 +7,8 @@ NSA88, where it was one part of a single `rexglue-sdk.patch` file. This port
 takes only the presentation-recovery part, as a real commit on a
 `himdo/rexglue-sdk` branch.
 
+Paths are those of SDK 0.10. In 0.15 the change is in `src/gpu/xenos/host/presenter.cpp`.
+
 ## Symptom
 
 When the Vulkan swapchain or window surface becomes invalid, the present is

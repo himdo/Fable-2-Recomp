@@ -82,6 +82,9 @@ in the SDK fork (`thirdparty/rexglue-sdk/src/core/CMakeLists.txt`,
 disabled in those two libraries. MSVC is untouched — the delay was only ever
 observed with clang.
 
+SDK 0.15 starts as fast without the flag, so it is not carried over there (see
+[engine_0_15](../../feature/engine_0_15/technical.md)).
+
 Result: 10/10 runs start the first video at +1-6 s (mostly +2-4 s, matching
 the Debug build), with real content in the 4 s captures in most runs.
 

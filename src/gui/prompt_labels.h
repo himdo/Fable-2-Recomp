@@ -53,7 +53,7 @@ inline const std::unordered_map<std::string, std::string>& ShortKeys() {
   return m;
 }
 
-// Valid host key names (rex::ui::ParseVirtualKey + mouse buttons), case-sensitive.
+// Valid host key names (rex::ParseVirtualKey + mouse buttons), case-sensitive.
 inline const std::unordered_set<std::string>& KeyNames() {
   static const std::unordered_set<std::string> s = {
       "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",

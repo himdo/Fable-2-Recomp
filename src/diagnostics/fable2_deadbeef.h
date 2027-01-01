@@ -37,12 +37,12 @@ namespace fable2::deadbeef {
 
 // ---- self-contained guest-memory helpers (big-endian arena) --------------
 inline void gread(const uint8_t* base, uint32_t addr, void* dst, size_t n) {
-  const uint64_t off = (addr >= 0xE0000000u) ? (addr + 0x1000u) : addr;
+  const uint64_t off = uint64_t{addr} + REX_PHYS_HOST_OFFSET(addr);
   std::memcpy(dst, base + off, n);
 }
 
 inline void gwrite(const uint8_t* base, uint32_t addr, const void* src, size_t n) {
-  const uint64_t off = (addr >= 0xE0000000u) ? (addr + 0x1000u) : addr;
+  const uint64_t off = uint64_t{addr} + REX_PHYS_HOST_OFFSET(addr);
   std::memcpy(const_cast<uint8_t*>(base + off), src, n);
 }
 
@@ -62,7 +62,7 @@ inline bool is_heap_ptr(uint32_t a) {
 }
 
 inline uint64_t host_addr(const uint8_t* base, uint32_t a) {
-  const uint64_t off = (a >= 0xE0000000u) ? (a + 0x1000u) : a;
+  const uint64_t off = uint64_t{a} + REX_PHYS_HOST_OFFSET(a);
   return reinterpret_cast<uintptr_t>(base + off);
 }
 

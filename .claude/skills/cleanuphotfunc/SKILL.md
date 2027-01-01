@@ -38,7 +38,7 @@ Generated/hotfunc bodies look like this:
 
 ```cpp
 	// cmpwi cr6,r9,0
-	ctx.cr6.compare<int32_t>(ctx.r9.s32, 0, ctx.xer);
+	ctx.cr6.Compare<int32_t>(ctx.r9.s32, 0, ctx.xer);
 	// beq+ 0x82170114
 	if (ctx.cr6.eq) goto loc_82170114;
 	...fall-through block...
@@ -62,7 +62,7 @@ Transform patterns:
 - **Statement order inside every basic block is unchanged.** No statement is
   added, removed, reordered, or edited. This includes every
   `REX_LOAD_*/REX_STORE_*`, `ctx.rN` read/write, `ctx.lr = 0x...;` +
-  callee pair, and `ctx.crN.compare<...>(...)`.
+  callee pair, and `ctx.crN.Compare<...>(...)`.
 - **Branch conditions are used exactly as written** (`ctx.cr0.eq`,
   `!ctx.cr6.lt`, ...). Never re-derive, inline, or "simplify" a condition —
   the compare that sets the CR field must stay in the same position

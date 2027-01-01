@@ -6,7 +6,7 @@
 // hero: with the setting on, the quest's Alex can, whatever their gender.
 #include "fable_2_pch.h"
 
-#include <rex/logging/macros.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include "fable2_config.h"

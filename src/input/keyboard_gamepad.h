@@ -1,59 +1,61 @@
 // fable_2 - Keyboard -> guest gamepad input bridge
 //
 // ReXGlue's guest input path is:
-//   game (PPC) -> __imp__XamInputGetState -> rex::input::InputSystem::GetState
-//   -> each InputDriver::GetDeviceState -> MergeInto (buttons OR, triggers max)
+//   game (PPC) -> __imp__XamInputGetState -> rex::hid::IInputSystem::GetState
+//   -> fable2::InputDriver (input_driver.h)
+//   -> each IInputDriver::GetDeviceState -> MergeInto (buttons OR, triggers max)
 //
-// The SDK ships an SDL driver (real gamepads) plus a NOP stand-in. This file
+// The SDK ships an SDL driver (real gamepads). This file
 // adds one more driver: a *synthetic* "keyboard gamepad". Synthetic devices
-// are routed to guest user 0 by the default assignment and are OR-merged with
+// are routed to guest user 0 outside co-op and are OR-merged with
 // the physical pad, so holding a mapped key injects the corresponding guest
-// button on top of whatever the real pad reports (see state_merge.h /
-// device_assignment.h). The physical pad keeps working; the keyboard just
+// button on top of whatever the real pad reports (see input_driver.h /
+// device_routing.h). The physical pad keeps working; the keyboard just
 // adds buttons.
 //
-// The keyboard mapping is data-driven via the `keyboard_gamepad_map` cvar
-// (defined in main.cpp): "Key:Button,Key:Button,..." where Key is a host key
-// name understood by rex::ui::ParseVirtualKey ("E", "Space", "LeftShift", ...)
+// The keyboard mapping is data-driven via the `keyboard_gamepad_map` setting
+// (defined in fable2_settings.h): "Key:Button,Key:Button,..." where Key is a host key
+// name understood by rex::ParseVirtualKey ("E", "Space", "LeftShift", ...)
 // or a mouse-button name ("LMB"/"RMB"/"MMB", plus "XMB1"/"XMB2" for the side
 // buttons; mouse names are also accepted case-insensitively, see
 // input_detail::ParseKey). Mouse-button state is polled with the same
-// host-key read as keyboard keys (src/input/host_keys.h: GetAsyncKeyState on
-// Windows, SDL3 elsewhere). Button is a guest gamepad
+// host-key read as keyboard keys (src/input/host_keys.h: the window's own
+// events). Button is a guest gamepad
 // button name (A/B/X/Y/LB/RB/LT/RT/Up/Down/Left/Right/Start/Back/L3/R3/
 // StickUp/StickDown/StickLeft/StickRight, plus RStickUp/RStickDown/
 // RStickLeft/RStickRight for the camera stick -- the only camera player 2 can
 // have in co-op, where the mouse stays with player 1).
-// The cvar's default is seeded from fable2_config.toml [input] at startup
-// (src/core/fable2_config.{h,cpp} + Fable2App::OnPostInitLogging), so remapping
+// The setting's default is seeded from fable2_config.toml [input] at startup
+// (src/core/fable2_config.{h,cpp} + Fable2App::OnConfigure), so remapping
 // can be done in the config file without a rebuild or CLI arg.
 //
 // The mouse is mapped to the right stick (camera look) via the `mouse_look`
-// and `mouse_look_scale` cvars (defaults seeded from fable2_config.toml
-// [input] at startup, same as the keyboard map above). The cursor is recentered to the window center
-// every poll and that frame's movement is consumed, so the camera rotates
+// and `mouse_look_scale` settings (defaults seeded from fable2_config.toml
+// [input] at startup, same as the keyboard map above). The cursor is locked to the window
+// and each poll consumes its movement, so the camera rotates
 // continuously and the cursor never wanders or hits the screen edge.
 
 #pragma once
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include <rex/cvar.h>
-#include <rex/input/input.h>
-#include <rex/input/input_driver.h>
-#include <rex/input/input_system.h>
-#include <rex/logging/macros.h>  // REXSYS_WARN (empty player 2 map)
-#include <rex/runtime.h>
-#include <rex/ui/virtual_key.h>
-#include <rex/ui/keybinds.h>
+#include <rex/hid/input_driver.h>
+#include <rex/hid/input_system.h>
+#include <rex/hid/pad.h>
+#include <rex/input_keys.h>
+#include <rex/logging/log_category.h>  // REXSYS_WARN (empty player 2 map)
+#include <rex/ui/ui_system.h>
+#include <rex/xam/input.h>
 
 #include "fable2_config.h"  // direct_mouse_look toggle
+#include "fable2_settings.h"
 #include "../core/fable2_keycap_swap.h"  // real-time keycap prompt swap
 #include "device_routing.h"  // kKeyboardDeviceIdP1/P2, co-op device_assignment parsing
 #include "host_pad.h"       // XInput read of real controllers (controller priority)
@@ -68,41 +70,17 @@
 #include "pubgame_cursor.h"    // the pub games' mouse cursor
 #include "../core/hotfunc/difficulty/difficulty.h"  // F8: the difficulty cards
 
-#include "host_keys.h"  // Win32 / SDL3 host key, mouse and window-focus reads
-
-// Declared here, defined in main.cpp (REXCVAR_DEFINE_* must live in a .cpp).
-REXCVAR_DECLARE(std::string, keyboard_gamepad_map);
-REXCVAR_DECLARE(std::string, keyboard_gamepad_map_p2);
-REXCVAR_DECLARE(bool, mouse_look);
-REXCVAR_DECLARE(bool, pubgame_mouse_cursor);
-REXCVAR_DECLARE(std::string, pubgame_key_map);
-REXCVAR_DECLARE(bool, mouse_controller_priority);
-REXCVAR_DECLARE(int32_t, mouse_look_scale);
-REXCVAR_DECLARE(bool, mouse_look_smoothing);
-REXCVAR_DECLARE(int32_t, mouse_look_window_ms);
-REXCVAR_DECLARE(std::string, mouse_look_mode);
-REXCVAR_DECLARE(std::string, mouse_unlock_key);
-REXCVAR_DECLARE(std::string, mouse_aim_mode);
-REXCVAR_DECLARE(int32_t, mouse_aim_scale);
-REXCVAR_DECLARE(std::string, mouse_aim_input);
-REXCVAR_DECLARE(double, mouse_aim_sens);
-REXCVAR_DECLARE(double, mouse_aim_y_ratio);
-REXCVAR_DECLARE(bool, mouse_aim_invert_y);
+#include "host_keys.h"  // host key, mouse and window-focus reads
 
 namespace fable2 {
 
 // Bring the SDK input types into scope so the driver overrides below read
-// cleanly. (X_STATUS / X_RESULT live in rex::; the rest in rex::input::.)
-using rex::X_RESULT;
-using rex::X_STATUS;
-using rex::input::DeviceId;
-using rex::input::DeviceInfo;
-using rex::input::X_INPUT_CAPABILITIES;
-using rex::input::X_INPUT_KEYSTROKE;
-using rex::input::X_INPUT_STATE;
-using rex::input::X_INPUT_VIBRATION;
-using rex::input::XINPUT_DEVTYPE_GAMEPAD;
-using rex::input::X_INPUT_CAPS_FFB_SUPPORTED;
+// cleanly.
+using rex::hid::PadCapabilities;
+using rex::hid::PadDevice;
+using rex::hid::PadDeviceID;
+using rex::hid::PadState;
+using rex::hid::PadVibration;
 
 namespace input_detail {
 
@@ -127,11 +105,20 @@ inline bool MouseToStick(int32_t dx, int32_t dy, int32_t scale, int32_t& rx, int
   return rx != x || ry != y;
 }
 
+// The SDK reports mouse motion in fractions of a pixel. Adds a poll's movement
+// to the fraction left from the last one and takes the whole pixels.
+inline int32_t TakeWhole(float& rest, float moved) {
+  const float total = rest + moved;
+  const float whole = std::trunc(total);
+  rest = total - whole;
+  return static_cast<int32_t>(whole);
+}
+
 // One host-key -> guest-input binding. Exactly one of button/trigger/axis
 // is set.
 struct Mapping {
   uint16_t vk = 0;       // host virtual-key code (0 == invalid)
-  uint16_t button = 0;   // guest X_INPUT_GAMEPAD_* button mask
+  uint16_t button = 0;   // guest rex::hid::PadButton mask
   char trigger = 0;      // 0 = not a trigger, 'L' = left, 'R' = right
   // 0 = not an axis, 1 = left-stick X, 2 = left-stick Y,
   // 3 = right-stick X, 4 = right-stick Y
@@ -152,35 +139,34 @@ inline void FillGuestTarget(Mapping& m, std::string_view name) {
   u.reserve(n.size());
   for (char c : n) u.push_back(upper(c));
 
-  using B = rex::input::X_INPUT_GAMEPAD_BUTTON;
   if (u == "A") {
-    m.button = B::X_INPUT_GAMEPAD_A;
+    m.button = rex::hid::kPadA;
   } else if (u == "B") {
-    m.button = B::X_INPUT_GAMEPAD_B;
+    m.button = rex::hid::kPadB;
   } else if (u == "X") {
-    m.button = B::X_INPUT_GAMEPAD_X;
+    m.button = rex::hid::kPadX;
   } else if (u == "Y") {
-    m.button = B::X_INPUT_GAMEPAD_Y;
+    m.button = rex::hid::kPadY;
   } else if (u == "LB" || u == "LSHOULDER") {
-    m.button = B::X_INPUT_GAMEPAD_LEFT_SHOULDER;
+    m.button = rex::hid::kPadLeftShoulder;
   } else if (u == "RB" || u == "RSHOULDER") {
-    m.button = B::X_INPUT_GAMEPAD_RIGHT_SHOULDER;
+    m.button = rex::hid::kPadRightShoulder;
   } else if (u == "UP" || u == "DUP") {
-    m.button = B::X_INPUT_GAMEPAD_DPAD_UP;
+    m.button = rex::hid::kPadDPadUp;
   } else if (u == "DOWN" || u == "DDOWN") {
-    m.button = B::X_INPUT_GAMEPAD_DPAD_DOWN;
+    m.button = rex::hid::kPadDPadDown;
   } else if (u == "LEFT" || u == "DLEFT") {
-    m.button = B::X_INPUT_GAMEPAD_DPAD_LEFT;
+    m.button = rex::hid::kPadDPadLeft;
   } else if (u == "RIGHT" || u == "DRIGHT") {
-    m.button = B::X_INPUT_GAMEPAD_DPAD_RIGHT;
+    m.button = rex::hid::kPadDPadRight;
   } else if (u == "START" || u == "PAUSE") {
-    m.button = B::X_INPUT_GAMEPAD_START;
+    m.button = rex::hid::kPadStart;
   } else if (u == "BACK" || u == "VIEW" || u == "SELECT") {
-    m.button = B::X_INPUT_GAMEPAD_BACK;
+    m.button = rex::hid::kPadBack;
   } else if (u == "L3" || u == "LTHUMB") {
-    m.button = B::X_INPUT_GAMEPAD_LEFT_THUMB;
+    m.button = rex::hid::kPadLeftThumb;
   } else if (u == "R3" || u == "RTHUMB") {
-    m.button = B::X_INPUT_GAMEPAD_RIGHT_THUMB;
+    m.button = rex::hid::kPadRightThumb;
   } else if (u == "LT" || u == "LTRIGGER") {
     m.trigger = 'L';
   } else if (u == "RT" || u == "RTRIGGER") {
@@ -220,18 +206,18 @@ inline std::string ToUpper(std::string_view s) {
   return u;
 }
 
-// Host key-name -> VirtualKey. The SDK table (rex::ui::ParseVirtualKey) is
+// Host key-name -> VirtualKey. The SDK table (rex::ParseVirtualKey) is
 // authoritative and already recognizes LMB/RMB/MMB; this fallback additionally
 // accepts mouse-button names case-insensitively ("lmb") and covers the side
 // buttons the SDK table does not spell out (VK_XBUTTON1/2). Returns kNone when
 // the name is not a known key.
-inline rex::ui::VirtualKey ParseKey(std::string_view name) {
+inline rex::VirtualKey ParseKey(std::string_view name) {
   // Tolerate stray spaces/tabs around the name ("LMB", " LMB ").
   while (!name.empty() && (name.front() == ' ' || name.front() == '\t')) name.remove_prefix(1);
   while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) name.remove_suffix(1);
-  auto vk = rex::ui::ParseVirtualKey(name);
-  if (vk != rex::ui::VirtualKey::kNone) return vk;
-  using V = rex::ui::VirtualKey;
+  auto vk = rex::ParseVirtualKey(name);
+  if (vk != rex::VirtualKey::kNone) return vk;
+  using V = rex::VirtualKey;
   std::string u = ToUpper(name);
   if (u == "LMB" || u == "LEFTMOUSE") return V::kLButton;   // VK_LBUTTON
   if (u == "RMB" || u == "RIGHTMOUSE") return V::kRButton;  // VK_RBUTTON
@@ -256,7 +242,7 @@ inline std::vector<Mapping> ParseMap(std::string_view text) {
       size_t colon = entry.find(':');
       if (colon != std::string_view::npos) {
         auto vk = ParseKey(entry.substr(0, colon));
-        if (vk != rex::ui::VirtualKey::kNone) {
+        if (vk != rex::VirtualKey::kNone) {
           Mapping m;
           m.vk = static_cast<uint16_t>(vk);
           FillGuestTarget(m, entry.substr(colon + 1));
@@ -273,25 +259,20 @@ inline std::vector<Mapping> ParseMap(std::string_view text) {
 }  // namespace input_detail
 
 /// Synthetic device that exposes held host keys as guest gamepad buttons.
-class KeyboardGamepadDriver final : public rex::input::InputDriver {
+class KeyboardGamepadDriver final : public rex::hid::IInputDriver {
  public:
-  // InputDriver's constructor is protected, so expose a public one.
-  KeyboardGamepadDriver(rex::ui::Window* window, size_t window_z_order)
-      : rex::input::InputDriver(window, window_z_order) {}
+  std::string_view GetName() const override { return "fable2-keyboard"; }
 
-  ~KeyboardGamepadDriver() override {
-    if (cursor_hidden_) {
-      if (rex::ui::Window* w = GameWindow())
-        w->SetCursorVisibility(rex::ui::Window::CursorVisibility::kVisible);
-      cursor_hidden_ = false;
-    }
-  }
+  rex::Result<void> Initialize(rex::IDriverContext&) override { return rex::Ok(); }
+  void Shutdown() override {}
 
-  X_STATUS Setup() override { return X_STATUS_SUCCESS; }
+  // The game's input driver enumerates on every poll and never asks.
+  uint64_t GetDeviceRevision() const override { return 0; }
 
-  void EnumerateDevices(std::vector<DeviceInfo>& out) override {
+  void EnumerateDevices(std::vector<PadDevice>& out) override {
+    out.clear();
     RefreshBindings();
-    // The SDK calls this on every poll (InputSystem::GetState -> RefreshDevices),
+    // Called on every poll (InputDriver::GetDeviceRevision -> RefreshDevices),
     // whatever the assignment says, which is the one place the host-side keys are
     // guaranteed to be pumped even when nobody is routed to the keyboard pad --
     // the co-op "two gamepads" case, where GetDeviceState(kKeyboardDeviceIdP1) is
@@ -302,15 +283,13 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // picked "keyboard". With player 1 on a gamepad it would otherwise be
     // enumerated (mouse_look alone is enough) and then routed to nobody -- a
     // device in the list that no guest user can ever read.
-    if (fable2::KeyboardP1IsRouted() && (!bindings_.empty() || REXCVAR_GET(mouse_look))) {
-      DeviceInfo info;
+    if (fable2::KeyboardP1IsRouted() && (!bindings_.empty() || fable2::Settings().mouse_look.Get())) {
+      PadDevice info;
       info.id = kKeyboardDeviceIdP1;
       info.name = "Keyboard/Mouse (gamepad)";
-      info.guid = "fable2-keyboard-gamepad";
-      // Routed to guest user 0 by the default assignment (single-player), or
+      // Routed to guest user 0 outside co-op (single-player), or
       // to whichever player `device_assignment` picked (co-op, see
       // device_routing.h).
-      info.synthetic = true;
       out.push_back(info);
     }
     // P2's keyboard pad only exists in co-op, for a player 2 who picked the
@@ -322,25 +301,25 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     const bool shared_keyboard = fable2::KeyboardIsShared();
     if (fable2::KeyboardP2IsRouted() &&
         (shared_keyboard ? !bindings_p2_.empty()
-                         : (!bindings_.empty() || REXCVAR_GET(mouse_look)))) {
-      DeviceInfo info2;
+                         : (!bindings_.empty() || fable2::Settings().mouse_look.Get()))) {
+      PadDevice info2;
       info2.id = kKeyboardDeviceIdP2;
       info2.name = shared_keyboard ? "Keyboard (P2 gamepad)" : "Keyboard/Mouse (gamepad)";
-      info2.guid = "fable2-keyboard-gamepad-p2";
-      info2.synthetic = true;
       out.push_back(info2);
     }
   }
 
-  X_RESULT GetDeviceState(DeviceId id, X_INPUT_STATE* out_state) override {
+  rex::Result<PadState> GetDeviceState(PadDeviceID id) override {
     // Player 2's own map (and no mouse) is for the shared keyboard only. When
     // player 2 is the ONLY keyboard player they are the keyboard player: same
     // map, same mouse look, same cursor hiding, same aim swap -- which is why
     // this falls through into the path below instead of GetP2DeviceState.
     if (id == kKeyboardDeviceIdP2 && fable2::KeyboardIsShared())
-      return GetP2DeviceState(out_state);
+      return GetP2DeviceState();
     if (id != kKeyboardDeviceIdP1 && id != kKeyboardDeviceIdP2)
-      return X_ERROR_DEVICE_NOT_CONNECTED;
+      return NotConnected();
+    rex::hid::IInputSystem* input = REX_INPUT();
+    if (!input) return NotConnected();
     RefreshBindings();
 
     uint16_t buttons = 0;
@@ -356,7 +335,6 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // also sweeps the mouse gets both.
     int32_t key_rx = 0;
     int32_t key_ry = 0;
-    rex::ui::Window* win = GameWindow();
     // The host-side keys (F4/F5, the keycap swap, the photo-mode and difficulty
     // hotkeys) and the window-focus read live in PollHostHotkeys, which
     // EnumerateDevices has already run this poll -- so they also work when
@@ -370,7 +348,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     const bool photo = fable2::photomode::active();
     // A pub game table is open (src/input/pubgame_cursor.h): the mouse is a
     // cursor for the game's movie instead of the camera.
-    const bool pub_cursor = REXCVAR_GET(pubgame_mouse_cursor) && !photo &&
+    const bool pub_cursor = fable2::Settings().pubgame_mouse_cursor.Get() && !photo &&
                             fable2::pubgame::Active(fable2::pubgame::NowUs());
 
     // Controller priority (see ControllerRecentlyUsed): while a real
@@ -378,7 +356,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // a tool such as Steam's Desktop layout (A = left click, B = right click,
     // sticks = cursor) and are ignored.
     const bool controller_priority =
-        REXCVAR_GET(mouse_controller_priority) && ControllerRecentlyUsed();
+        fable2::Settings().mouse_controller_priority.Get() && ControllerRecentlyUsed();
 
     // While the debug menu is open, clicks and typing belong to the menu.
     // aim_key_held: a key bound to pad Y (the ranged aim button, RMB by
@@ -387,13 +365,15 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // buttons only count while it's over the window.
     bool pub_inside = false;
     if (pub_cursor && focused && !console_open_) {
-      const hostkeys::CursorSample s = hostkeys::SampleCursor(win);
+      const hostkeys::CursorSample s = hostkeys::SampleCursor(input);
       float nx = 0.5f, ny = 0.5f, aspect = 16.0f / 9.0f;
-      if (s.ok && s.width > 0 && s.height > 0) {
-        nx = static_cast<float>(s.x) / static_cast<float>(s.width);
-        ny = static_cast<float>(s.y) / static_cast<float>(s.height);
+      if (s.width > 0 && s.height > 0) {
         aspect = static_cast<float>(s.width) / static_cast<float>(s.height);
-        pub_inside = s.x >= 0 && s.y >= 0 && s.x < s.width && s.y < s.height;
+        if (s.ok) {
+          nx = s.x / static_cast<float>(s.width);
+          ny = s.y / static_cast<float>(s.height);
+          pub_inside = s.x >= 0 && s.y >= 0 && s.x < s.width && s.y < s.height;
+        }
       }
       fable2::pubgame::Publish(nx, ny, aspect, pub_inside);
     }
@@ -415,9 +395,9 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
         if (m.button != 0) {
           buttons |= m.button;
           if (pub_cursor && IsMouseButton(m.vk) &&
-              (m.button & rex::input::X_INPUT_GAMEPAD_BUTTON::X_INPUT_GAMEPAD_A) != 0)
+              (m.button & rex::hid::kPadA) != 0)
             pub_mouse_a = true;
-          if (m.button == rex::input::X_INPUT_GAMEPAD_BUTTON::X_INPUT_GAMEPAD_Y) aim_key_held = true;
+          if (m.button == rex::hid::kPadY) aim_key_held = true;
         } else if (m.trigger == 'L') {
           left_trigger = 0xFF;
         } else if (m.trigger == 'R') {
@@ -445,14 +425,14 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     key_rx = input_detail::ClampStick(key_rx);
     key_ry = input_detail::ClampStick(key_ry);
 
-    // Mouse -> right stick (camera look) with cursor recentering + hiding:
-    // the cursor is pinned to the window center each poll (that frame's
-    // movement is consumed, so the camera rotates continuously and never hits
+    // Mouse -> right stick (camera look) with cursor locking + hiding:
+    // the cursor is locked to the window (each poll consumes its
+    // movement, so the camera rotates continuously and never hits
     // the screen edge). We gate on the game window being focused (so alt-tabbing
     // away releases the lock) and on the debug menu being closed (F4) so the
     // cursor is free while the menu is open. Fable 2 inverts Y, so mouse-up
     // (dy<0) maps to +ry (look up).
-    bool looking = focused && REXCVAR_GET(mouse_look) && !console_open_ && !pub_cursor;
+    bool looking = focused && fable2::Settings().mouse_look.Get() && !console_open_ && !pub_cursor;
     if (photo) {
       // Start a look drag only when the right button goes down over the game
       // (not over the panel); keep it until the button is released.
@@ -468,7 +448,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
       photo_rmb_prev_ = false;
     }
 
-    // Hide/restore the cursor via the SDK Window. This is a thread-safe
+    // Lock/hide/restore the cursor via the SDK's input system. This is a thread-safe
     // "desired state" that the UI thread applies, so it actually takes effect
     // (raw ShowCursor from this guest thread was overwritten by the SDK's own
     // cursor management).
@@ -477,12 +457,12 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     const bool hide_cursor =
         looking || (pub_cursor && pub_inside && !controller_priority &&
                     fable2::pubgame::State().patched.load(std::memory_order_relaxed));
-    if (hide_cursor && !cursor_hidden_) {
-      win->SetCursorVisibility(rex::ui::Window::CursorVisibility::kHidden);
-      cursor_hidden_ = true;
-    } else if (!hide_cursor && cursor_hidden_ && win) {
-      win->SetCursorVisibility(rex::ui::Window::CursorVisibility::kVisible);
-      cursor_hidden_ = false;
+    const rex::PointerMode pointer_mode = looking       ? rex::PointerMode::kLocked
+                                          : hide_cursor ? rex::PointerMode::kHidden
+                                                        : rex::PointerMode::kFree;
+    if (pointer_mode != pointer_mode_) {
+      input->SetPointerMode(pointer_mode);
+      pointer_mode_ = pointer_mode;
     }
 
     // This poll's cursor displacement in screen pixels (dx>0 = right,
@@ -494,38 +474,28 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     int32_t cur_dy = 0;
     bool cursor_read = false;
     if (looking) {
-      const hostkeys::CursorSample s = hostkeys::SampleCursor(win);
-      if (s.ok && s.width > 0 && s.height > 0) {
-        // The window moving or resizing (it does at startup) shifts the
-        // centre under a still cursor; that isn't mouse movement. On Windows
-        // the centre is in screen coordinates, so a window move trips this;
-        // on Linux the cursor and the centre are both window-relative, where
-        // only a resize moves the centre.
-        if (s.centre_x != centre_x_ || s.centre_y != centre_y_) mouse_centered_ = false;
-        centre_x_ = s.centre_x;
-        centre_y_ = s.centre_y;
-        if (mouse_centered_) {
-          // This poll's cursor displacement in screen pixels. dx>0 = right,
-          // dy>0 = down.
-          const int32_t dx = s.screen_x - s.centre_x;
-          const int32_t dy = s.screen_y - s.centre_y;
-          if (photo) {
-            // Photo mode: the free camera takes the raw displacement; the
-            // direct and stick paths below see no movement, so the pad
-            // stick stays neutral.
-            fable2::photomode::look_dx().fetch_add(dx, std::memory_order_relaxed);
-            fable2::photomode::look_dy().fetch_add(dy, std::memory_order_relaxed);
-          } else {
-            cur_dx = dx;
-            cur_dy = dy;
-            cursor_read = true;
-          }
+      const rex::PointerDelta motion = input->TakeMotion();  // consume this frame's movement
+      if (mouse_centered_) {
+        // This poll's cursor displacement in screen pixels. dx>0 = right,
+        // dy>0 = down.
+        const int32_t dx = input_detail::TakeWhole(motion_rest_x_, motion.dx);
+        const int32_t dy = input_detail::TakeWhole(motion_rest_y_, motion.dy);
+        if (photo) {
+          // Photo mode: the free camera takes the raw displacement; the
+          // direct and stick paths below see no movement, so the pad
+          // stick stays neutral.
+          fable2::photomode::look_dx().fetch_add(dx, std::memory_order_relaxed);
+          fable2::photomode::look_dy().fetch_add(dy, std::memory_order_relaxed);
+        } else {
+          cur_dx = dx;
+          cur_dy = dy;
+          cursor_read = true;
         }
-        hostkeys::WarpCursorToCenter(win, s);  // recenter: consume this frame's movement
-        mouse_centered_ = true;
       }
+      mouse_centered_ = true;
     } else {
       mouse_centered_ = false;  // re-prime on (re)focus to avoid a jump
+      motion_rest_x_ = motion_rest_y_ = 0.0f;
     }
 
     // Controller priority (see above): drop cursor movement while a controller
@@ -540,10 +510,10 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     int32_t inj_dx = 0;
     int32_t inj_dy = 0;
     fable2::mousediag::TakeInjected(inj_dx, inj_dy);
-    const bool injecting = (inj_dx != 0 || inj_dy != 0) && REXCVAR_GET(mouse_look) && !console_open_;
+    const bool injecting = (inj_dx != 0 || inj_dy != 0) && fable2::Settings().mouse_look.Get() && !console_open_;
     if (!injecting) inj_dx = inj_dy = 0;
     // A running inject counts as active even between its deliveries.
-    const bool inject_live = REXCVAR_GET(mouse_look) && !console_open_ &&
+    const bool inject_live = fable2::Settings().mouse_look.Get() && !console_open_ &&
                              (injecting || fable2::mousediag::Injector::Get().Active());
 
     // Aim stick swap (src/input/mouse_aim.h): while the player aims a ranged
@@ -556,7 +526,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
         fable2::mousestick::DefaultWindowUs(fable2::config::Get().high_tick_rate);
     const bool aim_detected = ma::State().Detected(now_us, ma::AimTimeoutUs(tick_us));
     const bool aiming = ma::SwapActive(photo, looking, inject_live,
-                                       ma::ModeOrDefault(REXCVAR_GET(mouse_aim_mode)),
+                                       ma::ModeOrDefault(fable2::Settings().mouse_aim_mode.Get()),
                                        aim_key_held, aim_detected);
 
     // Direct mouse camera (src/input/mouse_direct.h): while the gameplay camera
@@ -587,18 +557,18 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     bool clamped = false;
     int32_t win_x = 0;
     int32_t win_y = 0;
-    const bool smoothing = REXCVAR_GET(mouse_look_smoothing);
+    const bool smoothing = fable2::Settings().mouse_look_smoothing.Get();
     // Direct aim: the movement waits for the next cursor update (the hook in
     // AimCursorUpdate_827B80B0.cpp takes it). Only while the game is aiming
     // (detected), so movement from before aim starts ("rmb" mode) can't jump
     // the reticle on its first update.
     const bool aim_direct =
-        aiming && ma::AimInputOrDefault(REXCVAR_GET(mouse_aim_input)) == ma::AimInput::kDirect;
+        aiming && ma::AimInputOrDefault(fable2::Settings().mouse_aim_input.Get()) == ma::AimInput::kDirect;
     if (aim_direct && aim_detected) {
       ma::AimSens sens;
-      sens.x = REXCVAR_GET(mouse_aim_sens);
-      sens.y_ratio = REXCVAR_GET(mouse_aim_y_ratio);
-      sens.invert_y = REXCVAR_GET(mouse_aim_invert_y);
+      sens.x = fable2::Settings().mouse_aim_sens.Get();
+      sens.y_ratio = fable2::Settings().mouse_aim_y_ratio.Get();
+      sens.invert_y = fable2::Settings().mouse_aim_invert_y.Get();
       ma::DirectSettings().Publish(sens);
       if (cursor_read || injecting) ma::Direct().Feed(cur_dx + inj_dx, cur_dy + inj_dy);
     } else {
@@ -616,7 +586,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
       lx = ly = 0;
       if (!aim_direct)
         clamped = aim_stick_.Update(now_us, tick_us, cursor_read || injecting, cur_dx + inj_dx,
-                                    cur_dy + inj_dy, REXCVAR_GET(mouse_aim_scale), lx, ly, win_x, win_y);
+                                    cur_dy + inj_dy, fable2::Settings().mouse_aim_scale.Get(), lx, ly, win_x, win_y);
     } else if (routed_direct) {
       // The camera gets this movement directly; start the stick path fresh
       // when the mouse comes back to it.
@@ -640,14 +610,14 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
       win_y = static_cast<int32_t>(std::lround(sum_y));
       double cx = 0.0;
       double cy = 0.0;
-      ms::WindowToControl(sum_x, sum_y, window_us / 1e6, REXCVAR_GET(mouse_look_scale), cx, cy);
+      ms::WindowToControl(sum_x, sum_y, window_us / 1e6, fable2::Settings().mouse_look_scale.Get(), cx, cy);
       clamped = ms::StickForControl(cx, cy, rx, ry);
     } else if (cursor_read || injecting) {
       // Previous behaviour: this poll's movement straight onto the stick.
       window_.Clear();
       last_poll_us_ = 0;
       clamped = input_detail::MouseToStick(cur_dx + inj_dx, cur_dy + inj_dy,
-                                           REXCVAR_GET(mouse_look_scale), rx, ry);
+                                           fable2::Settings().mouse_look_scale.Get(), rx, ry);
     }
 
     // Camera keys on top of whatever the mouse produced (see key_rx above).
@@ -700,39 +670,29 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     }
     fable2::mousediag::Diag::Get().OnPoll(rec);
 
-    out_state->packet_number.set(packet_number_++);
-    out_state->gamepad.buttons.set(buttons);
-    out_state->gamepad.left_trigger = left_trigger;
-    out_state->gamepad.right_trigger = right_trigger;
-    out_state->gamepad.thumb_lx.set(static_cast<int16_t>(lx));
-    out_state->gamepad.thumb_ly.set(static_cast<int16_t>(ly));
-    out_state->gamepad.thumb_rx.set(static_cast<int16_t>(rx));
-    out_state->gamepad.thumb_ry.set(static_cast<int16_t>(ry));
-    return X_ERROR_SUCCESS;
+    PadState out_state;
+    out_state.buttons = buttons;
+    out_state.left_trigger = left_trigger;
+    out_state.right_trigger = right_trigger;
+    out_state.thumb_lx = static_cast<int16_t>(lx);
+    out_state.thumb_ly = static_cast<int16_t>(ly);
+    out_state.thumb_rx = static_cast<int16_t>(rx);
+    out_state.thumb_ry = static_cast<int16_t>(ry);
+    return out_state;
   }
 
-  X_RESULT GetDeviceCapabilities(DeviceId id, uint32_t flags,
-                                 X_INPUT_CAPABILITIES* out_caps) override {
-    (void)flags;
-    if (id != kKeyboardDeviceIdP1 && id != kKeyboardDeviceIdP2) return X_ERROR_DEVICE_NOT_CONNECTED;
-    *out_caps = X_INPUT_CAPABILITIES{};
-    out_caps->type = XINPUT_DEVTYPE_GAMEPAD;
-    out_caps->sub_type = 0x05;  // XINPUT_SUBTYPE_GAMEPAD
-    out_caps->flags.set(X_INPUT_CAPS_FFB_SUPPORTED);
-    return X_ERROR_SUCCESS;
+  rex::Result<PadCapabilities> GetDeviceCapabilities(PadDeviceID id) override {
+    if (id != kKeyboardDeviceIdP1 && id != kKeyboardDeviceIdP2) return NotConnected();
+    PadCapabilities out_caps;
+    out_caps.subtype = 0x05;  // XINPUT_SUBTYPE_GAMEPAD
+    out_caps.flags = rex::xam::kXInputCapsFFBSupported;
+    return out_caps;
   }
 
-  X_RESULT SetDeviceVibration(DeviceId id, X_INPUT_VIBRATION* vibration) override {
+  rex::Result<void> SetDeviceVibration(PadDeviceID id, const PadVibration& vibration) override {
     (void)vibration;
-    return (id == kKeyboardDeviceIdP1 || id == kKeyboardDeviceIdP2) ? X_ERROR_SUCCESS
-                                                                     : X_ERROR_DEVICE_NOT_CONNECTED;
-  }
-
-  X_RESULT GetDeviceKeystroke(DeviceId id, uint32_t flags,
-                              X_INPUT_KEYSTROKE* out_keystroke) override {
-    (void)flags;
-    (void)out_keystroke;
-    return X_ERROR_EMPTY;  // never has queued keystrokes
+    if (id != kKeyboardDeviceIdP1 && id != kKeyboardDeviceIdP2) return NotConnected();
+    return rex::Ok();
   }
 
  private:
@@ -742,23 +702,24 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   // in-game difficulty cards (F8). None of it is gamepad input -- it is the
   // host's own keys -- so it must not depend on the device assignment.
   //
-  // Called from EnumerateDevices, which the SDK runs on every poll for every
+  // Called from EnumerateDevices, which the input driver runs on every poll for every
   // guest user, and again from GetDeviceState so single-player ordering is
   // unchanged. Everything here is edge-detected against a stored previous
   // state, so a repeat call with the same key state does nothing; the 1 ms
   // latch exists only so the photo-mode menu's time-based auto-repeat cannot
   // count one frame twice when the SDK polls both guest users back to back.
   // The guest never polls faster than its frame rate, so no real poll is lost.
+  //
+  // The SDK's input lock is held here: nothing below may call an IInputSystem
+  // read (GetState, GetPadInfo, ...), and the prompt mode asks
+  // ActiveDeviceIsKeyboard (device_routing.h) instead.
   void PollHostHotkeys() {
-    // Refresh the cached SDL key/mouse state once per poll, before the 1 ms
-    // latch below can skip this call (Windows reads are live, no refresh).
-    hostkeys::Refresh();
     const int64_t now = fable2::photomode::now_ms();
     if (host_hotkeys_ms_ != 0 && now - host_hotkeys_ms_ < 1) return;
     host_hotkeys_ms_ = now;
 
-    rex::ui::Window* win = GameWindow();
-    // Focus: the game window is the foreground (top-level) window. Gates all
+    rex::ui::IUISystem* win = GameWindow();
+    // Focus: the game window has the keyboard focus. Gates all
     // host input so nothing fires while alt-tabbed away.
     const bool focused = hostkeys::WindowFocused(win);
     fable2::photomode::window_focused().store(focused, std::memory_order_relaxed);
@@ -791,12 +752,17 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     // menu) and re-engage it when the menu closes. It's excluded from the
     // gamepad map so it doesn't also act as a button (F4 was the d-pad Right).
     unlock_vk_ = static_cast<uint16_t>(
-        rex::ui::ParseVirtualKey(REXCVAR_GET(mouse_unlock_key)));
+        rex::ParseVirtualKey(fable2::Settings().mouse_unlock_key.Get()));
     if (focused) {
       const bool unlock_down = unlock_vk_ != 0 && hostkeys::KeyHeld(unlock_vk_);
       if (unlock_down && !unlock_down_prev_) console_open_ = !console_open_;
       unlock_down_prev_ = unlock_down;
     }
+    // The key that closes the menu goes to ImGui alone while a field in it is
+    // being edited, so the menu closing counts as well.
+    const bool overlay_open = win && win->IsAnyOverlayVisible();
+    if (!overlay_open && overlay_open_prev_) console_open_ = false;
+    overlay_open_prev_ = overlay_open;
 
     // Photo mode (src/core/fable2_photo_mode.h): hotkeys here; while it is on,
     // the keyboard map is not fed to the game and the mouse only looks while
@@ -839,11 +805,11 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     if (!cfg.photo_mode_enabled) return;
     if (cfg.photo_mode_toggle_key != photo_toggle_name_) {
       photo_toggle_name_ = cfg.photo_mode_toggle_key;
-      photo_toggle_vk_ = static_cast<uint16_t>(rex::ui::ParseVirtualKey(photo_toggle_name_));
+      photo_toggle_vk_ = static_cast<uint16_t>(rex::ParseVirtualKey(photo_toggle_name_));
     }
     if (cfg.photo_mode_screenshot_key != photo_shot_name_) {
       photo_shot_name_ = cfg.photo_mode_screenshot_key;
-      photo_shot_vk_ = static_cast<uint16_t>(rex::ui::ParseVirtualKey(photo_shot_name_));
+      photo_shot_vk_ = static_cast<uint16_t>(rex::ParseVirtualKey(photo_shot_name_));
     }
     const bool on = pm::active();
     const bool typing = pm::ui_wants_keyboard().load(std::memory_order_relaxed);
@@ -918,12 +884,12 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   int wheel_direction_ = 0;
   bool photo_rmb_prev_ = false;
 
-  // Re-parse the cvars only when their text changed (cheap for a short
+  // Re-parse the settings only when their text changed (cheap for a short
   // string), so the mappings are hot-reloadable from the console without a
   // rebuild.
   void RefreshBindings() {
-    std::string text = REXCVAR_GET(keyboard_gamepad_map);
-    std::string table = REXCVAR_GET(pubgame_key_map);
+    std::string text = fable2::Settings().keyboard_gamepad_map.Get();
+    std::string table = fable2::Settings().pubgame_key_map.Get();
     if (text != cached_text_ || table != cached_table_text_) {
       cached_text_ = std::move(text);
       cached_table_text_ = std::move(table);
@@ -931,7 +897,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
       table_bindings_ =
           input_detail::ParseMap(fable2::pubgame::TableKeyMap(cached_text_, cached_table_text_));
     }
-    std::string text2 = REXCVAR_GET(keyboard_gamepad_map_p2);
+    std::string text2 = fable2::Settings().keyboard_gamepad_map_p2.Get();
     if (text2 != cached_text_p2_) {
       cached_text_p2_ = std::move(text2);
       bindings_p2_ = input_detail::ParseMap(cached_text_p2_);
@@ -944,7 +910,7 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   // or photo-mode hotkeys here; those stay player-1-only, same as the one mouse
   // on the desk, which is why the right-stick (RStickUp/Down/Left/Right)
   // bindings exist at all: they are the only camera player 2 can have.
-  X_RESULT GetP2DeviceState(X_INPUT_STATE* out_state) {
+  rex::Result<PadState> GetP2DeviceState() {
     RefreshBindings();
     uint16_t buttons = 0;
     uint8_t left_trigger = 0;
@@ -982,15 +948,15 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
     ly = input_detail::ClampStick(ly);
     rx = input_detail::ClampStick(rx);
     ry = input_detail::ClampStick(ry);
-    out_state->packet_number.set(packet_number_p2_++);
-    out_state->gamepad.buttons.set(buttons);
-    out_state->gamepad.left_trigger = left_trigger;
-    out_state->gamepad.right_trigger = right_trigger;
-    out_state->gamepad.thumb_lx.set(static_cast<int16_t>(lx));
-    out_state->gamepad.thumb_ly.set(static_cast<int16_t>(ly));
-    out_state->gamepad.thumb_rx.set(static_cast<int16_t>(rx));
-    out_state->gamepad.thumb_ry.set(static_cast<int16_t>(ry));
-    return X_ERROR_SUCCESS;
+    PadState out_state;
+    out_state.buttons = buttons;
+    out_state.left_trigger = left_trigger;
+    out_state.right_trigger = right_trigger;
+    out_state.thumb_lx = static_cast<int16_t>(lx);
+    out_state.thumb_ly = static_cast<int16_t>(ly);
+    out_state.thumb_rx = static_cast<int16_t>(rx);
+    out_state.thumb_ry = static_cast<int16_t>(ry);
+    return out_state;
   }
 
   // Velocity window length: mouse_look_window_ms, or one camera update when
@@ -999,12 +965,12 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   // mouse_look_mode = "direct" (the default): the gameplay camera takes the
   // mouse directly when it can; "stick": always the right stick.
   static bool DirectMode() {
-    const std::string mode = REXCVAR_GET(mouse_look_mode);
+    const std::string mode = fable2::Settings().mouse_look_mode.Get();
     return mode != "stick";
   }
 
   static int64_t WindowUs() {
-    const int32_t ms = REXCVAR_GET(mouse_look_window_ms);
+    const int32_t ms = fable2::Settings().mouse_look_window_ms.Get();
     if (ms > 0) return static_cast<int64_t>(ms) * 1000;
     return fable2::mousestick::DefaultWindowUs(fable2::config::Get().high_tick_rate);
   }
@@ -1042,15 +1008,14 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   // At a pub game table: the normal map with pubgame_key_map laid over it.
   std::vector<input_detail::Mapping> table_bindings_;
   std::string cached_table_text_;
-  uint32_t packet_number_ = 0;
   std::vector<input_detail::Mapping> bindings_p2_;
   std::string cached_text_p2_;
-  uint32_t packet_number_p2_ = 0;
-  bool mouse_centered_ = false;  // set once the cursor is first pinned
-  int32_t centre_x_ = 0, centre_y_ = 0;  // window centre the cursor was last pinned to
-  bool cursor_hidden_ = false;   // set while the SDK window cursor is hidden
+  bool mouse_centered_ = false;  // set once the cursor is first locked
+  float motion_rest_x_ = 0.0f, motion_rest_y_ = 0.0f;  // movement below one pixel
+  rex::PointerMode pointer_mode_ = rex::PointerMode::kFree;  // last mode asked of the SDK
   bool console_open_ = false;    // debug menu open -> mouse lock released
   bool unlock_down_prev_ = false;  // prev-poll state of the unlock key
+  bool overlay_open_prev_ = false;  // prev-poll state of the SDK's overlays
   // Published by PollHostHotkeys for the pad-assembly path to reuse, so the
   // window-focus read and the unlock-key lookup happen once per poll.
   bool host_focused_ = false;
@@ -1058,12 +1023,12 @@ class KeyboardGamepadDriver final : public rex::input::InputDriver {
   uint16_t unlock_vk_ = 0;
   int64_t host_hotkeys_ms_ = 0;  // last PollHostHotkeys run (0 = never)
   bool player2_empty_map_warned_ = false;
-  // The game window (from the runtime's display window), used for recentering
-  // and cursor visibility.
-  rex::ui::Window* GameWindow() {
-    auto* rt = rex::Runtime::instance();
-    if (!rt) return nullptr;
-    return rt->display_window();
+  // The game window (the SDK's UI system owns it), used for the focus and the
+  // debug menu.
+  rex::ui::IUISystem* GameWindow() { return REX_UI(); }
+
+  static std::unexpected<rex::Error> NotConnected() {
+    return std::unexpected(rex::Error(rex::ErrorCategory::kNotFound, "not a keyboard pad"));
   }
 };
 
