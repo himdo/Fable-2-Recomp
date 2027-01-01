@@ -1,6 +1,6 @@
 # Invert Camera and Invert Aim: overview
 
-**Status:** merged; the mouse part isn't yet · **Commits:** d54421c (#297) · **Last checked against:** 5162170
+**Status:** merged; the mouse part isn't yet · **Commits:** d54421c (#297) · **Last checked against:** 85ff8f0
 
 ## What it does
 

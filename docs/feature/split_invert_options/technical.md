@@ -1,6 +1,6 @@
 # Invert Camera and Invert Aim: technical notes
 
-**Status:** merged; the mouse part isn't yet · **Commits:** d54421c (#297) · **Last checked against:** 5162170
+**Status:** merged; the mouse part isn't yet · **Commits:** d54421c (#297) · **Last checked against:** 85ff8f0
 
 Labels: **Verified** means read in the generated code or measured in the game. **Inference** means reasoned, not tested.
 
@@ -145,6 +145,8 @@ In the game (Windows 10, Release build, D3D12, English, a separate copy of the g
 - **Switching targets while locked on** (sword drawn, five Hollow Men): stick and mouse pick the target on the side they're pushed to, with both options on `off` and on `both`.
 
 Automatic: `tests/native/test_look_invert.cpp` (what each setting flips for the stick and the mouse, the rows, Accept), `test_mouse_direct.cpp` and `test_mouse_aim.cpp` (turning the movement around), `tests/native/test_gui_auto_chunk.cpp` (the queue), and the scenario `tools/scenarios/invert.txt` (`invert_camera` on both axes in the running game, stick and mouse), which passes.
+
+Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): `tools/scenarios/invert.txt` and `settings.txt`, first person with the mouse and the stick, pistol aim with the mouse on every value of Invert Aim and with `mouse_aim_invert_y`, and both rows of Options > Controls. Switching targets while locked on was not repeated.
 
 ## Not tested
 
