@@ -467,7 +467,7 @@ smooth_light_flicker = false
 # accepted keeps its version. Leave it on until you have met Alex. Restart to
 # apply.
 # Default: false
-Quest_Romance_Gender_Swap = false
+quest_romance_gender_swap = false
 
 # Same Sex Children: in the original game only a hero and a spouse of different
 # genders can have children. true = every married couple can, by the same rules:
@@ -475,7 +475,7 @@ Quest_Romance_Gender_Swap = false
 # Two women can then choose protected sex too, which the game doesn't offer them.
 # Restart to apply.
 # Default: false
-Same_Sex_Children = false
+same_sex_children = false
 
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
@@ -1021,11 +1021,11 @@ bool Load(const std::filesystem::path& path) {
     values.smooth_light_flicker =
         Read<bool>(patches_table, "patches", "smooth_light_flicker", "boolean",
                    values.smooth_light_flicker);
-    values.Quest_Romance_Gender_Swap =
-        Read<bool>(patches_table, "patches", "Quest_Romance_Gender_Swap", "boolean",
-                   values.Quest_Romance_Gender_Swap);
-    values.Same_Sex_Children = Read<bool>(patches_table, "patches", "Same_Sex_Children", "boolean",
-                                          values.Same_Sex_Children);
+    values.quest_romance_gender_swap =
+        Read<bool>(patches_table, "patches", "quest_romance_gender_swap", "boolean",
+                   values.quest_romance_gender_swap);
+    values.same_sex_children = Read<bool>(patches_table, "patches", "same_sex_children", "boolean",
+                                          values.same_sex_children);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);

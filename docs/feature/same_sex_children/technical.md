@@ -2,7 +2,7 @@
 
 **Status:** open PR #363 · **Commits:** 1318b16 · **Last checked against:** 1940984
 
-`[patches] Same_Sex_Children` (bool, default false, read at start-up). Code: `src/core/same_sex_children.h` (no game needed, tested by `tests/native/test_same_sex_children.cpp`) and `src/core/hotfunc/lua/ScriptPatches.cpp`, which changes the scripts in memory as they are loaded.
+`[patches] same_sex_children` (bool, default false, read at start-up). Code: `src/core/same_sex_children.h` (no game needed, tested by `tests/native/test_same_sex_children.cpp`) and `src/core/hotfunc/lua/ScriptPatches.cpp`, which changes the scripts in memory as they are loaded.
 
 ## The two checks
 

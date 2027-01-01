@@ -1,6 +1,6 @@
 // Hand-tuned override
 //
-// Quest Romance Gender Swap ([patches] Quest_Romance_Gender_Swap, src/core/quest_romance.h,
+// Quest Romance Gender Swap ([patches] quest_romance_gender_swap, src/core/quest_romance.h,
 // docs/feature/quest_romance_gender_swap/technical.md). The version of the quest is swapped by
 // hotfunc/lua/ScriptPatches.cpp. This is a wrapper of the check whether somebody could like the
 // hero: with the setting on, the quest's Alex can, whatever their gender.
@@ -21,7 +21,7 @@ namespace {
 namespace qr = fable2::questromance;
 using namespace fable2::guest;
 
-bool Enabled() { return fable2::config::Get().Quest_Romance_Gender_Swap; }
+bool Enabled() { return fable2::config::Get().quest_romance_gender_swap; }
 
 // The gender component: EGender at +12, as LuaOpinionReaction_DoesPlayerFitGenderPreference_8226B098
 // reads it from the hero and from the other person.

@@ -17,7 +17,7 @@ It also lets two women choose "protected" in the bed's menu if the hero carries 
 
 ## What players need to do
 
-Set `Same_Sex_Children = true` under `[patches]` in `fable2_config.toml` and restart the game. It is off by default, and only in the config file: there is no launcher switch.
+Set `same_sex_children = true` under `[patches]` in `fable2_config.toml` and restart the game. It is off by default, and only in the config file: there is no launcher switch.
 
 ## Good to know
 

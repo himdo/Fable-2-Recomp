@@ -15,7 +15,7 @@ Alex can fall in love with your hero and marry them, whichever version you get. 
 
 ## What players need to do
 
-Set `Quest_Romance_Gender_Swap = true` under `[patches]` in `fable2_config.toml` and restart the game. It is off by default, and only in the config file: there is no launcher switch.
+Set `quest_romance_gender_swap = true` under `[patches]` in `fable2_config.toml` and restart the game. It is off by default, and only in the config file: there is no launcher switch.
 
 ## Good to know
 

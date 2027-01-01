@@ -1,4 +1,4 @@
-// Same Sex Children ([patches] Same_Sex_Children): a hero can have children with a spouse of the
+// Same Sex Children ([patches] same_sex_children): a hero can have children with a spouse of the
 // same gender (docs/feature/same_sex_children/).
 //
 // The game's scripts rule it out in two places, and nowhere else:

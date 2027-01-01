@@ -3,9 +3,9 @@
 // Options that change one check in a game script. This wraps Lua's loader of compiled functions and
 // edits the function it returns, in memory only: game files and saves aren't touched, and a function
 // is found by what it does, not by its position. Nothing happens while the options are off.
-//   - [patches] Quest_Romance_Gender_Swap (src/core/quest_romance.h): turns the gender check of the
+//   - [patches] quest_romance_gender_swap (src/core/quest_romance.h): turns the gender check of the
 //     quest "Till Death Do Us Part" around. The quest keeps the outcome once it has been accepted.
-//   - [patches] Same_Sex_Children (src/core/same_sex_children.h): no gender check before a child,
+//   - [patches] same_sex_children (src/core/same_sex_children.h): no gender check before a child,
 //     and the bed's menu offers "protected" to a female couple too.
 #include "fable_2_pch.h"
 
@@ -84,8 +84,8 @@ void PatchFunction(uint32_t proto, bool swap_quest, bool same_sex_children) {
 extern "C" void LuaUndump_LoadFunction_82A36D00(PPCContext& __restrict ctx, uint8_t* base) {
   __imp__LuaUndump_LoadFunction_82A36D00(ctx, base);
   const auto& config = fable2::config::Get();
-  const bool swap_quest = config.Quest_Romance_Gender_Swap;
-  const bool same_sex_children = config.Same_Sex_Children;
+  const bool swap_quest = config.quest_romance_gender_swap;
+  const bool same_sex_children = config.same_sex_children;
   if ((swap_quest || same_sex_children) && Ptr(ctx.r3.u32))
     PatchFunction(ctx.r3.u32, swap_quest, same_sex_children);
 }

@@ -312,12 +312,12 @@ exponent and mantissa boundaries.
 both swings around the authored value are halved, and each light's targets
 follow a steady clock and join without jumps.
 
-`test_quest_romance.cpp` covers `[patches] Quest_Romance_Gender_Swap`
+`test_quest_romance.cpp` covers `[patches] quest_romance_gender_swap`
 (`src/core/quest_romance.h`): the quest's gender check is found wherever it is,
 only when it is whole and there once, turning it round changes nothing else, and
 only Alex's preference is changed, only when it is needed.
 
-`test_same_sex_children.cpp` covers `[patches] Same_Sex_Children`
+`test_same_sex_children.cpp` covers `[patches] same_sex_children`
 (`src/core/same_sex_children.h`): the same for the gender check before a child
 and for the bed menu's protection, and the two aren't mixed up.
 

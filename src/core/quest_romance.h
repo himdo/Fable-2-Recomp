@@ -1,4 +1,4 @@
-// Quest Romance Gender Swap ([patches] Quest_Romance_Gender_Swap): "Till Death Do Us Part" gives
+// Quest Romance Gender Swap ([patches] quest_romance_gender_swap): "Till Death Do Us Part" gives
 // the hero the other gender's version of the quest (docs/feature/quest_romance_gender_swap/).
 //
 // The quest (QO240_HauntedShore) has two versions. A male hero meets Victor's ghost and is sent to
