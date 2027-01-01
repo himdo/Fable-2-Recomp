@@ -493,6 +493,12 @@ try
         FasterLoading = true,
         NativeMatrix = true,
         OutputChannels = "stereo",
+        ShowMinimap = true,
+        MinimapArrow = false,
+        MinimapTrail = false,
+        MinimapMerchants = false,
+        MinimapVillagers = true,
+        MinimapEnemies = false,
         PhotoModeEnabled = false,
         PhotoModeToggleKey = "F7",
         PhotoModeScreenshotKey = "P",
@@ -551,6 +557,11 @@ try
     Require(readBack.OutputChannels == "stereo", "audio.output_channels roundtrip failed");
     Require(writtenAdv.Contains("[audio]") && writtenAdv.Contains("output_channels = \"stereo\""),
         "[audio] output_channels was not written as a TOML string");
+    Require(writtenAdv.Contains("[minimap]"), "[minimap] section was not written");
+    Require(readBack.ShowMinimap, "minimap.show_minimap roundtrip failed");
+    Require(!readBack.MinimapArrow && !readBack.MinimapTrail && !readBack.MinimapMerchants
+        && readBack.MinimapVillagers && !readBack.MinimapEnemies, "the minimap's element switches roundtrip failed");
+    Require(!new Fable2ConfigValues().ShowMinimap, "the minimap must be off by default");
     Require(writtenAdv.Contains("[photo_mode]"), "[photo_mode] section was not written");
     Require(!readBack.PhotoModeEnabled, "photo_mode.enabled roundtrip failed");
     Require(readBack.PhotoModeToggleKey == "F7", "photo_mode.toggle_key roundtrip failed");
@@ -690,6 +701,15 @@ try
     Require(aimContent.Contains("mouse_aim_invert_y = true"), "the unmanaged mouse_aim_invert_y line was changed");
     File.WriteAllText(aimPath, "config_version = 1\n[input]\nmouse_aim_mode = \"always\"\n");
     Require(Fable2ConfigFile.Read(aimPath).MouseAimMode == "both", "unknown mouse_aim_mode did not fall back to both");
+    // [minimap] show_minimap: a file from before the minimap gets the section on the next save.
+    string minimapPath = Path.Combine(testDirectory, "fable2_config_minimap.toml");
+    File.WriteAllText(minimapPath, "config_version = 1\n[photo_mode]\nenabled = true\n");
+    var minimapValues = Fable2ConfigFile.Read(minimapPath);
+    Require(!minimapValues.ShowMinimap, "a missing show_minimap did not keep its default");
+    minimapValues.ShowMinimap = true;
+    Fable2ConfigFile.Write(minimapPath, minimapValues);
+    Require(File.ReadAllText(minimapPath).Contains("[minimap]"), "[minimap] was not added to an older file");
+    Require(Fable2ConfigFile.Read(minimapPath).ShowMinimap, "show_minimap was not added to an older file");
     // [audio] output_channels: read in any case, like the game; unknown values
     // and a missing key fall back to "auto".
     string audioPath = Path.Combine(testDirectory, "fable2_config_audio.toml");

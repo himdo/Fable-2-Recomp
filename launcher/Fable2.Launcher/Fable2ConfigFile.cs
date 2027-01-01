@@ -110,6 +110,14 @@ public class Fable2ConfigValues
     // "surround" (always 5.1). See docs/fix/prologue_dialogue_silent/.
     public string OutputChannels { get; set; } = "auto";
 
+    // [minimap]
+    public bool ShowMinimap { get; set; } = false;
+    public bool MinimapArrow { get; set; } = true;
+    public bool MinimapTrail { get; set; } = true;
+    public bool MinimapMerchants { get; set; } = true;
+    public bool MinimapVillagers { get; set; } = false;
+    public bool MinimapEnemies { get; set; } = true;
+
     // [photo_mode]
     public bool PhotoModeEnabled { get; set; } = true;
     public string PhotoModeToggleKey { get; set; } = "F6";
@@ -130,7 +138,7 @@ public class KeybindEntry
 
 /// <summary>
 /// Reads and writes fable2_config.toml non-destructively: it only updates the
-/// managed keys (the [input], [patches], [perf], [audio] and [photo_mode] values the launcher exposes),
+/// managed keys (the [input], [patches], [perf], [audio], [minimap] and [photo_mode] values the launcher exposes),
 /// preserving every comment, unknown key and unknown section in the file.
 /// </summary>
 public static class Fable2ConfigFile
@@ -329,6 +337,14 @@ public static class Fable2ConfigFile
                 case "audio":
                     if (key == "output_channels") values.OutputChannels = NormalizeOutputChannels(Unquote(rawValue));
                     break;
+                case "minimap":
+                    if (key == "show_minimap") values.ShowMinimap = ParseBool(rawValue, values.ShowMinimap);
+                    else if (key == "minimap_arrow") values.MinimapArrow = ParseBool(rawValue, values.MinimapArrow);
+                    else if (key == "minimap_trail") values.MinimapTrail = ParseBool(rawValue, values.MinimapTrail);
+                    else if (key == "minimap_merchants") values.MinimapMerchants = ParseBool(rawValue, values.MinimapMerchants);
+                    else if (key == "minimap_villagers") values.MinimapVillagers = ParseBool(rawValue, values.MinimapVillagers);
+                    else if (key == "minimap_enemies") values.MinimapEnemies = ParseBool(rawValue, values.MinimapEnemies);
+                    break;
                 case "photo_mode":
                     if (key == "enabled") values.PhotoModeEnabled = ParseBool(rawValue, values.PhotoModeEnabled);
                     else if (key == "toggle_key") values.PhotoModeToggleKey = Unquote(rawValue);
@@ -412,6 +428,12 @@ public static class Fable2ConfigFile
             ("perf", "faster_loading", values.FasterLoading ? "true" : "false"),
             ("perf", "native_matrix", values.NativeMatrix ? "true" : "false"),
             ("audio", "output_channels", Quote(NormalizeOutputChannels(values.OutputChannels))),
+            ("minimap", "show_minimap", values.ShowMinimap ? "true" : "false"),
+            ("minimap", "minimap_arrow", values.MinimapArrow ? "true" : "false"),
+            ("minimap", "minimap_trail", values.MinimapTrail ? "true" : "false"),
+            ("minimap", "minimap_merchants", values.MinimapMerchants ? "true" : "false"),
+            ("minimap", "minimap_villagers", values.MinimapVillagers ? "true" : "false"),
+            ("minimap", "minimap_enemies", values.MinimapEnemies ? "true" : "false"),
             ("photo_mode", "enabled", values.PhotoModeEnabled ? "true" : "false"),
             ("photo_mode", "toggle_key", Quote(values.PhotoModeToggleKey)),
             ("photo_mode", "screenshot_key", Quote(values.PhotoModeScreenshotKey)),

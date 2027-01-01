@@ -75,6 +75,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | [lua_string_lookup](feature/lua_string_lookup/overview.md) | merged | 819fd85 (#301) | Search a world Lua string bucket once and stop at the first matching key |
 | [manifest_naming_check](feature/manifest_naming_check/overview.md) | merged | 2f46d83 (#249) | A CI check that new and renamed manifest names follow the naming rules and have a comment |
 | [menu_layout_cache](feature/menu_layout_cache/overview.md) | merged | dbdd03b (#310) | Opt-in `[perf] menu_layout_cache`: the fit-window menu script replays the moves it recorded instead of searching each menu's element tree on every update, and stops after one pass at 16:9; also lets `fit_window_ui_log` alone decide the layout log |
+| [minimap](feature/minimap/overview.md) | open draft PR #336 | — | A HUD minimap: why the game's own unused one can't show, and our own, drawn over the game with its map pictures (off by default, `[minimap] show_minimap`) |
 | [morality_purity_box](feature/morality_purity_box/overview.md) | merged | 71ed504 (#341) | The F5 Morality / Purity box keeps the last choice selected when it opens again |
 | [mouse_aim](feature/mouse_aim/overview.md) | merged | 49c70ab (#183) | The mouse moves the ranged aim reticle; highlight release |
 | [mouse_camera](feature/mouse_camera/overview.md) | merged | 80e8361 (#177); follow-ups c5c80ff (#189), aae1116 (#227) | Direct mouse camera: a fixed angle per count, no stick top speed or coast |

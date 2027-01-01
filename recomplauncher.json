@@ -231,6 +231,66 @@
       "defaults": { "audio/output_channels": "\"auto\"" }
     },
     {
+      "id": "minimap",
+      "label": "Minimap",
+      "help": "Shows the game's own map of the area you're in, in the bottom-right corner, with an arrow for your hero.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/show_minimap": "false" } },
+        { "label": "On", "set": { "minimap/show_minimap": "true" } }
+      ],
+      "defaults": { "minimap/show_minimap": "false" }
+    },
+    {
+      "id": "minimap_arrow",
+      "label": "Minimap: the arrow",
+      "help": "An arrow where your hero is, pointing the way they face.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/minimap_arrow": "false" } },
+        { "label": "On", "set": { "minimap/minimap_arrow": "true" } }
+      ],
+      "defaults": { "minimap/minimap_arrow": "true" }
+    },
+    {
+      "id": "minimap_trail",
+      "label": "Minimap: the quest trail",
+      "help": "The glowing trail's route as a gold line, with a dot where it ends.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/minimap_trail": "false" } },
+        { "label": "On", "set": { "minimap/minimap_trail": "true" } }
+      ],
+      "defaults": { "minimap/minimap_trail": "true" }
+    },
+    {
+      "id": "minimap_merchants",
+      "label": "Minimap: merchants",
+      "help": "A green dot for each shopkeeper and trader.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/minimap_merchants": "false" } },
+        { "label": "On", "set": { "minimap/minimap_merchants": "true" } }
+      ],
+      "defaults": { "minimap/minimap_merchants": "true" }
+    },
+    {
+      "id": "minimap_villagers",
+      "label": "Minimap: villagers",
+      "help": "A white dot for each villager near your hero.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/minimap_villagers": "false" } },
+        { "label": "On", "set": { "minimap/minimap_villagers": "true" } }
+      ],
+      "defaults": { "minimap/minimap_villagers": "false" }
+    },
+    {
+      "id": "minimap_enemies",
+      "label": "Minimap: enemies",
+      "help": "A red dot for each enemy near your hero.",
+      "choices": [
+        { "label": "Off", "set": { "minimap/minimap_enemies": "false" } },
+        { "label": "On", "set": { "minimap/minimap_enemies": "true" } }
+      ],
+      "defaults": { "minimap/minimap_enemies": "true" }
+    },
+    {
       "id": "intro_videos",
       "label": "Intro videos",
       "help": "Skip the Microsoft and Lionhead logos at boot.",

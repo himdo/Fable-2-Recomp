@@ -50183,6 +50183,194 @@ name = "LuaDebug_SetDrawGUI_823AC520"
 [entrypoint.functions."0x823AC5B8"]
 name = "LuaDebug_SetShouldDrawWorldIcons_823AC5B8"
 
+# --- Minimap research (docs/feature/minimap) ---
+
+# The native body of the Lua function Debug.SetMinimapEnabled (registered next to
+# Debug.SetDrawGUI). r3 = bool. Only writes the byte at 0x83496970, the switch
+# Minimap_UpdateHoldToCycle_823B4FA0 checks. No shipped script calls it. Read in the
+# generated code.
+[entrypoint.functions."0x823AC5F8"]
+name = "LuaDebug_SetMinimapEnabled_823AC5F8"
+
+# The only reader of the Debug.SetMinimapEnabled byte (0x83496970). r3 = a hold timer
+# (float at r3+8), r4 = an input event. Returns unless the word at 0x83496930 isn't 2,
+# the switch byte is set and the event's byte +8 is 7. Then marks the event handled
+# (byte +56 = 1), adds the frame time (the float at +128 of the object at 0x834968A4)
+# to the timer, and once it passes 0.75 s calls Minimap_CycleSize_823FF4C0 on
+# ((0x834968A4)->+32)->+24. Called by InputEvents_Dispatch_823B41B0 and
+# InputEvents_DispatchSecond_82845ED0 for event type 14 while the world state (id 6) is on
+# top of the game-state stack. Read in the generated code; that this means "held for
+# 0.75 s" is inference. What sends id 7 isn't known: in the game, none of the 16
+# controller buttons did.
+[entrypoint.functions."0x823B4FA0"]
+name = "Minimap_UpdateHoldToCycle_823B4FA0"
+
+# Steps the HUD minimap to its next size. r3 = the minimap object. Does nothing unless
+# byte +1 is set and the transition timer (float +0x38) is 0. The state at +0x3C goes
+# 0 -> 1 (calls Minimap_SetShown_82401C88(r3, 1), slide 2), 1 -> 2 (slide 3) or, when byte +2 or
+# +3 is set, 1 -> 0 (slide 4), and 2 -> 0 (slide 1). Each step plays that slide on HUD
+# element 13 (the "Minimap" element, Hud_BindMinimapElements_827CEAA8) with
+# Gui_GoToSlide_823F9140, sets the timer to 2.25 s and plays the sound keyed at
+# 0x8349887C (Speech_PlayByKey_82306098). Read in the generated code; reading the states
+# as off/small/large, and the sound as SE_GUI_MINIMAP_SIZE, is inference.
+[entrypoint.functions."0x823FF4C0"]
+name = "Minimap_CycleSize_823FF4C0"
+
+# Handles one input event during play: a listener vtable slot (0x820023C8). r3 = the listener,
+# r4 = the event (id byte +8, handled byte +56, player +40, type +44). Asks the state on
+# top of the game-state stack for its id, offers the event to InputEvents_OfferToHandlers_823B4590
+# and, if that didn't use it, routes it by type: 13 to sub_823B4B60, 14 to
+# Minimap_UpdateHoldToCycle_823B4FA0 (only when the state id is 6, the world state),
+# 15 to InputEvents_OnReleased_823B5010. Read in the generated code; that 13, 14 and 15
+# are pressed, held and released is inference.
+[entrypoint.functions."0x823B41B0"]
+name = "InputEvents_Dispatch_823B41B0"
+
+# A second input-event listener (vtable slot at 0x820DD254) with the same routing by event
+# type as InputEvents_Dispatch_823B41B0, for types 11 to 15 only. r3 = the listener,
+# r4 = the event. Read in the generated code; when the game uses it isn't known.
+[entrypoint.functions."0x82845ED0"]
+name = "InputEvents_DispatchSecond_82845ED0"
+
+# Offers an input event to earlier handlers. r3 = the listener, r4 = the event. Returns
+# non-zero when one of them used it, and the two dispatchers above then stop. Read in the
+# generated code (its calls and how the callers test the result); which handlers these
+# are isn't known.
+[entrypoint.functions."0x823B4590"]
+name = "InputEvents_OfferToHandlers_823B4590"
+
+# Handles event type 15 for the two dispatchers above. r3 = the listener, r4 = the event.
+# Id 7 sets the minimap hold timer (float r3+8, see Minimap_UpdateHoldToCycle_823B4FA0)
+# back to 0; id 11 may call sub_827D0C28. Read in the generated code; "released" is inference.
+[entrypoint.functions."0x823B5010"]
+name = "InputEvents_OnReleased_823B5010"
+
+# Stores r4 in byte +0 of the minimap object (r3) and passes it on to HUD element 13
+# ("Minimap") through sub_823F86F8, if the element exists. Called by
+# Minimap_CycleSize_823FF4C0 with 1 when the minimap goes from off to small. Read in the
+# generated code; that the byte means "shown" is inference.
+[entrypoint.functions."0x82401C88"]
+name = "Minimap_SetShown_82401C88"
+
+# Reads the current level's map settings from its MinimapInfo definition node ("regionmap_"
+# + the level's name, for the current scenario). Writes through its arguments and leaves
+# them alone when there is no such node: r4 = the picture's id (MinimapBackgroundImage, an
+# FNV-1 hash of its lower-case name), r5 = MinimapDegreesRotationToNorth, r6 =
+# IconTransformRotation, r7 = a vector with IconTransformX/Y/Z, r8 = IconTransformScale,
+# r9 = HasProperMinimap (a byte). r3 isn't used. Called by the pause-menu map page's set-up
+# MapPage_SetUp_8240DD98 and by sub_8240F0F8. Read in the generated code; the picture's
+# hash also checked against the value in memory in Bowerstone Market.
+[entrypoint.functions."0x82410740"]
+name = "MapPage_GetLevelSettings_82410740"
+
+# Converts a world position to a place on the pause-menu map page. r3 = the result (a
+# vector), r4 = the page, r5 = the position (a vector), f1 = the level's size in page units
+# (240; the picture itself is 350 wide, its scale in pausemainmenu.bgf). With M = the level's size (page +52): (x / M - 0.5, y / M - 0.5) times the
+# icon scale (+240) times f1, turned by the picture's rotation (+84) plus the icons' (+216),
+# plus the icon offset (+224) and the picture's place (+64). The result's x is right, z is
+# up and y is always -4. Read in the generated code.
+[entrypoint.functions."0x8240FFB8"]
+name = "MapPage_WorldToPage_8240FFB8"
+
+# Puts a marker on the pause-menu map page. r3 = the page, r4 = the marker element's name,
+# r5 = a world position, f1 = the marker's depth. Converts the position with
+# MapPage_WorldToPage_8240FFB8 at 240 units. Read in the generated code.
+[entrypoint.functions."0x824102E8"]
+name = "MapPage_PlaceMarker_824102E8"
+
+# Places the player and dog markers on the pause-menu map page (r3 = the page, r4 = the
+# scene, r5 = whether to show them) and turns the player's to the way the hero faces. Read
+# in the generated code; which marker is which is inference from the element names.
+[entrypoint.functions."0x8240F350"]
+name = "MapPage_PlacePlayerAndDog_8240F350"
+
+# Sets up the pause-menu map page: the level's picture, its rotation and size, and the
+# markers. r3 = the page. Read in the generated code.
+[entrypoint.functions."0x8240DD98"]
+name = "MapPage_SetUp_8240DD98"
+
+# Returns the direction a game object faces, as a vector. r3 = the result, r4 = the object.
+# Asks the object's transform (+124) for its rotation (vtable +68). The map page uses it to
+# turn the player's marker. Read in the generated code; that it is "forward" is inference
+# from that use.
+[entrypoint.functions."0x821E70C8"]
+name = "Entity_GetForward_821E70C8"
+
+# Loads the minimap settings for the current level. r3 = the minimap object. Stores
+# max(width, height) of the level's integer bounds (four words at +0x98..+0xA4 of the
+# level reached from 0x83496920) as a float at +0x2C, rotation 0 at +0x14 and the
+# default image "Art\GUI\Legacy\mm_barrowfields.tex" (not in the shipped bank) at +0x0C
+# and +0x10. Then, if the level's "LevelData" def has a "MinimapInfo" node, stores
+# MinimapDegreesRotationToNorth (int) at +0x14 and MinimapBackgroundImage at +0x0C.
+# Read in the generated code.
+[entrypoint.functions."0x823FF658"]
+name = "Minimap_LoadLevelInfo_823FF658"
+
+# Returns HUD element number r4 from the HUD's element vector (r3+8 .. r3+12, 8 bytes
+# an entry), bounds-checked. Minimap_CycleSize_823FF4C0 uses it to get element 13.
+# Read in the generated code.
+[entrypoint.functions."0x827CE1E0"]
+name = "Hud_GetElementByIndex_827CE1E0"
+
+# Finds the HUD minimap's GameFace elements by name under r4 (r3 = the HUD) and stores
+# them in the HUD's element vector: "Minimap" (13), its child "Icons" (14), "Icons" >
+# "RingAndPlayer" (15), "RingAndPlayer" > "Map" (16) and "Player" (17), and "Icons" >
+# "MasterMapTokens" (18). Read in the generated code.
+[entrypoint.functions."0x827CEAA8"]
+name = "Hud_BindMinimapElements_827CEAA8"
+
+# The native body of the Lua function Player.IsCutsceneInEffect. r3 = the player component
+# (type 33). Returns 1 while byte +59 is set, and for 10 more frames after it was cleared
+# (word +64 = the frame that happened, 0x8331950C = the frame counter); else 0. Changes
+# nothing. Our minimap calls it. Read in the generated code.
+[entrypoint.functions."0x821A0310"]
+name = "LuaPlayer_IsCutsceneInEffect_821A0310"
+
+# The native body of the Lua function Player.SetForegroundCutsceneInEffect. r3 = the player
+# component (type 33), r4 = on or off. Stores r4 in byte +59; when that turns it off, it first
+# stores the frame counter (0x8331950C) in +64. The game's cutscene script calls it at the start
+# and end of every cutscene that isn't a background one. Read in the generated code and
+# in the script.
+[entrypoint.functions."0x823C5CE8"]
+name = "LuaPlayer_SetForegroundCutsceneInEffect_823C5CE8"
+
+# The native body of the Lua function GUI.IsQuickMenuOpen. No arguments. Returns byte +34 of
+# the object at ((0x834968A4)->+28); changes nothing. Our minimap calls it. Read in the
+# generated code; in game it is 1 while the expression wheel is open and 0 before and after.
+[entrypoint.functions."0x82907BD8"]
+name = "LuaGUI_IsQuickMenuOpen_82907BD8"
+
+# The native body of the Lua function Breadcrumber.IsActive. r3 = the trail component (type
+# 162, CECBreadcrumber) of the helper entity GetBreadcrumbEntity returns. Returns 1 when byte
+# +330 is set and the target (+32, a vector) isn't zero; changes nothing. Our minimap calls it.
+# Read in the generated code and seen in game.
+[entrypoint.functions."0x822D3508"]
+name = "LuaBreadcrumber_IsActive_822D3508"
+
+# The native body of the Lua function Breadcrumber.GetTargetPosition. r3 = where to write it,
+# r4 = the trail component: copies the target from +32. Read in the generated code.
+[entrypoint.functions."0x82794ED8"]
+name = "LuaBreadcrumber_GetTargetPosition_82794ED8"
+
+# The native body of the Lua function Breadcrumber.GetTargetLockingPosition. r3 = where to
+# write it, r4 = the trail component. Walks the route (+320 points to a list: end marker at +4,
+# length at +8; node = next, previous, position at +8) to the first point more than 10 units
+# from its start; without a route it returns the target. Read in the generated code.
+[entrypoint.functions."0x824DC6B0"]
+name = "LuaBreadcrumber_GetTargetLockingPosition_824DC6B0"
+
+# The native body of the Lua function Breadcrumber.OverrideTargetPosition. r3 = the trail
+# component, v1 = the place: stores it at +144 and has the trail set up for it.
+# Read in the generated code and used in game.
+[entrypoint.functions."0x824DA608"]
+name = "LuaBreadcrumber_OverrideTargetPosition_824DA608"
+
+# r3 = the player component (type 33). Returns the entity that carries the glowing trail, from
+# the weak handle at +316, or 0. The Lua function GetBreadcrumbEntity calls it for player 1.
+# Read in the generated code.
+[entrypoint.functions."0x82788558"]
+name = "Player_GetBreadcrumbEntity_82788558"
+
 # The native body of the Lua function Timing.SetTimeOfDayAbsolute. r3 = the
 # timing object, f1 = the time of day, 0..1. Photo mode calls it, then
 # rebuilds the theme with Theme_UpdateLighting_822BD510 and Theme_Update_8218EB30.
@@ -50643,6 +50831,15 @@ name = "MoneyComp_Modify_8239E698"
 [entrypoint.functions."0x8268BD90"]
 name = "HealthComp_Modify_8268BD90"
 
+# Whether a health change was deadly; HealthComp_Modify_8268BD90 ends with it. r3 = the health
+# component (type 36: owner at +4, health at +20), r4 = the source entity. Above 0.0001 health it
+# does nothing. At or below that, a creature (type 20) with the can't-die byte +307 is put back
+# to 1 health, and other creatures go on to the death handling (0x82433400). The players' heroes
+# (0x8268E920) and creatures with a type-223 component (0x82898288) take paths of their own,
+# not read; nor was the end, for entities that aren't creatures. Read in the generated code; the minimap uses the same limit to leave out the dead.
+[entrypoint.functions."0x8268E3A0"]
+name = "HealthComp_CheckDeath_8268E3A0"
+
 # Starts a new game (GUI_SCREEN_FRONT_END_NEW_GAME, QC010_ChildhoodStart). Called
 # from FrontMenu_HandleCardEvent_826C9188 on BOY_SELECTED / GIRL_SELECTED with the
 # hero creature ("CreatureHeroChild" / "CreatureHeroFemaleChild") in r4 (Verified
@@ -50706,6 +50903,17 @@ name = "GuiElement_SetText_823F8268"
 # that sub_82CAA2B8 is a vsprintf is Inference from the use.
 [entrypoint.functions."0x82B39260"]
 name = "WideString_Format_82B39260"
+
+# Finds the entities in a rectangle of the level. r3 = the spatial index, r4 = the rectangle
+# (four ints, clamped to the grid's bounds), r5 = {filter, ?, the result list}. The grid is at
+# *(*(*(*(*(index+4)+4)+36)+4)+100): bounds at +36 to +48, and per layer (count at 0x83496B1C,
+# cell size as a shift at 0x8331A228 + 16 * layer + 4) the cells in a row at *(+8) + 20 * layer
+# + 4 and the cells at *(+24) + 16 * layer + 4. A cell is a list of {entry, next}, the entry
+# has its entity at +4 and the number of the last search that saw it at +76. The debug function
+# TraceAllEntitiesInMapWho calls it for the whole level. Read in the generated code; the minimap
+# walks the same grid (src/core/fable2_minimap.h).
+[entrypoint.functions."0x823B1B30"]
+name = "EntityGrid_FindInRect_823B1B30"
 
 # How an entity's faction regards another entity: 1 neutral, 2 ally, 4 enemy. r3 = the asking
 # entity's type-133 (faction) component (owner at +4, faction id at +20), r4 = the other entity.
@@ -50789,6 +50997,13 @@ name = "LuaQuestTracker_Register_825FE168"
 # the gold Quest_GiveRewards_825FC180 pays (Verified in the generated code).
 [entrypoint.functions."0x825FB298"]
 name = "LuaQuestTracker_SetRewardMoney_825FB298"
+
+# The native body of the Lua function QuestTracker.SetObjectiveEntity: r3 = the hero's quest
+# tracker (component type 102), r4 = the quest's name, r5 = an entity, r6 = add or remove.
+# With r6 on it adds the entity to the quest's list of trail targets (quest+120..+124); with
+# r6 off it takes it out again. Read in the generated code.
+[entrypoint.functions."0x825FAA58"]
+name = "LuaQuestTracker_SetObjectiveEntity_825FAA58"
 
 # The native body of the Lua function QuestTracker.SetAsCompleted; reaches
 # Quest_GiveRewards_825FC180 (Verified as the binding and the call path).

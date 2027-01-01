@@ -225,7 +225,11 @@ half of the string while a file without the line keeps it; see
 `src/input/device_routing.h`), the guest memory views the native memcpy,
 memmove and memset check (which ranges are one contiguous host block, and when
 two views name the same bytes; see `src/core/hotfunc/memory/guest_memory_views.h`),
-the native 4x4 matrix product behind `[perf] native_matrix` (bit for bit against
+the minimap's arithmetic (where a world position and direction land on a level's
+map picture, and the picture's id; see `src/core/minimap_math.h`), its quest trail
+(which line shows while the game works out a new route; see
+`src/core/minimap_trail.h`), the native 4x4 matrix product behind
+`[perf] native_matrix` (bit for bit against
 the DPPS the recompiled code runs, under each rounding and flush mode, the
 registers it leaves behind, when it hands over to the recompiled code, and the
 address check; see `src/core/hotfunc/render/matrix_multiply.h`), and the version
@@ -421,6 +425,13 @@ own tool, in a session of its own):
 | `shot.txt` | game running (a loaded save gives a better picture) | `shot` saves a picture at the window's shape, 16:9, 4:3 and 21:9; the replies give the sizes, and the pictures are listed to open |
 | `benchmark.txt` | start-up screens, a single save | how fast loads, camera films through six regions and three battles between creatures are, the same each time; `tools/run_benchmark.py` starts the game, plays it and prints the numbers |
 | `benchmark_stage.txt` | a loaded save with everything saved; run it last | the benchmark's scene sets up the same way: Memory Lane loads, 20 guards appear and stay put, frozen and running (`lua assert`). It blocks saving and ends by quitting to the title without saving |
+
+Two research scenarios aren't part of that run: `minimap_probe.txt` (does the
+game's unused minimap switch show anything, with pictures) and
+`minimap_data_probe.txt` (what the reads a minimap needs return). A FAIL from
+them is a result to read, not a regression. They need a loaded, backed-up save,
+outdoors with a quest active; see
+[docs/feature/minimap](../docs/feature/minimap/technical.md).
 
 `tests/tools/test_run_scenario.py` checks every file in `tools/scenarios`
 without the game: known command names, comments on their own lines, readable

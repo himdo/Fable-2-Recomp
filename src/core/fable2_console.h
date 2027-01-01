@@ -22,7 +22,8 @@
 // freeze, unfreeze, trace, status, hosthelp, cvars, dumpmem; v6 adds cvar,
 // history, again, repeat, every, autoexec, peekf, pokef, freezef, peekstr,
 // findstr, findf, fill, scan; v11 adds widescreen (ws), pause and step; v12 adds mouse
-// (diag, trace, inject) and pad rstick; shot saves a screenshot. Addresses are Xbox 360 guest
+// (diag, trace, inject) and pad rstick; shot saves a screenshot; minimap reads and
+// steps the game's unused HUD minimap. Addresses are Xbox 360 guest
 // virtual addresses (hex, with or without 0x); values are big-endian as in the game.
 
 #pragma once
@@ -57,6 +58,7 @@
 #include "fable2_fit_window.h"
 #include "fable2_gui_lua.h"
 #include "fable2_config.h"  // high_tick_rate (aim timeout in `mouse` status)
+#include "minimap_state.h"  // `minimap overlay` and `minimap check`
 #include "mouse_aim.h"
 #include "mouse_diag.h"
 #include "mouse_direct.h"
@@ -75,6 +77,9 @@
 #endif
 
 #define FABLE2_CONSOLE_BUILD "console-v12"
+
+// The game's own minimap size step (r3 = the minimap object), for `minimap cycle`.
+extern "C" void Minimap_CycleSize_823FF4C0(PPCContext& ctx, uint8_t* base);
 
 REXCVAR_DEFINE_BOOL(console_enabled, true, "Input",
                     "Developer command file transport (console\\in.txt / out.txt / state.txt "
@@ -209,6 +214,8 @@ struct State {
   // Set by start_pump() (and right after each load), cleared by
   // service_world_thread() once it has run console_pump.lua.
   std::atomic<bool> pump_install_wanted{false};
+  // Set by `minimap cycle`, cleared by service_world_thread() once it has made the call.
+  std::atomic<bool> minimap_cycle_wanted{false};
   // Set by dispatch_lua(), cleared once console_step.lua has been run.
   std::atomic<bool> step_wanted{false};
   std::string lua_pending;      // a Lua line held until the pump is ready
@@ -441,6 +448,48 @@ inline bool write_be(const uint8_t* base, uint32_t a, uint32_t size, uint64_t v)
   for (uint32_t i = 0; i < size; ++i) b[size - 1 - i] = static_cast<uint8_t>(v >> (8 * i));
   std::memcpy(reinterpret_cast<void*>(ta::host_addr(base, a)), b, size);
   return true;
+}
+inline std::string hex(uint64_t v, int width);
+// The HUD minimap object ((0x834968A4)->+32)->+24, or 0 before a save is loaded.
+inline uint32_t minimap_object(const uint8_t* base) {
+  uint64_t a = 0;
+  if (!read_be(base, 0x834968A4, 4, a) || a == 0) return 0;
+  if (!read_be(base, static_cast<uint32_t>(a) + 32, 4, a) || a == 0) return 0;
+  if (!read_be(base, static_cast<uint32_t>(a) + 24, 4, a)) return 0;
+  return static_cast<uint32_t>(a);
+}
+// The "Minimap" screen element: slot 13 of the HUD's element list (8 bytes a slot),
+// filled by Hud_BindMinimapElements_827CEAA8. 0 when the HUD has no such element.
+inline uint32_t minimap_element(const uint8_t* base) {
+  const uint32_t obj = minimap_object(base);
+  uint64_t a = 0, end = 0;
+  if (!obj || !read_be(base, obj + 8, 4, a) || a == 0) return 0;
+  if (!read_be(base, static_cast<uint32_t>(a) + 32, 4, a) || a == 0) return 0;
+  if (!read_be(base, static_cast<uint32_t>(a) + 32, 4, a) || a == 0) return 0;
+  const uint32_t hud = static_cast<uint32_t>(a);
+  if (!read_be(base, hud + 8, 4, a) || a == 0 || !read_be(base, hud + 12, 4, end)) return 0;
+  if (end < a + 14 * 8 || !read_be(base, static_cast<uint32_t>(a) + 13 * 8, 4, a)) return 0;
+  return static_cast<uint32_t>(a);
+}
+// One line about it, or "" when it can't be read. Offsets: see
+// docs/feature/minimap/technical.md.
+inline std::string minimap_state(const uint8_t* base) {
+  const uint32_t obj = minimap_object(base);
+  uint64_t size = 0, allowed = 0, cooldown = 0, map_size = 0;
+  if (!obj || !read_be(base, obj + 0x3C, 4, size) || !read_be(base, obj + 1, 1, allowed) ||
+      !read_be(base, obj + 0x38, 4, cooldown) || !read_be(base, obj + 0x2C, 4, map_size))
+    return "";
+  const auto as_float = [](uint64_t v) {
+    const uint32_t bits = static_cast<uint32_t>(v);
+    float f;
+    std::memcpy(&f, &bits, 4);
+    return std::to_string(f);
+  };
+  static const char* const kSizes[] = {"off", "small", "large"};
+  return "size " + (size < 3 ? std::string(kSizes[size]) : std::to_string(size)) + ", allowed " +
+         std::to_string(allowed) + ", wait " + as_float(cooldown) + " s, map size " + as_float(map_size) +
+         ", object " + hex(obj, 8) + ", screen element " +
+         (minimap_element(base) ? hex(minimap_element(base), 8) : std::string("missing"));
 }
 inline std::string hex(uint64_t v, int width) {
   char buf[24];
@@ -818,14 +867,14 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
   }
   if (name == "help") {
     out("help", "host commands: wait waitfor exec echo peek poke expect find <number> freeze unfreeze trace status cvars dumpmem "
-                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo bench traceworld shot. "
+                "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo bench traceworld shot minimap. "
                 "Chain with ';'. Lua commands follow (their text appears in the log).");
     return false;  // Lua prints its own command list too
   }
   if (name == "hosthelp") {
     out("help",
         "host commands: wait waitfor exec echo peek poke expect find freeze unfreeze trace status cvars dumpmem "
-        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo bench traceworld shot. "
+        "cvar history again repeat every autoexec peekf pokef freezef peekstr findstr findf fill scan widescreen pause step pad mouse boot waitui photo bench traceworld shot minimap. "
         "Everything else (warp, god, gold, giveall, ...) runs in Lua: type help. "
         "Separate commands with ';'. Addresses are hex guest addresses.");
     return true;
@@ -953,6 +1002,38 @@ inline bool run_host_command(const std::string& line, uint8_t* base) {
     if (W.size() > 1 && !parse_i(W[1], n)) n = 1;
     fable2::photomode::trace_world_request().store(int(std::clamp<int64_t>(n, 1, 120)));
     out("traceworld", "tracing the next " + std::to_string(std::clamp<int64_t>(n, 1, 120)) + " world update(s)");
+    return true;
+  }
+  // minimap: the state of the game's unused HUD minimap.
+  // minimap cycle: step it off -> small -> large -> off, on the next world update.
+  // minimap overlay on|off: our own minimap (minimap_dialog.h). minimap <element> on|off: one
+  // thing on it (kElementNames in minimap_state.h). minimap check: compare its arithmetic
+  // with the game's, and count the people it finds.
+  if (name == "minimap") {
+    if (W.size() == 1 || W[1] == "status") {
+      const std::string state = minimap_state(base);
+      out("minimap", state.empty() ? "no minimap object (load a save first)" : state, state.empty());
+    } else if (W[1] == "cycle") {
+      s.minimap_cycle_wanted.store(true);
+      out("minimap", "size step requested (runs on the next world update)");
+    } else if (W[1] == "overlay" && (W.size() == 2 || W[2] == "on" || W[2] == "off")) {
+      auto& on = fable2::minimap::State().overlay_on;
+      if (W.size() > 2) on.store(W[2] == "on");
+      out("minimap", std::string("overlay ") + (on.load() ? "on" : "off"));
+    } else if (const auto* element = std::find(std::begin(fable2::minimap::kElementNames),
+                                               std::end(fable2::minimap::kElementNames), W[1]);
+               element != std::end(fable2::minimap::kElementNames) &&
+               (W.size() == 2 || W[2] == "on" || W[2] == "off")) {
+      auto& elements = fable2::minimap::State().elements;
+      const uint32_t bit = 1u << uint32_t(element - std::begin(fable2::minimap::kElementNames));
+      if (W.size() > 2) W[2] == "on" ? elements.fetch_or(bit) : elements.fetch_and(~bit);
+      out("minimap", W[1] + ((elements.load() & bit) ? " on" : " off"));
+    } else if (W[1] == "check") {
+      fable2::minimap::State().check_wanted.store(true);
+      out("minimap", "check requested (runs on the next world update)");
+    } else {
+      out("minimap", "usage: minimap [status|cycle|check] | minimap overlay|arrow|trail|merchants|villagers|enemies [on|off]", true);
+    }
     return true;
   }
   // shot [file]: save the game's current frame as a PNG, by default as
@@ -2323,6 +2404,29 @@ inline void run_world_script(PPCContext& ctx, uint8_t* base, const char* path) {
   ctx = saved;
 }
 
+// `minimap cycle`: call the game's own size step, which nothing in the finished
+// game reaches. It keeps its own rules: it does nothing while the minimap isn't
+// allowed in this level or within 2.25 s of the previous step.
+inline void cycle_minimap(PPCContext& ctx, uint8_t* base) {
+  const uint32_t obj = minimap_object(base);
+  if (!obj) {
+    out("minimap", "no minimap object (load a save first)", true);
+    return;
+  }
+  // The size step passes the element on without checking it: with none, the game crashes.
+  if (!minimap_element(base)) {
+    out("minimap", "the HUD has no Minimap element, so there is nothing to show; not stepped", true);
+    return;
+  }
+  const std::string before = minimap_state(base);
+  const PPCContext saved = ctx;
+  ctx.r3.u64 = obj;
+  Minimap_CycleSize_823FF4C0(ctx, base);
+  ctx = saved;
+  out("minimap", "before: " + before);
+  out("minimap", "after: " + minimap_state(base));
+}
+
 // Called at the start of every world update, on the world's thread, before the
 // game's own update (photo mode's GameWorldState_Update hook calls it). Every
 // RunScript the host makes goes through here.
@@ -2352,6 +2456,7 @@ inline void service_world_thread(PPCContext& ctx, uint8_t* base) {
     out("lua", "readying Lua commands (world thread)");
   }
   if (s.step_wanted.exchange(false)) run_world_script(ctx, base, "scripts/recomp/console_step.lua");
+  if (s.minimap_cycle_wanted.exchange(false)) cycle_minimap(ctx, base);
   if (fable2::bench::run_state().script_wanted.exchange(false))
     run_world_script(ctx, base, "scripts/recomp/bench_stage.lua");
 }

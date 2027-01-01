@@ -105,6 +105,9 @@ rem GUI bank files on disk: a write replaces a file in full or leaves it alone.
 rem f2 console replies: which ones fail a remote `console` request, and the dropped queue.
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_console_replies.cpp" %CATCH_MAIN% -o "%OUT%\console-replies.exe" || exit /b 1
 "%OUT%\console-replies.exe" %RUN% || exit /b 1
+rem The minimap: where a world position lands on a level's map picture, and its trail.
+%CXX% -I"%ROOT%\src\core" "%~dp0native\test_minimap_math.cpp" %CATCH_MAIN% -o "%OUT%\minimap-math.exe" || exit /b 1
+"%OUT%\minimap-math.exe" %RUN% || exit /b 1
 rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 %CXX% -I"%ROOT%\src\diagnostics" "%~dp0native\test_frame_aspect.cpp" %CATCH_MAIN% -o "%OUT%\frame-aspect.exe" || exit /b 1
 "%OUT%\frame-aspect.exe" %RUN% || exit /b 1

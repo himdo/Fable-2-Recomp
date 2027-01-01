@@ -640,6 +640,32 @@ native_matrix = false
 # Default: "auto"
 output_channels = "auto"
 
+[minimap]
+# Minimap: the game's own map picture of the area you're in, in the bottom-right
+# corner, with an arrow for your hero. A cave shows its picture without the
+# arrow. Read at start-up; the console command `minimap overlay on|off` changes
+# it while you play (docs/feature/minimap/).
+# Default: false
+show_minimap = false
+
+# What the minimap shows, one switch each. `minimap <name> on|off` in the console, for
+# example `minimap trail off`, changes them while you play.
+# An arrow where your hero is, pointing the way they face.
+# Default: true
+minimap_arrow = true
+# The glowing trail's route as a gold line, with a dot where it ends.
+# Default: true
+minimap_trail = true
+# A green dot for each shopkeeper and trader.
+# Default: true
+minimap_merchants = true
+# A white dot for each villager near your hero.
+# Default: false
+minimap_villagers = false
+# A red dot for each enemy near your hero.
+# Default: true
+minimap_enemies = true
+
 [photo_mode]
 # Photo mode: freeze the world, fly a free camera and take screenshots, with a
 # settings panel for field of view, roll, depth of field, vignette, colour
