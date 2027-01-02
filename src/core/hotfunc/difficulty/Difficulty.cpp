@@ -1313,6 +1313,10 @@ extern "C" void GuiElement_SetText_823F8268(PPCContext& __restrict ctx, uint8_t*
 //     moment: SaveManager_CanSave_824EBF30 is false) it waits; a second close after 15 s
 //     closes without saving, the way out if saving never becomes possible.
 // A crash or a killed process still goes back to the last save (open, technical.md 5).
+//
+// The pause Save box's Save and Quit to Desktop button (docs/feature/quit_to_desktop/) uses the
+// same close for any hero: RequestSaveAndClose sets g_save_before_close and asks for a window
+// close, which is then held exactly like a locked Hardcore hero's.
 
 namespace {
 
@@ -1340,6 +1344,15 @@ std::atomic<int64_t> g_close_wait_logged{0};
 std::function<void()> g_close_window;      // set once at startup (the app)
 constexpr int64_t kForceCloseAfterMs = 15000;
 
+// Set by the Save and Quit to Desktop button: the next window close saves and quits first,
+// whatever the hero's level. Never cleared; the process ends with the close.
+std::atomic<bool> g_save_before_close{false};
+
+// Names the close in the log: the button's, or a locked Hardcore hero's.
+const char* CloseReason() {
+  return g_save_before_close.load() ? "Save and Quit to Desktop" : "Hardcore saving";
+}
+
 std::atomic<bool> g_logged_box{false};
 std::atomic<int> g_logged_reload{-1};
 
@@ -1357,7 +1370,7 @@ void ServiceCloseRequest(PPCContext& ctx, uint8_t* base, bool world_thread) {
     int expected = kCloseWanted;
     if (g_close.compare_exchange_strong(expected, kCloseQuitting)) {
       g_close_quit_ms.store(now);
-      REXSYS_INFO("[difficulty] Hardcore saving: the game is already quitting, closing after it");
+      REXSYS_INFO("[difficulty] {}: the game is already quitting, closing after it", CloseReason());
     }
     return;
   }
@@ -1374,7 +1387,7 @@ void ServiceCloseRequest(PPCContext& ctx, uint8_t* base, bool world_thread) {
   if (!can_save) {
     ctx = saved;
     if (g_close_wait_logged.exchange(g_close_ms.load()) != g_close_ms.load()) {
-      REXSYS_INFO("[difficulty] Hardcore saving: the game can't save right now, waiting to save and quit");
+      REXSYS_INFO("[difficulty] {}: the game can't save right now, waiting to save and quit", CloseReason());
     }
     return;
   }
@@ -1405,8 +1418,8 @@ void ServiceCloseRequest(PPCContext& ctx, uint8_t* base, bool world_thread) {
   Game_QuitToFrontEnd_8233CAC8(ctx, base);
   ctx = saved;
   g_close_quit_ms.store(fable2::uievents::NowMs());
-  REXSYS_INFO("[difficulty] Hardcore saving: window close -> saved, quitting to the front end ({} thread)",
-              world_thread ? "world" : "pad");
+  REXSYS_INFO("[difficulty] {}: window close -> saved, quitting to the front end ({} thread)",
+              CloseReason(), world_thread ? "world" : "pad");
 }
 
 // The newest mainsave.bin under the save root (the epoch when there is none).
@@ -1478,20 +1491,31 @@ bool OnWindowCloseRequested() {
   if (state == kCloseNow) return true;
   if (state == kCloseWanted || state == kCloseQuitting) {
     if (now - g_close_ms.load() >= kForceCloseAfterMs) {
-      REXSYS_INFO("[difficulty] Hardcore saving: second close after {} ms, closing {}",
+      REXSYS_INFO("[difficulty] {}: second close after {} ms, closing {}", CloseReason(),
                   now - g_close_ms.load(), state == kCloseWanted ? "WITHOUT saving" : "while quitting");
       g_close.store(kCloseNow);
       return true;
     }
     return false;  // still saving and quitting
   }
-  if (!SavingLocked() || !g_close_window) return true;
+  // No hero (the front end): nothing to save, so the close goes ahead.
+  const bool save_first = SavingLocked() || (g_save_before_close.load() && CurrentIndex() >= 0);
+  if (!save_first || !g_close_window) return true;
   g_close_since = NewestMainSave();
   g_close_ms.store(now);
   g_close.store(kCloseWanted);
-  REXSYS_INFO("[difficulty] Hardcore saving: window close held, saving and quitting first");
+  REXSYS_INFO("[difficulty] {}: window close held, saving and quitting first", CloseReason());
   return false;
 }
+
+void RequestSaveAndClose() {
+  if (!g_close_window) return;
+  g_save_before_close.store(true);
+  REXSYS_INFO("[difficulty] Save and Quit to Desktop chosen");
+  g_close_window();  // posts the close to the UI thread, which holds it (above)
+}
+
+bool CloseIsQuitToDesktop() { return g_save_before_close.load() && !SavingLocked(); }
 
 bool ClosePending() {
   const int state = g_close.load();
@@ -1516,7 +1540,7 @@ void PollClose() {
   }
   const bool timed_out = front_end && now - quit > 30000;
   if ((ready_ms != 0 && now - ready_ms >= 1000) || timed_out) {
-    REXSYS_INFO("[difficulty] Hardcore saving: {} {} ms after the quit, closing the window",
+    REXSYS_INFO("[difficulty] {}: {} {} ms after the quit, closing the window", CloseReason(),
                 written ? "saved and at the front end" : "at the front end but NO new save seen,", now - quit);
     g_close.store(kCloseNow);
     if (g_close_window) g_close_window();
