@@ -1,6 +1,6 @@
 # Launcher not restarting after an update: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 85ff8f0
+**Status:** open PR #369 · **Commits:** b163937 (#369) · **Last checked against:** 7a07bdb
 
 ## Symptom
 
