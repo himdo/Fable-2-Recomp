@@ -3,15 +3,18 @@
 // Fable 2 ships its menu typeface in three sizes, data/language/<lang>/fonts/
 // gui_large.bft (32 px line on the game's 720p canvas), gui_normal.bft (27 px)
 // and gui_small.bft (24 px). Each .bft:
-//   +0   u32 version (1), u32 line height (32), u32 glyph slots (400), u32 0,
-//        9 bytes of font metrics
+//   +0   u32 version (1), u32 line height (32), u32 400, 9 bytes of font
+//        metrics, u32 glyph count (307) at 21
 //   +25  glyph records, 22 bytes each, big-endian:
 //          f32 u0, v0, u1, v1   (pixel / (size - 1) on the atlas)
 //          s16 bearing, width, advance   (pixels)
 //        Glyph i is character 0x20 + i for printable ASCII; the extended
 //        Latin glyphs follow (degree sign = 120, right quote = 101, em dash = 105).
-//   end: 512 x H BC4 (one channel) atlas, Xbox 360 tiled, 16-bit byte-swapped
-//        (H = 512 for large, 256 for normal / small).
+//   then u32 count, one u16 glyph index per character code, and an 88-byte
+//        texture header: width at 16, height at 20, data size at 84
+//   end: BC4 (one channel) atlas, Xbox 360 tiled, 16-bit byte-swapped, 512 x H
+//        (H = 512 for large, 256 for normal / small), or a whole number of times
+//        that in the files of src/gui/sharp_menu_fonts.h.
 // The files are read from the user's own game data at startup; nothing from
 // them is shipped. Text is drawn with the font whose size matches and scaled
 // with the window height exactly like the game's own text (1:1 at 720p). The atlas rows the glyphs use go into ImGui's font atlas as a
@@ -32,19 +35,22 @@
 
 namespace fable2::gamefont {
 
+// Width of the game's own atlases.
+inline constexpr uint32_t kAtlasWidth = 512;
+
 struct Glyph {
-  float u0 = 0, v0 = 0, u1 = 0, v1 = 0;  // atlas pixels
+  float u0 = 0, v0 = 0, u1 = 0, v1 = 0;  // pixels of the 720p atlas
   int16_t bearing = 0, width = 0, advance = 0;
   bool valid = false;
 };
 
 struct Font {
   bool loaded = false;
-  int tex_h = 512;
+  int scale = 1;  // atlas pixels per 720p pixel
   int line_height = 32;
   std::vector<Glyph> glyphs;
-  int atlas_rows = 0;                  // atlas rows copied (0..atlas_rows)
-  std::vector<uint8_t> coverage;       // 512 x atlas_rows
+  int atlas_rows = 0;                  // 720p atlas rows copied (0..atlas_rows)
+  std::vector<uint8_t> coverage;       // 512 x atlas_rows, times scale on both sides
   ImFontAtlas* atlas = nullptr;
   ImFontAtlasRectId rect_id = ImFontAtlasRectId_Invalid;
   std::string error;
@@ -106,6 +112,9 @@ inline void bc4_block(const uint8_t* src, uint8_t out[16]) {
 
 }  // namespace detail
 
+// GlyphIndex gives no index above the degree sign's.
+inline constexpr uint32_t kGlyphsUsed = 121;
+
 // Parse the .bft and decode the atlas rows the glyphs use.
 inline bool Load(const std::filesystem::path& path, int which = kLarge) {
   Font& f = font(which);
@@ -116,25 +125,35 @@ inline bool Load(const std::filesystem::path& path, int which = kLarge) {
     return false;
   }
   std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-  constexpr size_t kRec = 22, kFirst = 25;
-  if (d.size() < kFirst + 512 * 64 / 2 || detail::be32(d.data()) != 1) {
+  constexpr size_t kRec = 22, kFirst = 25, kTextureHeader = 88;
+  constexpr uint32_t kMaxGlyphs = 4096, kMaxAtlasSize = 4096;
+  const auto bad_layout = [&f] {
     f.error = "unexpected file layout";
     return false;
-  }
+  };
+  if (d.size() < kFirst || detail::be32(d.data()) != 1) return bad_layout();
   f.line_height = int(detail::be32(d.data() + 4));
-  const uint32_t slots = std::min<uint32_t>(detail::be32(d.data() + 8), 1024);
-  // The atlas is the tallest 512 x H (H a power of two) that fits after the
-  // glyph table and the character map.
-  const size_t tables = kFirst + slots * kRec;
-  f.tex_h = 512;
-  while (f.tex_h > 32 && tables + size_t(512) * f.tex_h / 2 > d.size()) f.tex_h /= 2;
-  const size_t kTex = size_t(512) * f.tex_h / 2;
+  const uint32_t slots = detail::be32(d.data() + 21);
+  const size_t map = kFirst + size_t(slots) * kRec;
+  if (f.line_height <= 0 || slots > kMaxGlyphs || d.size() < map + 4) return bad_layout();
+  const size_t header = map + 4 + size_t(detail::be32(d.data() + map)) * 2;
+  if (d.size() < header + kTextureHeader) return bad_layout();
+  const uint32_t tex_w = detail::be32(d.data() + header + 16);
+  const uint32_t tex_h = detail::be32(d.data() + header + 20);
+  const size_t kTex = size_t(tex_w) * tex_h / 2;
+  if (tex_w < kAtlasWidth || tex_w > kMaxAtlasSize || tex_w % kAtlasWidth != 0 || tex_h == 0 ||
+      tex_h > kMaxAtlasSize || tex_h % (tex_w / 16) != 0 || d.size() != header + kTextureHeader + kTex) {
+    return bad_layout();
+  }
+  f.scale = int(tex_w / kAtlasWidth);
+  const int rows = int(tex_h) / f.scale;
   // The font tool wrote texel coordinates as pixel / (size - 1); scaling by
-  // size instead drifts up to a pixel across the atlas and clips glyphs.
-  const float uscale = 511.0f;
-  const float vscale = float(f.tex_h - 1);
+  // size instead drifts up to a pixel across the atlas and clips glyphs. The
+  // redrawn fonts hold pixel / size, give or take a margin that rounds away.
+  const float uscale = float(f.scale > 1 ? kAtlasWidth : kAtlasWidth - 1);
+  const float vscale = float(f.scale > 1 ? rows : rows - 1);
   int max_row = 0;
-  for (uint32_t i = 0; i < slots && kFirst + (i + 1) * kRec <= d.size() - kTex; ++i) {
+  for (uint32_t i = 0; i < std::min(slots, kGlyphsUsed); ++i) {
     const uint8_t* r = d.data() + kFirst + i * kRec;
     Glyph g;
     g.u0 = std::round(detail::bef(r) * uscale);
@@ -155,19 +174,20 @@ inline bool Load(const std::filesystem::path& path, int which = kLarge) {
     f.error = "too few glyphs (" + std::to_string(f.glyphs.size()) + ")";
     return false;
   }
-  f.atlas_rows = std::min(max_row, f.tex_h);
-  f.coverage.assign(size_t(512) * f.atlas_rows, 0);
+  f.atlas_rows = std::min(max_row, rows);
+  const int copied = f.atlas_rows * f.scale;
+  f.coverage.assign(size_t(tex_w) * copied, 0);
   const uint8_t* tex = d.data() + d.size() - kTex;
-  for (uint32_t by = 0; by * 4 < uint32_t(f.atlas_rows); ++by) {
-    for (uint32_t bx = 0; bx < 128; ++bx) {
-      const uint32_t off = detail::tiled_offset(bx, by, 128);
+  for (uint32_t by = 0; by * 4 < uint32_t(copied); ++by) {
+    for (uint32_t bx = 0; bx < tex_w / 4; ++bx) {
+      const uint32_t off = detail::tiled_offset(bx, by, tex_w / 4);
       if (off + 8 > kTex) continue;
       uint8_t px[16];
       detail::bc4_block(tex + off, px);
       for (int y = 0; y < 4; ++y) {
         const int row = int(by * 4) + y;
-        if (row >= f.atlas_rows) break;
-        std::memcpy(&f.coverage[size_t(row) * 512 + bx * 4], px + y * 4, 4);
+        if (row >= copied) break;
+        std::memcpy(&f.coverage[size_t(row) * tex_w + bx * 4], px + y * 4, 4);
       }
     }
   }
@@ -200,7 +220,7 @@ inline int AddAllToAtlas(ImFontAtlas* atlas) {
   for (int i = 0; i < kSizeCount; ++i) {
     Font& f = font(i);
     if (!f.loaded) continue;
-    f.rect_id = atlas->AddCustomRect(512, f.atlas_rows, nullptr);
+    f.rect_id = atlas->AddCustomRect(int(kAtlasWidth) * f.scale, f.atlas_rows * f.scale, nullptr);
     if (f.rect_id == ImFontAtlasRectId_Invalid) {
       f.error = "no room in the ImGui atlas";
       f.loaded = false;
@@ -217,9 +237,10 @@ inline int AddAllToAtlas(ImFontAtlas* atlas) {
       f.loaded = false;
       continue;
     }
-    for (int y = 0; y < f.atlas_rows; ++y) {
-      for (int x = 0; x < 512; ++x) {
-        const uint8_t a = f.coverage[size_t(y) * 512 + x];
+    const int width = int(kAtlasWidth) * f.scale;
+    for (int y = 0; y < f.atlas_rows * f.scale; ++y) {
+      for (int x = 0; x < width; ++x) {
+        const uint8_t a = f.coverage[size_t(y) * width + x];
         uint8_t* p = static_cast<uint8_t*>(tex->GetPixelsAt(r.x + x, r.y + y));
         if (tex->BytesPerPixel == 4) {
           p[0] = p[1] = p[2] = 255;

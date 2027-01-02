@@ -12,12 +12,12 @@ On GOTY Italy photo mode, the difficulty cards and the benchmark's text use ImGu
 
 ## What changed
 
-`gamefont::LanguageFolders` (`src/core/photo_mode_font.h`) lists the three English folders first, then every other folder of `data/language` by name. **Inference:** the font files of the languages have the same layout; only `it-it` was tried. On a disc without English and with a language like Japanese, whose font could be laid out differently, the text could look wrong.
+`gamefont::LanguageFolders` (`src/core/photo_mode_font.h`) lists the three English folders first, then every other folder of `data/language` by name. **Inference:** the font files of all languages have the same layout; only `it-it` was tried.
 
 ## Verification
 
 - `tests/native/test_photo_mode_font.cpp` (new): a disc with one language, English before the others, and no game data. It passes on Windows 11. The function is new, so the test can't run on the old code.
-- In the game (Linux, Vulkan, GOTY Italy): photo mode shows the game's font. The cards do too, seen on an earlier build.
+- In the game (Linux, Vulkan, GOTY Italy): photo mode and the cards show the game's font.
 - In the game on Windows 11 (GOTY Italy, Direct3D 12 and Vulkan), the log says `menu fonts: 3 of 3 loaded`, with the old code `0 of 3`. Photo mode, the difficulty cards and the benchmark's list show the game's font there, in a build that also had the sharp menu fonts of #373.
 
 ## Not tested

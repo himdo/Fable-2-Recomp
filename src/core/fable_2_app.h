@@ -45,6 +45,7 @@
 #include "fable2_patches.h"
 #include "prompt_textures.h"
 #include "pubgame_movies.h"
+#include "sharp_menu_fonts.h"
 // #include "fable2_deadbeef_overlay.h"
 // 30fps-cap instrumentation (writes fps_probe.log next to the exe). Disabled
 // now that the cap is lifted via REX_GPU_VSYNC=0 (see tools/fable2-uncapped.cmd).
@@ -137,6 +138,10 @@ class Fable2App : public rex::app::TitleApp {
   // first consumer (OnConfigureFonts, then the manifest heal) does not need
   // until ~500 ms in. Joined, not detached, so an early exit still waits.
   std::future<void> gui_build_;
+
+  // The menu fonts of PrepareSharpFonts (OnConfigureFonts), laid over the game
+  // folder in OnLoadXexImage. Empty = the game's own.
+  std::filesystem::path sharp_fonts_;
 
   // Photo mode settings panel (src/core/photo_mode_dialog.h). Created in
   // OnCreateDialogs, released in OnShutdown (before the SDK drops the drawer).
@@ -700,9 +705,13 @@ class Fable2App : public rex::app::TitleApp {
     // The pub-game movie files must exist before the manifest heal lists them.
     if (gui_build_.valid()) gui_build_.wait();
     // The keycap prompts replace the texture bank the game reads.
+    std::vector<rex::filesystem::MountSource> overlays;
     if (auto bank = fable2::keycap::MakeBankOverlay(game_data_root())) {
-      std::vector<rex::filesystem::MountSource> overlays(1);
-      overlays[0].provider = std::move(bank);
+      overlays.emplace_back().provider = std::move(bank);
+    }
+    // The menu fonts drawn for the internal resolution replace the game's.
+    if (!sharp_fonts_.empty()) overlays.emplace_back().path = sharp_fonts_;
+    if (!overlays.empty()) {
       if (auto set = GetTitleRuntime().SetVFSOverlays(std::move(overlays)); !set) {
         return FatalExitAfterDialog(set.error().message);
       }
@@ -896,6 +905,35 @@ class Fable2App : public rex::app::TitleApp {
     return cache / "default.xex.sha256";
   }
 
+  // Draws the game's menu fonts again at the internal resolution
+  // (src/gui/sharp_menu_fonts.h). Returns the folder that holds them, empty when
+  // the game's own are used (1x, or no Maiandra GD on this computer).
+  std::filesystem::path PrepareSharpFonts() {
+    // The smaller axis: on one drawn smaller than the letters they would look jagged.
+    const int scale = std::min(std::atoi(fable2::SettingText("gpu.resolution_scale_x").c_str()),
+                               std::atoi(fable2::SettingText("gpu.resolution_scale_y").c_str()));
+    if (scale < fable2::sharpfonts::kMinScale) return {};
+    const auto typeface = fable2::sharpfonts::FindTypeface(rex::platform::GetExecutableFolder());
+    if (typeface.empty()) {
+      REXSYS_INFO("[sharp-fonts] MAIAN.TTF (Maiandra GD) not found; the game's 720p fonts stay");
+      return {};
+    }
+    const auto folder = fable2::sharpfonts::Prepare(
+        game_data_root(), typeface, XexHashMarker().parent_path() / "menu_fonts", scale);
+    if (folder.empty()) {
+      REXSYS_WARN("[sharp-fonts] no font could be drawn from {}; the game's 720p fonts stay",
+                  rex::string::PathToUTF8(typeface));
+      return {};
+    }
+    REXSYS_INFO("[sharp-fonts] {} from {}", rex::string::PathToUTF8(folder),
+                rex::string::PathToUTF8(typeface));
+    // Beside the shadow settings that ConfigureEngine may have put there.
+    constexpr const char* kOverrides = "gpu.xenos.pixel_shader_constant_overrides";
+    fable2::SetTitleDefault(kOverrides, fable2::SettingText(kOverrides) + ";" +
+                                            fable2::sharpfonts::OutlineOverrides(scale));
+    return folder;
+  }
+
   // The game's own menu typeface (large / normal / small) for the photo mode
   // menu, read from the user's game data (data/language/<lang>/fonts/*.bft).
   void OnConfigureFonts(ImFontAtlas* atlas) {
@@ -906,9 +944,12 @@ class Fable2App : public rex::app::TitleApp {
     std::vector<std::filesystem::path> roots;
     if (!game_data_root().empty()) roots.push_back(game_data_root());
     roots.push_back(fable2::photomode::menu::PhotosFolder().parent_path());
+    sharp_fonts_ = PrepareSharpFonts();
+    std::vector<std::filesystem::path> font_roots = roots;
+    if (!sharp_fonts_.empty()) font_roots.insert(font_roots.begin(), sharp_fonts_);
     for (int i = 0; i < gf::kSizeCount; ++i) {
       bool ok = false;
-      for (const auto& root : roots) {
+      for (const auto& root : font_roots) {
         for (const auto& folder : gf::LanguageFolders(root)) {
           const auto path = folder / "fonts" / gf::kSizeFile[i];
           if (std::filesystem::exists(path) && gf::Load(path, i)) {

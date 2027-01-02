@@ -112,6 +112,9 @@ rem Screenshot shape: the size a captured frame shows at, and the shrink to it.
 rem The folders searched for the game's menu fonts.
 %CXX% -I"%ROOT%\src\core" -I"%SDK%\thirdparty\imgui" "%~dp0native\test_photo_mode_font.cpp" %CATCH_MAIN% -o "%OUT%\photo-mode-font.exe" || exit /b 1
 "%OUT%\photo-mode-font.exe" %RUN% || exit /b 1
+rem The menu fonts redrawn for the resolution in use, on a made-up font file.
+%CXX% -I"%ROOT%\src\gui" -I"%ROOT%\src\core" -I"%ROOT%\thirdparty\stb" -I"%SDK%\thirdparty\imgui" "%~dp0native\test_sharp_menu_fonts.cpp" %CATCH_MAIN% -o "%OUT%\sharp-menu-fonts.exe" || exit /b 1
+"%OUT%\sharp-menu-fonts.exe" %RUN% || exit /b 1
 rem The one data path the game writes to (RECOMPLAUNCHER_DATA, or the exe's folder).
 %CXX% -I"%ROOT%\src\core" "%~dp0native\test_data_root.cpp" %CATCH_MAIN% -o "%OUT%\data-root.exe" || exit /b 1
 "%OUT%\data-root.exe" %RUN% || exit /b 1
