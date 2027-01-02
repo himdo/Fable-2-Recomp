@@ -1,5 +1,5 @@
 // Title bar (game_branding.h + fable2_title_bar.h): the composed title --
-// localized name, renderer, live "FPS/Host: real/internal" meter -- and the
+// localized name, renderer, live "FPS: 60" meter -- and the
 // fps sampler's pure math.
 #include <filesystem>
 #include <fstream>
@@ -57,7 +57,6 @@ struct LocaleFile {
 // from the same clean slate.
 void ResetBranding() {
   fable2::branding::RendererName() = "";
-  fable2::branding::TitleRealFps().store(-1);
   fable2::branding::TitleGuestFps().store(-1);
 }
 
@@ -86,39 +85,29 @@ TEST_CASE("the title adds the renderer once the app has named it") {
   CHECK(fable2::branding::ComposeTitle("en") == "Fable 2 Recompiled - D3D12");
 }
 
-TEST_CASE("the title adds the FPS/Host meter once the guest renders") {
+TEST_CASE("the title adds the FPS meter once the guest renders") {
   LocaleFile tmp("meter");
   fable2::menu::SetGameLocaleFileOverrideForTest(tmp.file.string());
   fable2::menu::InitializeGameLocales();
   ResetBranding();
   fable2::branding::RendererName() = "Vulkan";
 
-  // Measured rates: the real system's present rate first, the guest's second.
-  fable2::branding::TitleRealFps().store(60);
   fable2::branding::TitleGuestFps().store(30);
   CHECK(fable2::branding::ComposeTitle("en") ==
-        "Fable 2 Recompiled - Vulkan - FPS/Host: 60/30");
+        "Fable 2 Recompiled - Vulkan - FPS: 30");
 
-  // Before the guest produces its first frame the meter stays out, even
-  // though the present rate is already measured.
+  // Before the guest produces its first frame the meter stays out.
   fable2::branding::TitleGuestFps().store(-1);
   CHECK(fable2::branding::ComposeTitle("en") == "Fable 2 Recompiled - Vulkan");
 
   // The localized name carries through with the meter attached.
   fable2::branding::TitleGuestFps().store(30);
   CHECK(fable2::branding::ComposeTitle("de-de") ==
-        "Fable 2 Recompiled - Vulkan - FPS/Host: 60/30");
+        "Fable 2 Recompiled - Vulkan - FPS: 30");
 }
 
 TEST_CASE("the fps sampler's math rounds to whole fps") {
-  // Real system: present-count delta over the sample window.
-  CHECK(fable2::titlebar::HostFpsFromPresents(60, 1.0) == 60);
-  CHECK(fable2::titlebar::HostFpsFromPresents(30, 1.0) == 30);
-  CHECK(fable2::titlebar::HostFpsFromPresents(299, 10.0) == 30);  // 29.9 -> 30
-  CHECK(fable2::titlebar::HostFpsFromPresents(0, 1.0) == 0);      // a stalled present rate
-  CHECK(fable2::titlebar::HostFpsFromPresents(60, 0.0) == -1);    // no window yet
-
-  // Guest: microseconds per frame from the perf registry.
+  // Microseconds per frame, from the graphics system's average.
   CHECK(fable2::titlebar::GuestFpsFromFrameUs(33333) == 30);   // 1e6/33333 = 30.0003
   CHECK(fable2::titlebar::GuestFpsFromFrameUs(16667) == 60);   // 1e6/16667 = 59.9988
   CHECK(fable2::titlebar::GuestFpsFromFrameUs(0) == -1);       // no frame yet

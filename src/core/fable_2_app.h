@@ -249,10 +249,9 @@ class Fable2App : public rex::app::TitleApp {
       });
     });
     // The title bar's live fps meter (docs/feature/title_bar_renderer_fps/):
-    // a background thread samples the real system's present rate and the
-    // guest's frame rate once a second (fable2_title_bar.h) and asks for the
-    // title to be rebuilt; the rebuild marshals onto the UI thread, the same
-    // pattern as the locale swap above. Stop() joins it in OnShutdown.
+    // a background thread samples the guest's frame rate once a second
+    // (fable2_title_bar.h) and asks for the title to be rebuilt; the rebuild
+    // marshals onto the UI thread, the same pattern as the locale swap above. Stop() joins it in OnShutdown.
     fable2::titlebar::Start([this] {
       GetUI().PostTask([] { fable2::branding::ApplyTitle(fable2::menu::LastGuestLocale()); });
     });

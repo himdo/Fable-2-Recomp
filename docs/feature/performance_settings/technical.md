@@ -136,7 +136,7 @@ The settings that are new in 1.7 are hot-reloadable, so the comparison below can
 
 | Source | What | How to turn on |
 | --- | --- | --- |
-| Title bar | `FPS/Host: real/guest` once a second (`src/core/fable2_title_bar.h`) | Always on |
+| Title bar | `FPS: guest` once a second (`src/core/fable2_title_bar.h`) | Always on |
 | F3 overlay | Guest FPS and ms (the SDK's `GetFrameStats`) | F3 |
 | `log_guest_fps` (SDK `src/gpu/xenos/command_processor.cpp`) | `[guest-fps]` lines every 5 s in the log: average fps; the slowest frame with its texture loads, upload KB, shaders and pipelines; frames over 33 ms; present rate; GPU waits by kind. GPU ms/frame only on Vulkan | `~` → `log_guest_fps true` |
 | `FABLE2_FPS_METER=1` (`src/diagnostics/fps_meter.h`) | `fps_meter.log` every 5 s: main-loop rate, 1% low, worst frame, hitches > 50 ms | Environment variable |
@@ -240,7 +240,7 @@ Until the tracker exists, testers use the title bar and `log_guest_fps`.
 
 **What to record:**
 
-- the title-bar `FPS/Host` numbers;
+- the title-bar `FPS` number;
 - the `[guest-fps]` lines from the log (copy them or attach the log);
 - anything seen (flicker, missing objects).
 
