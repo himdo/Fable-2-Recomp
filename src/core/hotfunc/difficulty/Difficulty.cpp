@@ -1409,7 +1409,7 @@ void ServiceCloseRequest(PPCContext& ctx, uint8_t* base, bool world_thread) {
               world_thread ? "world" : "pad");
 }
 
-// The newest mainsave.bin under the save root (the epoch when there is none).
+// The newest mainsave.bin under the save root (file_time_type::min() when there is none).
 std::filesystem::file_time_type NewestMainSave() {
   namespace fs = std::filesystem;
   fs::path root;
@@ -1417,7 +1417,7 @@ std::filesystem::file_time_type NewestMainSave() {
     std::lock_guard<std::mutex> lock(fable2::difficulty::g_slots_mu);
     root = fable2::difficulty::g_save_root;
   }
-  fs::file_time_type newest{};
+  auto newest = fs::file_time_type::min();  // not {}: in libstdc++ that is the year 2174
   std::error_code ec;
   if (root.empty()) return newest;
   for (const auto& profile : fs::directory_iterator(root, ec)) {
