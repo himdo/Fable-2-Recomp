@@ -75,7 +75,7 @@ are hand-written readable C++ rewrites (see
 | `subsystems/Language_FindMatchingRecord_822F5BC8.cpp` | **hand-tuned**: survives a language record chain that was never filled in (the locale change after a return from the save-load menu). |
 | `unsorted/GpuProgressCheck_82B9BF90.cpp` | **hand-tuned** (goto-free rewrite) |
 | `unsorted/InterpolateFloatArray_82C62548.cpp` | **hand-tuned** (goto-free rewrite) |
-| `unsorted/LookStickProcess_83045778.cpp` | generated copy, kept although the function turned out not to be the look stick (see the file's first lines) |
+| `unsorted/LookStickProcess_83045778.cpp` | **hand-tuned** (was nv (51)), kept although the function turned out not to be the look stick (see the file's first lines) |
 | `zlib/NativeInflate.cpp` | **native**: the game's statically linked zlib 1.2.3 inflate (`0x82B537C0` and its neighbours) runs on host zlib-ng. Not in the generator's table. |
 
 Transforms:
@@ -136,6 +136,7 @@ decompiled guest-logic sketch in the header). Currently:
 - `subsystems/Language_FindMatchingRecord_822F5BC8.cpp`
 - `unsorted/GpuProgressCheck_82B9BF90.cpp`
 - `unsorted/InterpolateFloatArray_82C62548.cpp`
+- `unsorted/LookStickProcess_83045778.cpp`
 
 **Mechanism (survives regeneration):**
 - The first line of the file is `// Hand-tuned override ...`. The generator's
