@@ -1,6 +1,6 @@
 # Linux crash after a mercenary quest: technical notes
 
-**Status:** no commit yet · **Commits:** none yet · **Last checked against:** 85ff8f0
+**Status:** open PR #367 · **Commits:** 3a51796 (#367) · **Last checked against:** 7a07bdb
 
 ## Symptom
 
@@ -38,8 +38,11 @@ Linux (Fedora 44 container, clang 20, RTX 4070 Laptop, Vulkan), 1280x720:
 - `tests/native/test_memory_guards.cpp` (new): 3 of its 10 checks fail with the old stub, all pass now. The other native tests pass on Linux.
 - Windows 11 (VM, LLVM 23.1.5): `build.cmd package`, `python -m pytest` (970 passed), the launcher tests and the native tests pass, the new one too.
 - The game on Windows 11 (RTX 4070 Laptop, 1280x720), with Direct3D 12 and with Vulkan: the save made after the quest loads and F5 opens its menu. From the save before it, the quest is handed in and pays its 750 gold, and the save made after that loads. Every run closes with status 0.
+- Mistrin tried 3a51796 on Linux with a save that crashed before, five times with a fresh copy of it: it loaded every time (#349).
+- The glyph and font probes on Linux, in a build that also had my other open fixes: both write real data, and the game closes with status 0. The font probe looks for the English "Press ... to start", so on the Italian disc I gave it that text in a message box (`ui msg`).
+- The mod menu probe on Linux, in a build of this branch: the third row of the main menu reads MOD MENU, and LOADED after pressing A on it. For this test I built it with `FABLE2_REMOTE_CONTROL` on, which is normally only in Debug builds, and with the Italian label in place of "Downloadable Content". That build didn't close: the main thread waits for the remote control server, which is still in `accept()`. This change doesn't touch that code.
 
 ## Not tested
 
 - The save of the player who reported it.
-- The probes that are off by default, beyond building them. `fable2_ui_text_dump.h` isn't included by the game, so it wasn't built either.
+- `fable2_ui_text_dump.h`: the game doesn't include it, so it wasn't even built.
