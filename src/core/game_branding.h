@@ -51,32 +51,23 @@ inline std::string& RendererName() {
   return name;
 }
 
-// The title bar's live fps samples, in whole fps: the real system's rate
-// (host presents per second -- the "FPS" number) and the guest's internal
-// frame rate (the "Host" number). The ticker thread (fable2_title_bar.h)
-// writes them; ApplyTitle reads them on the UI thread. -1 = not measured
-// yet, and the meter is then left out of the title.
-inline std::atomic<int>& TitleRealFps() {
-  static std::atomic<int> fps{-1};
-  return fps;
-}
+// The title bar's live fps sample, in whole fps: the guest's frame rate. The
+// ticker thread (fable2_title_bar.h) writes it; ApplyTitle reads it on the UI
+// thread. -1 = not measured yet, and the meter is then left out of the title.
 inline std::atomic<int>& TitleGuestFps() {
   static std::atomic<int> fps{-1};
   return fps;
 }
 
 // The full window title: the localized name (Game_WindowTitle), then the
-// renderer, then the live "FPS/Host: real/internal" meter once the guest is
-// producing frames. The renderer names and the fps label are proper nouns and
-// a meter label, not prose, so they stay English literals (CLAUDE.md).
+// renderer, then the live "FPS: 60" meter once the guest is producing frames.
+// The renderer names and the fps label are proper nouns and a meter label, not prose, so they stay English literals (CLAUDE.md).
 inline std::string ComposeTitle(const std::string& locale_code) {
   std::string title = fable2::menu::ResolveGameTextNarrow("Game_WindowTitle", locale_code);
   if (title.empty()) return title;
   if (!RendererName().empty()) title += " - " + RendererName();
-  const int real = TitleRealFps().load(std::memory_order_relaxed);
   const int guest = TitleGuestFps().load(std::memory_order_relaxed);
-  if (real >= 0 && guest > 0)
-    title += " - FPS/Host: " + std::to_string(real) + "/" + std::to_string(guest);
+  if (guest > 0) title += " - FPS: " + std::to_string(guest);
   return title;
 }
 
