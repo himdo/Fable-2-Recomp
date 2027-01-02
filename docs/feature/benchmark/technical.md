@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** merged · **Commits:** 4a4fe77 (#329), 8583807 (#330), 03bbac3 (#331), a277c17 (#332), 3a7a80b (#333), c6001b5 (#328) · **Last checked against:** a3e822d
+**Status:** merged · **Commits:** 4a4fe77 (#329), 8583807 (#330), 03bbac3 (#331), a277c17 (#332), 3a7a80b (#333), c6001b5 (#328), c402960 (#375) · **Last checked against:** 7a07bdb
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
