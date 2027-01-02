@@ -1,6 +1,6 @@
 # Closing the window on a Hardcore+ hero: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 7a07bdb
+**Status:** open PR #372 · **Commits:** 82d6e03 (#372) · **Last checked against:** 7a07bdb
 
 ## Symptom
 
