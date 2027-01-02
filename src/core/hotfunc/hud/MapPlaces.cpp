@@ -4,7 +4,8 @@
 //   1. Places() finds them: an object with the demon door component, and the spouses and children in
 //      the hero's family component. A door is open when the layer its quest switches on is active.
 //   2. The pause menu's map gets a marker for each, after the game has placed its own.
-//   3. Its legend gets three rows, copies of its last one.
+//   3. Its legend gets a row for each of the three kinds, copies of its last one.
+// A kind that is switched off ([patches] map_icon_*) is left out of all three.
 #include "fable_2_pch.h"
 
 #include <algorithm>
@@ -18,6 +19,7 @@
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
+#include "fable2_config.h"  // which icons are on
 #include "game_locales.h"    // the legend's texts (locales.txt)
 #include "guest_language.h"  // the game's current language
 #include "hotfunc/hud/map_places.h"
@@ -88,6 +90,14 @@ bool Same(const std::string& a, const char* b) {
   });
 }
 
+// Whether the kind's icon is switched on ([patches] map_icon_*).
+bool IconOn(PlaceKind kind) {
+  const auto& config = fable2::config::Get();
+  return kind == kLockedDoor ? config.map_icon_locked_doors
+         : kind == kOpenDoor ? config.map_icon_open_doors
+                             : config.map_icon_family;
+}
+
 // --- Finding them -----------------------------------------------------------------------
 
 // Lua's Layers.IsLayerActive. The layer manager is at +4 of the object at +8 of the world.
@@ -129,6 +139,7 @@ std::vector<MapPlace> FindPlaces(PPCContext& ctx, uint8_t* base, uint32_t level)
   if (!found && state == kOpenDoor && door->gone_from != std::array<float, 3>{}) {
     out.insert(out.begin(), {kOpenDoor, door->gone_from});
   }
+  std::erase_if(out, [](const MapPlace& place) { return !IconOn(place.kind); });
   return out;
 }
 
@@ -165,10 +176,22 @@ uint32_t Model(uint32_t element) {
   return Ptr(model) ? model : 0;
 }
 
+// The kinds that get a row in the legend, from the top down.
+const std::vector<PlaceKind>& LegendKinds() {
+  static const std::vector<PlaceKind> kinds = [] {
+    std::vector<PlaceKind> on;
+    for (const PlaceKind kind : {kLockedDoor, kOpenDoor, kFamily}) {
+      if (IconOn(kind)) on.push_back(kind);
+    }
+    return on;
+  }();
+  return kinds;
+}
+
 // How much larger than the game's markers the one being placed is drawn.
 float g_marker_scale = 1.0f;
 
-// The GUI Lua that copies the legend's last row once per kind. For Lua, clone() keeps the old name
+// The GUI Lua that copies the legend's last row once per kind in LegendKinds. For Lua, clone() keeps the old name
 // and puts the copy last, so it is renamed; the game's own lookup goes by the name given to clone().
 std::string LegendChunk() {
   return "local ok, err = pcall(function()\n"
@@ -176,7 +199,7 @@ std::string LegendChunk() {
          "if not f then return end\n"
          "local function last(n) local r for _, c in ipairs(getChildren(f)) do "
          "if getAttribute(c, 'name') == n then r = c end end return r end\n"
-         "for i = " + std::to_string(kLastRow + 1) + ", " + std::to_string(kLastRow + kPlaceKinds) + " do\n"
+         "for i = " + std::to_string(kLastRow + 1) + ", " + std::to_string(kLastRow + LegendKinds().size()) + " do\n"
          "  for _, k in ipairs({'KeyName', 'KeyImage'}) do if not last(k .. i) then\n"
          "    local a, b = last(k .. '" + std::to_string(kLastRow - 1) + "'), last(k .. '" + std::to_string(kLastRow) +
          "')\n"
@@ -192,14 +215,15 @@ std::string LegendChunk() {
 
 bool FillRows(PPCContext& ctx, uint8_t* base, uint32_t gui) {
   const std::string locale = fable2::menu::CurrentGuestLanguage(base);
-  for (size_t i = 0; i < kPlaceKinds; ++i) {
+  const std::vector<PlaceKind>& kinds = LegendKinds();
+  for (size_t i = 0; i < kinds.size(); ++i) {
     const uint32_t name = FindElement(ctx, base, gui, g_page.names[i]);
     const uint32_t image = FindElement(ctx, base, gui, g_page.images[i]);
     if (!Ptr(name) || !Ptr(image)) return false;
-    SetElementText(ctx, base, gui, g_page.names[i], fable2::menu::ResolveGameTextNarrow(kKinds[i].text, locale));
+    SetElementText(ctx, base, gui, g_page.names[i], fable2::menu::ResolveGameTextNarrow(kKinds[kinds[i]].text, locale));
     if (const uint32_t model = Model(image); model != 0) {
       *Mem(model + 548) = 1;
-      W32(model + 512, PlaceTexture(ctx, base, static_cast<PlaceKind>(i)));
+      W32(model + 512, PlaceTexture(ctx, base, kinds[i]));
     }
     for (const uint32_t element : {name, image}) {
       Frame f(ctx);

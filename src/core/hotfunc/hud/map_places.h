@@ -22,7 +22,8 @@ struct MapPlace {
   std::array<float, 3> at;
 };
 
-// The region's demon doors and the family members in it, looked up once a second at most. On the
+// The region's demon doors and the family members in it, those whose icon is switched on
+// ([patches] map_icon_*), looked up once a second at most. On the
 // game's main thread, with the hero in the world. The HUD's map has the family from the world's
 // thread instead (HudMiniMap.cpp), which follows them as they walk.
 const std::vector<MapPlace>& Places(PPCContext& ctx, uint8_t* base);

@@ -269,6 +269,16 @@ struct Values {
   std::string hud_minimap = "off";
   // [patches] hud_minimap_zoom_percent: how much larger "zoom" is than "standard", 1 to 200.
   int32_t hud_minimap_zoom_percent = 130;
+  // [patches] map_icon_*: which of the icons we add are on the HUD mini-map, the last three on the
+  // pause menu's map too (src/core/hotfunc/hud/). Read once, when the game starts.
+  bool map_icon_enemies = true;
+  bool map_icon_people = true;
+  bool map_icon_fighters = true;
+  bool map_icon_heroes = true;
+  bool map_icon_sellers = true;
+  bool map_icon_locked_doors = true;
+  bool map_icon_open_doors = true;
+  bool map_icon_family = true;
   // [patches] realtime_texture_morphing: build the hero/dog morphed skin
   // textures on the GPU (the game's own RealTimeTextureMorphing mode) instead
   // of CPU-compressing a resolved scratch texture, so they are not black on a

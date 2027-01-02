@@ -1,6 +1,6 @@
 # HUD mini-map: technical notes
 
-**Status:** open PR #365 · **Commits:** 0c69611 · **Last checked against:** 85ff8f0
+**Status:** open PR #365 · **Commits:** 0c69611 · **Last checked against:** 7a07bdb
 
 Labels: **Verified** means read in the generated code or measured in the game. **Inference** means reasoned, not tested.
 
@@ -154,6 +154,8 @@ Seven rows only fit closer together: 63 apart, with each value 28 below its labe
 
 `[patches] hud_minimap_zoom_percent`: how much larger Zoom is than Standard, 1 to 200, by default 130 (`ZoomFactor`: 2.3 times as large). The launcher has a slider and a number box for it on Advanced Options > Patches, and keeps what is typed in the range. So does the game when it reads the file. The cvar of the same name takes effect on the next HUD update, refuses anything outside the range, and is written back to the file.
 
+`[patches] map_icon_*`, eight switches, all `true` by default: `enemies`, `people`, `fighters`, `heroes`, `sellers`, `locked_doors`, `open_doors`, `family`. Read once, when the game starts; there is no cvar and no launcher option, and the launcher's saves leave the lines alone. What someone is gets decided first and the switch is looked at after that (`IconOn` in `HudMiniMap.cpp` and `MapPlaces.cpp`), so nobody falls back to another icon. The sellers' switch doesn't touch the shops' coins, which are part of the game's own picture. The legend gets a row only for the kinds that are on (`LegendKinds`).
+
 ## What changed
 
 | File | Change |
@@ -168,7 +170,7 @@ Seven rows only fit closer together: 63 apart, with each value 28 below its labe
 | `src/core/hud_minimap.h` | new: the setting, the layout, the zoom maths and the grid cells to search, without game code |
 | `src/core/hotfunc/options_row.h`, `src/core/hotfunc/camera/OptionsControlsRows.cpp` | `AddGameChoice`, moved out of the invert rows |
 | `src/core/hotfunc/difficulty/OptionsDifficultyRow.cpp` | the Mini-Map row, the row spacing, `NextRow`, `RedrawAutoJoinable` |
-| `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h`, `src/core/fable2_settings.h`, `src/core/fable2_engine_settings.h`, `config/fable2_config.toml` | `[patches] hud_minimap`, `hud_minimap_zoom_percent` and their cvars |
+| `src/core/fable2_config.{h,cpp}`, `src/core/fable_2_app.h`, `src/core/fable2_settings.h`, `src/core/fable2_engine_settings.h`, `config/fable2_config.toml` | `[patches] hud_minimap`, `hud_minimap_zoom_percent` and their cvars; `map_icon_*` |
 | `launcher/Fable2.Launcher/Fable2ConfigFile.cs`, `MainWindow.axaml`, `MainWindow.axaml.cs` | Mini-Map Zoom |
 | `locales.txt` | the texts of the row, of the legend and of the launcher's option |
 | `fable_2_manifest.toml` | names for the functions used here |
@@ -201,6 +203,13 @@ In game (Windows, release build, 2026-12-31), one save:
 - The zoom percentage, in Bowerstone Market: 1, 130 and 200 against Standard, changed while playing; 201 is refused. In the launcher: 500 is saved as 200, 0 as 1, and text leaves the last number.
 
 Again on 2027-01-01 after the move to SDK 0.15 (Windows, Vulkan only): in Bowerstone Market, Off, Standard and Zoom from the console and from Options > Game (Accept and Cancel), saving to `fable2_config.toml`, zoom at 130 and 200 percent with 201 refused, hiding with `ui hud off`, and the orbs of two hollow men coming and going. The other regions, sizes and markers were not repeated.
+
+The icon switches, on 2027-01-02 (Windows, Vulkan, SDK 0.15; the same runs on the SDK before it with D3D12), in Bower Lake with a monk, a guard, Hammer, a hobbe and a family made from the console:
+
+- No `map_icon_*` lines in the file: every icon shows, as before.
+- All eight off: only the hero, the dog, the quest markers, the exits and the painted coins are left, and the pause menu's legend ends with its own last row.
+- People, Heroes, sellers and locked doors off: enemies, the open door and the family stay, and the legend has two new rows.
+- People, fighters and Heroes off one at a time: only that orb goes, and nobody gets another one.
 
 Automated: the native layout tests, the launcher config tests, the Python tests and the manifest name check.
 

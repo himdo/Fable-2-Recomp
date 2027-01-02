@@ -559,7 +559,9 @@ try
         Require(Fable2ConfigFile.Read(zoomPath).HudMiniMapZoomPercent == percent,
             $"hud_minimap_zoom_percent = {text} should be read as {percent}");
     }
+    File.AppendAllText(zoomPath, "map_icon_people = false\n");
     Fable2ConfigFile.Write(zoomPath, new Fable2ConfigValues { HudMiniMapZoomPercent = 90 });
+    Require(File.ReadAllText(zoomPath).Contains("map_icon_people = false"), "saving changed a map icon's switch");
     Require(File.ReadAllText(zoomPath).Contains("hud_minimap = \"zoom\""), "saving changed the mini-map's mode");
     Require(readBack.NativeConstantPackets, "native_constant_packets roundtrip failed");
     Require(readBack.PreloadGameData, "preload_game_data roundtrip failed");

@@ -427,6 +427,28 @@ hud_minimap = "off"
 # Default: 130
 hud_minimap_zoom_percent = 130
 
+# Map Icons: one switch for each icon this project adds to the maps. false = that
+# icon isn't shown, and nobody gets another one instead. Restart to apply.
+# On the mini-map only:
+#   map_icon_enemies       enemies near you (red orb)
+#   map_icon_people        friendly people near you (pale orb)
+#   map_icon_fighters      friendly fighters near you, such as guards (green orb)
+#   map_icon_heroes        Hammer, Garth, Reaver and Theresa (green orb, gold rim)
+#   map_icon_sellers       carriage drivers, town criers, travelling traders (coin)
+# On the mini-map and the pause menu's map, with its legend:
+#   map_icon_locked_doors  a demon door that is still locked (orange-red square)
+#   map_icon_open_doors    a demon door that is open (green square)
+#   map_icon_family        your spouses and children (yellow arrowhead)
+# Default: true for all
+map_icon_enemies = true
+map_icon_people = true
+map_icon_fighters = true
+map_icon_heroes = true
+map_icon_sellers = true
+map_icon_locked_doors = true
+map_icon_open_doors = true
+map_icon_family = true
+
 # Realtime Texture Morphing (mid-asm hook fable2_hook_realtime_texture_morphing):
 # the hero's and dog's morphed skin textures are rendered straight into their
 # final texture on the GPU (the game's own RealTimeTextureMorphing mode)
@@ -1010,6 +1032,22 @@ bool Load(const std::filesystem::path& path) {
         Read<int64_t>(patches_table, "patches", "hud_minimap_zoom_percent", "integer",
                       values.hud_minimap_zoom_percent),
         hudminimap::kMinZoomPercent, hudminimap::kMaxZoomPercent));
+    values.map_icon_enemies =
+        Read<bool>(patches_table, "patches", "map_icon_enemies", "boolean", values.map_icon_enemies);
+    values.map_icon_people =
+        Read<bool>(patches_table, "patches", "map_icon_people", "boolean", values.map_icon_people);
+    values.map_icon_fighters =
+        Read<bool>(patches_table, "patches", "map_icon_fighters", "boolean", values.map_icon_fighters);
+    values.map_icon_heroes =
+        Read<bool>(patches_table, "patches", "map_icon_heroes", "boolean", values.map_icon_heroes);
+    values.map_icon_sellers =
+        Read<bool>(patches_table, "patches", "map_icon_sellers", "boolean", values.map_icon_sellers);
+    values.map_icon_locked_doors =
+        Read<bool>(patches_table, "patches", "map_icon_locked_doors", "boolean", values.map_icon_locked_doors);
+    values.map_icon_open_doors =
+        Read<bool>(patches_table, "patches", "map_icon_open_doors", "boolean", values.map_icon_open_doors);
+    values.map_icon_family =
+        Read<bool>(patches_table, "patches", "map_icon_family", "boolean", values.map_icon_family);
     values.realtime_texture_morphing =
         Read<bool>(patches_table, "patches", "realtime_texture_morphing", "boolean",
                    values.realtime_texture_morphing);

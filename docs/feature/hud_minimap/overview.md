@@ -36,3 +36,18 @@ The round region map from the pause menu is now also on the screen while you pla
 ## What players need to do
 
 The map is off until you turn it on. Use the row in Options > Game, or `hud_minimap = "off"`, `"standard"` or `"zoom"` under `[patches]` in `fable2_config.toml`. The zoom is `hud_minimap_zoom_percent` there.
+
+Each of the new icons can be switched off in the same place, with `false`. It is then not shown, and nobody gets another icon instead. Restart the game to apply it.
+
+| Setting | Icon | Where |
+|---|---|---|
+| `map_icon_enemies` | enemies | mini-map |
+| `map_icon_people` | friendly people | mini-map |
+| `map_icon_fighters` | friendly fighters, such as guards | mini-map |
+| `map_icon_heroes` | Hammer, Garth, Reaver and Theresa | mini-map |
+| `map_icon_sellers` | carriage drivers, town criers and travelling traders | mini-map |
+| `map_icon_locked_doors` | a locked demon door | both maps and the legend |
+| `map_icon_open_doors` | an open demon door | both maps and the legend |
+| `map_icon_family` | your spouses and children | both maps and the legend |
+
+With the last three off, the pause menu's map is the original one.

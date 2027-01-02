@@ -49,6 +49,7 @@
 #include <rex/ppc/context.h>
 
 #include "fable2_settings.h"
+#include "fable2_config.h"  // which icons are on
 #include "hotfunc/hud/hud_minimap_world.h"
 #include "hotfunc/hud/map_places.h"
 #include "hotfunc/hud/map_world.h"
@@ -658,6 +659,20 @@ Creature KindOf(PPCContext& ctx, uint8_t* base, uint32_t entity, uint32_t hero) 
   return Ptr(FindComponent(entity, kBlockComponent)) ? Creature::kFighter : Creature::kFriend;
 }
 
+// Whether the group's icon is switched on ([patches] map_icon_*).
+bool IconOn(Group group) {
+  const auto& config = fable2::config::Get();
+  switch (group) {
+    case kEnemyGroup: return config.map_icon_enemies;
+    case kFriendGroup: return config.map_icon_people;
+    case kFighterGroup: return config.map_icon_fighters;
+    case kHeroGroup: return config.map_icon_heroes;
+    case kSellerGroup: return config.map_icon_sellers;
+    case kFamilyGroup: return config.map_icon_family;
+    default: return false;
+  }
+}
+
 // Who has which icon. Only the world's thread uses it.
 struct Tracked {
   uint32_t level = 0;
@@ -687,13 +702,14 @@ void FindCreatures(PPCContext& ctx, uint8_t* base) {
       const Creature kind = KindOf(ctx, base, entity, hero);
       if (kind == Creature::kNone || kind == Creature::kSeller) continue;
       if ((kind == Creature::kFriend || kind == Creature::kFighter) && hm::IsOneOf(entity, family)) continue;
-      const std::array<float, 3> place = Position(ctx, base, entity);
-      const float distance = std::hypot(place[0] - at[0], place[1] - at[1]);
-      if (distance > kCreatureRange) continue;
       const Group group = kind == Creature::kEnemy     ? kEnemyGroup
                           : kind == Creature::kHero    ? kHeroGroup
                           : kind == Creature::kFighter ? kFighterGroup
                                                        : kFriendGroup;
+      if (!IconOn(group)) continue;
+      const std::array<float, 3> place = Position(ctx, base, entity);
+      const float distance = std::hypot(place[0] - at[0], place[1] - at[1]);
+      if (distance > kCreatureRange) continue;
       found[group].emplace_back(distance, hm::IdOf(entity));
     }
   }
@@ -711,6 +727,7 @@ void FindSellersAndFamily(PPCContext& ctx, uint8_t* base) {
     for (const uint32_t entity : EntitiesNear(at[0], at[1], kWholeRegion)) {
       if (!InWorld(entity)) continue;
       const bool relative = hm::IsOneOf(entity, family);
+      if (!IconOn(relative ? kFamilyGroup : kSellerGroup)) continue;
       const auto coin = relative ? std::nullopt : CoinOf(entity);
       if (relative ? !Alive(entity) : !coin || KindOf(ctx, base, entity, hero) != Creature::kSeller) continue;
       const std::array<float, 3> place = Position(ctx, base, entity);
