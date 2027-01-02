@@ -84,6 +84,38 @@ TEST_CASE("set_pad_toggle", "[photo-mode]") {
   pad_toggle_saver() = nullptr;
 }
 
+TEST_CASE("PadTogglePressed", "[photo-mode]") {
+  uint16_t last[4] = {};
+  // One pad read of on_pad_read (src/core/fable2_photo_mode.h).
+  const auto read = [&](int user, uint16_t buttons, uint16_t mask = kPadGuide) {
+    const bool pressed = PadTogglePressed(buttons, last, mask);
+    last[user] = buttons;
+    return pressed;
+  };
+
+  SECTION("fires once per press, however long the button is held") {
+    CHECK(read(0, kPadGuide));
+    CHECK_FALSE(read(0, kPadGuide));
+    CHECK_FALSE(read(0, 0));
+    CHECK(read(0, kPadGuide));
+  }
+
+  SECTION("fires once for player 2's pad, which both players' reads show") {
+    CHECK(read(0, kPadGuide));
+    CHECK_FALSE(read(1, kPadGuide));
+    CHECK_FALSE(read(0, 0));
+    CHECK_FALSE(read(1, 0));
+    CHECK(read(1, kPadGuide));
+    CHECK_FALSE(read(0, kPadGuide));
+  }
+
+  SECTION("needs every button of the shortcut, and never fires when it is off") {
+    CHECK_FALSE(read(0, 0x0040, 0x00C0));
+    CHECK(read(0, 0x10C0, 0x00C0));
+    CHECK_FALSE(read(1, 0xFFFF, 0));
+  }
+}
+
 TEST_CASE("Repeater", "[photo-mode]") {
   Repeater key;
   REQUIRE(key.Fire(true, 1000) == 1);  // the press itself
