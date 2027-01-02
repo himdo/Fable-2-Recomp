@@ -1,6 +1,6 @@
 # In-game benchmark: technical notes
 
-**Status:** merged · **Commits:** 4a4fe77 (#329), 8583807 (#330), 03bbac3 (#331), a277c17 (#332), 3a7a80b (#333), c6001b5 (#328) · **Last checked against:** a3e822d
+**Status:** merged · **Commits:** 4a4fe77 (#329), 8583807 (#330), 03bbac3 (#331), a277c17 (#332), 3a7a80b (#333), c6001b5 (#328), c402960 (#375) · **Last checked against:** 7a07bdb
 
 Labels: **Verified** means read in the code or measured in the running game. **Inference** means reasoned, not tested.
 
@@ -227,7 +227,7 @@ It starts the game on a copy of the saves, plays `tools/scenarios/benchmark.txt`
 - Only the average FPS and the 1% low get a verdict. The slowest frame and the stutters vary by chance, and the guards' cost isn't a score.
 - Below the table: which settings, build or renderer changed since the previous run, and when to run again.
 - The lines get closer together when there are many, so a page fits on any window.
-- The list of tests shows four at a time and scrolls.
+- The list of tests shows four at a time and scrolls. A bar on its right shows which part of the list is in view.
 
 ### Commit stamp
 

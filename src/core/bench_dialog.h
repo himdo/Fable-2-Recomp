@@ -122,6 +122,13 @@ class BenchDialog final : public rex::ui::DialogBase {
       Centred(cx, y + X(50.0f), kSmall, kCreamDim, Tr(std::string(scenes[i].name_key) + "_About"));
       y += X(kRowH + kGap);
     }
+    if (count > shown) {
+      const float height = (kRowH + kGap) * shown - kGap, part = height / count;
+      const float x = cx + X(kRowW * 0.5f + 14.0f), top = y - X(height + kGap);
+      dl_->AddRectFilled(ImVec2(x, top), ImVec2(x + X(8.0f), top + X(height)), IM_COL32(196, 184, 156, 60), X(4.0f));
+      dl_->AddRectFilled(ImVec2(x, top + X(part * first)), ImVec2(x + X(8.0f), top + X(part * (first + shown))), kGold,
+                         X(4.0f));
+    }
     Centred(cx, y + X(8.0f), kSmall, kCreamDim, Tr("Game_Benchmark_Menu_Note"));
     float px = cx - X(120.0f);
     Prompt(px, "A", Tr("Game_Benchmark_Prompt_Choose"));
