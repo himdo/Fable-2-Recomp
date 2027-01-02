@@ -1,6 +1,6 @@
 # Player 2's photo mode button in co-op: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 7a07bdb
+**Status:** open PR #371 · **Commits:** 107f08f (#371) · **Last checked against:** 7a07bdb
 
 ## Symptom
 
