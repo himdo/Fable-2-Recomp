@@ -25,6 +25,7 @@ static class ReleaseUpgradeTests
         FindsThePackage();
         ChecksPaths();
         ReadsTheFileList();
+        await LoadsTheLauncherBeforeTheSwitch(root);
         await UpgradesAndKeepsThePlayersFiles(root);
         await UpgradesAnInstallWithoutAFileList(root);
         await RefusesBadDownloads(root);
@@ -197,6 +198,22 @@ static class ReleaseUpgradeTests
         if (!played) return folder;
         foreach ((string path, string text) in PlayersFiles) Write(folder, path, text);
         return folder;
+    }
+
+    // A published launcher can't load anything from its own exe once that is the new release's.
+    private static async Task LoadsTheLauncherBeforeTheSwitch(string root)
+    {
+        string[]? missing = null;
+        string folder = NewInstall(root, "loaded-first");
+        await Newer().UpgradeAsync(folder, installing: _ =>
+        {
+            if (missing is not null) return;   // only before the first file
+            string?[] loaded = AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetName().Name).ToArray();
+            missing = typeof(ReleaseUpgrader).Assembly.GetReferencedAssemblies().Select(reference => reference.Name!)
+                .Except(loaded).ToArray()!;
+        });
+        Require(missing is { Length: 0 }, "not loaded before the files were switched: " + string.Join(", ", missing ?? ["nothing was checked"]));
+        Console.WriteLine("In-place upgrade loads the whole launcher before it switches the files passed.");
     }
 
     private static async Task UpgradesAndKeepsThePlayersFiles(string root)
