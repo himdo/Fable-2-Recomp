@@ -4,7 +4,7 @@
 
 Issue: [#126](https://github.com/himdo/Fable-2-Recomp/issues/126). SDK paths are relative to `thirdparty/rexglue-sdk/`; line numbers refer to SDK `85d96f2` (the pin at the time) unless noted. Labels: **Verified** means read in code, a log or git. **Reported** means said by a player and not checked. **Inference** means reasoned, not tested.
 
-As of SDK 0.10. In 0.15 the setting is `gpu.d3d12.dxbc_clamp_relative_float_constants`.
+As of SDK 0.10. In 0.15 the setting is `gpu.d3d12.dxbc_clamp_relative_float_constants`. 0.16.1 no longer has it, see [the SDK 0.16.1 notes](../../feature/engine_0_16/technical.md).
 
 ## Symptom
 
