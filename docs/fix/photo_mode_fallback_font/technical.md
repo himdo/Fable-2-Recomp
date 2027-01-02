@@ -1,6 +1,6 @@
 # Tiny photo mode text on discs without English: technical notes
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 7a07bdb
+**Status:** open PR #368 · **Commits:** 01955af (#368) · **Last checked against:** 7a07bdb
 
 ## Symptom
 
