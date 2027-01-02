@@ -27,6 +27,7 @@
 #include <format>
 
 #include "light_flicker.h"
+#include "orb_hold_limit.h"
 #include "shadow_receiver.h"
 #include "fable2_config.h"
 #include "fable2_patches.h"  // fable2::patches::GuestBase
@@ -863,6 +864,34 @@ void fable2_hook_light_flicker_brightness(PPCRegister& brightness) {
   if (fable2::config::Get().smooth_light_flicker)
     brightness.f64 = fable2::lighting::HalfModulation(brightness.f64);
 }
+
+// ---------------------------------------------------------------------------
+// Experience orbs: collect after a long unbroken absorb ([patches] orb_hold_limit_seconds,
+// docs/fix/xp_orbs_stuck/).
+//
+// The tick hook runs once per game tick for each orb being absorbed, just before
+// ExperienceOrb_Update_82523E10 decides whether the orb has stalled. At the limit it reports
+// the orb as stalled with a full rescue timer (+60), so the game's own code collects it on
+// that tick.
+// ---------------------------------------------------------------------------
+namespace {
+fable2::orbs::HoldClock g_orb_holds;
+}  // namespace
+
+void fable2_hook_orb_hold_tick(PPCRegister& orb, PPCRegister& speed) {
+  if (fable2::patches::GuestBase() == nullptr) return;
+  uint32_t entity;
+  std::memcpy(&entity, GuestMem(orb.u32 + 4), sizeof(entity));  // only compared, never read
+  if (!g_orb_holds.Tick(orb.u32, entity, fable2::config::Get().orb_hold_limit_seconds,
+                        fable2::orbs::HoldClock::Clock::now()))
+    return;
+  speed.f64 = 0.0;
+  const uint32_t one_second = __builtin_bswap32(std::bit_cast<uint32_t>(1.0f));
+  std::memcpy(GuestMem(orb.u32 + 60), &one_second, sizeof(one_second));
+}
+
+void fable2_hook_orb_hold_reset(PPCRegister& orb) { g_orb_holds.Forget(orb.u32); }
+
 // ---------------------------------------------------------------------------
 // Options > Controls: Down to the Invert Camera row (docs/feature/split_invert_options/).
 //

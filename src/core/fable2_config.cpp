@@ -460,6 +460,14 @@ shadow_far_receiver_uv = true
 # Default: false
 smooth_light_flicker = false
 
+# Orb Hold Limit: experience orbs can stay out of reach while RT is held. Some
+# fall through the floor and rise again very slowly, others wedge on a ledge.
+# The game collects an orb that has stopped for 1 second, but misses both. This
+# collects an orb after this many seconds of holding RT without letting go,
+# wherever it is. 0 = the game's own behaviour.
+# Default: 6.0
+orb_hold_limit_seconds = 6.0
+
 # Shadow Fine Grain: the sun shadow is softened by a 12-sample pattern that a
 # small noise texture rotates from pixel to pixel. The game picks the rotation
 # per console pixel, so at a resolution_scale above 1 one rotation covers
@@ -1004,6 +1012,9 @@ bool Load(const std::filesystem::path& path) {
     values.smooth_light_flicker =
         Read<bool>(patches_table, "patches", "smooth_light_flicker", "boolean",
                    values.smooth_light_flicker);
+    values.orb_hold_limit_seconds =
+        Read<double>(patches_table, "patches", "orb_hold_limit_seconds", "number",
+                     values.orb_hold_limit_seconds);
     values.shadow_fine_grain =
         Read<bool>(patches_table, "patches", "shadow_fine_grain", "boolean",
                    values.shadow_fine_grain);

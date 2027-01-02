@@ -294,6 +294,9 @@ struct Values {
 
   // [patches] smooth_light_flicker: ease animated light output in real time.
   bool smooth_light_flicker = false;
+  // [patches] orb_hold_limit_seconds: collect an experience orb after this long
+  // under one unbroken absorb, wherever it is. 0 = the game's own rescue only.
+  double orb_hold_limit_seconds = 6.0;
 
   // [patches] shadow_fine_grain / shadow_filter_radius: the sun shadow pass
   // (pixel shader 0F99810F072BF0FC) picks its noise rotation per screen pixel

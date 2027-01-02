@@ -121,6 +121,32 @@ name = "fable2_hook_light_flicker_brightness"
 registers = ["f8"]
 after_instruction = false
 
+# [patches] orb_hold_limit_seconds (docs/fix/xp_orbs_stuck/). While absorb is on,
+# ExperienceOrb_Update_82523E10 compares the orb's speed towards the hero (f10)
+# with 0.1 (f11). Only a slower orb advances the rescue timer at +60, and at 1
+# second it is collected. An orb still rising from under the floor, or wedged
+# with a small false speed, never gets there. This counts every absorb tick and,
+# at the limit, lets the rescue finish.
+[[entrypoint.midasm_hook]]
+address = 0x82524404
+name = "fable2_hook_orb_hold_tick"
+registers = ["r21", "f10"]
+after_instruction = false
+
+# The orb is about to be collected: forget its count.
+[[entrypoint.midasm_hook]]
+address = 0x82524434
+name = "fable2_hook_orb_hold_reset"
+registers = ["r21"]
+after_instruction = true
+
+# Absorb is off: the game clears its rescue timer here, so clear the count too.
+[[entrypoint.midasm_hook]]
+address = 0x82524444
+name = "fable2_hook_orb_hold_reset"
+registers = ["r21"]
+after_instruction = true
+
 # Unlock Website Items (Xenia "Unlock Website Items" by Guy). GuildChest_GetWebsiteItem_8256E368 is
 # the "is a website/Guild-chest item available" check. It is gated by the
 # player's website-registration flags on the chest object (r4): GATE 1 = bit6
@@ -51446,3 +51472,23 @@ name = "LuaLayers_DeactivateLayer_82340440"
 # the registration.
 [entrypoint.functions."0x82340768"]
 name = "LuaLayers_IsLayerActive_82340768"
+
+# --- Experience orbs (docs/fix/xp_orbs_stuck/) ---
+
+# The per-tick update of one experience orb (15 times a second). r3 = the orb component:
+# +4 its entity, +12 ticks before it can be absorbed, +20 its XP, +28 its XP type, +60 the
+# rescue timer. While absorb is on (the byte at 0x83496A78) it steers the orb straight at the
+# hero with the upward part halved. When the orb's speed towards the hero is below 0.1 it adds
+# a tick to +60, and at 1 second it calls ExperienceOrb_Collect_82526510. It also calls that
+# within half a metre of the hero, and clears +60 while absorb is off. Verified in the
+# generated code and by reading live orbs in the game.
+[entrypoint.functions."0x82523E10"]
+name = "ExperienceOrb_Update_82523E10"
+
+# Collects one experience orb. r3 = the orb component, r4 = the entity collecting it, f1 = a
+# multiplier. Adds the orb's XP (+20, times f1) of its type (+28) to the entity through
+# Experience_Add_8251C0A8, then hands the orb's own entity (+4) to sub_82392FF8, after which it
+# is gone. Verified in the generated code and in the game. Called from
+# ExperienceOrb_Update_82523E10.
+[entrypoint.functions."0x82526510"]
+name = "ExperienceOrb_Collect_82526510"
