@@ -1,6 +1,6 @@
 # ReXGlue SDK 0.16.1: overview
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 7a07bdb
+**Status:** open PR #376 · **Commits:** 4121bdc (#376) · **Last checked against:** 7a07bdb
 
 ## What it does
 
