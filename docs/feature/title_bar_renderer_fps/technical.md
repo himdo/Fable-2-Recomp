@@ -1,6 +1,6 @@
 # Title bar renderer + fps: technical notes
 
-**Status:** merged · **Commits:** 5162170 (#291) · **Last checked against:** c8e993b
+**Status:** merged · **Commits:** 5162170 (#291), eb53aad (#374) · **Last checked against:** 85ff8f0
 
 ## Goal
 
