@@ -49,8 +49,6 @@ extern "C" void __imp__OptionsControls_Accept_828D9658(PPCContext& ctx, uint8_t*
 extern "C" void __imp__Picker_Select_828862E8(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Picker_SetHighlighted_82886558(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__IntMap_Find_822641F0(PPCContext& ctx, uint8_t* base);
-extern "C" void __imp__Text_FromId_82301D40(PPCContext& ctx, uint8_t* base);
-extern "C" void __imp__ReleaseGlobalRef_821C6868(PPCContext& ctx, uint8_t* base);
 
 namespace {
 
@@ -59,7 +57,6 @@ using namespace fable2::optionsrow;
 
 constexpr uint32_t kAimRow = 0;     // the game's
 constexpr uint32_t kCameraRow = 1;  // ours
-constexpr uint32_t kOffTextId = 0x820CD510u;  // the game's own "GUI_CONTROLS_OFF"
 
 constexpr const char* kContentsPath = "Foreground.Book.Pages.Page2.Contents";
 
@@ -106,24 +103,7 @@ void SelectChoice(PPCContext& ctx, uint8_t* base, uint32_t picker, int32_t choic
 
 // Off (the game's own text), Vertical, Horizontal, Both, in look_invert.h's order.
 void FillChoices(PPCContext& ctx, uint8_t* base, uint32_t picker, li::Axes shown) {
-  {
-    Frame f(ctx);
-    const uint32_t id = f.at(0), text = f.at(8);
-    W32(id, 0);
-    W32(text, 0);
-    ctx.r3.u64 = id;
-    ctx.r4.u64 = kOffTextId;
-    ctx.r5.s64 = -1;
-    __imp__ConstructRefCounted_8222CF18(ctx, base);
-    ctx.r3.u64 = text;
-    ctx.r4.u64 = id;  // Text_FromId destroys it
-    __imp__Text_FromId_82301D40(ctx, base);
-    ctx.r3.u64 = picker + 44;
-    ctx.r4.u64 = text;
-    __imp__StringList_PushBack_82356488(ctx, base);
-    ctx.r3.u64 = text;
-    __imp__ReleaseGlobalRef_821C6868(ctx, base);
-  }
+  AddGameChoice(ctx, base, picker, kGameOffText);
   const std::string locale = fable2::menu::CurrentGuestLanguage(base);
   for (const char* id : {"Game_Controls_InvertVertical", "Game_Controls_InvertHorizontal",
                          "Game_Controls_InvertBoth"}) {

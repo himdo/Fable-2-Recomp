@@ -264,6 +264,21 @@ struct Values {
   // [patches] disable_msaa: render without the game's multisample anti-aliasing
   // (override of InitRenderSettings_8238DE58, src/core/hotfunc/render/InitRenderSettings_8238DE58.cpp).
   bool disable_msaa = false;
+  // [patches] hud_minimap: the pause menu's region map at the bottom right of the HUD
+  // (src/core/hud_minimap.h): "off", "standard" or "zoom".
+  std::string hud_minimap = "off";
+  // [patches] hud_minimap_zoom_percent: how much larger "zoom" is than "standard", 1 to 200.
+  int32_t hud_minimap_zoom_percent = 130;
+  // [patches] map_icon_*: which of the icons we add are on the HUD mini-map, the last three on the
+  // pause menu's map too (src/core/hotfunc/hud/). Read once, when the game starts.
+  bool map_icon_enemies = true;
+  bool map_icon_people = true;
+  bool map_icon_fighters = true;
+  bool map_icon_heroes = true;
+  bool map_icon_sellers = true;
+  bool map_icon_locked_doors = true;
+  bool map_icon_open_doors = true;
+  bool map_icon_family = true;
   // [patches] realtime_texture_morphing: build the hero/dog morphed skin
   // textures on the GPU (the game's own RealTimeTextureMorphing mode) instead
   // of CPU-compressing a resolved scratch texture, so they are not black on a
@@ -413,6 +428,11 @@ bool SaveSetting(std::string_view section, std::string_view key, std::string_vie
 bool SavePhotoModeGamepadToggle(const std::string& combo);
 // [patches] disable_msaa, written back when the F4 settings menu changes it.
 bool SaveDisableMsaa(bool disable);
+// [patches] hud_minimap, written back when Options > Game or the F4 settings menu changes it.
+// Nothing is written for the value the file already has.
+bool SaveHudMiniMap(const std::string& mode);
+// [patches] hud_minimap_zoom_percent, written back when the F4 settings menu changes it.
+bool SaveHudMiniMapZoom(int32_t percent);
 // [input] invert_camera / invert_aim, written back when Options > Controls or the F4 settings
 // menu changes them. Nothing is written for the value the file already has.
 bool SaveInvertCamera(const std::string& axes);

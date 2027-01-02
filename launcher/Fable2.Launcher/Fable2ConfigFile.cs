@@ -86,6 +86,8 @@ public class Fable2ConfigValues
     public bool DisableMsaa { get; set; } = false;
     public bool RealtimeTextureMorphing { get; set; } = true;
     public bool HeroDogTextureReadback { get; set; } = false;
+    // How much larger the HUD mini-map's Zoom is than Standard. hud_minimap itself is chosen in the game.
+    public int HudMiniMapZoomPercent { get; set; } = 130;
 
     // [perf]
     public bool NativePosePack { get; set; } = false;
@@ -151,8 +153,11 @@ public static class Fable2ConfigFile
         "keyboard_gamepad_map", "keyboard_gamepad_map_p2", "device_assignment",
         "mouse_look", "mouse_look_scale", "mouse_look_mode",
         "mouse_aim_mode", "mouse_aim_sens",
-        "faster_loading",
+        "faster_loading", "hud_minimap_zoom_percent",
     };
+
+    /// <summary>The range of hud_minimap_zoom_percent (src/core/hud_minimap.h).</summary>
+    public const int HudMiniMapZoomMin = 1, HudMiniMapZoomMax = 200;
 
     /// <summary>
     /// One player's device out of a "P1:keyboard,P2:gamepad1" assignment, and the
@@ -309,6 +314,7 @@ public static class Fable2ConfigFile
                     else if (key == "disable_msaa") values.DisableMsaa = ParseBool(rawValue, values.DisableMsaa);
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
                     else if (key == "hero_dog_texture_readback") values.HeroDogTextureReadback = ParseBool(rawValue, values.HeroDogTextureReadback);
+                    else if (key == "hud_minimap_zoom_percent") values.HudMiniMapZoomPercent = Math.Clamp(ParseInt(rawValue, values.HudMiniMapZoomPercent), HudMiniMapZoomMin, HudMiniMapZoomMax);
                     break;
                 case "perf":
                     if (key == "native_pose_pack") values.NativePosePack = ParseBool(rawValue, values.NativePosePack);
@@ -397,6 +403,7 @@ public static class Fable2ConfigFile
             ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
             ("patches", "hero_dog_texture_readback", values.HeroDogTextureReadback ? "true" : "false"),
+            ("patches", "hud_minimap_zoom_percent", values.HudMiniMapZoomPercent.ToString(CultureInfo.InvariantCulture)),
             ("perf", "native_pose_pack", values.NativePosePack ? "true" : "false"),
             ("perf", "hotfunc_yield_every", values.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture)),
             ("perf", "native_constant_packets", values.NativeConstantPackets ? "true" : "false"),

@@ -38,6 +38,8 @@ extern "C" void __imp__Release_RefCounted_829FF648(PPCContext& ctx, uint8_t* bas
 extern "C" void __imp__ConstructRefCounted_8222CF18(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__CopyAssign_RefCounted_821F0108(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__Gui_FindElement_823F8C30(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__Text_FromId_82301D40(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__ReleaseGlobalRef_821C6868(PPCContext& ctx, uint8_t* base);
 // The difficulty feature's override: it sets the text unless it's a slot label.
 extern "C" void GuiElement_SetText_823F8268(PPCContext& ctx, uint8_t* base);
 
@@ -199,6 +201,27 @@ inline void AddChoice(PPCContext& ctx, uint8_t* base, uint32_t picker, const std
   __imp__StringList_PushBack_82356488(ctx, base);  // takes its own reference
   ReleaseWide(ctx, base, wide);
 }
+
+// A choice with one of the game's own texts: `text_id` = the address of the text ID's characters.
+inline void AddGameChoice(PPCContext& ctx, uint8_t* base, uint32_t picker, uint32_t text_id) {
+  Frame f(ctx);
+  const uint32_t id = f.at(0), text = f.at(8);
+  W32(id, 0);
+  W32(text, 0);
+  ctx.r3.u64 = id;
+  ctx.r4.u64 = text_id;
+  ctx.r5.s64 = -1;
+  __imp__ConstructRefCounted_8222CF18(ctx, base);
+  ctx.r3.u64 = text;
+  ctx.r4.u64 = id;  // Text_FromId destroys it
+  __imp__Text_FromId_82301D40(ctx, base);
+  ctx.r3.u64 = picker + 44;
+  ctx.r4.u64 = text;
+  __imp__StringList_PushBack_82356488(ctx, base);
+  ctx.r3.u64 = text;
+  __imp__ReleaseGlobalRef_821C6868(ctx, base);
+}
+constexpr uint32_t kGameOffText = 0x820CD510u;  // "GUI_CONTROLS_OFF"
 
 // --- Labels ---------------------------------------------------------------------------
 

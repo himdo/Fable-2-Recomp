@@ -507,6 +507,7 @@ Cloning the Auto_joinable pair drew a new row in the game's style. Six rows 70 a
 #### 24.3 The code (`src/core/hotfunc/difficulty/OptionsDifficultyRow.cpp`)
 
 - **Create** (`OptionsGame_CreatePickers_828D7290`): after the game's pickers, a sixth one is made the same way and put at index 5, in game only.
+- **Since the HUD mini-map** ([hud_minimap](../hud_minimap/technical.md)) this page has a seventh row, Mini-Map (picker index 6, drawn third), and the rows are 63 apart, each value 28 below its label.
 - **Elements** (`OptionsGame_Populate_828D7588`): if picker 5 can't bind yet, a GUI Lua chunk is posted (`src/core/gui_auto_chunk.h`). The bridge runs it from its GameFace native hooks (`fable2_gui_lua.h` `run_auto`) on the calling state, the only safe place. It clones and renames the label and pickbox, and respaces the six rows.
 - **Bind and fill:** picker 5 is bound to a ref-string handle of our own holding the `...Options.Difficulty_pickbox` path. The choices are Easy / Medium / Hard as wide strings, or a single "Hardcore" / "Hardcore+" on a Hardcore hero, and the current level is selected. The label gets "Difficulty" through `Gui_FindElement_823F8C30` and `GuiElement_SetText_823F8268`.
 - **Down** (`OptionsGame_HandleInput_828D8E80`): when the code was 29 (recorded by a `MenuInput_Translate_82841730` override, never called twice) and the game left the focus on row 4, it moves to row 5 with the game's down sound. Up and left / right are the game's own.
@@ -925,7 +926,7 @@ All of it was read by hand in the generated code on `feature/game-difficulty` at
 | `LuaSaveManager_SaveGame_824E8978` | `.57` | `(mgr, 0)` | Lua `SaveGame` |
 | `LuaSaveManager_AutoSaveGame_824E8D28` | `.208` | `(mgr, 1, 0, 0, 1)` | Lua `AutoSaveGame` |
 | `PauseSaveBox_HandleEvent_82413988` | `.236` | ×2 | Save box (13.2) |
-| `sub_82837610` | `.163:13478` | `(mgr, 0, 1, 0, 1)` | only when `sub_824EBE60` is true; first does `sub_823B3E00` with a float |
+| `sub_82837610` | `.163:13478` | `(mgr, 0, 1, 0, 1)` | only when `sub_824EBE60` is true; first does `ScreenFade_Start_823B3E00` with a float |
 | `Network_DropClient_8230FEB0` | `.251:3927` | `(mgr, 0, 0, 0, 1)` | only when `sub_8230FDD8` is true (the queue-drain inference stands) |
 | `sub_82275F00` | `.256` | | |
 | `sub_82198860` | `.75` | | |

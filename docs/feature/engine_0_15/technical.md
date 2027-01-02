@@ -42,7 +42,7 @@ The kept entries need two fixes in the SDK's codegen. Without them the first hal
 
 The last one wins: SDK default, what the game sets (`seed_cvar` and `ConfigureEngine`, from `Fable2App::OnConfigure`), `fable_2.toml`, `REX_*` environment, command line, runtime (F4 menu, console).
 
-The environment variable is the full name in capitals with `_` for `.`: `REX_GPU_VSYNC`, `REX_FABLE2_MOUSE_LOOK`. The old names don't work there. They do on the command line and in `fable_2.toml`, except `disable_msaa`, `invert_camera` and `invert_aim`: they belong in `fable2_config.toml`, and on the command line they are `--fable2.disable_msaa`, `--fable2.invert_camera` and `--fable2.invert_aim`.
+The environment variable is the full name in capitals with `_` for `.`: `REX_GPU_VSYNC`, `REX_FABLE2_MOUSE_LOOK`. The old names don't work there. They do on the command line and in `fable_2.toml`, except `disable_msaa`, `invert_camera` and `invert_aim`: they belong in `fable2_config.toml`, and on the command line they are `--fable2.disable_msaa`, `--fable2.invert_camera` and `--fable2.invert_aim`. The same goes for `hud_minimap` and `hud_minimap_zoom_percent`.
 
 #### Settings map
 

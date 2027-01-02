@@ -160,6 +160,17 @@ class GameSettings final : public rex::SettingOwner {
               "(the hero's own Invert Aim: up/down), \"off\", \"vertical\", "
               "\"horizontal\" or \"both\".",
               rex::Allowed("game", "off", "vertical", "horizontal", "both"), rex::kNoSave);
+  // HUD mini-map ([patches] hud_minimap, src/core/hotfunc/hud/HudMiniMap.cpp). Set from
+  // fable2_config.toml, Options > Game and the F4 settings menu, and saved to
+  // fable2_config.toml only, like disable_msaa above.
+  REX_SETTING(std::string, hud_minimap, "off",
+              "Mini-map at the bottom right of the HUD (also in Options > Game): \"off\", "
+              "\"standard\" (the whole region) or \"zoom\" (enlarged, follows the hero).",
+              rex::Allowed("off", "standard", "zoom"), rex::kNoSave);
+  REX_SETTING(i32, hud_minimap_zoom_percent, 130,
+              "How much larger the mini-map's \"zoom\" is than \"standard\", in percent "
+              "(100 = twice as large).",
+              rex::Range{1, 200}, rex::kNoSave);
   // Console only (`f2 mouse aimrelease on|off`), not in fable2_config.toml.
   REX_SETTING(bool, mouse_aim_release, true,
               "Direct aim: moving the mouse lets go of a highlighted target, and the "

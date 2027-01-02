@@ -146,7 +146,8 @@ inline void AddOldNames() {
     const std::string& name = setting->GetName();
     const std::string old = name.substr(name.find('.') + 1);
     // A value of these in fable_2.toml would hide the one in fable2_config.toml.
-    const bool config_only = old == "disable_msaa" || old == "invert_camera" || old == "invert_aim";
+    const bool config_only = old == "disable_msaa" || old == "invert_camera" || old == "invert_aim" ||
+                             old == "hud_minimap" || old == "hud_minimap_zoom_percent";
     settings.AddAlias(old, config_only ? "" : name);
     // The launcher of 1.7.0 clears the input settings of this file by their old names.
     settings.SaveUnderAlias(old);

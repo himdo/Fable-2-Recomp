@@ -52,6 +52,8 @@
 // #include "fps_probe.h"
 #include "keyboard_gamepad.h"
 #include "device_routing.h"  // CoopDeviceAssignment (device_assignment cvar routing)
+#include "hud_minimap.h"  // hud_minimap
+#include "hotfunc/hud/hud_minimap_world.h"  // its enemies
 #include "look_invert.h"  // invert_camera / invert_aim
 #include "menu_items.h"
 #include "game_locales.h"
@@ -157,6 +159,8 @@ class Fable2App : public rex::app::TitleApp {
   rex::ScopeGuard disable_msaa_guard_;
   rex::ScopeGuard invert_camera_guard_;
   rex::ScopeGuard invert_aim_guard_;
+  rex::ScopeGuard hud_minimap_guard_;
+  rex::ScopeGuard hud_minimap_zoom_guard_;
   rex::ScopeGuard keys_guard_;
   rex::ScopeGuard wheel_guard_;
   std::jthread alloc_watch_;
@@ -495,6 +499,10 @@ class Fable2App : public rex::app::TitleApp {
     // (Options > Controls), so they work like disable_msaa above.
     fable2::SetTitleDefault("fable2.invert_camera", cfg.invert_camera);
     fable2::SetTitleDefault("fable2.invert_aim", cfg.invert_aim);
+    // hud_minimap (Options > Game) too.
+    fable2::SetTitleDefault("fable2.hud_minimap", cfg.hud_minimap);
+    fable2::SetTitleDefault("fable2.hud_minimap_zoom_percent",
+                            std::to_string(cfg.hud_minimap_zoom_percent));
     // What the game needs in the SDK, the GPU driver's settings included.
     fable2::ConfigureEngine(cfg);
     // Before the SDK's systems start their threads, so they all inherit the mask.
@@ -549,6 +557,37 @@ class Fable2App : public rex::app::TitleApp {
           fable2::SetSetting("invert_camera", li::Name(chosen.camera));
           fable2::SetSetting("invert_aim", li::Name(chosen.aim));
         });
+      });
+    }
+    // hud_minimap changes in the game too (Options > Game), so it works the same way.
+    {
+      namespace hm = fable2::hudminimap;
+      const auto write = [this](auto save) {
+        if (GetUI().IsUIThread()) {
+          save();
+        } else {
+          GetUI().PostTask(save);
+        }
+      };
+      hm::AspectSource() = &fable2::fitwindow::CurrentAspect;
+      hm::Current().store(
+          hm::Parse(fable2::Settings().hud_minimap.Get()).value_or(hm::kDefaultMode));
+      hud_minimap_guard_ =
+          fable2::Settings().hud_minimap.OnChange([write](const std::string& text) {
+            const auto mode = hm::Parse(text);
+            if (!mode) return;
+            hm::Current().store(*mode);
+            write([mode] { fable2::config::SaveHudMiniMap(hm::Name(*mode)); });
+          });
+      hm::ZoomPercent().store(fable2::Settings().hud_minimap_zoom_percent.Get());
+      hud_minimap_zoom_guard_ =
+          fable2::Settings().hud_minimap_zoom_percent.OnChange([write](const i32& percent) {
+            hm::ZoomPercent().store(percent);
+            write([percent] { fable2::config::SaveHudMiniMapZoom(percent); });
+          });
+      // Accept on Options > Game runs on a game thread; the setting is stored from here.
+      hm::SetSaver([this](hm::Mode mode) {
+        GetUI().PostTask([mode] { fable2::SetSetting("hud_minimap", hm::Name(mode)); });
       });
     }
     fable2::bench::open_at_main_menu = fable2::Settings().benchmark.Get();
@@ -723,6 +762,7 @@ class Fable2App : public rex::app::TitleApp {
       fable2::console::service_world_thread(c, b);
       // The difficulty chosen on the New Game cards or with F8 (no RunScript).
       fable2::difficulty::OnWorldUpdate(c, b);
+      fable2::hudminimap::OnWorldUpdate(c, b);  // the enemies on the HUD mini-map
     };
     fable2::photomode::game_command_busy() = [] {
       auto& c = fable2::console::S();

@@ -27328,17 +27328,12 @@ name = "HashNamedEntry_82188B88"
 [entrypoint.functions."0x82815CB0"]
 name = "ProcessNamedValue_82815CB0"
 
-# Processes a named-value payload (the lighter twin of ProcessNamedValue_82815CB0). It reads the
-# descriptor at b->4 and bails when it is null or its validity count (->31) is not positive; otherwise
-# it reads the 16-bit field at ->28, tests its sign bit (r28 = value & 1), loads a small block of
-# constants from a .data table, and walks the payload starting at (b->4) + 32, routing values through
-# GetFlag_82226ED8 and ProcessFloatOp_82814BA8 (plus sub_823F8158). This is the second "decode this
-# named value" branch driven by ProcessDispatch3_82815C28.
-# Part of the 0x82815 dispatch cluster (sibling of ProcessNamedValue_82815CB0 / ProcessDispatch3_82815C28).
-# 174 lines, 3 callees (GetFlag_82226ED8, ProcessFloatOp_82814BA8, sub_823F8158). 1 caller:
-# ProcessDispatch3_82815C28.
+# Hands a texture's scale and pivot on to its material. r4 = the element's attributes. When one of
+# scaleu, scalev, pivotu and pivotv (the name hashes at 0x834BE2D8 to 0x834BE2E4) has changed it reads
+# all four (sub_823F8158) and passes them to ProcessFloatOp_82814BA8. No other texture attribute gets
+# through. Called by ProcessDispatch3_82815C28. Verified in the generated code and in game.
 [entrypoint.functions."0x82815E00"]
-name = "ProcessNamedValue2_82815E00"
+name = "GuiTexture_ApplyScaleAndPivot_82815E00"
 
 # Tests whether a float value is within a tolerance of a reference, and flags the result. It stages the
 # incoming float (f1) on the stack, does a 16-byte vector copy of the payload at obj+64, then computes
@@ -44448,9 +44443,11 @@ name = "ProcessAndProcessAndProcess1680_82CE04C8"
 [entrypoint.functions."0x82497878"]
 name = "ProcessAndProcessAndProcess1681_82497878"
 
-# Process a structure by linearly searching (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and eighty-second form). It takes a structure and performs a linear search (LinearSearch). This is a frequently-called helper in the 0x82284 process cluster. 53 lines. 1 callee. 10 callers.
+# Reads one of a GUI element's attributes: r3 = the element, r4 = the attribute's name hash (opacity:
+# the word at 0x834BE200), r5 = where the 4-byte value goes. Returns 1, or 0 (nothing written) if
+# the element doesn't have it. Verified in the generated code, and in game for opacity (0-100).
 [entrypoint.functions."0x822844B0"]
-name = "ProcessAndProcessAndProcess1682_822844B0"
+name = "GuiElement_GetNumber_822844B0"
 
 # Process a large structure by linearly searching (seven hundred and one hundred and one hundred and one hundred and one hundred and three hundred and one hundred and eighty-third form). It takes a structure and drives a sub-operation (ProcessAndProcessAndProcess1682). Part of the 0x823F7 process cluster. 215 lines. 1 callee. 3 callers.
 [entrypoint.functions."0x823F7B78"]
@@ -50665,6 +50662,169 @@ name = "Gui_GoToSlide_823F9140"
 # overrides it for the slot label (docs/feature/difficulty_settings/technical.md 19.4).
 [entrypoint.functions."0x823F8268"]
 name = "GuiElement_SetText_823F8268"
+
+# --- The HUD mini-map (docs/feature/hud_minimap/technical.md) ---
+
+# The HUD's update, on every GUI tick. r3 = the HUD object (*(*(0x834968A4)+32), its GameFace
+# presentation at +4), f1 = the time. Updates each part of the HUD; does nothing while there is no
+# game (byte 101 of the GUI root). Called by GuiManager_Update_82286B40. Verified in the generated
+# code; the HUD mini-map runs after it (docs/feature/hud_minimap/technical.md).
+[entrypoint.functions."0x82293568"]
+name = "Hud_Update_82293568"
+
+# Pause menu map: places the quest markers. r3 = the page. After MapScreen_MeasureMap_82410150, one
+# MapScreen_PlaceMarker_82410390 per marker, with the element's name handle: 0x83497CB0 (Quest),
+# 0x83497CB4 (QuestExit: the way out of the region to the active quest) or 0x83497CB8 (QuestGiver).
+# Verified in the generated code and against the pause menu's map in game.
+[entrypoint.functions."0x8240F508"]
+name = "MapScreen_UpdateQuestMarkers_8240F508"
+
+# Pause menu map: fills the legend. r3 = the page, r4 = its presentation, r5 = whether the active
+# quest is in this region. Rows 1 to 9 of "...MiniMap.Legend.Fixed.KeyName" / "KeyImage" get a text
+# and a picture (MapScreen_SetLegendRow_8240FE80); what is left of the nine is hidden. Called once when the page opens,
+# before its scroller is set up. Verified in the generated code and in game.
+[entrypoint.functions."0x8240FA10"]
+name = "MapScreen_FillLegend_8240FA10"
+
+# Pause menu map: a world position to a place on the map. r3 = out (vec4: x, depth, y), r4 = the page
+# (+52 the region's size, +64 the map's centre, +84 its rotation to north, +216 / +224 / +240 the
+# def's IconTransform rotation, offset and scale), r5 = the position (overwritten), f1 = the map's
+# size (240). Verified in the generated code.
+[entrypoint.functions."0x8240FFB8"]
+name = "MapScreen_WorldToMap_8240FFB8"
+
+# Pause menu map: reads the map picture's centre (page+64) and radius (page+80) from the screen in
+# front. r3 = the page; returns 0 when the elements aren't there. Verified in the generated code.
+[entrypoint.functions."0x82410150"]
+name = "MapScreen_MeasureMap_82410150"
+
+# Pause menu map: shows one marker. r3 = the page, r4 = the marker element's name handle, r5 = the
+# world position (vec4). Called by MapScreen_UpdateQuestMarkers_8240F508. Verified in the generated
+# code.
+[entrypoint.functions."0x82410390"]
+name = "MapScreen_PlaceMarker_82410390"
+
+# The current region's MinimapInfo def. Out: r4 = the picture's texture handle, r5 = degrees to north
+# (float), r6 = IconTransformRotation (float), r7 = IconTransformX/Y/Z (vec4), r8 = IconTransformScale
+# (float), r9 = HasProperMinimap (byte). Nothing is written when the region has no def. Verified in
+# the generated code (the def's field names).
+[entrypoint.functions."0x82410740"]
+name = "MapScreen_ReadRegionInfo_82410740"
+
+# Sets a GameFace element's position.x / y / z. r3 = the element, r4 = its presentation, f1-f3 = the
+# values. Verified in the generated code and in game (the HUD mini-map).
+[entrypoint.functions."0x823F7678"]
+name = "GuiElement_SetPosition_823F7678"
+
+# Sets a GameFace element's rotation.x / y / z, in radians. r3 = the element, r4 = its presentation,
+# f1-f3 = the values. Verified in the generated code and in game (the HUD mini-map).
+[entrypoint.functions."0x823F7960"]
+name = "GuiElement_SetRotation_823F7960"
+
+# Shows or hides a GameFace element by scaling its opacity by 1024 or 1/1024, so the opacity it had
+# comes back. r3 = the element, r4 = its presentation, r5 = shown. Verified in the generated code.
+[entrypoint.functions."0x823F86F8"]
+name = "GuiElement_SetVisible_823F86F8"
+
+# The local player's record: IntMap_Find_822641F0 on *(*(0x83496920)+12)+156 with key 1, or 2 for a
+# co-op guest (bytes +52 / +53 of the session at +140). Verified in the generated code; that key 2
+# is the guest is an inference.
+[entrypoint.functions."0x821C7D38"]
+name = "Players_GetLocal_821C7D38"
+
+# The character entity of a player record (Players_GetLocal_821C7D38), from the weak handle at +12;
+# 0 when it is gone. Verified in the generated code.
+[entrypoint.functions."0x82455F20"]
+name = "Player_GetCharacter_82455F20"
+
+# The dog entity of a player object, from the weak handle at +192; 0 when there is none. The pause
+# menu's map puts its dog marker there. Verified in the generated code.
+[entrypoint.functions."0x8235F3D8"]
+name = "Player_GetDog_8235F3D8"
+
+# The direction an entity faces. r3 = out (vec4), r4 = the entity (its body at +124 gives a
+# rotation, vtable +68). Verified in the generated code (the pause menu's hero arrow).
+[entrypoint.functions."0x821E70C8"]
+name = "Entity_GetForward_821E70C8"
+
+# Whether an entity (r4) is a spouse or child in the hero's family component (r3): compares its id
+# with the households in the list at +16. Lua's PlayerFamily.IsFamilyMember. Verified in the
+# generated code.
+[entrypoint.functions."0x828259A0"]
+name = "PlayerFamily_IsFamilyMember_828259A0"
+
+# Pause menu map: shows one row of the legend. r4 = the presentation, r5 = the row's number, r6 = the
+# text's id, r7 = the picture. Finds the row's KeyName and KeyImage, shows both and sets the text.
+# Called for each row by MapScreen_FillLegend_8240FA10. Verified in the generated code; that r7 is the
+# picture is read from that caller.
+[entrypoint.functions."0x8240FE80"]
+name = "MapScreen_SetLegendRow_8240FE80"
+
+# Pause menu map: sets the page up for the region. r3 = the page. Puts the region's picture from
+# MapScreen_ReadRegionInfo_82410740 on the map element (the texture handle at +512 of its model, the
+# changed flag at +548), and keeps the larger side of the region's bounds at page+52. Verified in the
+# generated code.
+[entrypoint.functions."0x8240DD98"]
+name = "MapScreen_SetUp_8240DD98"
+
+# Pause menu map: makes a marker 20 units wide. r4 = the marker's model; writes its four corners, x at
+# +16 and z at +24, 64 bytes apart. Called by MapScreen_PlaceMarker_82410390 for each marker and by
+# sub_82410D98. Verified in the generated code and in game.
+[entrypoint.functions."0x82410620"]
+name = "MapScreen_SetMarkerCorners_82410620"
+
+# Sets a GameFace element's opacity. r3 = the element, r4 = its presentation, f1 = the opacity, which
+# is scaled before it is stored. Uses the same attribute, the word at 0x834BE200, as
+# GuiElement_GetNumber_822844B0 does for opacity. Verified in the generated code.
+[entrypoint.functions."0x823F8510"]
+name = "GuiElement_SetOpacity_823F8510"
+
+# Looks up the elements of a mini-map the HUD was meant to have. hud.bgf has none of them, so the
+# HUD's own mini-map never shows. Called by sub_827CD8B8. Verified in the generated code and the file.
+[entrypoint.functions."0x827CEAA8"]
+name = "Hud_BindMinimapElements_827CEAA8"
+
+# The HUD's gestures at the bottom left: works out what the four directions offer, and closes the
+# display when that is nothing. r3 = their object. Called by Hud_Update_82293568. Seen in game (it
+# closes with every swing of a sword); the details are an inference.
+[entrypoint.functions."0x82406650"]
+name = "Hud_UpdateGestures_82406650"
+
+# Starts a screen fade. r3 = the fade (+0 progress, +4 seconds, +8 and +12 the colours it goes from and
+# to, opacity in the last byte), r4 = the colour to go to, f1 = the seconds. It goes from the colour
+# shown now (ScreenFade_GetColour_822C7968). Loading, region changes and Lua's GUI.FadeScreenOut /
+# FadeScreenIn use it. Verified in the generated code and in game.
+[entrypoint.functions."0x823B3E00"]
+name = "ScreenFade_Start_823B3E00"
+
+# The colour a screen fade shows now: the mix of its two colours by its progress. r3 = out (4 bytes),
+# r4 = the fade (see ScreenFade_Start_823B3E00). Verified in the generated code.
+[entrypoint.functions."0x822C7968"]
+name = "ScreenFade_GetColour_822C7968"
+
+# Finds an entity by its id. r3 = the world's entity table (the first word of the world object), r4 =
+# the address of the 8-byte id. Returns the entity, 0 when it is gone. Verified in the generated code
+# (a search in the map at +136) and in game.
+[entrypoint.functions."0x82264448"]
+name = "EntityTable_FindById_82264448"
+
+# Collects the entities in the cells of the world's grid around a place. r3 = the world's part with the
+# grid, r4 = the place, r5 = the filter and the list to add to. The grid has layers of square cells,
+# each cell a list of {entry, next} with the entity at entry+4; a counter at entry+76 keeps an entity
+# in several cells from being taken twice. Verified in the generated code.
+[entrypoint.functions."0x823B1B30"]
+name = "EntityGrid_CollectNearby_823B1B30"
+
+# Whether something has run out of health. r3 = its health component (+4 the entity, +20 the health).
+# Does nothing while the health is above 0.0001. Called by HealthComp_Modify_8268BD90 among others.
+# The limit is verified in the generated code; that the rest carries out the death is an inference.
+[entrypoint.functions."0x8268E3A0"]
+name = "HealthComp_CheckDeath_8268E3A0"
+
+# Lua Villager.GetOccupation: a villager's job (EJobType in the game's scripts). r3 = the villager
+# component; returns the word at +156. Verified in the generated code and in game.
+[entrypoint.functions."0x8278A6B0"]
+name = "LuaVillager_GetOccupation_8278A6B0"
 
 # Formats a wide string into a string handle. r3 = &handle, r4 = a UTF-16 format, r5... = the
 # arguments (saved to the stack for sub_82CAA2B8, a wide vsprintf into a 4096-character buffer, or a

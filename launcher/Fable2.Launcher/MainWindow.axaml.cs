@@ -272,6 +272,8 @@ public partial class MainWindow : Window
         AimSensitivityLabel.Text = Localization.GetText("Launcher_FieldAimSensitivity");
         AimSensitivityDescription.Text = Localization.GetText("Launcher_DescriptionAimSensitivity");
         PatchesDescription.Text = Localization.GetText("Launcher_DescriptionPatches");
+        MiniMapZoomLabel.Text = Localization.GetText("Launcher_FieldMiniMapZoom");
+        MiniMapZoomDescription.Text = Localization.GetText("Launcher_DescriptionMiniMapZoom");
         HotFuncYieldDescription.Text = Localization.GetText("Launcher_DescriptionHotFuncYield");
         HotFuncYieldLabel.Text = Localization.GetText("Launcher_FieldHotFuncYieldEvery");
         PreloadGameDataLabel.Text = Localization.GetText("Launcher_LabelPreloadGameData");
@@ -1635,6 +1637,8 @@ public partial class MainWindow : Window
             SelectByTag(InvertAimCombo, Fable2ConfigFile.NormalizeInvertMode(_advanced.InvertAim));
             HotFuncYieldSlider.Value = Math.Clamp(_advanced.HotFuncYieldEvery, 0, 16);
             HotFuncYieldBox.Text = _advanced.HotFuncYieldEvery.ToString(CultureInfo.InvariantCulture);
+            MiniMapZoomSlider.Value = _advanced.HudMiniMapZoomPercent;
+            MiniMapZoomBox.Text = _advanced.HudMiniMapZoomPercent.ToString(CultureInfo.InvariantCulture);
             PreloadGameDataCheck.IsChecked = _advanced.PreloadGameData;
             PerformanceCoresCheck.IsChecked = _advanced.PreferPerformanceCores;
             SelectByTag(AudioOutputCombo, Fable2ConfigFile.NormalizeOutputChannels(_advanced.OutputChannels));
@@ -2438,6 +2442,25 @@ public partial class MainWindow : Window
         }
     }
 
+    private void MiniMapZoomSliderChanged(object? sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (MiniMapZoomBox is not null)
+            MiniMapZoomBox.Text = ((int)e.NewValue).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private void MiniMapZoomBoxLostFocus(object? sender, RoutedEventArgs e)
+    {
+        int value = ReadMiniMapZoom();
+        MiniMapZoomSlider.Value = value;
+        MiniMapZoomBox.Text = value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The number in the box, kept in the range; the slider's when it isn't a whole number.</summary>
+    private int ReadMiniMapZoom() =>
+        int.TryParse(MiniMapZoomBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            ? Math.Clamp(value, Fable2ConfigFile.HudMiniMapZoomMin, Fable2ConfigFile.HudMiniMapZoomMax)
+            : (int)MiniMapZoomSlider.Value;
+
     private void HotFuncYieldSliderChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
         if (HotFuncYieldBox is not null)
@@ -2530,6 +2553,7 @@ public partial class MainWindow : Window
         _advanced.InvertAim = Fable2ConfigFile.NormalizeInvertMode(SelectedTag(InvertAimCombo));
         _advanced.MouseAimSens = ReadDoubleBox(MouseAimSensBox, _advanced.MouseAimSens,
             Fable2ConfigFile.MouseAimSensMin, Fable2ConfigFile.MouseAimSensMax);
+        _advanced.HudMiniMapZoomPercent = ReadMiniMapZoom();
         _advanced.HotFuncYieldEvery = int.TryParse(HotFuncYieldBox.Text, NumberStyles.Integer,
             CultureInfo.InvariantCulture, out int yieldEvery)
             ? Math.Clamp(yieldEvery, 0, 4096) : (int)HotFuncYieldSlider.Value;
