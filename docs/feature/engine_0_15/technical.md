@@ -188,7 +188,7 @@ On Windows 11 (GOTY Italy, 4K at 3x, RTX 5070 Ti):
 
   A region loaded in 3.2 to 4.2 s on 1.7.0 and in 2.5 to 3.6 s on 0.15. In the first run with D3D12, with an empty shader cache, the film through Bowerstone had 23 frames over 50 ms, the longest 635 ms; in the later runs none.
 
-The same as on 0.10: the left part of the HUD is cut off at 4:3; the dog is black with `realtime_texture_morphing` off; closing the window on a Hardcore+ hero saves, but the window stays open until it is closed again.
+The same as on 0.10: the left part of the HUD is cut off at 4:3, and the dog is black with `realtime_texture_morphing` off.
 
 ### Windows only and still open
 
