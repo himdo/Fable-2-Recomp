@@ -227,7 +227,7 @@ It starts the game on a copy of the saves, plays `tools/scenarios/benchmark.txt`
 - Only the average FPS and the 1% low get a verdict. The slowest frame and the stutters vary by chance, and the guards' cost isn't a score.
 - Below the table: which settings, build or renderer changed since the previous run, and when to run again.
 - The lines get closer together when there are many, so a page fits on any window.
-- The list of tests shows four at a time and scrolls.
+- The list of tests shows four at a time and scrolls. A bar on its right shows which part of the list is in view.
 
 ### Commit stamp
 
