@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -573,6 +574,7 @@ public sealed class ReleaseUpgrader
     {
         string[] added = plan.Where(file => file.Action == UpgradeAction.Add).Select(file => file.Path).ToArray();
         string? kept = null;
+        LoadAllAssemblies();
         WriteJournal(Applying, added);
         try
         {
@@ -617,6 +619,20 @@ public sealed class ReleaseUpgrader
                                        exception.Message, exception);
         }
         return new UpgradeResult(staged.Manifest.Version, plan, kept);
+    }
+
+    // A single-file exe opens itself by path for each assembly, and after the switch that is the new exe.
+    private static void LoadAllAssemblies()
+    {
+        var seen = new HashSet<string>();
+        var pending = new Stack<Assembly>([typeof(ReleaseUpgrader).Assembly]);
+        while (pending.TryPop(out Assembly? assembly))
+            foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
+            {
+                if (!seen.Add(reference.FullName)) continue;
+                try { pending.Push(Assembly.Load(reference)); }
+                catch (Exception exception) when (exception is IOException or BadImageFormatException) { }   // not shipped
+            }
     }
 
     // Copies of the release files the player had changed, so an upgrade never loses an edit.
