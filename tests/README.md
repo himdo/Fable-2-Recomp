@@ -295,6 +295,10 @@ recent and stale render-time limits stay strict.
 string key take the short path, nil leaves the null metatable in r3, and a
 result that overlaps sees the word stored before it.
 
+`test_memory_guards.cpp` covers the check the probes make before they read guest
+memory (`src/diagnostics/host_memory.h`): a readable page passes, and a range
+that starts in, or runs into, an unreadable page is refused.
+
 `test_native_constant_packets.cpp` covers `[perf] native_constant_packets`
 (`src/core/hotfunc/render/constant_packets.h`): runs of constants are read from
 the mask high bit first, the full width included, a packet that would need a

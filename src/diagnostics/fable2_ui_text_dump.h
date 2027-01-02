@@ -6,8 +6,8 @@
 // printable ASCII so we can locate the "Press A to start" bytes and the string
 // offset inside a text item.
 //
-// All guest reads are guarded with VirtualQuery (Windows) so uncommitted arena
-// pages are skipped instead of faulting.
+// All guest reads are guarded (VirtualQuery, or hostmem::Readable on Linux) so
+// uncommitted arena pages are skipped instead of faulting.
 //
 //   FABLE2_UI_TEXT_DUMP=1           enable
 //   FABLE2_UI_TEXT_DUMP_FRAMES=N    default 12
@@ -24,6 +24,8 @@
 #include <cstring>
 
 #include <rex/ppc/context.h>
+
+#include "host_memory.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -42,8 +44,7 @@ inline bool page_readable(const void* p) {
          (mbi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY |
                          PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)) != 0;
 #else
-  (void)p;
-  return true;
+  return hostmem::Readable(reinterpret_cast<uintptr_t>(p), 1);
 #endif
 }
 

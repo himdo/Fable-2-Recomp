@@ -48,6 +48,7 @@
 #include <rex/ppc/context.h>
 
 #include "fable2_ui_render_probe.h"
+#include "host_memory.h"
 
 namespace fable2::textappend {
 
@@ -193,33 +194,12 @@ inline bool wr(uint64_t h, size_t n) {
   }
   return true;
 #else
-  (void)h;
-  (void)n;
-  return true;
+  return hostmem::Readable(h, n);
 #endif
 }
 
 // Readable (committed, not NOACCESS) -- vtables live in read-only pages.
-inline bool rdable(uint64_t h, size_t n) {
-#ifdef _WIN32
-  uint64_t end = h + n;
-  uint64_t cur = h;
-  while (cur < end) {
-    MEMORY_BASIC_INFORMATION m = {};
-    if (!VirtualQuery((void*)cur, &m, sizeof(m))) return false;
-    if (m.State != MEM_COMMIT) return false;
-    if (m.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
-    const uint64_t page_end = (uint64_t)m.BaseAddress + m.RegionSize;
-    if (page_end <= cur) break;
-    cur = page_end < end ? page_end : end;
-  }
-  return true;
-#else
-  (void)h;
-  (void)n;
-  return true;
-#endif
-}
+inline bool rdable(uint64_t h, size_t n) { return hostmem::Readable(h, n); }
 
 inline bool rdable2(const uint8_t* base, uint32_t a, size_t n) {
   return rdable(host_addr(base, a), n);
