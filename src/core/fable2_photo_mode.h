@@ -1239,6 +1239,9 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
   using namespace detail;
   State& g = st();
   diag_pad_reads().fetch_add(1, std::memory_order_relaxed);
+  // Co-op: a pause stops the world update, but while there is a hero a game is still running.
+  if (user == 0 && config::Get().enable_coop && fable2::difficulty::CurrentIndex() >= 0)
+    fable2::coop::NoteWorldSample(false);
   if (result != 0 || !ptr_ok(state_ptr)) {
     std::lock_guard<std::mutex> lock(g.pad_mutex);
     g.pad[user & 3] = Pad{};  // disconnected: no stale stick drift

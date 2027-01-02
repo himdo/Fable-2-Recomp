@@ -1,6 +1,6 @@
 # Enable co-op: technical notes
 
-**Status:** merged · **Commits:** 608db07 (#272) · **Last checked against:** 431d23c
+**Status:** merged · **Commits:** 608db07 (#272), 1b2afcc (#370) · **Last checked against:** 7a07bdb
 
 ## Goal
 
@@ -114,10 +114,12 @@ two things clear it:
   timer, the difficulty feature's Hardcore window), so it is the right place
   for "player 2 stops existing". That is the only line added to the override;
   it touches no guest state.
-- the world update going quiet for `kPumpStaleMs` (60 s). This is the backstop
+- no sample for `kPumpStaleMs` (60 s). This is the backstop
   for any other route back to the menu, and it is deliberately much longer
   than a region load or a long cutscene, because none of those may disconnect
-  player 2.
+  player 2. The pause menu stops the world update, so player 1's pad read sends
+  samples too, as long as there is a hero
+  (`docs/fix/coop_join_screen_timeout/`).
 
 `coop_join_in_game_only = false` opts out of the device gate entirely, for the
 case where the latch never closes — the one failure mode of this design, and
@@ -725,8 +727,8 @@ profile" side (see "Known issues" in `overview.md`):
   worked in the world). The closing half was not: it closes on
   `Game_QuitToFrontEnd_8233CAC8`, which is the only entry into the front-end
   transition in the generated code, and otherwise after 60 s without a world
-  update. If some path misses both, player 2 would stay connected in the main
-  menu, which is the old black-menu hazard; `coop_join_in_game_only = false`
+  update and without a hero. If some path misses both, player 2 would stay
+  connected in the main menu, which is the old black-menu hazard; `coop_join_in_game_only = false`
   and `enable_coop = false` are the escape hatches and the startup log says
   which state was in effect.
 - Photo mode's mouse camera while player 1 is on a gamepad (mouse look is only
