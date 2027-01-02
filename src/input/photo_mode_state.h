@@ -523,6 +523,12 @@ inline std::atomic<int64_t>& pad_rebind_started_ms() {
   static std::atomic<int64_t> v{0};
   return v;
 }
+// A press counts once: in co-op player 1's read (host XInput) holds player 2's pad as well.
+inline bool PadTogglePressed(uint16_t buttons, const uint16_t (&last)[4], uint16_t mask) {
+  for (const uint16_t held : last)
+    if ((held & mask) == mask) return false;
+  return mask != 0 && (buttons & mask) == mask;
+}
 // Saves the shortcut to fable2_config.toml (set by the app).
 inline std::function<void(const std::string&)>& pad_toggle_saver() {
   static std::function<void(const std::string&)> f;

@@ -1242,6 +1242,7 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
   if (result != 0 || !ptr_ok(state_ptr)) {
     std::lock_guard<std::mutex> lock(g.pad_mutex);
     g.pad[user & 3] = Pad{};  // disconnected: no stale stick drift
+    g.toggle_prev[user & 3] = 0;
     return;
   }
   Pad p;
@@ -1333,12 +1334,8 @@ inline void on_pad_read(PPCContext& ctx, uint8_t* base, uint32_t user, uint32_t 
     }
     g.toggle_prev[u] = all;
   } else {
-    const uint16_t mask = pad_toggle_mask().load();
-    if (cfg.photo_mode_enabled && mask != 0) {
-      const bool now = (all & mask) == mask;
-      const bool before = (g.toggle_prev[u] & mask) == mask;
-      if (now && !before) request_toggle();
-    }
+    if (cfg.photo_mode_enabled && PadTogglePressed(all, g.toggle_prev, pad_toggle_mask().load()))
+      request_toggle();
     g.toggle_prev[u] = all;
   }
 
