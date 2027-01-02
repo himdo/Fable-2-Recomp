@@ -15,6 +15,7 @@ When you finish a fix or a feature, add or update its folder and its row below. 
 | --- | --- | --- | --- |
 | [alt_tab_script_crash](fix/alt_tab_script_crash/overview.md) | merged | c5c80ff (#189), 266f181 (#195) | Crash after alt-tab: the direct mouse camera started a game script from the render thread |
 | [amd_gpu_hang](fix/amd_gpu_hang/overview.md) | merged | SDK 0fe6654 (rexglue-sdk#29), pin in 2df8825 (#158) | RX 7000/9000 GPU hang in Wraithmarsh: negative relative constant index read 4 GB away |
+| [coop_join_screen_timeout](fix/coop_join_screen_timeout/overview.md) | no commit yet | — | Player 2's controller was disconnected when the co-op join screen stayed open for a minute: the world stops updating there, and the co-op gate took that for the main menu |
 | [f5_menu_message_box](fix/f5_menu_message_box/overview.md) | merged | 136838f (#343) | F5 stopped opening its menu after a message box, such as Get Player Position: a clean-up meant for loads ended the menu's script |
 | [fortunes_tower_hint_overlap](fix/fortunes_tower_hint_overlap/overview.md) | merged | 86c7d0b (#289) | Fortune's Tower drew "Adjust Bet" under "Take Offer": a long fade-in on the hint outlived the deal's fade-out; the patched movie now lets the newest fade on a clip win |
 | [fps_cap](fix/fps_cap/overview.md) | merged | 73d89b0, 62b4db2, d28da25 (#143), e0c69c0 (#135) | The game's 30 FPS lock, and vsync presenting at refresh + 30 |

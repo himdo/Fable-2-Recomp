@@ -12,7 +12,9 @@
 // The samples come from the GameWorldState_Update_821D43D8 override in
 // src/core/fable2_photo_mode.h, which publishes photo mode's own
 // world_is_top() predicate here: the world state is on top of the game-state
-// stack, i.e. the world is updating and nothing is over it.
+// stack, i.e. the world is updating and nothing is over it. A screen that
+// stops the world update, such as the pause menu, gives no samples, so player
+// 1's pad read sends them too while player 1 has a hero.
 //
 // What this gate must NOT do is treat "something is over the world" as "player
 // 2 has left": the co-op join screen itself is one of those somethings. Fable 2
@@ -27,10 +29,9 @@
 //   - Game_QuitToFrontEnd_8233CAC8 (its override calls NoteLeftGameplay()):
 //     the game's single entry point into the front-end transition, used by
 //     Quit and Save-and-Quit from the pause menu and by the frame loop.
-//   - the world update going quiet for kPumpStaleMs: a backstop for any other
-//     route back to the menu. It is deliberately far longer than a region
-//     load, a cutscene or a browse through the menus, because none of those
-//     may disconnect player 2.
+//   - no sample for kPumpStaleMs: a backstop for any other route back to the
+//     menu. It is deliberately far longer than a region load or a cutscene,
+//     because none of those may disconnect player 2.
 //
 // Header-only and dependency-free (std only), so tests/native/test_coop_routing.cpp
 // builds it on its own.
@@ -42,13 +43,13 @@
 
 namespace fable2::coop {
 
-// With no world-update sample for this long, no game is running any more
-// (the world state is gone, or the guest thread that pumps it is). The
-// sampling interval is 250 ms (kSampleIntervalMs in fable2_photo_mode.h), so
-// this is 240 missed samples: long enough that a region load, a long
-// cutscene or a slow frame cannot reach it, short enough that a session that
-// ends up back in the front end without going through
-// Game_QuitToFrontEnd_8233CAC8 still disconnects player 2 within a minute.
+// With no sample for this long, no game is running any more (the world
+// update has stopped and player 1 has no hero). The world update's sampling
+// interval is 250 ms (kSampleIntervalMs in fable2_photo_mode.h), so this is
+// 240 missed samples: long enough that a region load, a long cutscene or a
+// slow frame cannot reach it, short enough that a session that ends up back in
+// the front end without going through Game_QuitToFrontEnd_8233CAC8 still
+// disconnects player 2 within a minute.
 inline constexpr int64_t kPumpStaleMs = 60000;
 
 inline int64_t NowMs() {
@@ -57,9 +58,9 @@ inline int64_t NowMs() {
 }
 
 namespace detail {
-// NowMs() of the last world-update sample of any kind, or 0 when none has
-// arrived (or since the latch was cleared). "The world update is being
-// pumped", not "the world is on top".
+// NowMs() of the last sample of any kind, or 0 when none has arrived (or
+// since the latch was cleared). "A game is still there", not "the world is
+// on top".
 inline std::atomic<int64_t>& last_sample_ms() {
   static std::atomic<int64_t> value{0};
   return value;
@@ -73,8 +74,8 @@ inline std::atomic<bool>& in_game() {
 }
 }  // namespace detail
 
-// Record one sample of the world state's update. Called from the world-update
-// override on the guest thread; `world_on_top` is world_is_top()'s result.
+// Record one sample. Called on the guest thread from the world-update override,
+// where `world_on_top` is world_is_top()'s result, and from the pad read, with false.
 inline void NoteWorldSample(bool world_on_top, int64_t now_ms) {
   detail::last_sample_ms().store(now_ms, std::memory_order_relaxed);
   if (world_on_top) detail::in_game().store(true, std::memory_order_relaxed);
@@ -89,8 +90,8 @@ inline void NoteLeftGameplay() {
 }
 
 // True while a game is running: the world has been on top at least once and
-// its update is still being pumped. Safe from any thread; called from the
-// input poll (a different thread from the sampler).
+// samples still arrive. Safe from any thread; called from the input poll (a
+// different thread from the samplers).
 inline bool GameplayActive(int64_t now_ms) {
   if (!detail::in_game().load(std::memory_order_relaxed)) return false;
   const int64_t last = detail::last_sample_ms().load(std::memory_order_relaxed);
