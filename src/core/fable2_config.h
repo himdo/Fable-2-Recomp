@@ -261,6 +261,10 @@ struct Values {
   // camera passes to the renderer (hook fable2_hook_disable_motion_blur in
   // src/core/fable2_hooks.cpp). false = original.
   bool disable_motion_blur = false;
+  // [patches] disable_bloom: zero the bloom strength in the blended theme the
+  // renderer uses (hook fable2_hook_disable_bloom in
+  // src/core/fable2_hooks.cpp). false = original.
+  bool disable_bloom = false;
   // [patches] disable_msaa: render without the game's multisample anti-aliasing
   // (override of InitRenderSettings_8238DE58, src/core/hotfunc/render/InitRenderSettings_8238DE58.cpp).
   bool disable_msaa = false;

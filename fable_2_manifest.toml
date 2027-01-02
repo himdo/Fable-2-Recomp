@@ -201,6 +201,18 @@ address = 0x822A49E8
 name = "fable2_hook_disable_motion_blur"
 registers = ["f12"]
 after_instruction = true
+
+# Disable Bloom. Every path through Theme_Update_8218EB30 ends at 0x8218ECAC,
+# which has Theme_WriteBlended_82197B50 write the finished theme to the
+# manager's output (r29 + 12). Right after that call, before the epilogue
+# restores r29, the hook sets the output's BloomStrength (slot 35, the float at
+# +16 + 16 * 35) to 0. The next update writes it again, so nothing sticks.
+# Toggle: [patches] disable_bloom.
+[[entrypoint.midasm_hook]]
+address = 0x8218ECB8
+name = "fable2_hook_disable_bloom"
+registers = ["r29"]
+after_instruction = false
 #
 # Direct mouse-to-camera look (src/core/fable2_hooks.cpp + src/input/mouse_look.h).
 # Runs at 0x822A47F8 in CECCameraUpdateFrame_822A47C0 (after the virtual method that
@@ -50169,6 +50181,14 @@ name = "Theme_UpdateLighting_822BD510"
 # Theme_UpdateLighting_822BD510 (world update, and photo mode).
 [entrypoint.functions."0x8218EB30"]
 name = "Theme_Update_8218EB30"
+
+# Writes the finished blend of the active themes. r3 = the theme manager's blend
+# state (manager + 88), r4 = the output theme (manager + 12), whose parameter i
+# is the float at +16 + 16 * i. Averages each blend layer by weight, copies the
+# first layer to the output and blends the later ones over it. Only
+# Theme_Update_8218EB30 calls it, as its last step (read in the generated code).
+[entrypoint.functions."0x82197B50"]
+name = "Theme_WriteBlended_82197B50"
 
 # --- Difficulty settings (feature/game-difficulty, docs/feature/difficulty_settings/) ---
 

@@ -82,6 +82,7 @@ public class Fable2ConfigValues
     public bool GuiEveryHfTick { get; set; } = true;
     public bool Interpolation { get; set; } = true;
     public bool DisableMotionBlur { get; set; } = false;
+    public bool DisableBloom { get; set; } = false;
     public bool SmoothLightFlicker { get; set; } = false;
     public bool DisableMsaa { get; set; } = false;
     public bool RealtimeTextureMorphing { get; set; } = true;
@@ -305,6 +306,7 @@ public static class Fable2ConfigFile
                     else if (key == "gui_every_hf_tick") values.GuiEveryHfTick = ParseBool(rawValue, values.GuiEveryHfTick);
                     else if (key == "interpolation") values.Interpolation = ParseBool(rawValue, values.Interpolation);
                     else if (key == "disable_motion_blur") values.DisableMotionBlur = ParseBool(rawValue, values.DisableMotionBlur);
+                    else if (key == "disable_bloom") values.DisableBloom = ParseBool(rawValue, values.DisableBloom);
                     else if (key == "smooth_light_flicker") values.SmoothLightFlicker = ParseBool(rawValue, values.SmoothLightFlicker);
                     else if (key == "disable_msaa") values.DisableMsaa = ParseBool(rawValue, values.DisableMsaa);
                     else if (key == "realtime_texture_morphing") values.RealtimeTextureMorphing = ParseBool(rawValue, values.RealtimeTextureMorphing);
@@ -393,6 +395,7 @@ public static class Fable2ConfigFile
             ("patches", "gui_every_hf_tick", values.GuiEveryHfTick ? "true" : "false"),
             ("patches", "interpolation", values.Interpolation ? "true" : "false"),
             ("patches", "disable_motion_blur", values.DisableMotionBlur ? "true" : "false"),
+            ("patches", "disable_bloom", values.DisableBloom ? "true" : "false"),
             ("patches", "smooth_light_flicker", values.SmoothLightFlicker ? "true" : "false"),
             ("patches", "disable_msaa", values.DisableMsaa ? "true" : "false"),
             ("patches", "realtime_texture_morphing", values.RealtimeTextureMorphing ? "true" : "false"),
