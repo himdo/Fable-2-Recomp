@@ -175,6 +175,20 @@ inline bool Load(const std::filesystem::path& path, int which = kLarge) {
   return true;
 }
 
+// The folders that can hold the menu fonts: English first, then the others by
+// name. A disc holds only its own languages (GOTY Italy: it-it).
+inline std::vector<std::filesystem::path> LanguageFolders(const std::filesystem::path& root) {
+  const std::filesystem::path base = root / "data" / "language";
+  std::vector<std::filesystem::path> folders = {base / "en-uk", base / "en-us", base / "en"};
+  const auto english = std::ptrdiff_t(folders.size());
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+    if (std::ranges::find(folders, it->path()) == folders.end()) folders.push_back(it->path());
+  }
+  std::sort(folders.begin() + english, folders.end());
+  return folders;
+}
+
 // Put the decoded glyph rows into ImGui's atlas. Call from the app's
 // OnInit (before the SDK uploads the font texture).
 // Put every loaded size into ImGui's atlas. Call from the app's

@@ -909,8 +909,8 @@ class Fable2App : public rex::app::TitleApp {
     for (int i = 0; i < gf::kSizeCount; ++i) {
       bool ok = false;
       for (const auto& root : roots) {
-        for (const char* lang : {"en-uk", "en-us", "en"}) {
-          const auto path = root / "data" / "language" / lang / "fonts" / gf::kSizeFile[i];
+        for (const auto& folder : gf::LanguageFolders(root)) {
+          const auto path = folder / "fonts" / gf::kSizeFile[i];
           if (std::filesystem::exists(path) && gf::Load(path, i)) {
             ok = true;
             break;
