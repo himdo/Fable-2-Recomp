@@ -1,6 +1,6 @@
 # Player 2 disconnected on the join screen: overview
 
-**Status:** no commit yet · **Commits:** none · **Last checked against:** 85ff8f0
+**Status:** open PR #370 · **Commits:** 1b2afcc (#370) · **Last checked against:** 7a07bdb
 
 ## What players saw
 

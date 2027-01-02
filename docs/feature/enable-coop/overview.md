@@ -1,6 +1,6 @@
 # Enable co-op: overview
 
-**Status:** merged · **Commits:** 608db07 (#272) · **Last checked against:** 431d23c
+**Status:** merged · **Commits:** 608db07 (#272), 1b2afcc (#370) · **Last checked against:** 7a07bdb
 
 ## What it does
 
